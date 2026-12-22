@@ -2,7 +2,7 @@
 const fs = require('fs'),
   path = require('path'),
   from = process.argv[2],
-  L = ['pickup', 'dean'].map(n => `  ${n}: '${fs.readFileSync(path.join(from, n + '_game.glb')).toString('base64')}',`);
+  L = ['pickup', 'ruth', 'dean', 'eli', 'nora', 'june', 'sam'].map(n => `  ${n}: '${fs.readFileSync(path.join(from, n + '_game.glb')).toString('base64')}',`);
 fs.writeFileSync(
   path.join(__dirname, '../../game/models-data.js'),
   `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\nconst MODEL_DATA = {\n${L.join('\n')}\n};\n`,

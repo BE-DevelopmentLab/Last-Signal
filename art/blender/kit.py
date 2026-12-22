@@ -488,9 +488,9 @@ def stage(target, dist, az=35, el=22, res=(1100, 800), path='shot.png', lens=50,
 
 
 def glb(path, objs, size, quality=88, **k):
-    """size: the pictures are shrunk to this first, and the shine picture to half of it."""
+    """size: the pictures are shrunk to this first, and the shine and small dent pictures to half of it."""
     for im in bpy.data.images:
-        n = size // 2 if im.name.endswith('_orm') else size
+        n = size // 2 if '_orm' in im.name or ('_normal' in im.name and size < 2048) else size
         if im.size[0] > n:
             im.scale(n, n)
     only(*objs)

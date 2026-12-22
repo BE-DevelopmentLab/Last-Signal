@@ -1,6 +1,16 @@
 // Models made in Blender (see art/blender). Each is one shape with one set of pictures: colour, dents, shine.
 // Open the game with ?plain at the end of the address to see the code-drawn ones instead.
-const MODEL_TINT = { pickup: '#cfcac0', dean: '#c6c2b8' }, // the game's sun is strong, so pale colours are held back a little
+const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
+  // which of the six each trade and weapon belongs to. Volunteers and the enemy are still drawn in code
+  MODEL_WHO = {
+    scoutrifle: 'ruth',
+    soldierar15: 'dean',
+    engineershotgun: 'eli',
+    medicpistol: 'nora',
+    'radio operatorpistol': 'june',
+    cryptographerrifle: 'sam',
+  },
+  MUZZLE = { ar15: 9.5, rifle: 10.6, shotgun: 9.6, pistol: 6 },
   MODELS = {},
   BLENDER = typeof MODEL_DATA !== 'undefined' && !/plain/.test(location.search);
 function model(name) {
@@ -39,7 +49,7 @@ function model(name) {
   const mt = J.materials[0],
     pb = mt.pbrMetallicRoughness,
     maps = { map: pic(pb.baseColorTexture.index), normalMap: pic(mt.normalTexture.index), roughnessMap: pic(pb.metallicRoughnessTexture.index), roughness: 1 },
-    still = std({ ...maps, color: MODEL_TINT[name] || '#ffffff' }, 'glb'),
+    still = std({ ...maps, color: MODEL_TINT[name] || '#c6c2b8' }, 'glb'),
     bent = J.skins ? std({ ...maps, color: still.color, skinning: true }, 'glbskin') : null,
     geo = J.meshes.map(m => {
       const p = m.primitives[0],
@@ -129,7 +139,7 @@ function modelPerson(name, kind, weapon) {
   g.top.updateMatrixWorld(true);
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
-  g.muz = 9.5;
+  g.muz = MUZZLE[weapon];
   g.kind = kind + weapon;
   return g;
 }
