@@ -160,8 +160,10 @@ const loadSave = () => {
 };
 function useSave(s) {
   G = s;
+  fitGame(G);
   for (const t of G.teams) delete t.drive;
   for (const p of G.patrols) delete p.fight;
+  G.trucks = G.trucks.filter(q => !q.owner);
   for (const p of Object.values(G.en.piles)) p.busy = false;
   if (G.job) G.job.busy = false;
 }
@@ -227,6 +229,7 @@ function drawLeft(force) {
 }
 const travelRow = ts =>
   `<h3>How to travel</h3><div class="grp">${Object.entries(TRAVEL)
+    .filter(([k]) => k !== 'drive')
     .map(([k, v]) => `<button data-how="${k}" title="${v.text}" class="${ts.every(t => t.how === k) ? 'on' : ''}">${v.name}</button>`)
     .join('')}</div><p class="small dim">${ts.every(t => t.how === ts[0].how) ? TRAVEL[ts[0].how].text + ' Used for the next order you give.' : ''}</p>`;
 function teamPanel(t) {
@@ -242,7 +245,7 @@ function teamPanel(t) {
       .map(P)
       .map(
         p =>
-          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
+          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
       )
       .join('');
   if (home) {
@@ -253,11 +256,31 @@ function teamPanel(t) {
       ['rep', 'Repeater', G.camp.reps, t.bag.rep],
       ['scanner', 'Scanner', G.camp.scanner, t.bag.scanner],
     ].filter(i => i[2] || i[3]);
+    h += gearRows(t);
     h += it.map(i => `<div class="row"><label><input type="checkbox" data-pack="${i[0]}" ${i[3] ? 'checked' : ''}> ${i[1]}</label></div>`).join('');
     if (!many && !t.people.includes(G.camp.operator)) h += '<div class="row"><button data-now="tent">Man the radio tent</button></div>';
   } else
-    h += `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}${t.bag.rep ? ', repeater' : ''}${t.bag.ham ? ', spare ham' : ''}. ${teamPathMemo(t) ? '<span class="k-good">You can reach them now.</span>' : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`}</p>`;
-  h += `<h3>Standing orders</h3><div class="row"><select data-policy aria-label="Reporting"><option value="report" ${t.policy === 'report' ? 'selected' : ''}>Report what they see by radio</option><option value="silent" ${t.policy === 'silent' ? 'selected' : ''}>Radio silence until home</option></select><select data-stance aria-label="On contact"><option value="avoid" ${t.stance === 'avoid' ? 'selected' : ''}>Hold fire and hide from patrols</option><option value="push" ${t.stance === 'push' ? 'selected' : ''}>Hold fire and keep moving</option><option value="fight" ${t.stance === 'fight' ? 'selected' : ''}>Ambush patrols that come close</option></select></div>${home ? '' : `<div class="row"><button data-now="halt">Hold here</button><button data-now="hide">Hide</button><button data-now="return">Come home</button>${t.hunt && f && many ? '<button data-now="scatter">Scatter</button>' : ''}</div>`}`;
+    h += `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}${t.bag.rep ? ', repeater' : ''}${t.bag.ham ? ', spare ham' : ''}${f ? gearCarried(t) : ''}${t.truck && f ? ', driving a truck' : ''}. ${teamPathMemo(t) ? '<span class="k-good">You can reach them now.</span>' : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`}</p>`;
+  h += `<h3>Standing orders</h3><div class="row"><select data-policy aria-label="Reporting"><option value="report" ${t.policy === 'report' ? 'selected' : ''}>Report what they see by radio</option><option value="silent" ${t.policy === 'silent' ? 'selected' : ''}>Radio silence until home</option></select><select data-stance aria-label="On contact"><option value="avoid" ${t.stance === 'avoid' ? 'selected' : ''}>Hold fire and hide from patrols</option><option value="push" ${t.stance === 'push' ? 'selected' : ''}>Hold fire and keep moving</option><option value="fight" ${t.stance === 'fight' ? 'selected' : ''}>Ambush patrols, if the odds are good</option></select></div>${home ? '' : `<div class="row"><button data-now="halt">Hold here</button><button data-now="hide">Hide</button><button data-now="return">Come home</button>${t.hunt && f && many ? '<button data-now="scatter">Scatter</button>' : ''}</div>`}`;
+  return h;
+}
+const gearCarried = t =>
+  Object.keys(GEAR)
+    .filter(k => t.bag[k])
+    .map(k => ', ' + gearWords(k, t.bag[k]))
+    .join('');
+// Captured weapons, vests and uniforms, handed out at camp
+function gearRows(t) {
+  const s = G.camp.gear;
+  let h = '';
+  for (const p of t.people.map(P)) {
+    const w = Object.keys(WEAPONS).filter(k => k === p.weapon || s[k] > 0),
+      v = p.armor > 0 || s.vest > 0;
+    if (w.length < 2 && !v) continue;
+    h += `<div class="row small">${t.people.length > 1 ? `<span style="flex:1">${esc(first(p.id))}</span>` : ''}${w.length > 1 ? `<select data-gun="${p.id}" aria-label="Weapon for ${esc(p.name)}">${w.map(k => `<option value="${k}" ${k === p.weapon ? 'selected' : ''}>${WEAPONS[k].name}${k === p.weapon ? '' : ` (${s[k]})`}</option>`).join('')}</select>` : ''}${v ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Vest${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short}, ${Math.round(p.armor)}%` : ''}</label>` : ''}</div>`;
+  }
+  if (dressed(t) || s.uni + (t.bag.uni || 0) >= t.people.length)
+    h += `<div class="row"><label><input type="checkbox" data-uni ${dressed(t) ? 'checked' : ''}> Wear captured uniforms. Harder to pick out from a distance</label></div>`;
   return h;
 }
 let tpm = { t: -99 };
@@ -285,6 +308,8 @@ function campPanel() {
           )
           .join('')
   }`;
+  const g = Object.keys(GEAR).filter(k => c.gear[k] > 0);
+  if (g.length) h += `<h3>Captured gear</h3><p class="small">${g.map(k => gearWords(k, c.gear[k])).join(', ')}. Pick someone at camp to hand it out.</p>`;
   return h + '<p class="small dim">To move the whole camp, keep Camp picked and right-click wooded ground.</p>';
 }
 $('left').addEventListener('click', e => {
@@ -344,6 +369,9 @@ $('left').addEventListener('change', e => {
     G.camp.operator = e.target.value || null;
   } else if ('radio' in d) giveRadio(t, e.target.value || null);
   else if (d.pack) pack(t, d.pack, e.target.checked);
+  else if (d.gun) giveWeapon(t, P(d.gun), e.target.value);
+  else if (d.vest) giveVest(t, P(d.vest), e.target.checked);
+  else if ('uni' in d) wearUni(t, e.target.checked);
   else if ('policy' in d || 'stance' in d) {
     if (!atCamp(t)) {
       const p = teamPath(t);
@@ -438,7 +466,8 @@ function routeTo(p, straight) {
 const spotAt = p => {
   const near = placeNear(p, clamp(V.flat ? 190 : V.D / 18, 130, 330)),
     post = [...G.known.posts, ...G.claims.filter(c => c.kind === 'post' && c.verdict !== 'contradicted')].find(q => dist(q, p) < 300);
-  return { near, post };
+  const truck = G.trucks.find(q => q.known && !q.owner && !G.teams.some(t => t.truck === q.id) && dist(q, p) < clamp(V.flat ? 120 : V.D / 22, 60, 200));
+  return { near, post, truck };
 };
 // Right-click: go there. On a place, or with a finger, a menu says what else can be done.
 function command(sx, sy, e) {
@@ -463,7 +492,7 @@ function command(sx, sy, e) {
     return;
   }
   const s = spotAt(p);
-  if (s.near || s.post || e.touch) {
+  if (s.near || s.post || s.truck || e.touch) {
     openMenu(sx, sy, p);
     return;
   }
@@ -473,13 +502,14 @@ function openMenu(sx, sy, p) {
   const m = $('menu'),
     ts = sels(),
     t = ts[0],
-    { near, post } = spotAt(p),
-    at = post || near || p,
+    { near, post, truck } = spotAt(p),
+    at = post || near || truck || p,
     town = near && G.towns.find(o => o.id === near.id);
   let its = [];
   if (UI.camp) its = [['camp', 'Move the camp here', 'Costs a third of the stores. Radio off while moving.']];
   else {
     its.push(['move', 'Go here', '']);
+    if (truck) its.push(['truck', 'Take the truck', 'Fast by road, carries 40 more, easy to spot']);
     if (town && town.known) {
       const s = town.seen;
       its.push(
@@ -503,7 +533,7 @@ function openMenu(sx, sy, p) {
   }
   const elev = Math.round((hAt(at.x, at.y) - hAt(riverX(at.y), at.y)) * 3.28);
   m.innerHTML =
-    `<b>${esc(post ? 'Listening post' : near ? near.name : 'Grid ' + gridRef(p).slice(0, 2) + ' ' + gridRef(p).slice(2))}</b> <span class="dim small">${elev} ft above the river</span>` +
+    `<b>${esc(post ? 'Listening post' : near ? near.name : truck ? 'Army truck' : 'Grid ' + gridRef(p).slice(0, 2) + ' ' + gridRef(p).slice(2))}</b> <span class="dim small">${elev} ft above the river</span>` +
     its.map(i => `<button data-o="${i[0]}">${i[1]}${i[2] ? `<small>${i[2]}</small>` : ''}</button>`).join('') +
     (t
       ? `<div class="row small"><label><input type="checkbox" id="mback" ${UI.back ? 'checked' : ''}> then come home</label><label><input type="checkbox" id="mq" ${ts.some(q => q.plan && q.plan.length) ? '' : 'disabled'}> after current orders</label></div>`
@@ -536,12 +566,12 @@ function openMenu(sx, sy, p) {
       UI.back = $('mback').checked;
       const back = UI.back && !['relay', 'station'].includes(o),
         q = $('mq').checked,
-        to = ['move', 'relay', 'repeater'].includes(o) && !(near && near.kind === 'peak') ? p : at;
+        to = o === 'truck' ? truck : ['move', 'relay', 'repeater'].includes(o) && !(near && near.kind === 'peak') ? p : at;
       giveAll(
         ts,
         (t, i) => [
           ...legs(t),
-          { kind: o, ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }), how: t.how },
+          { kind: o, ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }), ...(o === 'truck' ? { id: truck.id } : {}), how: t.how },
           ...(back ? [{ kind: 'return', how: t.how }] : []),
         ],
         q,
@@ -1277,7 +1307,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic.</li><li><b>To win,</b> meet both towns, make sure each has a ham handheld, and put a relay or repeater on high ground between them.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic.</li><li><b>To win,</b> meet both towns, make sure each has a ham handheld, and put a relay or repeater on high ground between them.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;
