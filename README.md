@@ -74,7 +74,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The camp sample ran choppy. Woods and grass are now planted in 100 m squares around the camera, with simpler trees further off, and objects are merged. The camp on foot went from about 3.5 million triangles and 1,490 draw calls a frame to 1.9 million and 850.
 - The Graphics button chooses auto, smooth or best. Auto lowers the detail step by step while a frame takes longer than about 23 ms.
 - Speed was only compared on a software renderer, never on a real graphics card.
-- Tree trunks you see stop bullets, and so do brick, the farm silo and the engine end of a vehicle. Car doors and wooden walls slow a bullet but let it through.
+- Tree trunks you see stop bullets, and so do brick, the farm silo and the engine end of a vehicle. Car doors and wooden walls slow a bullet but let it through. Only thick trees, sandbags, brick and steel stop .50 BMG. The sandbags at a listening post are knee high, so shots can pass over them.
 - Bullets slow and drop by real tables (`ballistics.js`). Rifles are sighted at 100 m, pistols and the shotgun at 25 m. People and vehicles are drawn 7 times life size, so hits are worked out on a life-size body.
 - Body armor follows NIJ levels: coalition IV, UN III, police II. How fast plates crack and wounds bleed are choices, in `NIJ` and `WOUND` in `data.js`.
 - Test: `node tests/look.test.js <folder> <scene,scene>`. List map scenes before foot scenes. `WHY=1` lists what each kind of object costs.
