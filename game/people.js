@@ -415,3 +415,39 @@ function mapFigure(kind) {
   const o = root.children.find(c => c.isMesh);
   return (FIG[kind] = o.geometry);
 }
+
+// A tracking dog on four legs, facing +z, to the same scale as the people
+function realDog() {
+  const g = new THREE.Group(),
+    coat = wear('#5a452d'),
+    dark = wear('#2b2520');
+  const part = (geo, mat, x, y, z, rx, p = g) => {
+    const o = new THREE.Mesh(geo, mat);
+    o.position.set(x, y, z);
+    o.rotation.x = rx || 0;
+    o.castShadow = o.receiveShadow = true;
+    p.add(o);
+    return o;
+  };
+  part(new THREE.CylinderGeometry(1.25, 1.05, 6.2, 8), coat, 0, 5.6, 0, Math.PI / 2 - 0.08);
+  part(new THREE.CylinderGeometry(1.28, 1.16, 3.4, 8), dark, 0, 5.85, -0.9, Math.PI / 2 - 0.08);
+  part(new THREE.CylinderGeometry(0.6, 0.95, 2.6, 7), coat, 0, 6.8, 3.5, 0.75);
+  part(new THREE.SphereGeometry(0.95, 8, 6), coat, 0, 7.7, 4.4);
+  part(new THREE.CylinderGeometry(0.34, 0.6, 1.9, 7), dark, 0, 7.35, 5.6, Math.PI / 2 + 0.15);
+  for (const s of [-1, 1]) part(new THREE.ConeGeometry(0.36, 1.1, 5), dark, s * 0.52, 8.8, 4.1);
+  part(new THREE.CylinderGeometry(0.16, 0.36, 3.4, 6), dark, 0, 5, -4.1, 0.75);
+  g.legs = [];
+  for (const [x, z] of [
+    [-0.7, 2.4],
+    [0.7, 2.4],
+    [-0.7, -2.4],
+    [0.7, -2.4],
+  ]) {
+    const h = new THREE.Group();
+    h.position.set(x, 5.2, z);
+    g.add(h);
+    part(new THREE.CylinderGeometry(0.46, 0.26, 5.2, 6), coat, 0, -2.6, 0, 0, h);
+    g.legs.push(h);
+  }
+  return g;
+}

@@ -116,7 +116,7 @@ function newGame(seed) {
   pick(G.patrols).truck = true; // one patrol keeps a truck on the nearest road
   fitGame(G);
   G.known = { enemy: {}, posts: [], places: {}, plans: [], reps: [] };
-  G.en = { heat: new Array(64).fill(0), fixes: [], piles: {}, camp: null, raid: 0, queue: [], reads: 0, nextSolve: 600, nextTalk: 500 };
+  G.en = { heat: new Array(64).fill(0), fixes: [], piles: {}, camp: null, raid: 0, queue: [], reads: 0, nextSolve: 600, nextTalk: 500, alert: 0, spots: [] };
   G.bheat = new Array(64).fill(0);
   G.keys = [{ id: 1, name: 'Found codebook', cipher: 'keyword', key: 'VALLEY', t: 0, letters: 0 }];
   G.key = 1;
@@ -168,6 +168,8 @@ function fitGame(g) {
   g.camp.gear = g.camp.gear || {};
   for (const k in GEAR) g.camp.gear[k] = g.camp.gear[k] || 0;
   for (const t of g.teams) if (/^LP/.test(t.hunt || '')) t.hunt = null;
+  g.tracks = g.tracks || [];
+  if (g.en) g.en.alert = g.en.alert || 0;
 }
 const CON = Object.fromEntries(CONTACT_DEFS.map(c => [c.id, c]));
 function addTeam(id, people, radio = null, at = null) {
@@ -432,13 +434,20 @@ function enemyHears(n, ears, sec, c, plain, text, pileId, key) {
     dispatch(g, 450, 'search', rr(30, 80));
   }
 }
-function dispatch(at, r, mode, delay, near) {
-  const free = G.patrols.filter(p => (p.mode === 'route' || p.mode === 'rest') && !p.order).sort((a, b) => dist(a, at) - dist(b, at));
-  const p = free[0];
-  if (!p) return null;
-  p.order = { x: at.x, y: at.y, r, mode, t: G.t + delay };
+const ORDER = { ambush: 'WAIT HIDDEN AT ', block: 'CLOSE THE ROAD AT ', sweep: 'SEARCH THE HOUSES AT ', search: 'MOVE AND SEARCH ' };
+const isFree = p => (p.mode === 'route' || p.mode === 'rest') && !p.order && !p.out;
+const inWords = at => {
   const pl = placeNear(at);
-  enemyTalk(p.id + ' PATROL ' + (mode === 'ambush' ? 'WAIT HIDDEN AT ' : 'MOVE AND SEARCH ') + (pl ? pl.id : 'GRID ' + spell(gridRef(at))), at, p.id);
+  return pl ? pl.id : 'GRID ' + spell(gridRef(at));
+};
+// Sends the nearest free patrol. reach: how far away it may be
+function dispatch(at, r, mode, delay, reach = 1e9) {
+  const p = G.patrols.filter(q => isFree(q) && dist(q, at) < reach).sort((a, b) => dist(a, at) - dist(b, at))[0];
+  if (!p) return null;
+  // with every post burned, orders have to go by hand
+  if (!G.posts.some(q => q.down < G.t)) delay *= ENEMY.deaf;
+  p.order = { x: at.x, y: at.y, r, mode, t: G.t + delay };
+  enemyTalk(p.id + ' PATROL ' + ORDER[mode] + inWords(at), at, p.id);
   return p;
 }
 function enemyTalk(text, at, pid) {
@@ -582,47 +591,358 @@ function enemyStep(dt) {
   for (let i = E.queue.length - 1; i >= 0; i--) if (E.queue[i].t <= G.t) enemyRead(E.queue.splice(i, 1)[0]);
   if (G.t > E.nextTalk) {
     E.nextTalk = G.t + rr(200, 420);
-    const p = pick(G.patrols),
+    const p = pick(G.patrols.filter(q => !q.out).concat(G.patrols.every(q => q.out) ? G.patrols : [])),
       at = p.path.length ? p.path[p.path.length - 1] : p,
       pl = placeNear(at, 600);
     enemyTalk(`${p.id} PATROL ${pl ? 'PASSING ' + pl.id : 'AT GRID ' + spell(gridRef(at))} NOTHING SEEN`, at, p.id);
   }
+  layTracks();
+  alertStep(dt);
   for (const p of G.patrols) patrolStep(p, dt);
-  if (E.camp && !E.raid) {
-    E.raid = G.t + rr(...TUNE.raidDelay);
-    truth('The enemy learned where the camp was and began to gather for a raid.');
-  }
-  if (E.raid && E.camp && G.t > E.raid) {
-    E.raid = 0;
-    for (const p of G.patrols) {
-      p.order = null;
-      p.hunt = null;
-      p.mode = 'raid';
-      p.path = findPath(p, E.camp, 'foe');
-      p.goal = { ...E.camp };
+  raidStep(dt);
+}
+// ---------- How the enemy thinks. The numbers are in ENEMY in data.js ----------
+// Alert is how worried they are across the whole valley. It climbs when you are seen or hurt them, and quiet days bring it down.
+// Nobody on your side is told the number: it shows in what patrols are seen doing.
+const compass = (a, b) =>
+  ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(((bearing(a, b) + 360) % 360) / 45) % 8];
+const alertUp = v => (G.en.alert = Math.min(100, G.en.alert + v)),
+  isBusy = p => ['hunt', 'raid', 'gather', 'report', 'refit'].includes(p.mode) || !!p.hunt;
+function alertStep(dt) {
+  const E = G.en;
+  E.alert = Math.max(0, (E.alert || 0) - (dt * ENEMY.calm) / 1440);
+  for (const p of G.patrols) if (p.dog && G.t > p.dog) p.dog = 0;
+  if (E.alert > ENEMY.dogs && !G.patrols.some(p => p.dog)) {
+    const p = G.patrols.find(isFree);
+    if (p) {
+      p.dog = G.t + ENEMY.dogStay;
+      truth(`${p.id} patrol was given a tracking dog.`);
     }
   }
 }
+function countLosses(p) {
+  if (p.had == null) p.had = p.n;
+  if (p.n < p.had) alertUp((p.had - p.n) * ENEMY.up.kill);
+  p.had = p.n;
+  if (p.n < ENEMY.weak && isFree(p)) {
+    // too few to go on: back to the bridge for replacements
+    p.mode = 'refit';
+    goPatrol(p, PLACE.BRIDGE);
+  }
+}
+// A patrol that is wiped out misses its next call. The others go to see why, and somebody pays for it.
+function patrolLost(p, at) {
+  alertUp(ENEMY.up.lost);
+  p.out = G.t + 1440;
+  p.x = p.y = -9000; // nobody to meet until the new ones come
+  p.path = [];
+  p.order = p.hunt = p.readKey = p.spot = null;
+  p.dog = 0;
+  delete p.roles; // the new ones are other people
+  delete p.special;
+  p.mode = 'rest';
+  dispatch(at, 500, 'search', rr(...ENEMY.missed));
+  reprisal(at, `${p.id} patrol was lost`);
+}
+// Each patrol walks the same round of places in the same order, so watching pays. A worried enemy sometimes turns it about.
+function roundOf(p) {
+  if (!p.beat) {
+    const base = [PLACE.BRIDGE, ...G.posts],
+      mine = PLACES.filter(q => q.kind !== 'peak' && base.every(b => dist(q, base[p.home]) <= dist(q, b))).concat(p.home ? [base[p.home]] : []),
+      c = { x: mine.reduce((s, q) => s + q.x, 0) / mine.length, y: mine.reduce((s, q) => s + q.y, 0) / mine.length };
+    p.beat = mine.map(q => ({ x: q.x, y: q.y })).sort((a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x));
+    p.at = ri(p.beat.length);
+  }
+  return p.beat;
+}
+function nextStop(p) {
+  const b = roundOf(p);
+  if (G.en.alert > ENEMY.block0 && R() < 0.08) b.reverse();
+  // now and then they climb a hill, looking for whoever is relaying messages
+  if (R() < ENEMY.climb) return pick(PLACES.filter(q => q.kind === 'peak'));
+  p.at = (p.at + 1) % b.length;
+  return b[p.at];
+}
+// Hours between visits to this place by a patrol on its round, or 0
+function roundAt(k) {
+  for (const p of G.patrols) {
+    const b = roundOf(p);
+    if (!b.some(q => dist(q, k) < 300)) continue;
+    const m = b.reduce((s, q, i) => s + (dist(q, b[(i + 1) % b.length]) * 1.2) / (TUNE.walk * 0.8) + (ENEMY.rest[0] + ENEMY.rest[1]) / 2, 0);
+    return Math.max(2, Math.round(m / 60));
+  }
+  return 0;
+}
+// They search outward from where you were, first the way you were going
+function searchLeg(g) {
+  const k = (g.leg = (g.leg || 0) + 1),
+    out = g.run ? ENEMY.spread : 1,
+    r = g.r * Math.min(out, 0.35 + k * 0.13),
+    a = g.run && k % 3 ? g.a + (k % 3 === 1 ? 0.5 : -0.5) * R() * 1.6 : (g.a || 0) + k * 2.4;
+  return { x: clamp(g.x + Math.cos(a) * r, 80, W - 80), y: clamp(g.y + Math.sin(a) * r, 80, W - 80) };
+}
+// Called once at the start of each hunt, on the map or on foot
+function seenBy(p, t) {
+  const E = G.en;
+  alertUp(ENEMY.up.seen);
+  p.from = { x: t.x, y: t.y };
+  E.spots = (E.spots || []).filter(q => G.t - q.t < ENEMY.recall);
+  const s = E.spots.find(q => dist(q, t) < 600);
+  if (s) {
+    s.n++;
+    s.t = G.t;
+  } else E.spots.push({ x: t.x, y: t.y, n: 1, t: G.t });
+  if (E.alert < ENEMY.block0) return;
+  // another patrol closes the road ahead of them: the nearest bridge, or the road on the far side
+  const d = dist(p, t) || 1,
+    ahead = { x: clamp(t.x + ((t.x - p.x) / d) * 1100, 80, W - 80), y: clamp(t.y + ((t.y - p.y) / d) * 1100, 80, W - 80) },
+    br = BRIDGES.filter(b => dist(b, t) < 2200 && dist(b, t) < dist(b, p)).sort((a, b) => dist(a, t) - dist(b, t))[0],
+    at = br || roadNear(ahead, 700);
+  if (at) dispatch(at, 80, 'block', rr(4, 14), ENEMY.blockReach);
+}
+// A place where your people have been seen more than once is worth lying in wait at
+function waitForYou(p) {
+  const s = (G.en.spots || []).find(q => q.n > 1 && G.t - q.t < ENEMY.recall && dist(q, G.camp) > 500);
+  if (!s || R() > ENEMY.wait || G.patrols.some(q => /ambush/.test(q.mode))) return false;
+  p.mode = 'toambush';
+  p.goal = { x: s.x, y: s.y, r: 100 };
+  goPatrol(p, s);
+  truth(`${p.id} patrol lay in wait near ${locName(s)}, because your people had been seen there ${s.n} times.`);
+  s.n = 0;
+  return true;
+}
+
+// ---- Tracks: anyone on foot leaves them, and water and pavement hide them ----
+function layTracks() {
+  const T = G.tracks,
+    drop = (id, q, n, f) => {
+      const L = (G.tlast = G.tlast || {}),
+        o = L[id];
+      if (o && dist(o, q) < ENEMY.step) return;
+      const wet = wetAt(q.x, q.y);
+      if (!wet)
+        T.push({
+          id,
+          x: Math.round(q.x),
+          y: Math.round(q.y),
+          t: Math.round(G.t),
+          s: +(f * (ROAD[pIdx(q.x, q.y)] ? 0.3 : 1) * (0.7 + n * 0.15)).toFixed(2),
+          cut: o && o.wet ? 1 : 0,
+        });
+      L[id] = { x: q.x, y: q.y, wet };
+    };
+  for (const t of G.teams) {
+    if (t.truck || t.station) continue;
+    // people are careful close to home
+    if (dist(t, G.camp) < ENEMY.tidy) {
+      if (G.tlast) delete G.tlast[t.id];
+      continue;
+    }
+    drop(t.id, t, t.people.length, t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1);
+  }
+  if (G.camp.move && G.t > G.camp.move.pack) drop('CAMP', G.camp, 8, 1);
+  while (T.length && G.t - T[0].t > ENEMY.fade * 1.7) T.shift();
+}
+const lasts = p => ENEMY.fade * (p.dog ? 1.7 : 1);
+function freshTrack(p, r, ok = () => true) {
+  let b = null;
+  for (const k of G.tracks) if (G.t - k.t < lasts(p) && near(k, p, r) && ok(k) && (!b || k.t > b.t)) b = k;
+  return b;
+}
+function startTrack(p, k) {
+  p.mode = 'track';
+  p.tk = { id: k.id, t: k.t, n: 0 };
+  p.path = [{ x: k.x, y: k.y }];
+  p.order = null;
+}
+function findTracks(p, dt) {
+  if (!['route', 'tosearch', 'search', 'toblock'].includes(p.mode) || G.t < (p.tkNext || 0)) return;
+  const k = freshTrack(p, p.dog ? ENEMY.nose : ENEMY.eye);
+  if (!k) return;
+  const ch = ENEMY.notice * k.s * (1 - (G.t - k.t) / lasts(p)) * (p.dog ? 3 : isNight() ? 0.35 : 1) * (p.mode === 'route' ? 1 : 2);
+  if (R() < ch * dt) startTrack(p, k);
+}
+// At one mark, looking for the next. They follow the way the feet point
+function followTracks(p) {
+  const f = p.tk,
+    k = G.tracks.find(q => q.id === f.id && q.t > f.t),
+    lost =
+      k &&
+      R() < ((k.cut ? ENEMY.water : ENEMY.slip * (1 + (2 * (G.t - k.t)) / lasts(p))) * (p.dog ? 0.5 : isNight() ? 1.8 : 1)) / (k.cut ? 1 : Math.max(0.4, k.s));
+  if (k && !lost && G.t - k.t < lasts(p)) {
+    f.t = k.t;
+    f.n++;
+    p.path = [{ x: k.x, y: k.y }];
+    return;
+  }
+  if (f.n > 7)
+    truth(
+      `${p.id} patrol followed ${f.id === 'CAMP' ? 'the tracks of the moving camp' : f.id + "'s tracks"} for ${((f.n * ENEMY.step) / 1000).toFixed(1)} km${lost && k.cut ? ', and lost them at the water' : ''}.`,
+    );
+  p.tkNext = G.t + ENEMY.again;
+  p.mode = 'search';
+  p.goal = { x: p.x, y: p.y, r: 260, leg: 0, a: R() * 6.28 };
+  p.until = G.t + rr(50, 110);
+}
+
+// ---- Raids: a patrol has to carry the news in, then they gather out of sight and come together ----
+function reportCamp(p) {
+  G.en.camp = p.spot;
+  G.en.raid = G.t + rr(...TUNE.raidDelay) * ENEMY.plan * (1 - G.en.alert / 250);
+  p.spot = null;
+  p.mode = 'rest';
+  p.until = G.t + 60;
+  truth(`${p.id} patrol reported where the camp was, and the enemy began to plan a raid.`);
+}
+function raidStep(dt) {
+  const E = G.en;
+  if (!E.camp) {
+    E.asm = null;
+    return;
+  }
+  if (!E.raid) E.raid = G.t + rr(...TUNE.raidDelay);
+  if (G.t < E.raid || G.patrols.some(p => p.mode === 'raid')) return;
+  if (!E.asm) {
+    const n = E.alert > ENEMY.allOut ? 3 : 2,
+      L = G.patrols
+        .filter(p => !p.out && !isBusy(p))
+        .sort((a, b) => dist(a, E.camp) - dist(b, E.camp))
+        .slice(0, n);
+    if (!L.length) {
+      E.raid = G.t + 120;
+      return;
+    }
+    let b = null,
+      bs = 1e9;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * 6.283,
+        q = { x: E.camp.x + Math.cos(a) * ENEMY.gather, y: E.camp.y + Math.sin(a) * ENEMY.gather };
+      if (!inMap(q) || wetAt(q.x, q.y)) continue;
+      const s = dist(q, L[0]) - woodAt(q.x, q.y) * 900;
+      if (s < bs) {
+        bs = s;
+        b = q;
+      }
+    }
+    E.asm = { ...b, by: G.t + 300, go: 0 };
+    for (const p of L) {
+      p.mode = 'gather';
+      p.order = null;
+      p.readKey = null;
+      goPatrol(p, b);
+    }
+    enemyTalk('ALL PATROLS ASSEMBLE AT ' + inWords(b), b, L[0].id);
+    truth(`${L.map(p => p.id).join(' and ')} began to gather near ${locName(b)} to raid the camp.`);
+    return;
+  }
+  const M = G.patrols.filter(p => p.mode === 'gather'),
+    here = M.filter(p => !p.path.length);
+  if (!M.length) {
+    // you broke it up before it started
+    E.asm = null;
+    E.raid = G.t + rr(300, 600);
+    return;
+  }
+  if (!here.length || (here.length < M.length && G.t < E.asm.by)) return;
+  if (!E.asm.go) E.asm.go = G.t + rr(...ENEMY.hold);
+  if (!E.asm.warned && campPeople().length && dist(E.asm, G.camp) < 1500 && R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (isNight() ? 0.5 : 1)) {
+    E.asm.warned = true;
+    const n = here.reduce((s, p) => s + p.n, 0);
+    for (const p of here) G.known.enemy[p.id] = { x: p.x, y: p.y, n: p.n, t: G.t, src: 'camp', doing: ', gathering' };
+    log(
+      'bad',
+      `Our lookout sees about ${n} soldiers gathering in the trees to the ${compass(G.camp, E.asm)}. They are coming for the camp. Break it up, fight, or get out now.`,
+      E.asm,
+    );
+  }
+  if (G.t < E.asm.go) return;
+  for (const p of here) {
+    p.mode = 'raid';
+    p.path = findPath(p, E.camp, 'foe');
+    p.goal = { ...E.camp };
+  }
+  for (const p of M)
+    if (p.mode === 'gather') {
+      p.mode = 'rest';
+      p.path = [];
+      p.until = G.t + 30;
+    }
+  E.asm = null;
+}
+
+// ---- Reprisals: hurting them near a town costs the town ----
+function reprisal(at, why) {
+  const E = G.en,
+    o = G.towns.map(q => ({ q, d: dist(PLACE[q.id], at) })).sort((a, b) => a.d - b.d)[0];
+  if (o.d > ENEMY.blame || G.t < (E.nextSweep || 0)) return;
+  if (dispatch(PLACE[o.q.id], 150, 'sweep', rr(...ENEMY.sweepAfter))) {
+    E.nextSweep = G.t + 2880;
+    truth(`Soldiers went to search ${PLACE[o.q.id].name} because ${why} close by.`);
+  }
+}
+function sweepTown(p) {
+  p.mode = 'sweep';
+  p.until = G.t + rr(...ENEMY.sweep);
+  const o = G.towns.find(q => dist(PLACE[q.id], p) < 400);
+  if (!o) return;
+  o.trust = Math.max(0, o.trust - ENEMY.sweepTrust);
+  o.pool = Math.max(0, o.pool - 1);
+  const text = `Soldiers are going house to house in ${PLACE[o.id].name}, looking for whoever hit them. People here are afraid, and some blame us.`,
+    in_ = stationed(o);
+  for (const t of in_) {
+    observe(t, { kind: 'enemy', id: p.id, x: p.x, y: p.y, n: p.n, doing: DOING.sweep, tone: 'bad', say: 'SOLDIERS SEARCHING', text });
+    observe(t, { kind: 'town', id: o.id, trust: o.trust, pool: o.pool, radio: o.radio });
+    tryReport(t);
+  }
+  if (!in_.length && o.ally && o.radio && campRadio() && commPath(node.town(o), node.camp(), 0)) log('bad', `${PLACE[o.id].name} on the radio: ${text}`, p);
+}
+// What your people can tell from looking at a patrol
+const DOING = {
+  ambush: ', lying in wait',
+  search: ', searching the ground',
+  track: ', following tracks',
+  block: ', stopping everyone on the road',
+  gather: ', gathering for something',
+  report: ', in a hurry',
+  sweep: ', searching houses',
+  refit: ', battered and heading for the bridge',
+};
+const doing = p => (p.dog ? ' with a dog' : '') + (DOING[p.mode] || '');
 function goPatrol(p, at) {
   p.path = findPath(p, at, 'foe');
 }
 function patrolStep(p, dt) {
   if (p.fight) return; // fight.js has them
-  if (p.order && G.t >= p.order.t && !p.hunt && p.mode !== 'raid') {
+  if (p.out) {
+    if (G.t < p.out) return;
+    p.out = 0;
+    p.x = PLACE.BRIDGE.x;
+    p.y = PLACE.BRIDGE.y;
+    p.mode = 'rest';
+    p.until = G.t;
+    p.had = p.n;
+  }
+  countLosses(p);
+  if (p.order && G.t >= p.order.t && isBusy(p)) p.order = null;
+  if (p.order && G.t >= p.order.t) {
     const o = p.order;
     p.order = null;
-    p.mode = o.mode === 'ambush' ? 'toambush' : 'tosearch';
-    p.goal = o;
+    p.mode = 'to' + o.mode;
+    p.goal = { ...o, leg: 0, a: R() * 6.28 };
     goPatrol(p, o);
   }
   const night = isNight();
-  let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'route' ? (night ? 0.6 : 0.9) : 1.05);
+  let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'track' ? 0.85 : p.mode === 'route' ? (night && G.en.alert < ENEMY.dogs ? 0.6 : 0.9) : 1.05);
   if (p.mode === 'hunt') {
     const t = teamOf(p.hunt);
     if (!t) {
       p.mode = 'route';
       p.hunt = null;
     } else {
+      if (p.cut !== t.id) {
+        p.cut = t.id;
+        seenBy(p, t);
+      }
       const d = dist(p, t),
         see = d < visR(p, t) * 1.4 && canSee(p, t);
       if (see) {
@@ -633,6 +953,7 @@ function patrolStep(p, dt) {
         if (wetAt(t.x, t.y)) lose = 0.4;
         if (t.hide > G.t) lose = d < 140 ? 0 : 0.035;
         if (has(t, 'scout')) lose *= 1.5;
+        if (p.dog && !wetAt(t.x, t.y)) lose *= 0.5;
         if (R() < lose * dt) {
           endHunt(p, t, true);
           return;
@@ -668,7 +989,7 @@ function patrolStep(p, dt) {
   if (!p.path.length) {
     if (p.mode === 'route') {
       p.mode = 'rest';
-      p.until = G.t + rr(20, 90);
+      p.until = G.t + rr(...ENEMY.rest) * (1 - G.en.alert / 200);
     } else if (p.mode === 'rest' && G.t > p.until) {
       p.mode = 'route';
       const hot = pick(
@@ -677,7 +998,8 @@ function patrolStep(p, dt) {
           .sort((a, b) => b[0] - a[0])
           .slice(0, 4),
       );
-      let at = pick([...PLACES.filter(q => q.kind !== 'peak'), ...G.posts, PLACE.BRIDGE]);
+      if (waitForYou(p)) return;
+      let at = nextStop(p);
       if (hot[0] > 14 && R() < 0.3) at = { x: ((hot[1] % 8) + R()) * 1000, y: (((hot[1] / 8) | 0) + R()) * 1000 };
       goPatrol(p, { x: clamp(at.x + rr(-120, 120), 80, W - 80), y: clamp(at.y + rr(-120, 120), 80, W - 80) });
     } else if (p.mode === 'toambush') {
@@ -685,33 +1007,53 @@ function patrolStep(p, dt) {
       p.until = G.t + rr(240, 420);
     } else if (p.mode === 'tosearch') {
       p.mode = 'search';
-      p.until = G.t + rr(100, 170) + G.en.heat[hc(p)];
-    } else if (p.mode === 'search') {
-      const g = p.goal,
-        a = R() * 6.28,
-        r = Math.sqrt(R()) * g.r;
-      goPatrol(p, { x: clamp(g.x + Math.cos(a) * r, 80, W - 80), y: clamp(g.y + Math.sin(a) * r, 80, W - 80) });
+      p.until = G.t + rr(100, 170) + G.en.heat[hc(p)] + G.en.alert;
+    } else if (p.mode === 'search') goPatrol(p, searchLeg(p.goal));
+    else if (p.mode === 'toblock') {
+      p.mode = 'block';
+      p.until = G.t + rr(...ENEMY.block);
+    } else if (p.mode === 'tosweep') sweepTown(p);
+    else if (p.mode === 'track') followTracks(p);
+    else if (p.mode === 'report') reportCamp(p);
+    else if (p.mode === 'refit') {
+      p.n = p.had = 5 + ri(3);
+      delete p.roles;
+      delete p.special;
+      p.mode = 'rest';
+      p.until = G.t + 480;
     } else if (p.mode === 'raid') {
       raidArrives(p);
       return;
     }
   }
-  if ((p.mode === 'search' || p.mode === 'ambush') && G.t > p.until) {
+  if (['search', 'ambush', 'block', 'sweep'].includes(p.mode) && G.t > p.until) {
     p.mode = 'rest';
     p.until = G.t + 20;
     p.path = [];
     p.readKey = null;
   }
+  findTracks(p, dt);
   if (
     !G.camp.move &&
-    p.mode !== 'raid' &&
+    !isBusy(p) &&
     !G.en.camp &&
+    !G.patrols.some(q => q.mode === 'report') &&
     near(p, G.camp, TUNE.campSee) &&
     R() < dt * (p.mode === 'search' ? 0.011 : 0.006) * (night ? 0.7 : 1)
   ) {
-    G.en.camp = { x: G.camp.x, y: G.camp.y };
-    if (campPeople().length && R() < 0.8)
-      log('bad', 'An enemy patrol came close to camp and turned back in a hurry. Assume they saw it. Move the camp, or be ready to lose it.', G.camp);
+    const to = [...G.posts.filter(q => q.down < G.t), PLACE.BRIDGE].sort((a, b) => dist(a, p) - dist(b, p))[0];
+    p.mode = 'report';
+    p.order = null;
+    p.spot = { x: G.camp.x, y: G.camp.y };
+    goPatrol(p, to);
+    if (campPeople().length && R() < 0.8) {
+      log(
+        'bad',
+        `An enemy patrol came close to camp and turned back in a hurry, heading ${compass(p, to)}. Assume they saw it. Stop them before they can report, move the camp, or be ready to lose it.`,
+        G.camp,
+      );
+      G.known.enemy[p.id] = { x: p.x, y: p.y, n: p.n, t: G.t, src: 'camp', doing: ', hurrying off to report' };
+    }
   }
   for (let i = G.repeaters.length - 1; i >= 0; i--)
     if (near(p, G.repeaters[i], 70) && R() < dt * 0.03) {
@@ -720,38 +1062,38 @@ function patrolStep(p, dt) {
     }
 }
 function raidArrives(p) {
-  p.mode = 'rest';
-  p.until = G.t + 60;
+  const E = G.en,
+    all = G.patrols.filter(q => q.mode === 'raid' && dist(q, p) < 700),
+    end = (q, m) => {
+      q.mode = 'rest';
+      q.path = [];
+      q.until = G.t + m;
+    };
   if (dist(G.camp, p) < 420) {
     const us = strength(campTeams().flatMap(t => alive(t))) * 1.3,
-      foe = p.n * 0.8;
+      foe = all.reduce((s, q) => s + q.n, 0) * 0.8;
     if (us < foe * (0.8 + R() * 0.6)) {
       lose('camp', campPeople().length ? 'The enemy found the camp and took it.' : 'The enemy walked into an empty camp and burned it.');
       return;
     }
     for (const t of campTeams()) casualties(t, (foe / (foe + us)) * 0.6, true);
-    p.n = Math.max(2, p.n - 2 - ri(3));
-    G.en.raid = G.t + rr(500, 900);
-    G.en.camp = { x: G.camp.x, y: G.camp.y };
-    for (const q of G.patrols)
-      if (q.mode === 'raid') {
-        q.mode = 'rest';
-        q.path = [];
-        q.until = G.t + 120;
-      }
+    for (const q of all) q.n = Math.max(2, q.n - 2 - ri(3));
+    for (const q of G.patrols) if (q.mode === 'raid') end(q, 120);
+    E.raid = G.t + rr(500, 900);
+    E.camp = { x: G.camp.x, y: G.camp.y };
     log('bad', 'A raid on the camp was beaten off. They know where you are and will be back within the day. Move the camp.', G.camp);
     return;
   }
-  if (G.en.camp) {
-    G.en.camp = null;
-    log('good', 'Smoke from the old campsite. They raided it and found nobody.', p);
-    for (const q of G.patrols)
-      if (q.mode === 'raid') {
-        q.mode = 'rest';
-        q.path = [];
-        q.until = G.t + 60;
-      }
+  E.camp = null;
+  E.raid = 0;
+  for (const q of G.patrols) if (q.mode === 'raid') end(q, 60);
+  // whoever left did not leave long ago
+  const c = freshTrack(p, 450, k => k.id === 'CAMP');
+  if (c) {
+    startTrack(p, c);
+    truth(`${p.id} patrol raided the empty camp and followed the tracks of the people who had left it.`);
   }
+  log('good', 'Smoke from the old campsite. They raided it and found nobody.', p);
 }
 // How far this patrol can see this team
 function visR(p, t) {
@@ -1036,7 +1378,7 @@ function deliver(t, face) {
   for (const e of o) {
     if (e.kind === 'enemy') {
       const k = G.known.enemy[e.id];
-      if (!k || k.t < e.t) G.known.enemy[e.id] = { x: e.x, y: e.y, n: e.n, t: e.t, src: t.id };
+      if (!k || k.t < e.t) G.known.enemy[e.id] = { x: e.x, y: e.y, n: e.n, t: e.t, src: t.id, doing: e.doing };
       bheat(e, 6);
     } else if (e.kind === 'post') {
       if (!G.known.posts.find(p => p.id === e.id)) G.known.posts.push({ id: e.id, x: e.x, y: e.y, t: e.t });
@@ -1326,7 +1668,8 @@ function teamStep(t, dt) {
         n: p.n,
         tone: 'warn',
         say: 'PATROL NEAR',
-        text: `Patrol of ${p.n} near ${locName(p)}${p.mode === 'ambush' ? ', lying in wait' : ''}.`,
+        doing: doing(p),
+        text: `Patrol of ${p.n}${p.dog ? ' with a dog' : ''} near ${locName(p)}${DOING[p.mode] || ''}.`,
       });
       for (const c of G.claims)
         if (c.kind === 'patrol' && !c.verdict && dist(c, p) < 700 && G.t - c.t < 300) observe(t, { kind: 'claim', id: c.id, v: 'confirmed' });
@@ -1623,6 +1966,8 @@ function doTask(t, k, dt) {
         text = ps.length
           ? `${ps.length} patrol${ps.length > 1 ? 's' : ''} close by, ${ps.reduce((s, p) => s + p.n, 0)} soldiers.`
           : `Four hours and no soldiers seen.`;
+        const every = roundAt(k);
+        if (every) text += ` Boot prints and cigarette ends: a patrol stops here on its round, about every ${every} hours.`;
         const c = G.contacts.find(q => CON[q.id].place === (pl && pl.id));
         if (pl && pl.kind === 'town') text += ` People live here, ${pl.n} houses with smoke.`;
         if (c) {
@@ -1835,6 +2180,8 @@ function doTask(t, k, dt) {
 function burnPost(t, lp) {
   lp.down = G.t + rr(2, 3) * 1440;
   if (lp.guards) lp.guards += 2;
+  alertUp(ENEMY.up.post);
+  reprisal(lp, 'a listening post burned');
   observe(t, {
     kind: 'fact',
     tone: 'good',
@@ -1914,7 +2261,9 @@ function endHunt(p, t, lost) {
   t.split = false;
   t.grace = G.t + 30;
   p.mode = 'tosearch';
-  p.goal = { x: p.lastK.x, y: p.lastK.y, r: 350 };
+  p.cut = null;
+  // where they lost you, and which way you were going
+  p.goal = { x: p.lastK.x, y: p.lastK.y, r: 350, run: true, leg: 0, a: p.from ? Math.atan2(p.lastK.y - p.from.y, p.lastK.x - p.from.x) : R() * 6.28 };
   goPatrol(p, p.goal);
   if (lost) {
     observe(t, { kind: 'fact', tone: 'good', x: t.x, y: t.y, say: 'CLEAR AT', text: 'We have lost them.' });
@@ -1960,9 +2309,8 @@ function clash(p, t, ours) {
     observe(t, { kind: 'fact', tone: 'good', text: `We put ${down} of them down.${haulText(h) ? ` Took ${haulText(h)}.` : ''}` });
   }
   if (p.n < 2) {
-    p.x = PLACE.BRIDGE.x;
-    p.y = PLACE.BRIDGE.y;
     p.n = 5 + ri(3);
+    patrolLost(p, t);
     truth(`${p.id} patrol was wiped out, and replaced a day later.`);
   }
   const other = G.patrols.filter(q => q !== p && dist(q, t) < noise);
@@ -1972,7 +2320,8 @@ function clash(p, t, ours) {
   t.run = false;
   t.split = false;
   p.mode = 'rest';
-  p.until = G.t + (p.x === PLACE.BRIDGE.x ? 1440 : 70);
+  p.until = G.t + 70;
+  p.cut = null;
   p.path = [];
   p.readKey = null;
   t.grace = G.t + 90;
@@ -2089,7 +2438,9 @@ function makeClaim(c, kind) {
       text: `There are supplies at the ${p.name}. ${c.liar ? 'Road is clear, go today.' : 'Nobody has been through it yet.'}`,
     };
   }
-  const p = pick(G.patrols),
+  const about = G.patrols.filter(q => !q.out);
+  if (!about.length) return null;
+  const p = pick(about),
     at = c.liar ? pick(PLACES.filter(q => dist(q, p) > 1500)) : p;
   return {
     kind: 'patrol',

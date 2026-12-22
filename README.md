@@ -78,3 +78,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Bullets slow and drop by real tables (`ballistics.js`). Rifles are sighted at 100 m, pistols and the shotgun at 25 m. People and vehicles are drawn 7 times life size, so hits are worked out on a life-size body.
 - Body armor follows NIJ levels: coalition IV, UN III, police II. How fast plates crack and wounds bleed are choices, in `NIJ` and `WOUND` in `data.js`.
 - Test: `node tests/look.test.js <folder> <scene,scene>`. List map scenes before foot scenes. `WHY=1` lists what each kind of object costs.
+
+**Enemy behavior (Dec 22, 2026):** patrols follow a pattern you can learn, react to what you do, and have to work together. Numbers are in `ENEMY` in `data.js`; Brad has not confirmed them.
+
+- Each of the three patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
+- People on foot leave tracks for 8 hours. Patrols that cross them may follow, all the way home. Hidden travel leaves fewer, roads show little, and water breaks the trail. Nobody leaves tracks within 300 m of camp.
+- After a chase, they search outward from where they lost you, first the way you were running.
+- They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring all three patrols.
+- Where your people have been seen twice, a patrol may lie in wait.
+- A patrol that finds the camp has to walk to a listening post or the bridge to report. Wipe it out first and the camp stays secret. If the report arrives, raiders gather out of sight and attack together. Someone at camp may spot them gathering. If you moved out late, they follow the camp's tracks.
+- A wiped-out patrol is gone for a day, and the others go looking for it. An attack within 2.6 km of a town can bring a house search there, which costs 15 trust and one possible volunteer.
+- With both listening posts burned, orders to patrols take twice as long.
+- Not in yet: drones and artillery.
+- Test: `node tests/enemy.test.js` checks each of these without a screen.

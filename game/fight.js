@@ -646,9 +646,8 @@ function endFight(p) {
   } else if (p.n < 2) {
     p.truck = false;
     calm(p, 1440);
-    p.x = PLACE.BRIDGE.x;
-    p.y = PLACE.BRIDGE.y;
     p.n = 5 + ri(3);
+    patrolLost(p, t);
     F.foes = F.foes.filter(f => f.p !== p.id);
     truth(`${p.id} patrol was wiped out, and replaced a day later.`);
   } else if (gone) {
