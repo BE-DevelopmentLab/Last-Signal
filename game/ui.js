@@ -150,9 +150,11 @@ const save = () => {
     /* storage may be off */
   }
 };
+// June Ashby became Jude Ashby: games saved before that carry over. June Lee Ratliff, a volunteer, keeps that name
+const renamed = s => s && s.replace(/\bjune\b/g, 'jude').replace(/\bJUNE\b/g, 'JUDE').replace(/\bJune\b(?! Lee)/g, 'Jude');
 const loadSave = () => {
   try {
-    const s = JSON.parse(localStorage.getItem(SAVE));
+    const s = JSON.parse(renamed(localStorage.getItem(SAVE)));
     return s && s.v === 1 ? s : null;
   } catch (e) {
     return null;

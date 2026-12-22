@@ -2,7 +2,7 @@
 // The team fights by its orders alone, so a player who aims well does better than this.
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,PLACE,F,TUNE,FIELD,GUNS,fEnter,volley,fStep,fLeave,breakAway,oddsNow,oddsOf,foeStrength,loadOf,capOf,woodAt,G:()=>G,P,dist}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,PLACE,F,TUNE,FIELD,fEnter,volley,fStep,fLeave,breakAway,oddsNow,oddsOf,foeStrength,loadOf,capOf,woodAt,ROADS,riverD,rolesOf,newKit,ROLES,TROOPS,GUNS,FOE_GUNS,WEAPONS,GEAR,G:()=>G,P,dist}})()`,
 );
 const runs = +process.argv[2] || 12,
   only = process.argv[3] || '',
@@ -12,6 +12,13 @@ const runs = +process.argv[2] || 12,
     { name: 'six ambush', who: SIX, rule: 'ambush' },
     { name: 'six ambush, run at 4 s', who: SIX, rule: 'ambush', run: 4 },
     { name: 'six ambush UN troops', who: SIX, rule: 'ambush', army: 'un' },
+    { name: 'six ambush a PKM', who: SIX, rule: 'ambush', special: 'gunner' },
+    { name: 'six ambush an RPK', who: SIX, rule: 'ambush', special: 'rpk' },
+    { name: 'six ambush an SVD', who: SIX, rule: 'ambush', special: 'marksman' },
+    { name: 'six ambush police', who: SIX, rule: 'ambush', army: 'police' },
+    { name: 'six ambush a DShK', who: SIX, rule: 'ambush', truck: true },
+    { name: 'six ambush an M2', who: SIX, rule: 'ambush', truck: true, army: 'un' },
+    { name: 'six stand to a DShK', who: SIX, rule: 'attack', truck: true },
     { name: 'six ambush, armed', who: SIX, rule: 'ambush', gear: true },
     { name: 'six stand, armed', who: SIX, rule: 'attack', gear: true },
     { name: 'six stealth at night', who: SIX, rule: 'stealth', h: 23 },
@@ -22,6 +29,30 @@ const runs = +process.argv[2] || 12,
     { name: 'Nora alone', who: ['NORA'], rule: 'attack' },
     { name: 'six ambush post guards', who: SIX, rule: 'ambush', post: true },
   ];
+// Who is in a patrol, and what they leave behind
+{
+  const G = L.newGame(5),
+    bad = [],
+    ok = (n, v) => v || bad.push(n),
+    p = Object.assign(G.patrols[0], { n: 7, army: 'coalition', roles: null, special: 'gunner' });
+  ok(
+    'one radio operator, one leader, one medic',
+    ['radio', 'leader', 'medic', 'gunner'].every(r => L.rolesOf(p).filter(q => q === r).length === 1),
+  );
+  p.roles = p.roles.filter(r => r !== 'leader');
+  p.n = 6;
+  ok('a dead leader stays dead', !L.rolesOf(p).includes('leader'));
+  p.n = 7;
+  ok('replacements bring what is missing', L.rolesOf(p).includes('leader'));
+  for (const h of L.TROOPS.coalition.special) ok(h + ' leaves that gun', L.newKit(h, 'coalition', 100)[L.ROLES[h].gun] === 1);
+  ok('UN carry the M4 and level III', (k => k.m4 === 1 && !k.ak && k.lv === 3)(L.newKit('rifle', 'un', 100)));
+  ok('the radio comes off the radio operator only', L.newKit('radio', 'un', 100).rad && !L.newKit('medic', 'un', 100).rad);
+  Object.assign(p, { n: 7, roles: null, special: null, truck: true });
+  ok('a patrol with a truck has a heavy gunner', L.rolesOf(p).includes('heavy') && L.newKit('heavy', 'un', 100).m2);
+  ok('UN machine gunner and marksman', L.newKit('gunner', 'un', 100).m249 && L.newKit('marksman', 'un', 100).m110);
+  for (const k in L.FOE_GUNS) ok(k + ' can be looted and used', L.FOE_GUNS[k].tripod || (L.GUNS[k] && L.WEAPONS[k] && L.GEAR[k]));
+  if (bad.length) throw new Error('troops: ' + bad.join('; '));
+}
 const out = {};
 for (const c of cases.filter(c => (c.name + '@').includes(only))) {
   const s = { clean: 0, won: 0, gone: 0, quiet: 0, lost: 0, hurt: 0, kills: 0, help: 0, sec: 0, ms: 0, loot: 0, odds: {} };
@@ -37,6 +68,12 @@ for (const c of cases.filter(c => (c.name + '@').includes(only))) {
     do {
       q = { x: 2500 + Math.random() * 3000, y: 1500 + Math.random() * 5000 };
     } while (L.woodAt(q.x, q.y) < 0.3 || L.woodAt(q.x, q.y) > 0.9);
+    if (c.truck) {
+      // beside a road, so that they have their truck
+      const L_ = L.ROADS.flat().filter(o => L.riverD(o.x, o.y) > 200 && L.woodAt(o.x + 100, o.y) > 0.3),
+        o = L_[Math.floor(Math.random() * L_.length)];
+      q = { x: o.x - 150, y: o.y - 20 };
+    }
     for (const p of G.patrols) Object.assign(p, { x: 100, y: 100, path: [], mode: 'rest', until: 1e9, truck: false });
     const p = G.patrols[0];
     if (c.post) {
@@ -44,7 +81,17 @@ for (const c of cases.filter(c => (c.name + '@').includes(only))) {
         a = Math.random() * 6.28;
       lp.guards = n;
       q = { x: lp.x + Math.sin(a) * 80, y: lp.y + Math.cos(a) * 80 };
-    } else Object.assign(p, { x: q.x + 170, y: q.y + 20, n, mode: 'route', path: [{ x: q.x - 300, y: q.y }], army: c.army || 'coalition' });
+    } else
+      Object.assign(p, {
+        x: q.x + 170,
+        y: q.y + 20,
+        n,
+        mode: 'route',
+        path: [{ x: q.x - 300, y: q.y }],
+        army: c.army || 'coalition',
+        roles: null,
+        special: c.special,
+      });
     t.x = q.x;
     t.y = q.y;
     L.fEnter(t);

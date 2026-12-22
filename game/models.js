@@ -13,7 +13,7 @@ const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale c
   },
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
   // who holds each weapon as built. Anyone else given one borrows the weapon and the grip from them
-  MODEL_GUN = { ar15: 'dean', ak: 'foe', rifle: 'ruth', shotgun: 'eli', pistol: 'nora' },
+  MODEL_GUN = { ar15: 'dean', ak: 'foe', rifle: 'ruth', shotgun: 'eli', pistol: 'nora', none: 'volnone' },
   MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak' },
   MUZZLE = { ar15: 9.5, ak: 9.3, rifle: 10.6, shotgun: 9.6, pistol: 6, none: 0 },
   MODELS = {},
@@ -133,7 +133,7 @@ function model(name) {
   return (MODELS[name] = copy);
 }
 let turnN = 0;
-const modelWho = (kind, weapon) => (weapon !== 'none' && !MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : weapon === 'none' ? null : MODEL_WHO[kind]);
+const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
 function modelPerson(name, kind, weapon, o) {
   if (Array.isArray(name)) name = name[turnN++ % name.length];
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
@@ -145,12 +145,12 @@ function modelPerson(name, kind, weapon, o) {
       up.add(o);
       return o;
     };
-  if (weapon !== 'none' && weapon !== (MODEL_HAS[name] || name.slice(3))) {
+  if (weapon !== (MODEL_HAS[name] || name.slice(3).replace('2', ''))) {
     const from = model(MODEL_GUN[weapon])().by;
     for (const k in by) if (by[k].isBone && from[k]) by[k].quaternion.copy(from[k].quaternion);
     if (by.rifle) by.rifle.parent.remove(by.rifle);
     by.rifle = from.rifle;
-    body.add(by.rifle);
+    if (by.rifle) body.add(by.rifle);
   }
   if (by.vest) by.vest.visible = !!o.vest;
   else if (o.vest) body.add(model('foe').lend('vest', by));
