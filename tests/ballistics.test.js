@@ -95,20 +95,30 @@ const L = require('./load.js')(
   '({F,SOLIDS,bullet,newGame,G:()=>G})',
 );
 L.newGame(1);
-const reach = (id, m, turn = 0) => {
+const reach = (id, m, turn = 0, up = 0) => {
   L.SOLIDS.length = 0;
   L.F.stems = [];
+  L.G().posts.length = 0;
   if (m === 'tree') L.F.stems = [[0, 30, 1.2]];
+  else if (m === 'thick') L.F.stems = [[0, 30, 1.7]];
+  else if (m === 'bags') L.G().posts.push({ x: 0, y: 8 });
   else if (m) L.SOLIDS.push({ x: 0, y: 30, w: 14.5, d: 5.3, h: 10, r: turn, m });
   const foe = { x: 0.6, y: 60, h: Math.PI, hp: 100, ar: 0, lv: 4 };
   L.G().patrols.length = 0;
-  return !!L.bullet({ x: 0, y: 0 }, 0.01, 0, id, 60, 'chest', [foe]).q;
+  return !!L.bullet({ x: 0, y: 0 }, 0.01, up, id, 60, 'chest', [foe]).q;
 };
 for (const id of ['r3006', 'r556', 'p9', 'b00']) {
   const n = B.AMMO[id].name;
   ok(reach(id), `${n} reaches a soldier in the open at 60 m`);
-  ok(!reach(id, 'tree') && !reach(id, 'hard'), `${n} is stopped by a tree and by brick`);
+  ok(!reach(id, 'tree') && !reach(id, 'thick') && !reach(id, 'hard'), `${n} is stopped by any tree and by brick`);
   ok(reach(id, 'car'), `${n} goes through car doors`);
   ok(!reach(id, 'car', Math.PI / 2), `${n} is stopped by the engine, shot along the car`);
+}
+ok(reach('bmg', 'tree') && reach('bmg', 'car') && reach('bmg', 'car', Math.PI / 2), '.50 BMG goes through small trees, car doors and engine blocks');
+ok(!reach('bmg', 'thick') && !reach('bmg', 'hard'), '.50 BMG is stopped by thick trees, brick and steel');
+// 0.1 radians down puts the shot at knee height
+for (const id of ['bmg', 'r556']) {
+  ok(reach(id, '', 0, -0.11) && !reach(id, 'bags', 1, -0.11), `${B.AMMO[id].name} aimed at the legs is stopped by sandbags`);
+  ok(reach(id, 'bags', 1), `${B.AMMO[id].name} passes over sandbags to the chest`);
 }
 process.exit(bad ? 1 : 0);

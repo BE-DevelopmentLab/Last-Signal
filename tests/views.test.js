@@ -73,6 +73,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }
     pickTeams([G.teams[0].id].map(() => G.teams.find(t => t.people.length === 4).id));
   });
+  // this test is about the views, so a lucky shot must not wipe out the team halfway
+  await ev(() => {
+    window.hitMan = m => Object.assign(m, { hp: 100, fatal: false, bleed: 0 });
+  });
   await p.keyboard.press('v');
   console.log('on foot', await ev(() => UI.field && UI.field.people.join()));
   await p.mouse.move(800, 260);
