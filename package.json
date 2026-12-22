@@ -1,0 +1,7 @@
+{
+  "name": "last-signal",
+  "private": true,
+  "description": "A survival and radio strategy game in an Appalachian valley. The game itself needs no build step; these packages are only for the tests.",
+  "devDependencies": { "playwright": "^1.50.0", "prettier": "^3.0.0", "three": "0.128.0" },
+  "prettier": { "printWidth": 160, "singleQuote": true, "arrowParens": "avoid" }
+}
