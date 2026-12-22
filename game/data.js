@@ -184,8 +184,8 @@ const PEOPLE = [
   { id: 'eli', name: 'Eli Stroud', skill: 'engineer', weapon: 'shotgun', kit: 'Tool roll, wire, tape', bio: 'Kept the county school buses running.' },
   { id: 'nora', name: 'Nora Voss', skill: 'medic', weapon: 'pistol', kit: 'Trauma bag', bio: 'Emergency room nurse from Roanoke.' },
   {
-    id: 'june',
-    name: 'June Ashby',
+    id: 'jude',
+    name: 'Jude Ashby',
     skill: 'radio operator',
     weapon: 'pistol',
     kit: 'Wire antenna, Morse key',

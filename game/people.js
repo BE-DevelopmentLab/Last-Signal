@@ -14,8 +14,10 @@ const WEAR = {
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-// o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform
+// o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform. o.plain: drawn in code
 function realPerson(kind, weapon, o = {}) {
+  const who = BLENDER && modelWho(kind, weapon);
+  if (who && !o.plain && !o.uni && !roleLook(o.role)) return modelPerson(who, kind, weapon, o);
   const g = new THREE.Group(),
     [jc, pc, hat, hc] = WEAR[o.uni ? 'foe' : kind] || WEAR.volunteer,
     J = wear(jc),
@@ -437,8 +439,9 @@ function realPerson(kind, weapon, o = {}) {
   g.kind = lookKey(kind, weapon, o);
   return g;
 }
-const lookKey = (kind, weapon, o) =>
-  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.role && !['rifle', 'riot', 'rpk', 'heavy'].includes(o.role) ? o.role : '');
+// roles that show. These, captured uniforms and UN troops have no Blender model yet
+const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
+const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + roleLook(o.role);
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
@@ -452,7 +455,7 @@ function mapFigure(kind) {
   const g = realPerson(
       kind,
       kind === 'foe' || kind === 'un' ? 'ak' : kind === 'volunteer' ? 'none' : { scout: 'rifle', soldier: 'ar15', engineer: 'shotgun' }[kind] || 'pistol',
-      { vest: kind === 'foe' || kind === 'un' },
+      { vest: kind === 'foe' || kind === 'un', plain: true },
     ),
     root = new THREE.Group();
   g.L.rotation.x = 0.18;

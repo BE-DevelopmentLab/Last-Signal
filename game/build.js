@@ -280,6 +280,11 @@ function house(g, x, z, w, d, h, kind, col, ry = 0) {
 
 // ---- Vehicles: +x is the front ----
 function vehicle(kind, color) {
+  if (kind === 'pickup' && BLENDER) {
+    const o = model('pickup')().g;
+    o.children[0].scale.setScalar(5.25);
+    return o;
+  }
   const tk = new THREE.Group(),
     paint = surf('rust', color),
     glass = flat('#1f272a'),
