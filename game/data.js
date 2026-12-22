@@ -189,3 +189,40 @@ const SHIRT = {
   volunteer: '#8b8578',
   foe: '#7e2f28',
 };
+// ---- Ballistics ----
+// One entry for each round. gr: bullet weight in grains. fps: speed at the muzzle. bc: G1 ballistic coefficient. zero: metres at which the sights
+// are true. sight: metres from bore to sights. cls: the armor level needed to stop it (2 handgun and shot, 3 rifle, 4 .30-06). crack: how hard it is on a ceramic plate
+const AMMO = {
+  r3006: { name: '.30-06', gr: 150, fps: 2910, bc: 0.319, zero: 183, sight: 0.038, cls: 4, crack: 1 },
+  r308: { name: '.308', gr: 150, fps: 2900, bc: 0.398, zero: 183, sight: 0.038, cls: 3, crack: 1 },
+  r556: { name: '5.56', gr: 55, fps: 3240, bc: 0.243, zero: 183, sight: 0.065, cls: 3, crack: 1 },
+  r762: { name: '7.62x39', gr: 123, fps: 2350, bc: 0.275, zero: 100, sight: 0.05, cls: 3, crack: 1 },
+  p9: { name: '9mm', gr: 124, fps: 1165, bc: 0.165, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
+  b00: { name: '00 buckshot', gr: 53.8, fps: 1325, bc: 0.047, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
+};
+// Body armor by NIJ level. A plate covers the chest, front and back only; soft armor wraps round. joules: how much it can soak up before it is beaten
+const NIJ = {
+  2: { name: 'Level II soft vest', short: 'II', plate: false, joules: 6000 },
+  3: { name: 'Level III ceramic plates', short: 'III', plate: true, joules: 10000 },
+  4: { name: 'Level IV ceramic plates', short: 'IV', plate: true, joules: 12000 },
+};
+// What a hit does. hurt: hp lost for each square root of a joule. bleed: hp a second for each hp of damage, until someone dresses it
+const WOUND = {
+  head: { name: 'head', fatal: true },
+  heart: { name: 'heart', fatal: true },
+  chest: { name: 'chest', hurt: 1.25, bleed: 0.022 },
+  belly: { name: 'stomach', hurt: 1.1, bleed: 0.014 },
+  arm: { name: 'arm', hurt: 0.45, limb: true },
+  leg: { name: 'leg', hurt: 0.6, limb: true },
+  blunt: 0.11, // hurt through armor that held
+  limbFloor: 15, // hits to arms and legs alone never take anyone below this
+};
+// The share of its speed a bullet keeps after going through. 0 stops it
+const COVER = {
+  door: { rifle: 0.88, small: 0.7 }, // car doors, glass and seats
+  wood: { rifle: 0.8, small: 0.5 }, // both walls of a frame house or barn
+  hard: { rifle: 0, small: 0 }, // tree trunks, engine blocks, brick, stone, concrete
+};
+const AIM = { chest: 1.27, head: 1.6 }; // height in metres that people aim at
+// How far out people are when they judge the distance, as a share of it. The drop they allow for is wrong by as much
+const JUDGE = { scout: 0.05, soldier: 0.06, other: 0.14, green: 0.24, foe: 0.1 };
