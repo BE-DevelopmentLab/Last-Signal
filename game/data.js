@@ -28,6 +28,24 @@ const TUNE = {
   solveEvery: 120, // how often the enemy works on its pile
   claimRadius: 420,
 };
+// Channels, listening and tricks on the air. Times in minutes unless it says otherwise
+const ONAIR = {
+  search: 20, // seconds on a new channel that give each enemy post a 63% chance of stumbling on it
+  book: 4, // how many future keys the key list holds
+  listen: 360, // how long someone told to listen stays at it
+  earErr: 1.4, // how much rougher a bearing is from a handheld than from camp
+  cross: 14, // degrees apart two bearings must be to give a place
+  downFor: 2880, // how long your people assume a burned post stays deaf
+  decoy: { life: 2880, every: [150, 330], sec: [20, 45], place: 25, found: 0.03 }, // found: chance a minute that soldiers standing next to it notice
+  acted: 2, // how many times you can use what you read to hurt them before they change codes
+  rekey: [120, 420],
+  escape: 0.35, // chance that a captured person gets away instead of being made to talk
+  baited: 0.75, // chance that they use someone who talked to call you
+  callAfter: [120, 480],
+  callFor: 240, // how long the caller stays on the channel
+  slip: 0.25, // chance that someone who really got away forgets the safe word until asked
+  wait: 1440, // how long they wait at the meeting place before walking home alone
+};
 // How patrols think. Times in minutes, distances in metres. alert runs from 0 to 100 over the whole valley
 const ENEMY = {
   up: { seen: 6, kill: 5, lost: 15, post: 20 }, // what raises alert: seeing you, each soldier lost, a patrol wiped out, a post burned
@@ -327,6 +345,12 @@ const BUILDS = {
   mast: { name: 'Raised antenna', parts: 4, batt: 0, text: 'Lifts the camp antenna to 10 m. Reaches further both ways.' },
   yagi: { name: 'Directional antenna', parts: 3, batt: 0, text: 'Pushes signal one way and hides it from the others. Sharper bearings.' },
   repeater: { name: 'Repeater', parts: 6, batt: 2, text: 'Carry it to high ground and it links everyone who can reach it.' },
+  decoy: {
+    name: 'Decoy transmitter',
+    parts: 3,
+    batt: 1,
+    text: 'Leave it far from camp. For two days it sends noise that sounds like us, and draws patrols to it.',
+  },
   ham: { name: 'Repair a ham handheld', parts: 5, batt: 1, text: 'One more radio for a team or a settlement.' },
 };
 // The colour beside each name in the lists
