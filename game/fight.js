@@ -253,7 +253,11 @@ function walk(m, dx, dy, sp, dt) {
       }
     }
   }
-  if (inWall(x, y, 1.3)) {
+  const free = (F.s < (m.turnT || 0) || inWall(x, y, 1.3)) && !inWall(m.x, m.y, 1.3) && wayRound(m, dx, dy, v * dt);
+  if (free) {
+    x = free.x;
+    y = free.y;
+  } else if (inWall(x, y, 1.3)) {
     if (!inWall(x, m.y, 1.3)) y = m.y;
     else if (!inWall(m.x, y, 1.3)) x = m.x;
     else if (!inWall(m.x, m.y, 1.3)) {
@@ -269,6 +273,22 @@ function walk(m, dx, dy, sp, dt) {
   m.x = x;
   m.y = y;
   m.h += wrap(Math.atan2(dx, dy) - m.h) * (1 - Math.exp(-dt * 10));
+}
+// Round a building or a truck: keep turning the same way until the way ahead is clear again
+function wayRound(m, dx, dy, d) {
+  if (F.s > (m.turnT || 0)) m.turn = 0;
+  const at = a => ({ x: m.x + (dx * Math.cos(a) - dy * Math.sin(a)) * d, y: m.y + (dx * Math.sin(a) + dy * Math.cos(a)) * d }),
+    clear = a =>
+      !inWall(m.x + (dx * Math.cos(a) - dy * Math.sin(a)) * 3, m.y + (dx * Math.sin(a) + dy * Math.cos(a)) * 3, 1.3) && !inWall(at(a).x, at(a).y, 1.3);
+  if (clear(0)) return at(0);
+  for (let a = 0.3; a < 2.9; a += 0.3)
+    for (const s of m.turn ? [m.turn] : [1, -1])
+      if (clear(a * s)) {
+        m.turn = s;
+        m.turnT = F.s + 1.5;
+        return at(a * s);
+      }
+  return null;
 }
 const goTo = (m, q, sp, dt, stop = 2) => {
   const d = dist(m, q);
@@ -465,7 +485,17 @@ function killFoe(f) {
   f.dead = true;
   f.hp = 0;
   const p = squadOf(f);
-  F.bodies.push({ x: f.x, y: f.y, h: f.h, kind: TROOPS[(p && p.army) || 'coalition'].look, w: 'ak', vest: true, foe: true, kit: newKit(f.rad, f.ar), look: 0 });
+  F.bodies.push({
+    x: f.x,
+    y: f.y,
+    h: f.h,
+    kind: TROOPS[(p && p.army) || 'coalition'].look,
+    w: 'ak',
+    vest: true,
+    foe: true,
+    kit: newKit(f.rad, f.ar, f.lv),
+    look: 0,
+  });
   if (p) {
     alarm(p, 'shot');
     p.lost = (p.lost || 0) + 1;
@@ -726,6 +756,10 @@ function fStep(dt) {
   if (!L) return;
   guardsNear(L);
   if (F.after && F.s > F.after.at) comeBack(L);
+  if (F.s > (F.lookT || 0)) {
+    F.lookT = F.s + 0.4;
+    for (const q of G.trucks) if (!q.known) q.known = standing().some(m => dist(m, q) < (isNight() ? 70 : 330) && clearLine(m, { x: q.x, y: q.y }));
+  }
   const v = t.drive,
     moving = !!(v.x || v.y),
     hot = F.hot(),
@@ -922,11 +956,11 @@ function breakAway() {
   if (F.flee) F.volley = 0;
 }
 // What the fight in front of you looks like, from the soldiers your people have seen
-function oddsNow() {
+function oddsNow(rule = F.rule) {
   if (!F.foes.some(f => f.seen && !f.dead)) return null;
   const seen = F.foes.filter(f => f.spot && !f.dead); // everyone counted so far, not only those in view this moment
   const foe = seen.reduce((s, f) => s + foeStrength(1, squadOf(f)?.army) * clamp(f.hp / 100, 0.4, 1), 0),
-    ready = F.rule === 'ambush' && (!F.hot() || seen.every(offGuard));
+    ready = rule === 'ambush' && (!F.hot() || seen.every(offGuard));
   return oddsOf(
     standing().map(m => P(m.id)),
     foe,

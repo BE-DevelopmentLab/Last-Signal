@@ -28,5 +28,5 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 `npm install` once, then:
 
 - `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`: click through the real page
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`: click through the real page
 - `node tests/look.test.js shots harlow,night`: pictures of places, with the triangles and draw calls each costs

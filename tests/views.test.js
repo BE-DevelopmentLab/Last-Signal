@@ -127,6 +127,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await shot('5-fight');
   console.log('foes', await ev(() => JSON.stringify([F.foes.length, F.bodies.length, F.hot(), F.men.map(m => [m.id, Math.round(m.hp), m.mag])])));
+  // this test is about the views, so the fight is made easy to win
+  await ev(() => {
+    for (const f of F.foes) f.hp = 1;
+    F.men.forEach(m => (m.hp = 100));
+  });
   await run(25);
   console.log('after', await ev(() => JSON.stringify([F.hot(), F.bodies.length, G.patrols.map(p => p.n)])));
   await ev(() => {
