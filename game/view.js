@@ -1,133 +1,655 @@
 // The command map: 3D valley, camera, and everything the player believes, drawn on top.
-const V = { yaw: .5, pitch: .82, D: 5200, tx: CAMP0.x + 900, ty: CAMP0.y + 500, flat: false, fz: 1, fx: W / 2, fy: W / 2, W: 1, H: 1, reach: null };
-let ren, scene, cam3, sun, amb, overlayMesh, reachTex, campGrp, dyn, ground, groundMat, topo; const treeS = { value: 1 }; // trees are drawn larger from far away so the woods read as woods
+const V = { yaw: 0.5, pitch: 0.82, D: 5200, tx: CAMP0.x + 900, ty: CAMP0.y + 500, flat: false, fz: 1, fx: W / 2, fy: W / 2, W: 1, H: 1, reach: null };
+let ren, scene, cam3, sun, amb, overlayMesh, reachTex, campGrp, dyn, ground, topo;
 const COL = { us: '#ffffff', foe: '#ff4d3d', claim: '#ffd23e', plan: '#ff9d2e', link: '#7fe0ff' };
 
-function groundCanvas(n) { // autumn valley, seen from the air
-  const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), im = c.createImageData(n, n), d = im.data, s = W / n;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = (i + .5) * s, y = (j + .5) * s, h = hAt(x, y), w = woodAt(x, y), sl = Math.hypot(hAt(x + 20, y) - h, hAt(x, y + 20) - h) / 20, f = nFine(x, y), g = nSml(x, y), rd = riverD(x, y);
-    let r = 122 + g * 38, gg = 124 + g * 26, b = 66 + g * 16; // dry meadow
-    if (rd < 700 && w < .3) { const q = Math.floor(x / 210 + y / 900) + Math.floor(y / 170); const t = (q * 7919 % 5) / 5; r += t * 34 - 8; gg += t * 14; b += t * 8 - 6; }
-    const wr = 96 + f * 52 + g * 24, wg = 62 + f * 26, wb = 34 + g * 10; r = lerp(r, wr, w); gg = lerp(gg, wg, w); b = lerp(b, wb, w);
-    if (sl > .48) { const t = clamp((sl - .48) * 3, 0, .7); r = lerp(r, 118, t); gg = lerp(gg, 112, t); b = lerp(b, 104, t); }
-    if (h > 800) { const t = clamp((h - 800) / 200, 0, .45); r = lerp(r, 74, t); gg = lerp(gg, 84, t); b = lerp(b, 62, t); }
-    if (rd < 75) { const t = 1 - sstep(38, 75, rd); r = lerp(r, 96, t); gg = lerp(gg, 100, t); b = lerp(b, 72, t); }
-    const k = (j * n + i) * 4, m = .9 + f * .2; d[k] = r * m; d[k + 1] = gg * m; d[k + 2] = b * m; d[k + 3] = 255;
-  }
-  c.putImageData(im, 0, 0); const q = v => v / s; c.lineJoin = c.lineCap = 'round';
-  for (const [col, w] of [['rgba(60,48,36,.6)', 26], ['#b9ab90', 15]]) { c.strokeStyle = col; c.lineWidth = Math.max(1.4, q(w)); for (const r of ROADS) { c.beginPath(); r.forEach((p, i) => i ? c.lineTo(q(p.x), q(p.y)) : c.moveTo(q(p.x), q(p.y))); c.stroke(); } }
-  return cv;
-}
 // The paper map: woods tint, contours, water, roads. Used by the flat view and the radio room wall.
 function paperMap(n) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), im = c.createImageData(n, n), d = im.data, s = W / n, H = new Float32Array((n + 1) * (n + 1));
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const c = cv.getContext('2d'),
+    im = c.createImageData(n, n),
+    d = im.data,
+    s = W / n,
+    H = new Float32Array((n + 1) * (n + 1));
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = hAt(i * s, j * s);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j * n + i) * 4, a = j * (n + 1) + i, h = H[a], hx = H[a + 1], hy = H[a + n + 1], w = woodAt(i * s, j * s) > .5; let r = w ? 206 : 244, g = w ? 222 : 243, b = w ? 188 : 232; const sh = clamp((hx - h + hy - h) / s * 26, -22, 16); r += sh; g += sh; b += sh; const lv = v => Math.floor(v / 40); if (lv(h) !== lv(hx) || lv(h) !== lv(hy)) { const big = Math.max(lv(h), lv(hx), lv(hy)) % 5 === 0, t = big ? .85 : .42; r = lerp(r, 160, t); g = lerp(g, 98, t); b = lerp(b, 52, t); } if (riverD(i * s, j * s) < RIVER_W + 6) { r = 92; g = 156; b = 200; } d[k] = r; d[k + 1] = g; d[k + 2] = b; d[k + 3] = 255; }
-  c.putImageData(im, 0, 0); const q = v => v / s; c.lineJoin = 'round'; for (const [col, w] of [['#7d2a1e', 4], ['#e5b9a4', 2]]) { c.strokeStyle = col; c.lineWidth = w * n / 1400; for (const r of ROADS) { c.beginPath(); r.forEach((p, i) => i ? c.lineTo(q(p.x), q(p.y)) : c.moveTo(q(p.x), q(p.y))); c.stroke(); } }
-  c.strokeStyle = 'rgba(40,60,90,.22)'; c.fillStyle = 'rgba(30,45,70,.75)'; c.lineWidth = 1; c.font = `600 ${n / 95}px Overpass, sans-serif`; for (let i = 1; i < 8; i++) { const v = q(i * 1000); c.beginPath(); c.moveTo(v, 0); c.lineTo(v, n); c.moveTo(0, v); c.lineTo(n, v); c.stroke(); c.fillText(i + '0', v + 3, n / 80); c.fillText(i + '0', 3, v - 3); }
-  c.fillStyle = '#1d1d1b'; for (const p of PLACES) for (let i = 0; i < Math.max(1, p.n); i++) { const a = i * 2.4, r = p.kind === 'town' ? 26 + i * 13 : i * 26; if (p.kind === 'peak') { c.beginPath(); c.moveTo(q(p.x), q(p.y) - 6); c.lineTo(q(p.x) + 5, q(p.y) + 4); c.lineTo(q(p.x) - 5, q(p.y) + 4); c.fill(); } else c.fillRect(q(p.x + Math.cos(a) * r) - 2, q(p.y + Math.sin(a) * r) - 2, 4, 4); }
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = (j * n + i) * 4,
+        a = j * (n + 1) + i,
+        h = H[a],
+        hx = H[a + 1],
+        hy = H[a + n + 1],
+        w = woodAt(i * s, j * s) > 0.5;
+      let r = w ? 206 : 244,
+        g = w ? 222 : 243,
+        b = w ? 188 : 232;
+      const sh = clamp(((hx - h + hy - h) / s) * 26, -22, 16);
+      r += sh;
+      g += sh;
+      b += sh;
+      const lv = v => Math.floor(v / 40);
+      if (lv(h) !== lv(hx) || lv(h) !== lv(hy)) {
+        const big = Math.max(lv(h), lv(hx), lv(hy)) % 5 === 0,
+          t = big ? 0.85 : 0.42;
+        r = lerp(r, 160, t);
+        g = lerp(g, 98, t);
+        b = lerp(b, 52, t);
+      }
+      if (riverD(i * s, j * s) < RIVER_W + 6) {
+        r = 92;
+        g = 156;
+        b = 200;
+      }
+      d[k] = r;
+      d[k + 1] = g;
+      d[k + 2] = b;
+      d[k + 3] = 255;
+    }
+  c.putImageData(im, 0, 0);
+  const q = v => v / s;
+  c.lineJoin = 'round';
+  for (const [col, w] of [
+    ['#7d2a1e', 4],
+    ['#e5b9a4', 2],
+  ]) {
+    c.strokeStyle = col;
+    c.lineWidth = (w * n) / 1400;
+    for (const r of ROADS) {
+      c.beginPath();
+      r.forEach((p, i) => (i ? c.lineTo(q(p.x), q(p.y)) : c.moveTo(q(p.x), q(p.y))));
+      c.stroke();
+    }
+  }
+  c.strokeStyle = 'rgba(40,60,90,.22)';
+  c.fillStyle = 'rgba(30,45,70,.75)';
+  c.lineWidth = 1;
+  c.font = `600 ${n / 95}px Overpass, sans-serif`;
+  for (let i = 1; i < 8; i++) {
+    const v = q(i * 1000);
+    c.beginPath();
+    c.moveTo(v, 0);
+    c.lineTo(v, n);
+    c.moveTo(0, v);
+    c.lineTo(n, v);
+    c.stroke();
+    c.fillText(i + '0', v + 3, n / 80);
+    c.fillText(i + '0', 3, v - 3);
+  }
+  c.fillStyle = '#1d1d1b';
+  for (const p of PLACES)
+    for (let i = 0; i < Math.max(1, p.n); i++) {
+      const a = i * 2.4,
+        r = p.kind === 'town' ? 26 + i * 13 : i * 26;
+      if (p.kind === 'peak') {
+        c.beginPath();
+        c.moveTo(q(p.x), q(p.y) - 6);
+        c.lineTo(q(p.x) + 5, q(p.y) + 4);
+        c.lineTo(q(p.x) - 5, q(p.y) + 4);
+        c.fill();
+      } else c.fillRect(q(p.x + Math.cos(a) * r) - 2, q(p.y + Math.sin(a) * r) - 2, 4, 4);
+    }
   return cv;
 }
-function terrainGeo(lift) { const g = new THREE.PlaneGeometry(W, W, HN - 1, HN - 1); g.rotateX(-Math.PI / 2); const a = g.attributes.position; for (let i = 0; i < a.count; i++) { a.setX(i, a.getX(i) + W / 2); a.setZ(i, a.getZ(i) + W / 2); a.setY(i, HGT[i] + lift); } g.computeVertexNormals(); return g; }
-const farTrees = [], treeHole = { value: new THREE.Vector3() }; // on foot, field.js draws the trees close by and these stand beyond them
+function terrainGeo(lift) {
+  const g = new THREE.PlaneGeometry(W, W, HN - 1, HN - 1);
+  g.rotateX(-Math.PI / 2);
+  const a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    a.setX(i, a.getX(i) + W / 2);
+    a.setZ(i, a.getZ(i) + W / 2);
+    a.setY(i, HGT[i] + lift);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 // On foot, lamps and muzzle flashes light the ground pixel by pixel. A: position and range. B: direction, cone, strength. C: colour
-const LAMPS = 12, STEMS = 28, vecs = (n, f) => ({ value: Array.from({ length: n }, f) });
-const LU = { uFoot: { value: 0 }, uDark: { value: 1 }, uA: vecs(LAMPS, () => new THREE.Vector4()), uB: vecs(LAMPS, () => new THREE.Vector4()), uC: vecs(LAMPS, () => new THREE.Vector3()), uT: vecs(STEMS, () => new THREE.Vector3()) };
-const LIT_HEAD = `uniform float uFoot, uDark; uniform vec4 uA[${LAMPS}], uB[${LAMPS}]; uniform vec3 uC[${LAMPS}], uT[${STEMS}]; varying vec3 vFW;\n`;
+const LAMPS = 12,
+  STEMS = 28,
+  vecs = (n, f) => ({ value: Array.from({ length: n }, f) });
+const LU = {
+  uN: { value: 0 },
+  uFoot: { value: 0 },
+  uDark: { value: 1 },
+  uA: vecs(LAMPS, () => new THREE.Vector4()),
+  uB: vecs(LAMPS, () => new THREE.Vector4()),
+  uC: vecs(LAMPS, () => new THREE.Vector3()),
+  uT: vecs(STEMS, () => new THREE.Vector3()),
+};
+const LIT_HEAD = `uniform int uN; uniform float uFoot, uDark; uniform vec4 uA[${LAMPS}], uB[${LAMPS}]; uniform vec3 uC[${LAMPS}], uT[${STEMS}]; varying vec3 vFW;\n`;
 const LIT = `if (uFoot > 0.) { vec3 add = vec3(0.), n = normalize(cross(dFdx(vFW), dFdy(vFW)));
-  for (int i = 0; i < ${LAMPS}; i++) { if (uB[i].w <= 0.) continue; vec3 L = uA[i].xyz - vFW; float d = length(L), a = max(0., 1. - d / uA[i].w); if (a <= 0.) continue; a *= a; float c = uB[i].z < -.9 ? 1. : smoothstep(uB[i].z - .06, uB[i].z + .05, dot(normalize(-L.xz + 1e-4), uB[i].xy)); if (c <= 0.) continue;
+  for (int i = 0; i < ${LAMPS}; i++) { if (i >= uN) break; vec3 L = uA[i].xyz - vFW; if (uB[i].w <= 0.) continue; float d = length(L), a = max(0., 1. - d / uA[i].w); if (a <= 0.) continue; a *= a; float c = uB[i].z < -.9 ? 1. : smoothstep(uB[i].z - .06, uB[i].z + .05, dot(normalize(-L.xz + 1e-4), uB[i].xy)); if (c <= 0.) continue;
     if (i == 0) { vec2 o = uA[0].xz, r = vFW.xz - o; float rr = max(1., dot(r, r)), len = sqrt(rr); for (int k = 0; k < ${STEMS}; k++) { if (uT[k].z <= 0.) break; float t = dot(uT[k].xy - o, r) / rr; if (t > 0. && (1. - t) * len > uT[k].z + .6) c *= mix(.06, 1., smoothstep(uT[k].z * .8, uT[k].z * 1.3, distance(uT[k].xy, o + r * t))); } }
     add += uC[i] * uB[i].w * a * c * (.3 + .7 * max(dot(n, L / d), n.y * .75)); }
   gl_FragColor.rgb = gl_FragColor.rgb * uDark + diffuseColor.rgb * add; }`;
-function lit(mat, key, o = {}) { mat.onBeforeCompile = s => { Object.assign(s.uniforms, LU, o.uniforms || {}); s.vertexShader = 'varying vec3 vFW;\n' + (o.head || '') + s.vertexShader.replace('#include <begin_vertex>', o.vert || '#include <begin_vertex>').replace('#include <project_vertex>', `#include <project_vertex>\nvec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nfw = instanceMatrix * fw;\n#endif\nvFW = (modelMatrix * fw).xyz;`); s.fragmentShader = LIT_HEAD + (o.fhead || '') + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + (o.frag || '')).replace('#include <tonemapping_fragment>', LIT + '\n#include <tonemapping_fragment>'); }; mat.customProgramCacheKey = () => 'lit' + key; return mat; }
-// Leaf litter and grain, close up
-const GROUND_HEAD = `float gh(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); } float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }\n`;
-const GROUND_FRAG = `if (uFoot > 0.) { vec2 q = mod(vFW.xz, 512.); float g = gn(q * .8) * .4 + gn(q * .21) * .4 + gn(q * .06) * .2, l = gn(q * 1.9 + 7.); float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, lum * vec3(1.12, .98, .78), .55) * (.6 + g * .7); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .22, .1), vec3(.52, .4, .17), gh(floor(q * 1.9))), step(.79, l) * .5); }`;
+function lit(mat, key, o = {}) {
+  mat.onBeforeCompile = s => {
+    Object.assign(s.uniforms, LU, o.uniforms || {});
+    s.vertexShader =
+      'varying vec3 vFW;\n' +
+      (o.head || '') +
+      s.vertexShader
+        .replace('#include <begin_vertex>', o.vert || '#include <begin_vertex>')
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>\nvec4 fw = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\nfw = instanceMatrix * fw;\n#endif\nvFW = (modelMatrix * fw).xyz;`,
+        );
+    s.fragmentShader =
+      LIT_HEAD +
+      (o.fhead || '') +
+      s.fragmentShader
+        .replace('#include <map_fragment>', '#include <map_fragment>\n' + (o.frag || ''))
+        .replace('#include <tonemapping_fragment>', LIT + '\n#include <tonemapping_fragment>');
+  };
+  mat.customProgramCacheKey = () => 'lit' + key;
+  return mat;
+}
 const lam = (c, o) => lit(new THREE.MeshLambertMaterial({ color: c, ...o }), 'plain');
-function box(g, w, h, d, m, x, y, z, ry) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y + h / 2, z); if (ry) b.rotation.y = ry; g.add(b); return b; }
-function house(g, x, z, w, d, h, wall, roof, ry) { const o = new THREE.Group(); box(o, w, h, d, wall, 0, 0, 0); const s = new THREE.Shape(); s.moveTo(-w / 2 - 1.5, 0); s.lineTo(0, h * .75); s.lineTo(w / 2 + 1.5, 0); const r = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: d + 3, bevelEnabled: false }), roof); r.position.set(0, h, -d / 2 - 1.5); o.add(r); o.position.set(x, hAt(x, z) - 1, z); o.rotation.y = ry; g.add(o); SOLIDS.push({ o, h: h * 1.75, x, y: z, w: w / 2, d: d / 2, r: ry || 0 }); return o; }
-function mast(h, m) { const o = new THREE.Group(); box(o, 1.6, h, 1.6, m, 0, 0, 0); for (let i = 1; i < 4; i++) box(o, 13 - i * 2, 1, 1, m, 0, h - i * 5, 0); return o; }
-function tent(m, s = 1) { const g = new THREE.CylinderGeometry(9 * s, 9 * s, 20 * s, 3, 1); g.rotateZ(Math.PI / 2); g.rotateX(Math.PI / 2 * 0); const t = new THREE.Mesh(g, m); t.rotation.x = Math.PI / 6 * 3; const o = new THREE.Group(); t.position.y = 4.5 * s; o.add(t); return o; }
-
 function init3D(canvas) {
-  ren = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); scene = new THREE.Scene(); cam3 = new THREE.PerspectiveCamera(38, 1, 20, 24000);
-  const tex = new THREE.CanvasTexture(groundCanvas(1400)); tex.anisotropy = Math.min(8, ren.capabilities.getMaxAnisotropy()); groundMat = lit(new THREE.MeshLambertMaterial({ map: tex }), 'ground', { uniforms: { ...PX.ground, ...RL.ground }, fhead: GROUND_HEAD + PX.ghead + RL.ghead, frag: GROUND_FRAG + PX.gfrag + RL.gfrag }); ground = new THREE.Mesh(terrainGeo(0), groundMat); ground.receiveShadow = true; scene.add(ground);
+  ren = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  ren.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  scene = new THREE.Scene();
+  cam3 = new THREE.PerspectiveCamera(38, 1, 20, 24000);
+  initLook();
+  RL.skins = skins();
+  ground = new THREE.Mesh(terrainGeo(0), lit(new THREE.MeshLambertMaterial(), 'ground', { uniforms: GR, fhead: GROUND_FHEAD, frag: GROUND_F }));
+  ground.receiveShadow = true;
+  scene.add(ground);
   // cut edge of the model
-  const skirt = []; const side = (a, b) => { const ha = hAt(a[0], a[1]), hb = hAt(b[0], b[1]); skirt.push(a[0], ha, a[1], a[0], 120, a[1], b[0], hb, b[1], b[0], hb, b[1], a[0], 120, a[1], b[0], 120, b[1]); }; for (let i = 0; i < W; i += 40) { side([i, W], [i + 40, W]); side([i + 40, 0], [i, 0]); side([0, i], [0, i + 40]); side([W, i + 40], [W, i]); }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(skirt, 3)); sg.computeVertexNormals(); scene.add(new THREE.Mesh(sg, lam('#5b4636', { side: THREE.DoubleSide })));
+  const skirt = [];
+  const side = (a, b) => {
+    const ha = hAt(a[0], a[1]),
+      hb = hAt(b[0], b[1]);
+    skirt.push(a[0], ha, a[1], a[0], 120, a[1], b[0], hb, b[1], b[0], hb, b[1], a[0], 120, a[1], b[0], 120, b[1]);
+  };
+  for (let i = 0; i < W; i += 40) {
+    side([i, W], [i + 40, W]);
+    side([i + 40, 0], [i, 0]);
+    side([0, i], [0, i + 40]);
+    side([W, i + 40], [W, i]);
+  }
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.Float32BufferAttribute(skirt, 3));
+  sg.computeVertexNormals();
+  scene.add(new THREE.Mesh(sg, lam('#5b4636', { side: THREE.DoubleSide })));
   // river
-  const rv = [], idx = []; for (let y = 0, k = 0; y <= W; y += 40, k++) { const x = riverX(y); for (const e of [-1, 1]) rv.push(x + e * (RIVER_W + 12), Math.max(hAt(x, y), hAt(x - 45, y), hAt(x + 45, y)) + 1.5, y); if (k) { const b = k * 2; idx.push(b - 2, b, b - 1, b - 1, b, b + 1); } } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3)); rg.setIndex(idx); rg.computeVertexNormals(); scene.add(new THREE.Mesh(rg, new THREE.MeshPhongMaterial({ color: '#4d7f93', shininess: 90, specular: '#9fc6cf', side: THREE.DoubleSide })));
-  for (const b of BRIDGES) { const g = new THREE.Group(), m = lam('#8d8577'); box(g, 150, 5, 20, m, 0, 0, 0); box(g, 150, 6, 2, m, 0, 5, 9); box(g, 150, 6, 2, m, 0, 5, -9); g.position.set(b.x, hAt(b.x - 90, b.y) + 3, b.y); scene.add(g); }
-  // trees: autumn hardwoods low down, dark conifers near the crests
-  const { hard, con } = trees();
-  const place = (list, geo, cols, sx) => { geo.translate(0, 9, 0); const mt = new THREE.MeshLambertMaterial({}); mt.onBeforeCompile = s => { s.uniforms.uS = treeS; s.vertexShader = 'uniform float uS; uniform vec3 uHole, uHole2;\n' + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position * uS * step(uHole.z, distance(instanceMatrix[3].xz, uHole.xy)) * step(uHole2.z, distance(instanceMatrix[3].xz, uHole2.xy));'); s.uniforms.uHole = treeHole; s.uniforms.uHole2 = PX.hole; }; const m = new THREE.InstancedMesh(geo, mt, list.length), o = new THREE.Object3D(), c = new THREE.Color(); list.forEach((t, i) => { const s = (.75 + t[3] * .65) * sx; o.position.set(t[0], t[1], t[2]); o.scale.set(s, s * (.72 + t[4] * .3), s); o.rotation.y = t[4] * 6; o.updateMatrix(); m.setMatrixAt(i, o.matrix); const n = nSml(t[0], t[2]) * .6 + t[3] * .4; c.set(cols[Math.min(cols.length - 1, n * cols.length | 0)]).multiplyScalar(.82 + t[4] * .3); m.setColorAt(i, c); }); scene.add(m); farTrees.push(m); };
-  place(hard, new THREE.IcosahedronGeometry(17, 0), ['#6f7a35', '#8d8a35', '#b98a2f', '#c4702a', '#a84a26', '#8f3522'], 1.45); place(con, new THREE.ConeGeometry(13, 40, 6), ['#3d5638', '#34503a', '#46603c'], 1.35);
-  const wall = ['#d9d3c4', '#b8c0bf', '#a7584a', '#cfc08f'].map(c => lam(c)), roof = ['#4c4a4a', '#6b4538', '#5a646b'].map(c => lam(c));
-  for (const p of PLACES) { const g = new THREE.Group(); const r = mulberry(p.x | 0); if (p.kind === 'town') { for (let i = 0; i < p.n; i++) { const a = i * 2.4, q = 34 + i * 13; house(g, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, 20 + r() * 8, 26 + r() * 8, 13, wall[r() * 4 | 0], roof[r() * 3 | 0], r() * 3); } if (p.church) { const h = house(g, p.x, p.y, 20, 40, 18, wall[0], roof[0], .3); const sp = new THREE.Mesh(new THREE.ConeGeometry(6, 34, 4), roof[0]); sp.position.set(0, 50, 16); h.add(sp); box(h, 9, 34, 9, wall[0], 0, 0, 16); } } else if (p.kind === 'peak') { if (p.id === 'TOWER') { const h = hAt(p.x, p.y); for (const [a, b] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) box(g, 1.6, 44, 1.6, roof[1], p.x + a, h, p.y + b); box(g, 20, 10, 20, wall[0], p.x, h + 44, p.y); const c = new THREE.Mesh(new THREE.ConeGeometry(16, 8, 4), roof[1]); c.position.set(p.x, h + 58, p.y); c.rotation.y = .785; g.add(c); } } else if (p.kind === 'checkpoint') { box(g, 16, 11, 16, wall[1], p.x + 20, hAt(p.x + 20, p.y + 26), p.y + 26); box(g, 44, 2, 2, wall[2], p.x, hAt(p.x, p.y) + 8, p.y); } else if (p.id === 'CONVOY') { for (let i = 0; i < 4; i++) box(g, 26, 12, 12, lam('#4a4c40'), p.x + i * 34 - 50, hAt(p.x + i * 34 - 50, p.y), p.y + r() * 18, r()); } else { const big = { SCHOOL: 60, STORE: 48, QUARRY: 30, SAWMILL: 46 }[p.id] || 28; house(g, p.x, p.y, big * .6, big, 14, wall[p.x % 4 | 0], roof[p.y % 3 | 0], r() * 3); if (p.n > 1) house(g, p.x + 48, p.y + 20, 20, 34, 18, wall[2], roof[0], 1); } scene.add(g); }
-  reachTex = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 80, height: 80 })); overlayMesh = new THREE.Mesh(terrainGeo(16), new THREE.MeshBasicMaterial({ map: reachTex, transparent: true, depthWrite: false })); overlayMesh.visible = false; scene.add(overlayMesh);
-  campGrp = new THREE.Group(); const cv = lam('#6b7050'); for (const [x, z, r] of [[-30, 5, .3], [28, -16, 1.4], [6, 34, 2.6]]) { const t = tent(cv); t.position.set(x, 0, z); t.rotation.y = r; campGrp.add(t); } const mm = lam('#c9c9c0'); campGrp.mast = mast(46, mm); campGrp.mast.position.set(38, 0, 18); campGrp.add(campGrp.mast); const wire = box(campGrp, .8, 24, .8, mm, 38, 0, 18); campGrp.fire = new THREE.PointLight('#ff9a4a', 0, 420, 1.6); campGrp.fire.position.set(0, 18, 0); campGrp.add(campGrp.fire); scene.add(campGrp);
-  dyn = new THREE.Group(); scene.add(dyn); amb = new THREE.HemisphereLight('#dfe9f2', '#6b5a44', .75); scene.add(amb); sun = new THREE.DirectionalLight('#fff1d8', .9); scene.add(sun, sun.target); ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 1100 }); sun.shadow.bias = -.0012; sun.shadow.normalBias = .4; scene.fog = new THREE.Fog('#c3cfd3', 9000, 22000); V.v = new THREE.Vector3();
+  const rv = [],
+    idx = [];
+  for (let y = 0, k = 0; y <= W; y += 40, k++) {
+    const x = riverX(y);
+    for (const e of [-1, 1]) rv.push(x + e * (RIVER_W + 12), Math.max(hAt(x, y), hAt(x - 45, y), hAt(x + 45, y)) + 1.5, y);
+    if (k) {
+      const b = k * 2;
+      idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
+    }
+  }
+  const rg = new THREE.BufferGeometry();
+  rg.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3));
+  rg.setIndex(idx);
+  rg.computeVertexNormals();
+  scene.add(new THREE.Mesh(rg, riverMat()));
+  buildPlaces();
+  initLand();
+  reachTex = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 80, height: 80 }));
+  overlayMesh = new THREE.Mesh(terrainGeo(16), new THREE.MeshBasicMaterial({ map: reachTex, transparent: true, depthWrite: false }));
+  overlayMesh.visible = false;
+  scene.add(overlayMesh);
+  campGrp = new THREE.Group();
+  campGrp.fire = new THREE.PointLight('#ff9a4a', 0, 420, 1.6);
+  campGrp.fire.position.set(0, 18, 0);
+  campGrp.add(campGrp.fire);
+  scene.add(campGrp);
+  RL.mat.person = std({ map: tex(RL.skins.cloth, 2, 2), vertexColors: true, roughness: 0.85 }, 'person');
+  campBuild();
+  dyn = new THREE.Group();
+  scene.add(dyn);
+  amb = new THREE.HemisphereLight('#dfe9f2', '#6b5a44', 0.75);
+  scene.add(amb);
+  sun = new THREE.DirectionalLight('#fff1d8', 0.9);
+  scene.add(sun, sun.target);
+  ren.shadowMap.enabled = true;
+  ren.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 1100 });
+  sun.shadow.bias = -0.0012;
+  sun.shadow.normalBias = 0.4;
+  scene.fog = new THREE.Fog('#c3cfd3', 9000, 22000);
+  V.v = new THREE.Vector3();
 }
-const figPool = []; let figN = 0; const FM = {};
-const SHIRT = { scout: '#4f7a3a', soldier: '#5a5f3c', engineer: '#c98a1e', medic: '#e9e6dc', 'radio operator': '#2f6fa8', cryptographer: '#7a4f91', volunteer: '#8b8578', foe: '#7e2f28' };
-const fmat = (col, a) => FM[col + a] || (FM[col + a] = lam(col, { transparent: a < 1, opacity: a, emissive: col, emissiveIntensity: .16 }));
-function figure(x, y, kinds, alpha) { // one little person for each entry in kinds, armed
-  let g = figPool[figN]; if (!g) { g = new THREE.Group(); const F = figure; F.body = F.body || new THREE.CylinderGeometry(2.4, 3, 9, 7); F.head = F.head || new THREE.SphereGeometry(2.2, 7, 6); F.leg = F.leg || new THREE.BoxGeometry(3.6, 6, 2.6); F.gun = F.gun || new THREE.BoxGeometry(.8, .9, 10); for (let i = 0; i < 9; i++) { const o = new THREE.Group(), b = new THREE.Mesh(F.body, null), h = new THREE.Mesh(F.head, null), l = new THREE.Mesh(F.leg, null), w = new THREE.Mesh(F.gun, null); l.position.y = 3; b.position.y = 10; h.position.y = 16.6; w.position.set(3, 10, 2.5); w.rotation.x = -.35; o.add(b, h, l, w); const a = i * 2.4, r = i ? 9 + i * 1.6 : 0; o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); o.rotation.y = i * 1.3; g.add(o); } hull(g, .4); dyn.add(g); figPool.push(g); } figN++;
-  const a = Math.round(alpha * 5) / 5; g.children.forEach((o, i) => { o.visible = i < kinds.length; if (!o.visible) return; o.children[0].material = fmat(SHIRT[kinds[i]], a); o.children[1].material = fmat('#d8ab86', a); o.children[2].material = fmat('#3b3a36', a); o.children[3].material = fmat('#26221e', a); }); const s = figScale(); g.scale.set(s, s, s); g.position.set(x, hAt(x, y), y); g.visible = true;
+const figPool = [];
+let figN = 0;
+const FM = {};
+const figMat = a =>
+  FM[a] ||
+  (FM[a] = std(
+    {
+      map: tex(RL.skins.cloth, 2, 2),
+      vertexColors: true,
+      transparent: a < 1,
+      opacity: a,
+      emissive: '#ffffff',
+      emissiveMap: tex(RL.skins.cloth, 2, 2),
+      emissiveIntensity: 0.1,
+    },
+    'figure',
+  ));
+function figure(x, y, kinds, alpha) {
+  // one little person for each entry in kinds, armed
+  let g = figPool[figN];
+  if (!g) {
+    g = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const o = new THREE.Mesh(mapFigure('volunteer'), null),
+        a = i * 2.4,
+        r = i ? 9 + i * 1.6 : 0;
+      o.castShadow = true;
+      o.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      o.rotation.y = i * 1.3;
+      g.add(o);
+    }
+    dyn.add(g);
+    figPool.push(g);
+  }
+  figN++;
+  const m = figMat(Math.round(alpha * 5) / 5);
+  g.children.forEach((o, i) => {
+    o.visible = i < kinds.length;
+    if (o.visible) {
+      o.geometry = mapFigure(kinds[i]);
+      o.material = m;
+    }
+  });
+  const s = figScale();
+  g.scale.set(s, s, s);
+  g.position.set(x, hAt(x, y), y);
+  g.visible = true;
 }
-const figScale = () => clamp(V.D / 760, .9, 5);
+const figScale = () => clamp(V.D / 760, 0.9, 5);
 // Where to draw someone: around the fire or in the radio tent at camp, otherwise where you think they are
 function showPos(t) {
-  if (!isIdle(t)) return estimate(t); const c = G.camp, k = clamp(V.D / 2600, 1, 2.4), age = 0; if (t.people.includes(c.operator)) return { x: c.x + 38 * k, y: c.y + 2 * k, age }; const L = G.teams.filter(q => isIdle(q) && !q.people.includes(c.operator)), a = L.indexOf(t) / L.length * 6.283 + .4, r = 20 * figScale() + 34; return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, age };
+  if (!isIdle(t)) return estimate(t);
+  const c = G.camp,
+    k = clamp(V.D / 2600, 1, 2.4),
+    age = 0;
+  if (t.people.includes(c.operator)) return { x: c.x + 38 * k, y: c.y + 2 * k, age };
+  const L = G.teams.filter(q => isIdle(q) && !q.people.includes(c.operator)),
+    a = (L.indexOf(t) / L.length) * 6.283 + 0.4,
+    r = 20 * figScale() + 34;
+  return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, age };
 }
-const postPool = {}, repPool = {};
+const postPool = {},
+  repPool = {};
 function sync3D() {
-  treeS.value = clamp(V.D / 2900, .42, 1.2);
-  figN = 0; const c = G.camp; campGrp.position.set(c.x, hAt(c.x, c.y), c.y); const s = clamp(V.D / 2600, 1, 2.4); campGrp.scale.set(s, s, s); campGrp.mast.visible = c.mast; campGrp.fire.intensity = isNight() ? 1.6 : 0;
-  for (const t of G.teams) { const e = showPos(t); figure(e.x, e.y, t.people.map(i => P(i).skill), e.age < 12 ? 1 : clamp(1 - e.age / 600, .35, .8)); }
-  for (const id in G.known.enemy) { const k = G.known.enemy[id], a = G.t - k.t; if (a < 480) figure(k.x, k.y, new Array(Math.min(9, k.n)).fill('foe'), a < 20 ? 1 : clamp(1 - a / 480, .2, .8)); }
+  figN = 0;
+  const c = G.camp;
+  campGrp.position.set(c.x, hAt(c.x, c.y), c.y);
+  const s = clamp(V.D / 2600, 1, 2.4);
+  campGrp.scale.set(s, s, s);
+  campGrp.fire.intensity = isNight() ? 1.6 : 0;
+  for (const t of G.teams) {
+    const e = showPos(t);
+    figure(
+      e.x,
+      e.y,
+      t.people.map(i => P(i).skill),
+      e.age < 12 ? 1 : clamp(1 - e.age / 600, 0.35, 0.8),
+    );
+  }
+  for (const id in G.known.enemy) {
+    const k = G.known.enemy[id],
+      a = G.t - k.t;
+    if (a < 480) figure(k.x, k.y, new Array(Math.min(9, k.n)).fill('foe'), a < 20 ? 1 : clamp(1 - a / 480, 0.2, 0.8));
+  }
   for (; figN < figPool.length; figN++) figPool[figN].visible = false;
-  for (const p of G.known.posts) { let o = postPool[p.id]; if (!o) { o = postPool[p.id] = new THREE.Group(); const m = lam('#5d3a35'); o.add(mast(60, m)); const t = tent(m); t.position.set(34, 0, 10); o.add(t); box(o, 14, 9, 9, m, -28, 0, 14); scene.add(o); } o.position.set(p.x, hAt(p.x, p.y), p.y); o.scale.set(s, s, s); o.seen = 1; } for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k);
-  for (const r of G.known.reps || []) { let o = repPool[r.id]; if (!o) { o = repPool[r.id] = mast(30, lam('#e8e4d6')); scene.add(o); } o.position.set(r.x, hAt(r.x, r.y), r.y); o.scale.set(s, s, s); } for (const k in repPool) repPool[k].visible = (G.known.reps || []).some(r => r.id == k);
+  for (const p of G.known.posts) {
+    let o = postPool[p.id];
+    if (!o) {
+      o = postPool[p.id] = postSite();
+      scene.add(o);
+    }
+    o.position.set(p.x, hAt(p.x, p.y), p.y);
+    o.scale.set(s, s, s);
+  }
+  for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k);
+  for (const r of G.known.reps || []) {
+    let o = repPool[r.id];
+    if (!o) {
+      o = repPool[r.id] = repSite();
+      scene.add(o);
+    }
+    o.position.set(r.x, hAt(r.x, r.y), r.y);
+    o.scale.set(s, s, s);
+  }
+  for (const k in repPool) repPool[k].visible = (G.known.reps || []).some(r => r.id == k);
 }
 // Where the player thinks a team is: last report, moved along the plan they were given
 function estimate(t) {
-  const age = G.t - t.rep.t; if (atCamp(t) || !t.plan || !t.plan.length) return { x: t.rep.x, y: t.rep.y, age }; const base = Math.max(t.rep.t, t.planT || 0), key = t.rep.t + '|' + t.planT;
-  if (t._k !== key) { t._k = key; let q = { x: t.rep.x, y: t.rep.y }; t._p = [q]; for (const k of t.plan) { const to = k.kind === 'return' ? G.camp : k; if (k.kind !== 'hide') { t._p.push(...(k.straight ? [{ x: to.x, y: to.y }] : findPath(q, to, k.how || 'careful')).map(p => ({ ...p, how: k.how }))); q = to; } t._p.push({ wait: { scavenge: 75, observe: 240, meet: 30, hide: 180, repeater: 40, sabotage: 240, recruit: 45, give: 45 }[k.kind] || 0, x: q.x, y: q.y }); } }
-  let left = (G.t - base); const P = t._p; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (b.wait !== undefined) { left -= b.wait; if (left <= 0) return { x: b.x, y: b.y, age }; continue; } const sp = TUNE.walk * TRAVEL[b.how || 'careful'].speed * Math.max(.3, speedAt(a, b)), T = dist(a, b) / sp; if (left <= T) { const u = left / (T || 1); return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), age }; } left -= T; } const e = P[P.length - 1]; return { x: e.x, y: e.y, age };
+  const age = G.t - t.rep.t;
+  if (atCamp(t) || !t.plan || !t.plan.length) return { x: t.rep.x, y: t.rep.y, age };
+  const base = Math.max(t.rep.t, t.planT || 0),
+    key = t.rep.t + '|' + t.planT;
+  if (t._k !== key) {
+    t._k = key;
+    let q = { x: t.rep.x, y: t.rep.y };
+    t._p = [q];
+    for (const k of t.plan) {
+      const to = k.kind === 'return' ? G.camp : k;
+      if (k.kind !== 'hide') {
+        t._p.push(...(k.straight ? [{ x: to.x, y: to.y }] : findPath(q, to, k.how || 'careful')).map(p => ({ ...p, how: k.how })));
+        q = to;
+      }
+      t._p.push({ wait: { scavenge: 75, observe: 240, meet: 30, hide: 180, repeater: 40, sabotage: 240, recruit: 45, give: 45 }[k.kind] || 0, x: q.x, y: q.y });
+    }
+  }
+  let left = G.t - base;
+  const P = t._p;
+  for (let i = 1; i < P.length; i++) {
+    const a = P[i - 1],
+      b = P[i];
+    if (b.wait !== undefined) {
+      left -= b.wait;
+      if (left <= 0) return { x: b.x, y: b.y, age };
+      continue;
+    }
+    const sp = TUNE.walk * TRAVEL[b.how || 'careful'].speed * Math.max(0.3, speedAt(a, b)),
+      T = dist(a, b) / sp;
+    if (left <= T) {
+      const u = left / (T || 1);
+      return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), age };
+    }
+    left -= T;
+  }
+  const e = P[P.length - 1];
+  return { x: e.x, y: e.y, age };
 }
-function placeCam() { const h = hAt(V.tx, V.ty); cam3.position.set(V.tx - V.D * Math.cos(V.pitch) * Math.sin(V.yaw), h + V.D * Math.sin(V.pitch), V.ty + V.D * Math.cos(V.pitch) * Math.cos(V.yaw)); const g = hAt(cam3.position.x, cam3.position.z) + 40; if (inMap({ x: cam3.position.x, y: cam3.position.z }) && cam3.position.y < g) cam3.position.y = g; cam3.lookAt(V.tx, h, V.ty); cam3.near = Math.max(5, V.D / 60); cam3.updateProjectionMatrix(); cam3.updateMatrixWorld(); }
-function light() { const h = hour(), el = Math.sin((h - 6) / 12 * Math.PI), dayl = clamp(el * 2.2 + .62, 0, 1), a = (h - 12) / 12 * Math.PI; const warm = clamp(1 - Math.abs(el) * 2.4, 0, 1) * (dayl > .05 ? 1 : 0); sun.position.set(Math.sin(a) * 5000 + 4000, Math.max(.28, Math.abs(el)) * 7000, 3200 + Math.cos(a) * 800); sun.color.set(dayl > .3 ? '#fff1d8' : '#9db8e6').lerp(new THREE.Color('#ff9a55'), warm * .7); sun.intensity = lerp(.34, .82, dayl); amb.intensity = lerp(.42, .56, dayl); amb.color.set('#7288b8').lerp(new THREE.Color('#dfe9f2'), dayl); const sky = new THREE.Color('#1b2740').lerp(new THREE.Color('#b9cdd6'), dayl).lerp(new THREE.Color('#e3a47c'), warm * .45); scene.background = sky; scene.fog.color = sky; scene.fog.near = 6000 + V.D; scene.fog.far = 19000 + V.D; }
-function proj(x, y, up = 0) { if (V.flat) { const s = V.fz * Math.min(V.W, V.H) / W; return { x: V.W / 2 + (x - V.fx) * s, y: V.H / 2 + (y - V.fy) * s, ok: true }; } const v = V.v.set(x, hAt(x, y) + up, y).project(cam3); return { x: (v.x + 1) / 2 * V.W, y: (1 - v.y) / 2 * V.H, ok: v.z < 1 && v.z > -1 }; }
-function groundAt(sx, sy) { if (V.flat) { const s = V.fz * Math.min(V.W, V.H) / W, p = { x: (sx - V.W / 2) / s + V.fx, y: (sy - V.H / 2) / s + V.fy }; return inMap(p) ? p : null; } const o = cam3.position, d = new THREE.Vector3(sx / V.W * 2 - 1, 1 - sy / V.H * 2, .5).unproject(cam3).sub(o).normalize(), st = Math.max(6, V.D / 200); const below = t => o.y + d.y * t <= hAt(o.x + d.x * t, o.z + d.z * t); for (let t = st; t < V.D * 5; t += st) if (below(t)) { let a = t - st, b = t; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (below(m)) b = m; else a = m; } const p = { x: o.x + d.x * b, y: o.z + d.z * b }; return inMap(p) ? p : null; } return null; }
+function placeCam() {
+  const h = hAt(V.tx, V.ty);
+  cam3.position.set(V.tx - V.D * Math.cos(V.pitch) * Math.sin(V.yaw), h + V.D * Math.sin(V.pitch), V.ty + V.D * Math.cos(V.pitch) * Math.cos(V.yaw));
+  const g = hAt(cam3.position.x, cam3.position.z) + 40;
+  if (inMap({ x: cam3.position.x, y: cam3.position.z }) && cam3.position.y < g) cam3.position.y = g;
+  cam3.lookAt(V.tx, h, V.ty);
+  cam3.near = Math.max(5, V.D / 60);
+  cam3.updateProjectionMatrix();
+  cam3.updateMatrixWorld();
+}
+function light() {
+  const h = hour(),
+    el = Math.sin(((h - 6) / 12) * Math.PI),
+    dayl = clamp(el * 2.2 + 0.62, 0, 1),
+    a = ((h - 12) / 12) * Math.PI;
+  const warm = clamp(1 - Math.abs(el) * 2.4, 0, 1) * (dayl > 0.05 ? 1 : 0);
+  sun.position.set(Math.sin(a) * 5000 + 4000, Math.max(0.28, Math.abs(el)) * 7000, 3200 + Math.cos(a) * 800);
+  sun.color.set(dayl > 0.3 ? '#fff1d8' : '#9db8e6').lerp(new THREE.Color('#ff9a55'), warm * 0.7);
+  sun.intensity = lerp(0.34, 0.82, dayl);
+  amb.intensity = lerp(0.42, 0.56, dayl);
+  amb.color.set('#7288b8').lerp(new THREE.Color('#dfe9f2'), dayl);
+  const sky = new THREE.Color('#1b2740').lerp(new THREE.Color('#b9cdd6'), dayl).lerp(new THREE.Color('#e3a47c'), warm * 0.45);
+  scene.background = sky;
+  scene.fog.color = sky;
+  scene.fog.near = 6000 + V.D;
+  scene.fog.far = 19000 + V.D;
+}
+function proj(x, y, up = 0) {
+  if (V.flat) {
+    const s = (V.fz * Math.min(V.W, V.H)) / W;
+    return { x: V.W / 2 + (x - V.fx) * s, y: V.H / 2 + (y - V.fy) * s, ok: true };
+  }
+  const v = V.v.set(x, hAt(x, y) + up, y).project(cam3);
+  return { x: ((v.x + 1) / 2) * V.W, y: ((1 - v.y) / 2) * V.H, ok: v.z < 1 && v.z > -1 };
+}
+function groundAt(sx, sy) {
+  if (V.flat) {
+    const s = (V.fz * Math.min(V.W, V.H)) / W,
+      p = { x: (sx - V.W / 2) / s + V.fx, y: (sy - V.H / 2) / s + V.fy };
+    return inMap(p) ? p : null;
+  }
+  const o = cam3.position,
+    d = new THREE.Vector3((sx / V.W) * 2 - 1, 1 - (sy / V.H) * 2, 0.5).unproject(cam3).sub(o).normalize(),
+    st = Math.max(6, V.D / 200);
+  const below = t => o.y + d.y * t <= hAt(o.x + d.x * t, o.z + d.z * t);
+  for (let t = st; t < V.D * 5; t += st)
+    if (below(t)) {
+      let a = t - st,
+        b = t;
+      for (let i = 0; i < 10; i++) {
+        const m = (a + b) / 2;
+        if (below(m)) b = m;
+        else a = m;
+      }
+      const p = { x: o.x + d.x * b, y: o.z + d.z * b };
+      return inMap(p) ? p : null;
+    }
+  return null;
+}
 
-function computeReach(src, kind) { // blue: a handheld there can talk with you. Orange: an enemy post there would hear you
-  const n = 80, c = reachTex.image.getContext('2d'), im = c.createImageData(n, n), s = W / n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = { x: (i + .5) * s, y: (j + .5) * s, h: 1.6 }, k = (j * n + i) * 4, g = yagiGain(src, p), two = RADIO[kind][src.pw] - pathLoss(src, src.h, p, 1.6, RADIO[kind].mhz) - RADIO[kind].rx + g, foe = RADIO[kind][src.pw] - pathLoss(src, src.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + g; const a = two >= 3 ? [70, 170, 255, 120] : foe > 0 ? [255, 120, 30, 95] : [0, 0, 0, 0]; im.data.set(a, k); } c.putImageData(im, 0, 0); reachTex.needsUpdate = true;
+function computeReach(src, kind) {
+  // blue: a handheld there can talk with you. Orange: an enemy post there would hear you
+  const n = 80,
+    c = reachTex.image.getContext('2d'),
+    im = c.createImageData(n, n),
+    s = W / n;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const p = { x: (i + 0.5) * s, y: (j + 0.5) * s, h: 1.6 },
+        k = (j * n + i) * 4,
+        g = yagiGain(src, p),
+        two = RADIO[kind][src.pw] - pathLoss(src, src.h, p, 1.6, RADIO[kind].mhz) - RADIO[kind].rx + g,
+        foe = RADIO[kind][src.pw] - pathLoss(src, src.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + g;
+      const a = two >= 3 ? [70, 170, 255, 120] : foe > 0 ? [255, 120, 30, 95] : [0, 0, 0, 0];
+      im.data.set(a, k);
+    }
+  c.putImageData(im, 0, 0);
+  reachTex.needsUpdate = true;
 }
 function drawOverlay(c, sel) {
-  c.clearRect(0, 0, V.W, V.H); if (V.flat) { const s = V.fz * Math.min(V.W, V.H), o = proj(0, 0); c.fillStyle = '#cfd2c6'; c.fillRect(0, 0, V.W, V.H); c.imageSmoothingEnabled = true; topo = topo || paperMap(1400); c.drawImage(topo, o.x, o.y, s, s); if (V.reach) { c.imageSmoothingEnabled = false; c.drawImage(reachTex.image, o.x, o.y, s, s); } }
-  if (!UI.title) { drawMarks(c, proj, sel); drawDraft(c); }
+  c.clearRect(0, 0, V.W, V.H);
+  if (V.flat) {
+    const s = V.fz * Math.min(V.W, V.H),
+      o = proj(0, 0);
+    c.fillStyle = '#cfd2c6';
+    c.fillRect(0, 0, V.W, V.H);
+    c.imageSmoothingEnabled = true;
+    topo = topo || paperMap(1400);
+    c.drawImage(topo, o.x, o.y, s, s);
+    if (V.reach) {
+      c.imageSmoothingEnabled = false;
+      c.drawImage(reachTex.image, o.x, o.y, s, s);
+    }
+  }
+  if (!UI.title) {
+    drawMarks(c, proj, sel);
+    drawDraft(c);
+  }
 }
 // The route being planned: waypoints already placed, then the way to the cursor and how long it will take
 function drawDraft(c) {
-  const col = V.flat ? '#b8430a' : '#ffb27a', path = (pts, dash) => { c.strokeStyle = col; c.lineWidth = 2.5; c.setLineDash(dash); c.beginPath(); pts.forEach((p, i) => { const q = proj(p.x, p.y, 8); i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); }); c.stroke(); c.setLineDash([]); };
-  for (const w of UI.wp) { path(w.pts, []); const q = proj(w.x, w.y, 8); c.fillStyle = col; c.beginPath(); c.arc(q.x, q.y, 6, 0, 7); c.fill(); } const h = UI.hover; if (h) { path(h.pts, [3, 5]); const q = proj(h.x, h.y, 8); c.textAlign = 'left'; halo(c, h.text, q.x + 16, q.y - 12, V.flat ? '#1a2420' : '#fff', 13, V.flat); }
-  const b = UI.box; if (b) { c.strokeStyle = '#ff7a3d'; c.lineWidth = 1.5; c.fillStyle = 'rgba(255,122,61,.14)'; c.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); c.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); }
+  const col = V.flat ? '#b8430a' : '#ffb27a',
+    path = (pts, dash) => {
+      c.strokeStyle = col;
+      c.lineWidth = 2.5;
+      c.setLineDash(dash);
+      c.beginPath();
+      pts.forEach((p, i) => {
+        const q = proj(p.x, p.y, 8);
+        i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y);
+      });
+      c.stroke();
+      c.setLineDash([]);
+    };
+  for (const w of UI.wp) {
+    path(w.pts, []);
+    const q = proj(w.x, w.y, 8);
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(q.x, q.y, 6, 0, 7);
+    c.fill();
+  }
+  const h = UI.hover;
+  if (h) {
+    path(h.pts, [3, 5]);
+    const q = proj(h.x, h.y, 8);
+    c.textAlign = 'left';
+    halo(c, h.text, q.x + 16, q.y - 12, V.flat ? '#1a2420' : '#fff', 13, V.flat);
+  }
+  const b = UI.box;
+  if (b) {
+    c.strokeStyle = '#ff7a3d';
+    c.lineWidth = 1.5;
+    c.fillStyle = 'rgba(255,122,61,.14)';
+    c.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    c.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  }
 }
-const halo = (c, text, x, y, col, size = 13, dark) => { c.font = `700 ${size}px Overpass, sans-serif`; c.lineWidth = size / 3.6; c.strokeStyle = dark ? 'rgba(255,255,255,.85)' : 'rgba(12,18,16,.8)'; c.lineJoin = 'round'; c.strokeText(text, x, y); c.fillStyle = col; c.fillText(text, x, y); };
+const halo = (c, text, x, y, col, size = 13, dark) => {
+  c.font = `700 ${size}px Overpass, sans-serif`;
+  c.lineWidth = size / 3.6;
+  c.strokeStyle = dark ? 'rgba(255,255,255,.85)' : 'rgba(12,18,16,.8)';
+  c.lineJoin = 'round';
+  c.strokeText(text, x, y);
+  c.fillStyle = col;
+  c.fillText(text, x, y);
+};
 function drawMarks(c, pr, sel, paper) {
-  const flat = V.flat || paper === 'wall', ink = flat ? '#1a2420' : '#f4f6ee'; c.textAlign = 'center';
-  const boxes = [], K = paper === 'wall' ? 1.6 : 1; const label = (text, x, y, col, size) => { size *= K; c.font = `700 ${size}px Overpass, sans-serif`; const w = c.measureText(text).width / 2 + 3; for (let n = 0; n < 4 && boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < size); n++) y += size; boxes.push([x, y, w]); halo(c, text, x, y, col, size, flat); };
-  const line = (pts, col, w, dash) => { c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash || []); c.beginPath(); let on = false; for (const p of pts) { const q = pr(p.x, p.y, 6); if (!q.ok) { on = false; continue; } on ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y); on = true; } c.stroke(); c.setLineDash([]); };
-  if (paper !== 'wall') for (const t of G.teams) { if (isIdle(t) || t.station && !t.tasks.length) continue; estimate(t); const on = sel && sel.includes(t); if (t._p && (on || !sel || !sel.length)) line(t._p, on ? (flat ? '#17508f' : '#ffffff') : (flat ? 'rgba(23,80,143,.5)' : 'rgba(255,255,255,.4)'), on ? 2.5 : 1.5, [7, 6]); }
-  const mark = (p, col, shape, r = 7) => { const q = pr(p.x, p.y, 10); if (!q.ok) return null; c.beginPath(); if (shape === 'dia') { c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y); c.lineTo(q.x, q.y + r); c.lineTo(q.x - r, q.y); c.closePath(); } else if (shape === 'tri') { c.moveTo(q.x, q.y - r); c.lineTo(q.x + r, q.y + r * .8); c.lineTo(q.x - r, q.y + r * .8); c.closePath(); } else c.arc(q.x, q.y, r, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(10,14,12,.8)'; c.stroke(); return q; };
-  const cp = pr(G.camp.x, G.camp.y, 10); if (cp.ok) label(G.camp.move ? 'Camp, moving' : 'Camp', cp.x, cp.y + 24, flat ? '#17508f' : '#bfe0ff', 15); if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
-  for (const r of G.known.reps || []) { const q = mark(r, '#e8e4d6', 'tri', 6); if (q) label('Repeater', q.x, q.y + 20, ink, 12); }
-  for (const t of G.teams) { const idle = isIdle(t), on = sel && sel.includes(t); if (paper === 'wall' && idle) continue; const e = showPos(t), q = pr(e.x, e.y, 30); if (!q.ok) continue; if (e.age > 12) { c.globalAlpha = .7; mark(t.rep, '#8fb7dc', '', 3.5); c.globalAlpha = 1; } if (flat) mark(e, e.age < 12 ? '#17508f' : '#7ea3c9', '', 6); if (on) { c.strokeStyle = '#ff7a3d'; c.lineWidth = 2.5; c.beginPath(); c.ellipse(q.x, q.y + (flat ? 0 : 9), 18, flat ? 18 : 11, 0, 0, 7); c.stroke(); } if (!idle || on || V.D < 1700 && !flat) label(t.id + (t.people.length > 1 ? ' +' + (t.people.length - 1) : ''), q.x, q.y - 17, flat ? '#17508f' : '#fff', 14); if (e.age > 12) label('heard ' + ago(t.rep.t), q.x, q.y + 32, ink, 11); if (t.rally && on) { const m = mark(t.rally, '#6fd08c', 'tri', 7); if (m) label('Rally', m.x, m.y + 19, ink, 12); } }
-  for (const id in G.known.enemy) { const k = G.known.enemy[id], a = G.t - k.t; if (a > 480) continue; c.globalAlpha = clamp(1.1 - a / 480, .35, 1); const q = mark(k, '#e0392b', 'dia', 8); if (q) label(`${k.n} soldiers, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12); c.globalAlpha = 1; }
-  for (const p of G.known.posts) { const q = pr(p.x, p.y, 40), dn = G.known.down && G.known.down[p.id] && G.t - G.known.down[p.id] < 2880; if (flat) mark(p, '#a01f14', 'tri', 8); if (q.ok) label(dn ? 'Listening post, burned' : 'Listening post', q.x, q.y + (flat ? 22 : -34), flat ? '#a01f14' : '#ffb3a8', 13); }
-  for (const p of G.known.plans) { if (G.t - p.t > 420) continue; const q = mark(p, COL.plan, 'dia', 6); if (q) label(p.pid + ' patrol ordered here, ' + ago(p.t), q.x, q.y + 20, flat ? '#9a5200' : '#ffcf96', 12); }
-  for (const k of G.claims) { if (k.verdict || G.t - k.t > (k.kind === 'patrol' ? 360 : 2880)) continue; const q = mark(k, COL.claim, '', 6); if (q) label(`${CON[k.con].voice} says: ${{ post: 'listening post', cache: 'supplies', patrol: 'patrol' }[k.kind]}`, q.x, q.y + 19, flat ? '#7a5b00' : '#ffe48a', 12); }
-  for (const p of PLACES) { const q = pr(p.x, p.y, p.kind === 'peak' ? 70 : 34); if (!q.ok) continue; if (!flat && V.D > 6500 && p.kind === 'loot') continue; const s = G.known.places[p.id]; label(p.name + (s === 'empty' ? ', empty' : ''), q.x, q.y - (flat ? 9 : 2), s === 'empty' ? (flat ? '#777' : '#b7bcb2') : ink, p.kind === 'town' ? 15 : 12.5); }
+  const flat = V.flat || paper === 'wall',
+    ink = flat ? '#1a2420' : '#f4f6ee';
+  c.textAlign = 'center';
+  const boxes = [],
+    K = paper === 'wall' ? 1.6 : 1;
+  const label = (text, x, y, col, size) => {
+    size *= K;
+    c.font = `700 ${size}px Overpass, sans-serif`;
+    const w = c.measureText(text).width / 2 + 3;
+    for (let n = 0; n < 4 && boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < size); n++) y += size;
+    boxes.push([x, y, w]);
+    halo(c, text, x, y, col, size, flat);
+  };
+  const line = (pts, col, w, dash) => {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.setLineDash(dash || []);
+    c.beginPath();
+    let on = false;
+    for (const p of pts) {
+      const q = pr(p.x, p.y, 6);
+      if (!q.ok) {
+        on = false;
+        continue;
+      }
+      on ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y);
+      on = true;
+    }
+    c.stroke();
+    c.setLineDash([]);
+  };
+  if (paper !== 'wall')
+    for (const t of G.teams) {
+      if (isIdle(t) || (t.station && !t.tasks.length)) continue;
+      estimate(t);
+      const on = sel && sel.includes(t);
+      if (t._p && (on || !sel || !sel.length))
+        line(t._p, on ? (flat ? '#17508f' : '#ffffff') : flat ? 'rgba(23,80,143,.5)' : 'rgba(255,255,255,.4)', on ? 2.5 : 1.5, [7, 6]);
+    }
+  const mark = (p, col, shape, r = 7) => {
+    const q = pr(p.x, p.y, 10);
+    if (!q.ok) return null;
+    c.beginPath();
+    if (shape === 'dia') {
+      c.moveTo(q.x, q.y - r);
+      c.lineTo(q.x + r, q.y);
+      c.lineTo(q.x, q.y + r);
+      c.lineTo(q.x - r, q.y);
+      c.closePath();
+    } else if (shape === 'tri') {
+      c.moveTo(q.x, q.y - r);
+      c.lineTo(q.x + r, q.y + r * 0.8);
+      c.lineTo(q.x - r, q.y + r * 0.8);
+      c.closePath();
+    } else c.arc(q.x, q.y, r, 0, 7);
+    c.fillStyle = col;
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(10,14,12,.8)';
+    c.stroke();
+    return q;
+  };
+  const cp = pr(G.camp.x, G.camp.y, 10);
+  if (cp.ok) label(G.camp.move ? 'Camp, moving' : 'Camp', cp.x, cp.y + 24, flat ? '#17508f' : '#bfe0ff', 15);
+  if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
+  for (const r of G.known.reps || []) {
+    const q = mark(r, '#e8e4d6', 'tri', 6);
+    if (q) label('Repeater', q.x, q.y + 20, ink, 12);
+  }
+  for (const t of G.teams) {
+    const idle = isIdle(t),
+      on = sel && sel.includes(t);
+    if (paper === 'wall' && idle) continue;
+    const e = showPos(t),
+      q = pr(e.x, e.y, 30);
+    if (!q.ok) continue;
+    if (e.age > 12) {
+      c.globalAlpha = 0.7;
+      mark(t.rep, '#8fb7dc', '', 3.5);
+      c.globalAlpha = 1;
+    }
+    if (flat) mark(e, e.age < 12 ? '#17508f' : '#7ea3c9', '', 6);
+    if (on) {
+      c.strokeStyle = '#ff7a3d';
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.ellipse(q.x, q.y + (flat ? 0 : 9), 18, flat ? 18 : 11, 0, 0, 7);
+      c.stroke();
+    }
+    if (!idle || on || (V.D < 1700 && !flat))
+      label(t.id + (t.people.length > 1 ? ' +' + (t.people.length - 1) : ''), q.x, q.y - 17, flat ? '#17508f' : '#fff', 14);
+    if (e.age > 12) label('heard ' + ago(t.rep.t), q.x, q.y + 32, ink, 11);
+    if (t.rally && on) {
+      const m = mark(t.rally, '#6fd08c', 'tri', 7);
+      if (m) label('Rally', m.x, m.y + 19, ink, 12);
+    }
+  }
+  for (const id in G.known.enemy) {
+    const k = G.known.enemy[id],
+      a = G.t - k.t;
+    if (a > 480) continue;
+    c.globalAlpha = clamp(1.1 - a / 480, 0.35, 1);
+    const q = mark(k, '#e0392b', 'dia', 8);
+    if (q) label(`${k.n} soldiers, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12);
+    c.globalAlpha = 1;
+  }
+  for (const p of G.known.posts) {
+    const q = pr(p.x, p.y, 40),
+      dn = G.known.down && G.known.down[p.id] && G.t - G.known.down[p.id] < 2880;
+    if (flat) mark(p, '#a01f14', 'tri', 8);
+    if (q.ok) label(dn ? 'Listening post, burned' : 'Listening post', q.x, q.y + (flat ? 22 : -34), flat ? '#a01f14' : '#ffb3a8', 13);
+  }
+  for (const p of G.known.plans) {
+    if (G.t - p.t > 420) continue;
+    const q = mark(p, COL.plan, 'dia', 6);
+    if (q) label(p.pid + ' patrol ordered here, ' + ago(p.t), q.x, q.y + 20, flat ? '#9a5200' : '#ffcf96', 12);
+  }
+  for (const k of G.claims) {
+    if (k.verdict || G.t - k.t > (k.kind === 'patrol' ? 360 : 2880)) continue;
+    const q = mark(k, COL.claim, '', 6);
+    if (q)
+      label(
+        `${CON[k.con].voice} says: ${{ post: 'listening post', cache: 'supplies', patrol: 'patrol' }[k.kind]}`,
+        q.x,
+        q.y + 19,
+        flat ? '#7a5b00' : '#ffe48a',
+        12,
+      );
+  }
+  for (const p of PLACES) {
+    const q = pr(p.x, p.y, p.kind === 'peak' ? 70 : 34);
+    if (!q.ok) continue;
+    if (!flat && V.D > 6500 && p.kind === 'loot') continue;
+    const s = G.known.places[p.id];
+    label(
+      p.name + (s === 'empty' ? ', empty' : ''),
+      q.x,
+      q.y - (flat ? 9 : 2),
+      s === 'empty' ? (flat ? '#777' : '#b7bcb2') : ink,
+      p.kind === 'town' ? 15 : 12.5,
+    );
+  }
 }

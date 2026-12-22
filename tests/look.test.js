@@ -1,14 +1,286 @@
-// The painted look: saves the sprite sheet and views of the camp from the map and on foot. node look.test.js <folder>
-const {chromium,three}=require('./env.js'),http=require('http'),fs=require('fs'),path=require('path');const root=path.join(__dirname,'../game'),out=process.argv[2]||'/tmp/look';fs.mkdirSync(out,{recursive:true});
-const T={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
-(async()=>{const srv=http.createServer((q,r)=>{const f=path.join(root,q.url==='/'?'index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]});r.end(fs.readFileSync(f))}).listen(0);
-const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:1366,height:768}}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/error|warn/.test(m.type())&&!/ERR_|Failed to load|GL Driver|GPU stall/.test(m.text()))errs.push(m.text().slice(0,700))});
-await p.route('**/*',r=>{const u=r.request().url();if(u.includes('three.min.js'))return r.fulfill({body:three,contentType:'text/javascript'});if(u.startsWith('http://localhost')||u.startsWith('blob:'))return r.continue();return r.abort()});await p.addInitScript(()=>{window.__still=true});await p.goto('http://localhost:'+srv.address().port+'/');await p.waitForFunction(()=>window.__ls&&typeof FG!=='undefined'&&FG,null,{timeout:20000}).catch(e=>{console.log(errs);throw e});const ev=f=>p.evaluate(f);
-const shot=async n=>{await ev(()=>{__ls.draw();if(UI.field){V.fx3=9e4;__ls.draw();fieldHud()}__ls.drawTop();__ls.drawLog();document.getElementById('toast').textContent=''});await p.screenshot({path:`${out}/${n}.jpg`,type:'jpeg',quality:90})};
-fs.writeFileSync(out+'/sheet.png',Buffer.from((await ev(()=>{const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d');x.fillStyle='#707748';x.fillRect(0,0,1024,1024);x.drawImage(PX.sheet,0,0);return c.toDataURL()})).split(',')[1],'base64'));
-await p.click('#tn');await ev(()=>{G.t=10*60;for(const q of G.patrols){q.x=60;q.y=60;q.path=[];q.mode='rest';q.until=1e9}});await shot('1-map');await ev(()=>{V.D=1500;V.pitch=.62});await shot('2-map-wide');
-await ev(()=>{group(['DEAN','RUTH','NORA'].map(teamOf));V.yaw=.5;goWith(G.teams.find(t=>t.people.length===3));F.men.forEach((m,i)=>{m.x=G.camp.x+2+i*9;m.y=G.camp.y+20-i*6});V.mx=760;V.my=250;for(let i=0;i<6;i++){__ls.draw();fieldTick(1/60)}});await shot('3-foot-camp');
-await ev(()=>{const c=G.camp;F.men.forEach((m,i)=>{m.x=c.x-105+i*8;m.y=c.y+70+i*6});F.cell='';F.who='dean';for(let i=0;i<6;i++){__ls.draw();fieldTick(1/60)}});await shot('4-foot-woods');await ev(()=>{V.fpitch=.5;V.fD=170});await shot('5-tilted');await ev(()=>{V.fpitch=1.3;V.fD=92});await shot('6-steep');
-await ev(()=>{F.men.forEach((m,i)=>{m.x=G.camp.x-22+i*9;m.y=G.camp.y+20+i*4});F.cell='';V.fpitch=.62;V.fD=120;V.yaw=.5;for(let i=0;i<6;i++){__ls.draw();fieldTick(1/60)}});await shot('10-camp-low');console.log('triangles on foot',JSON.stringify(await ev(()=>{ren.info.autoReset=false;ren.info.reset();__ls.draw();const r={...ren.info.render};ren.info.autoReset=true;ren.info.autoReset=false;setLook('old',true);__ls.draw();ren.info.reset();__ls.draw();r.old=[ren.info.render.calls,ren.info.render.triangles];ren.info.autoReset=true;setLook('real',true);__ls.draw();fieldTick(1/60);__ls.draw();return r})));await ev(()=>{V.fpitch=1.03;V.fD=92});
-await ev(()=>{V.fpitch=FIELD.pitch;G.t=22*60;F.lamp=true;for(let i=0;i<6;i++){__ls.draw();fieldTick(1/60)}});await shot('7-night');await ev(()=>{F.men.forEach((m,i)=>{m.x=G.camp.x+2+i*9;m.y=G.camp.y+22-i*6});__ls.draw();fieldTick(1/60)});await shot('8-night-camp');await ev(()=>{G.t=15*60;setLook('old')});await shot('9-old');
-console.log('sprites',await ev(()=>JSON.stringify(RL.n)),'errors',[...new Set(errs)]);await b.close();srv.close();process.exit(errs.length?1:0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});
+// Saves views of the valley from the map and on foot, with what each costs to draw. node look.test.js <folder> <scene,scene>
+const { chromium, three } = require('./env.js'),
+  http = require('http'),
+  fs = require('fs'),
+  path = require('path');
+const root = path.join(__dirname, '../game'),
+  out = process.argv[2] || '/tmp/look';
+fs.mkdirSync(out, { recursive: true });
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const errs = [];
+(async () => {
+  const srv = http
+    .createServer((q, r) => {
+      const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+      if (!fs.existsSync(f)) {
+        r.writeHead(404);
+        return r.end();
+      }
+      r.writeHead(200, { 'content-type': T[path.extname(f)] });
+      r.end(fs.readFileSync(f));
+    })
+    .listen(0);
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),
+    p = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => {
+    if (/error|warn/.test(m.type()) && !/ERR_|Failed to load|GL Driver|GPU stall/.test(m.text())) errs.push(m.text().slice(0, 700));
+  });
+  await p.route('**/*', r => {
+    const u = r.request().url();
+    if (u.includes('three.min.js')) return r.fulfill({ body: three, contentType: 'text/javascript' });
+    if (u.startsWith('http://localhost') || u.startsWith('blob:')) return r.continue();
+    return r.abort();
+  });
+  await p.addInitScript(`window.__still=true;window.__why=${process.env.WHY || 0}`);
+  await p.goto('http://localhost:' + srv.address().port + '/');
+  await p
+    .waitForFunction(() => window.__ls && typeof FG !== 'undefined' && FG, null, { timeout: 20000 })
+    .catch(e => {
+      console.log(errs);
+      throw e;
+    });
+  const ev = f => p.evaluate(f);
+  const shot = async n => {
+    await ev(() => {
+      __ls.draw();
+      if (UI.field) {
+        V.fx3 = 9e4;
+        __ls.draw();
+        fieldHud();
+      }
+      __ls.drawTop();
+      __ls.drawLog();
+      document.getElementById('toast').textContent = '';
+    });
+    await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 90 });
+  };
+  const p2 = () =>
+    ev(() => {
+      for (let i = 0; i < 4; i++) {
+        __ls.draw();
+        fieldTick(1 / 60);
+      }
+    });
+  // each: name, set-up
+  const SC = {
+    map: () => ev(() => {}),
+    'map-mid': () =>
+      ev(() => {
+        V.D = 1480;
+        V.pitch = 0.62;
+      }),
+    'map-far': () =>
+      ev(() => {
+        V.D = 5200;
+        V.pitch = 0.82;
+      }),
+    'map-low': () =>
+      ev(() => {
+        V.D = 2600;
+        V.pitch = 0.45;
+        V.ty += 800;
+        V.tx += 900;
+      }),
+    'foot-camp': () =>
+      ev(() => {
+        go(G.camp.x + 2, G.camp.y + 20);
+      }),
+    'foot-woods': () =>
+      ev(() => {
+        go(G.camp.x - 105, G.camp.y + 70);
+      }),
+    'foot-tilt': () =>
+      ev(() => {
+        go(G.camp.x - 105, G.camp.y + 70);
+        V.fpitch = 0.5;
+        V.fD = 170;
+      }),
+    'camp-low': () =>
+      ev(() => {
+        go(G.camp.x - 22, G.camp.y + 20);
+        V.fpitch = 0.62;
+        V.fD = 120;
+      }),
+    harlow: () =>
+      ev(() => {
+        const q = PLACE.HARLOW;
+        go(q.x + 45, q.y + 75);
+        V.fpitch = 0.6;
+        V.fD = 190;
+      }),
+    'harlow-close': () =>
+      ev(() => {
+        const q = PLACE.HARLOW;
+        go(q.x - 30, q.y + 45);
+      }),
+    farm: () =>
+      ev(() => {
+        const q = PLACE.FARM;
+        go(q.x + 20, q.y + 70);
+        V.fpitch = 0.55;
+        V.fD = 150;
+      }),
+    school: () =>
+      ev(() => {
+        const q = PLACE.SCHOOL;
+        go(q.x + 10, q.y + 60);
+        V.fpitch = 0.55;
+        V.fD = 150;
+      }),
+    station: () =>
+      ev(() => {
+        const q = PLACE.STATION;
+        go(q.x + 10, q.y + 50);
+        V.fpitch = 0.6;
+        V.fD = 130;
+      }),
+    bridge: () =>
+      ev(() => {
+        const q = PLACE.BRIDGE;
+        go(q.x - 10, q.y + 40);
+        V.fpitch = 0.5;
+        V.fD = 190;
+      }),
+    road: () =>
+      ev(() => {
+        const q = ROADS[0][30];
+        go(q.x + 4, q.y);
+        V.fpitch = 0.45;
+        V.fD = 130;
+      }),
+    convoy: () =>
+      ev(() => {
+        const q = PLACE.CONVOY;
+        go(q.x, q.y + 40);
+        V.fpitch = 0.6;
+        V.fD = 150;
+      }),
+    tower: () =>
+      ev(() => {
+        const q = PLACE.TOWER;
+        go(q.x, q.y + 50);
+        V.fpitch = 0.4;
+        V.fD = 150;
+      }),
+    sawmill: () =>
+      ev(() => {
+        const q = PLACE.SAWMILL;
+        go(q.x, q.y + 70);
+        V.fpitch = 0.55;
+        V.fD = 170;
+      }),
+    post: () =>
+      ev(() => {
+        const q = G.posts[0];
+        G.known.posts = [q];
+        go(q.x, q.y + 60);
+        V.fpitch = 0.5;
+        V.fD = 150;
+      }),
+    recon: () =>
+      ev(() => {
+        const q = PLACE.PINEFORK;
+        go(q.x + 60, q.y + 260);
+        V.fpitch = 0.45;
+        V.fD = 430;
+      }),
+    night: () =>
+      ev(() => {
+        G.t = 22 * 60;
+        go(G.camp.x + 2, G.camp.y + 22);
+        F.lamp = true;
+      }),
+    'night-town': () =>
+      ev(() => {
+        G.t = 22 * 60;
+        const q = PLACE.HARLOW;
+        go(q.x + 45, q.y + 75);
+        F.lamp = true;
+        V.fpitch = 0.6;
+        V.fD = 150;
+      }),
+  };
+  const want = (process.argv[3] || 'map,map-far,foot-camp,foot-woods,foot-tilt,harlow,farm,road,night').split(',');
+  await p.click('#tn');
+  await ev(() => {
+    G.t = 10 * 60;
+    for (const q of G.patrols) {
+      q.x = 60;
+      q.y = 60;
+      q.path = [];
+      q.mode = 'rest';
+      q.until = 1e9;
+    }
+    window.go = (x, y) => {
+      if (!UI.field) {
+        group(['DEAN', 'RUTH', 'NORA'].map(teamOf));
+        V.yaw = 0.5;
+        goWith(G.teams.find(t => t.people.length === 3));
+      }
+      F.men.forEach((m, i) => {
+        m.x = x + i * 9;
+        m.y = y - i * 6;
+      });
+      const t = UI.field;
+      t.x = x;
+      t.y = y;
+      F.cell = '';
+      F.who = 'dean';
+      V.fx3 = x;
+      V.fy3 = y;
+      V.ox = V.oy = 0;
+      V.mx = 760;
+      V.my = 250;
+    };
+  });
+  for (const n of want) {
+    await SC[n]();
+    if (!n.startsWith('map')) await p2();
+    const t = Date.now();
+    await shot(n);
+    const i = await ev(() => {
+      ren.info.autoReset = false;
+      ren.info.reset();
+      const t = performance.now();
+      __ls.draw();
+      const c = performance.now() - t;
+      const r = [ren.info.render.calls, ren.info.render.triangles, Math.round(c)];
+      ren.info.autoReset = true;
+      if (window.__why) {
+        const by = {};
+        const o0 = ren.renderBufferDirect;
+        ren.renderBufferDirect = function (cam, sc, g, m, o, gr) {
+          const t = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1),
+            k =
+              (sc === null || m.isMeshDepthMaterial ? 'shadow ' : '') +
+              (o.parent === LAND.farGrp
+                ? 'far'
+                : o.isInstancedMesh
+                  ? 'inst ' + g.attributes.position.count
+                  : o === ground
+                    ? 'ground'
+                    : FG.children.includes(o.parent) || (o.parent && FG.children.includes(o.parent.parent))
+                      ? 'people'
+                      : 'solid');
+          by[k] = by[k] || [0, 0];
+          by[k][0] += t;
+          by[k][1]++;
+          return o0.apply(this, arguments);
+        };
+        __ls.draw();
+        ren.renderBufferDirect = o0;
+        r.push(by);
+      }
+      return r;
+    });
+    console.log(n, 'calls', i[0], 'triangles', i[1], 'script ms', i[2], i[3] || '');
+  }
+  console.log('errors', [...new Set(errs)]);
+  await b.close();
+  srv.close();
+  process.exit(errs.length ? 1 : 0);
+})().catch(e => {
+  console.log('FAIL', e.message, errs.slice(0, 6));
+  process.exit(1);
+});

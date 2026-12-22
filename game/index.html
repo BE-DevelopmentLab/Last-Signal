@@ -1,38 +1,99 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Last Signal</title>
-<meta name="claude:search" content="Last Signal is a single-player survival and radio strategy game that runs in the browser. The player commands a small hidden camp in an Appalachian valley in 3D, sends six people out alone or in groups, walks and fights beside them on foot in third person, and sits in a first-person radio tent with tuning, codes, a logbook and a wall map. An enemy listens, finds transmitters and runs a real code breaker. The goal is to last ten days and link two towns by radio.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<canvas id="gl"></canvas><canvas id="ov"></canvas>
-<header id="top">
-  <h1>Last Signal</h1><div id="clock"></div><div id="stores"></div>
-  <div class="grp" id="speed"><button data-s="0" title="Pause (Space)">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button></div>
-  <div class="grp"><button id="bRoom" title="R">Radio room</button><button id="bFlat" title="M">Flat map</button><button id="bReach" title="C">Reach</button><button id="bLook" title="P">Painted look</button><button id="bSnd">Sound on</button><button id="bHelp">Help</button></div>
-</header>
-<aside id="left"></aside>
-<aside id="right"><div id="goal"></div><h2>Reports</h2><div id="log"></div></aside>
-<div id="menu" hidden></div><div id="toast" role="status"></div>
-<section id="room" hidden>
-  <div class="tenthint" id="tenthint"></div>
-  <div class="set">
-    <div class="plate"><h2 id="setName">Ham handheld</h2><canvas id="dial" width="640" height="250"></canvas><div class="knobs" id="knobs"></div></div>
-    <div class="book"><h2>Logbook</h2><div id="lbook"></div></div>
-  </div>
-  <div class="desk"><nav id="tabs"><button data-t="code">Codes</button><button data-t="contacts">Contacts</button><button data-t="int">Intercepts</button><button data-t="intel">Reports</button></nav><div id="pane"></div></div>
-  <div class="wall"><h2>Wall map</h2><canvas id="wall" width="900" height="900"></canvas><div id="wnote"></div></div>
-  <div class="strip"><button id="bLeave">Leave the tent</button><button id="bSit">Sit back</button><button id="bDesk">Show everything</button><span id="rclock"></span><div class="grp" id="speed2"><button data-s="0">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button></div><span id="ralert"></span></div>
-</section>
-<div id="fhud" hidden><div id="fstat"></div><div id="fbar"><i></i></div><div id="fmen"></div><div class="row" id="ford"></div><div class="row" id="facts"></div></div>
-<canvas id="fmap" width="340" height="340" hidden></canvas>
-<div id="air" hidden></div>
-<section id="title"><div class="card" id="titleCard"></div></section>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="english.js"></script><script src="solver.js"></script><script src="data.js"></script><script src="world.js"></script><script src="sim.js"></script><script src="fight.js"></script><script src="paint.js"></script><script src="real.js"></script><script src="view.js"></script><script src="ui.js"></script><script src="field.js"></script><script src="tent.js"></script><script>boot();</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Last Signal</title>
+    <meta
+      name="claude:search"
+      content="Last Signal is a single-player survival and radio strategy game that runs in the browser. The player commands a small hidden camp in an Appalachian valley in 3D, sends six people out alone or in groups, walks and fights beside them on foot in third person, and sits in a first-person radio tent with tuning, codes, a logbook and a wall map. An enemy listens, finds transmitters and runs a real code breaker. The goal is to last ten days and link two towns by radio."
+    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="gl"></canvas><canvas id="ov"></canvas>
+    <header id="top">
+      <h1>Last Signal</h1>
+      <div id="clock"></div>
+      <div id="stores"></div>
+      <div class="grp" id="speed">
+        <button data-s="0" title="Pause (Space)">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button>
+      </div>
+      <div class="grp">
+        <button id="bRoom" title="R">Radio room</button><button id="bFlat" title="M">Flat map</button><button id="bReach" title="C">Reach</button
+        ><button id="bGfx">Graphics</button><button id="bSnd">Sound on</button><button id="bHelp">Help</button>
+      </div>
+    </header>
+    <aside id="left"></aside>
+    <aside id="right">
+      <div id="goal"></div>
+      <h2>Reports</h2>
+      <div id="log"></div>
+    </aside>
+    <div id="menu" hidden></div>
+    <div id="toast" role="status"></div>
+    <section id="room" hidden>
+      <div class="tenthint" id="tenthint"></div>
+      <div class="set">
+        <div class="plate">
+          <h2 id="setName">Ham handheld</h2>
+          <canvas id="dial" width="640" height="250"></canvas>
+          <div class="knobs" id="knobs"></div>
+        </div>
+        <div class="book">
+          <h2>Logbook</h2>
+          <div id="lbook"></div>
+        </div>
+      </div>
+      <div class="desk">
+        <nav id="tabs">
+          <button data-t="code">Codes</button><button data-t="contacts">Contacts</button><button data-t="int">Intercepts</button
+          ><button data-t="intel">Reports</button>
+        </nav>
+        <div id="pane"></div>
+      </div>
+      <div class="wall">
+        <h2>Wall map</h2>
+        <canvas id="wall" width="900" height="900"></canvas>
+        <div id="wnote"></div>
+      </div>
+      <div class="strip">
+        <button id="bLeave">Leave the tent</button><button id="bSit">Sit back</button><button id="bDesk">Show everything</button><span id="rclock"></span>
+        <div class="grp" id="speed2">
+          <button data-s="0">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button>
+        </div>
+        <span id="ralert"></span>
+      </div>
+    </section>
+    <div id="fhud" hidden>
+      <div id="fstat"></div>
+      <div id="fbar"><i></i></div>
+      <div id="fmen"></div>
+      <div class="row" id="ford"></div>
+      <div class="row" id="facts"></div>
+    </div>
+    <canvas id="fmap" width="340" height="340" hidden></canvas>
+    <div id="air" hidden></div>
+    <section id="title"><div class="card" id="titleCard"></div></section>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="english.js"></script>
+    <script src="solver.js"></script>
+    <script src="data.js"></script>
+    <script src="world.js"></script>
+    <script src="sim.js"></script>
+    <script src="fight.js"></script>
+    <script src="view.js"></script>
+    <script src="look.js"></script>
+    <script src="textures.js"></script>
+    <script src="land.js"></script>
+    <script src="build.js"></script>
+    <script src="people.js"></script>
+    <script src="ui.js"></script>
+    <script src="field.js"></script>
+    <script src="tent.js"></script>
+    <script>
+      boot();
+    </script>
+  </body>
 </html>
