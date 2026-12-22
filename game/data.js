@@ -28,6 +28,45 @@ const TUNE = {
   solveEvery: 120, // how often the enemy works on its pile
   claimRadius: 420,
 };
+// How patrols think. Times in minutes, distances in metres. alert runs from 0 to 100 over the whole valley
+const ENEMY = {
+  up: { seen: 6, kill: 5, lost: 15, post: 20 }, // what raises alert: seeing you, each soldier lost, a patrol wiped out, a post burned
+  calm: 14, // alert lost in a quiet day
+  block0: 20, // alert from which a second patrol closes the road ahead of you
+  dogs: 45, // alert from which one patrol has a tracking dog, and they walk as fast by night as by day
+  allOut: 70, // alert from which a raid brings all three patrols, not two
+  dogStay: 1440,
+  rest: [20, 90], // at each stop of a round
+  weak: 3, // a patrol smaller than this goes back for replacements
+  missed: [120, 240], // before the others look for a patrol that stopped answering
+  deaf: 2, // how much slower orders arrive with every listening post burned
+  block: [180, 300],
+  blockReach: 3500,
+  spread: 2, // how far a search after a chase widens, against where it starts
+  recall: 5760, // how long they remember where they saw you
+  wait: 0.35, // chance, each time a patrol sets out, that it lies in wait where you were seen twice
+  // tracks
+  step: 90, // between marks
+  tidy: 300, // your people leave none this close to camp
+  fade: 480, // how long tracks can be followed
+  eye: 45,
+  nose: 130, // how close a patrol, or its dog, must pass
+  notice: 0.12, // chance a minute of seeing tracks they are standing on
+  slip: 0.025, // chance at each mark of losing them
+  water: 0.75, // the same where you crossed water
+  again: 180, // before the same patrol follows tracks again
+  climb: 0.08, // chance that the next stop is a hilltop, where repeaters stand
+  // raids
+  plan: 0.65, // share of TUNE.raidDelay before they start to gather
+  gather: 850, // how far from camp they form up
+  hold: [60, 110], // how long they wait there
+  lookout: 0.03, // chance a minute that someone at camp sees them
+  // reprisals
+  blame: 2600, // the nearest town this close to an attack pays for it
+  sweepAfter: [120, 300],
+  sweep: [240, 400],
+  sweepTrust: 15,
+};
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {
   maxPeople: 6,
