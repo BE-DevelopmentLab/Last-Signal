@@ -60,13 +60,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The panel shows good, even or bad odds, from the soldiers your people have seen, not from what is really there.
 - F breaks away: people run, take turns to shoot back, and carry anyone who is down. Soldiers do not chase far, because they fear a second ambush.
 - The soldier marked "radio" calls for help 9 to 14 seconds into a fight, unless that soldier falls first. More arrive 35 to 55 seconds later, often in a truck. Survivors who pull back also return with help.
-- E searches the dead: rifles, plate vests, uniforms, a radio, medicine, food and ammunition. Vests and rifles go on at once for whoever needs them; the rest goes to camp and is handed out there. The first enemy radio works as a scanner, later ones as ham handhelds.
+- Who the soldiers are (Brad's list, in `ROLES`, `TROOPS` and `FOE_GUNS`). Coalition: riflemen, a squad leader and a medic with AKs, a radio operator, and in each patrol either a PKM, an RPK or an SVD marksman. UN: M4s, with an M249 or an M110 marksman. Police: pistols and shotguns. The patrol with a truck also has a .50 on a tripod, a DShK or for the UN an M2, set up beside the truck.
+- Machine guns spoil your people's aim when rounds pass close. When the squad leader falls, the squad hesitates and gives up sooner. The medic dresses wounds, and saves those who would bleed out. A marksman sees further and keeps a distance. Words over their heads say who is who within 260 m.
+- `p.roles` holds who is still alive in a patrol, so a dead machine gunner stays dead until the patrol is replaced or reinforced.
+- E searches the dead: the weapon each one carried, plate vests, uniforms, a radio, medicine, food and ammunition. A machine gun is never picked up to use automatically: hand it out at camp. The .50s are too heavy to take. Vests and rifles go on at once for whoever needs them; the rest goes to camp and is handed out there. The first enemy radio works as a scanner, later ones as ham handhelds.
 - When everyone wears a captured uniform, soldiers pick the team out at about half the distance until it fires.
 - One patrol keeps a truck on the road beside it. A captured truck carries 40 more loads, is five times as fast on roads, is easy to spot, and has 30 km of fuel. It stays where the road ends.
 - Listening post guards are people you can shoot. With them gone, or by sneaking in, stand at the generator to burn it. New guards come after a day.
 - On the map, "Ambush patrols" now springs only with good odds.
 - UN troops have their own gear and look, but none are in the valley yet.
-- Soldiers win about two of three stand-up fights against your six. An ambush by all six wins about 85%, and about 70% of the time nobody dies. Two people ambushing six win about half.
+- Soldiers win about two of three stand-up fights against your six. An ambush by all six wins about 85%, and about 70% of the time nobody dies. Against the patrol with the DShK that is about 57% and 40%. Two people ambushing six win a little under half.
 - Tests: `node tests/fight.test.js 60` checks who should win, `node tests/combat.test.js <folder>` plays it in the real page.
 
 **The look (Dec 22, 2026):** Brad tried a painted pixel sample at the camp, found it too pixelated, and approved a realistic one "for now". That look now covers the whole valley, and the painted and old looks are gone.

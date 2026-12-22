@@ -1084,17 +1084,38 @@ const loadOf = t => carrying(t) + Object.keys(GEAR).reduce((s, k) => s + (t.bag[
   capOf = t => t.people.length * 7 + (t.truck ? TRUCK.load : 0),
   gearWords = (k, n) => `${n} ${n > 1 ? GEAR[k].many : GEAR[k].name}`;
 
+// ---------- Who is in a patrol ----------
+// p.roles names everyone in the patrol who is alive, and follows p.n
+function rolesOf(p) {
+  const L = (p.roles = p.roles || []),
+    A = TROOPS[p.army || 'coalition'];
+  p.special = p.special || pick(A.special);
+  const want = A.squad.map(q => (q === 'special' ? p.special : q));
+  if (p.truck && A !== TROOPS.police) want.splice(3, 0, 'heavy');
+  while (L.length < p.n) {
+    // whoever the squad is short of comes first
+    const left = L.slice();
+    let r = want.find(q => (left.includes(q) ? (left.splice(left.indexOf(q), 1), false) : true));
+    L.push(r || 'rifle');
+  }
+  L.length = Math.max(0, p.n);
+  return L;
+}
+const roleGun = (role, army) => TROOPS[army || 'coalition'].guns?.[ROLES[role].gun] || ROLES[role].gun;
+
 // ---------- Captured gear ----------
-// What one soldier has on them. rad: this one carried the patrol's radio. vest: what is left of the plates
-function newKit(rad, vest, lv = LOOT.vestLv) {
+// What one soldier has on them. vest: what is left of the plates
+function newKit(role, army, vest, lv = TROOPS[army || 'coalition'].lv, gun = roleGun(role, army)) {
+  const side = ROLES[role].side;
   return {
     lv,
-    ak: 1,
+    [gun]: 1,
+    ...(side && side !== gun ? { [side]: 1 } : {}),
     ammo: +(R() < LOOT.ammo),
-    meds: +(R() < LOOT.meds),
+    meds: role === 'medic' ? LOOT.kit : +(R() < LOOT.meds),
     food: +(R() < LOOT.food),
     uni: +(R() < LOOT.uni),
-    rad: +!!rad,
+    rad: +(role === 'radio'),
     vest: +(vest >= LOOT.vestMin),
     left: vest,
   };
@@ -1108,12 +1129,13 @@ function takeKit(t, kit, p, haul = {}) {
     kit.vest = 0;
     got('vest');
   }
-  if (kit.ak && p.weapon === 'pistol') {
-    p.weapon = 'ak';
-    p.ammo = WEAPONS.ak.rounds;
+  const w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun'].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
+  if (w && p.weapon === 'pistol') {
+    p.weapon = w;
+    p.ammo = WEAPONS[w].rounds;
     t.bag.pistol = (t.bag.pistol || 0) + 1;
-    kit.ak = 0;
-    got('ak');
+    kit[w] = 0;
+    got(w);
   }
   if (kit.rad) {
     // the first one stays tuned to their traffic, the next are worth more as radios
@@ -1122,9 +1144,9 @@ function takeKit(t, kit, p, haul = {}) {
     else t.bag.scanner = 1;
     got('rad');
   }
-  for (const k of ['meds', 'ammo', 'vest', 'ak', 'uni', 'food'])
-    if (kit[k] && loadOf(t) + (GEAR[k] ? GEAR[k].load : 1) <= capOf(t)) {
-      kit[k] = 0;
+  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'vest', 'm4', 'ak', 'shotgun', 'pistol', 'uni', 'food'])
+    while (kit[k] > 0 && loadOf(t) + (GEAR[k] ? GEAR[k].load : 1) <= capOf(t)) {
+      kit[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
       else t.carry[k]++;
       got(k);
@@ -1952,16 +1974,19 @@ function clash(p, t, ours) {
     name = t.id;
   casualties(t, (foe / (foe + us)) * (ours ? 0.5 : 1));
   const down = Math.min(p.n, Math.round((us / foe) * p.n * (ours ? 0.5 : 0.25) * (0.4 + R())));
+  const dead = rolesOf(p).splice(p.n - down);
   p.n -= down;
   if (down && t.people.length) {
     // time to search the dead only after an ambush
     const h = {};
-    if (ours) for (let i = 0; i < down; i++) takeKit(t, newKit(i === 0 && p.n < 2, 100 * R()), pick(alive(t)), h);
+    if (ours) for (const r of dead) takeKit(t, newKit(r, p.army, 100 * R()), pick(alive(t)), h);
     observe(t, { kind: 'fact', tone: 'good', text: `We put ${down} of them down.${haulText(h) ? ` Took ${haulText(h)}.` : ''}` });
   }
   if (p.n < 2) {
     p.x = PLACE.BRIDGE.x;
     p.y = PLACE.BRIDGE.y;
+    delete p.roles;
+    delete p.special;
     p.n = 5 + ri(3);
     truth(`${p.id} patrol was wiped out, and replaced a day later.`);
   }
