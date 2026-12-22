@@ -6,7 +6,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 - Run `npx prettier --write` on the files you touch (settings are in `package.json`), so that changes stay easy to merge.
 - Balance numbers live in `game/data.js`. Rules live in `sim.js` and `fight.js` and never touch the screen, so they can be tested without a browser.
 - The player sees only what their people know. Keep what is true (`G.teams`, `G.patrols`, `G.posts`) apart from what is believed (`rep`, `G.known`, `G.claims`).
-- Everything on screen is drawn in code or built by our own scripts in Blender (`art/blender`, 5.3): run `blender -b --factory-startup -P art/blender/pickup.py -- <folder>` or `... -P art/blender/people.py -- <folder> <name>` for each of the six, then `node art/blender/pack.js <folder>`. Add `?plain` to the page address to see the code-drawn versions. `art/models` holds the full-quality files for Unreal. Do not add downloaded pictures or models without asking Brad.
+- Everything on screen is drawn in code or built by our own scripts in Blender (`art/blender`, 5.3): run `blender -b --factory-startup -P art/blender/pickup.py -- <folder>` or `... -P art/blender/people.py -- <folder> <name>` for each person in its `WHO` list, then `node art/blender/pack.js <folder>`. Add `?plain` to the page address to see the code-drawn versions. `art/models` holds the full-quality files for Unreal. Do not add downloaded pictures or models without asking Brad.
 - Names shared by shaders are global: a new uniform must not reuse a name from `LU`, `RL.peek` or `GR`.
 - The live page is the Claude artifact "Last Signal". Update that one; never make a second.
 
@@ -16,6 +16,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 |---|---|
 | Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js` |
 | People, towns, supplies, tasks | `sim.js`, `data.js` |
+| Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
 | Moving and fighting on foot | `fight.js` (rules), `field.js` (controls and camera) |
 | The commander map and orders | `ui.js`, `view.js` |
 | Ground, woods, grass, water | `land.js`, `textures.js` |
@@ -28,6 +29,6 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`: click through the real page
+- `node tests/ballistics.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`: click through the real page
 - `node tests/look.test.js shots harlow,night`: pictures of places, with the triangles and draw calls each costs

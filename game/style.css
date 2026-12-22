@@ -603,6 +603,19 @@ td {
   gap: 18px;
   font-size: 14px;
 }
+#fodds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+  font-size: 14px;
+}
+#fodds[hidden] {
+  display: none;
+}
+#fhud button:disabled {
+  opacity: 0.45;
+}
 #fmen {
   display: flex;
   gap: 5px;

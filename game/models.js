@@ -1,16 +1,21 @@
 // Models made in Blender (see art/blender). Each is one shape with one set of pictures: colour, dents, shine.
 // Open the game with ?plain at the end of the address to see the code-drawn ones instead.
 const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
-  // which of the six each trade and weapon belongs to. Volunteers and the enemy are still drawn in code
+  // the model for each trade. Where there are two, people take turns. Anyone not listed is drawn in code
   MODEL_WHO = {
-    scoutrifle: 'ruth',
-    soldierar15: 'dean',
-    engineershotgun: 'eli',
-    medicpistol: 'nora',
-    'radio operatorpistol': 'june',
-    cryptographerrifle: 'sam',
+    scout: 'ruth',
+    soldier: 'dean',
+    engineer: 'eli',
+    medic: 'nora',
+    'radio operator': 'jude',
+    cryptographer: 'sam',
+    foe: 'foe',
   },
-  MUZZLE = { ar15: 9.5, rifle: 10.6, shotgun: 9.6, pistol: 6 },
+  MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
+  // who holds each weapon as built. Anyone else given one borrows the weapon and the grip from them
+  MODEL_GUN = { ar15: 'dean', ak: 'foe', rifle: 'ruth', shotgun: 'eli', pistol: 'nora' },
+  MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak' },
+  MUZZLE = { ar15: 9.5, ak: 9.3, rifle: 10.6, shotgun: 9.6, pistol: 6, none: 0 },
   MODELS = {},
   BLENDER = typeof MODEL_DATA !== 'undefined' && !/plain/.test(location.search);
 function model(name) {
@@ -24,10 +29,12 @@ function model(name) {
   const read = i => {
     const a = J.accessors[i],
       v = J.bufferViews[a.bufferView],
-      T = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType],
+      T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType],
       k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
       at = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
-    return new THREE.BufferAttribute(new T(buf.buffer.slice(at, at + a.count * k * T.BYTES_PER_ELEMENT)), k, !!a.normalized);
+    let t = new T(buf.buffer.slice(at, at + a.count * k * T.BYTES_PER_ELEMENT));
+    if (a.min && k === 3 && T === Uint16Array) t = Float32Array.from(t, (x, q) => a.min[q % 3] + (x / 65535) * (a.max[q % 3] - a.min[q % 3])); // see pack.js
+    return new THREE.BufferAttribute(t, k, !!a.normalized);
   };
   const pic = i => {
     const im = J.images[J.textures[i].source],
@@ -71,7 +78,7 @@ function model(name) {
       return s.joints.map((_, i) => new THREE.Matrix4().fromArray(a, i * 16));
     });
   // a fresh copy that shares its shape and pictures with every other
-  return (MODELS[name] = () => {
+  const copy = () => {
     const by = {},
       N = J.nodes.map(q => {
         const joint = J.skins && J.skins.some(s => s.joints.includes(J.nodes.indexOf(q))),
@@ -106,9 +113,29 @@ function model(name) {
         );
     });
     return { g, by };
-  });
+  };
+  // puts one skinned piece of this model on someone else's skeleton: all the people have the same bones
+  copy.lend = (piece, by) => {
+    const q = J.nodes.find(n => n.name === piece),
+      s = J.skins[q.skin],
+      o = new THREE.SkinnedMesh(geo[q.mesh], bent);
+    o.castShadow = o.receiveShadow = true;
+    o.userData.live = true;
+    o.bind(
+      new THREE.Skeleton(
+        s.joints.map(j => by[J.nodes[j].name]),
+        back[q.skin],
+      ),
+      new THREE.Matrix4(),
+    );
+    return o;
+  };
+  return (MODELS[name] = copy);
 }
-function modelPerson(name, kind, weapon) {
+let turnN = 0;
+const modelWho = (kind, weapon) => (weapon !== 'none' && !MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : weapon === 'none' ? null : MODEL_WHO[kind]);
+function modelPerson(name, kind, weapon, o) {
+  if (Array.isArray(name)) name = name[turnN++ % name.length];
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
   const { g: body, by } = model(name)(),
     g = new THREE.Group(),
@@ -118,6 +145,15 @@ function modelPerson(name, kind, weapon) {
       up.add(o);
       return o;
     };
+  if (weapon !== 'none' && weapon !== (MODEL_HAS[name] || name.slice(3))) {
+    const from = model(MODEL_GUN[weapon])().by;
+    for (const k in by) if (by[k].isBone && from[k]) by[k].quaternion.copy(from[k].quaternion);
+    if (by.rifle) by.rifle.parent.remove(by.rifle);
+    by.rifle = from.rifle;
+    body.add(by.rifle);
+  }
+  if (by.vest) by.vest.visible = !!o.vest;
+  else if (o.vest) body.add(model('foe').lend('vest', by));
   body.scale.setScalar(10);
   g.add(body);
   g.updateMatrixWorld(true);
@@ -140,6 +176,6 @@ function modelPerson(name, kind, weapon) {
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
   g.muz = MUZZLE[weapon];
-  g.kind = kind + weapon;
+  g.kind = lookKey(kind, weapon, o);
   return g;
 }

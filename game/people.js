@@ -8,21 +8,23 @@ const WEAR = {
   cryptographer: ['#6a5058', '#4a4238', 'beanie', '#4a4d52'],
   volunteer: ['#77705f', '#4c4840', 'cap', '#5f5648'],
   foe: ['#6a6646', '#625e42', 'helmet', '#53523a'],
+  un: ['#6b7466', '#5b6358', 'helmet', '#5f8fb8'],
 };
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-function realPerson(kind, weapon, plain) {
-  const who = MODEL_WHO[kind + weapon];
-  if (BLENDER && !plain && who) return modelPerson(who, kind, weapon);
+// o.vest: wearing plates. o.uni: in a captured uniform. o.plain: drawn in code. A role or a captured uniform has no Blender model yet
+function realPerson(kind, weapon, o = {}) {
+  const who = BLENDER && modelWho(kind, weapon);
+  if (who && !o.plain && !o.uni && !o.role) return modelPerson(who, kind, weapon, o);
   const g = new THREE.Group(),
-    [jc, pc, hat, hc] = WEAR[kind] || WEAR.volunteer,
+    [jc, pc, hat, hc] = WEAR[o.uni ? 'foe' : kind] || WEAR.volunteer,
     J = wear(jc),
     Pn = wear(pc),
     HC = wear(hc),
     skin = rmat('skin', { map: texOf(RL.skins.skin, [1, 1]), roughness: 0.7 }),
     boot = rmat('boot', { color: '#2c2621', roughness: 0.7 }),
-    pack = wear(kind === 'foe' ? '#4d4b36' : '#6b6048'),
+    pack = wear(kind === 'foe' || o.uni ? '#4d4b36' : '#6b6048'),
     strap = rmat('strap', { color: '#37332a' }),
     steel = rmat('steel', { color: '#2a2b2d', roughness: 0.42, metalness: 0.45 }),
     stock = rmat('stock', { color: '#65432b', roughness: 0.55 });
@@ -170,6 +172,44 @@ function realPerson(kind, weapon, plain) {
     q.rotation.set(0, Math.PI / 2, 0);
     q.scale.y = 1.25;
   }
+  if (o.vest) {
+    // a plate carrier: front and back plates, side straps, pouches
+    const V_ = wear('#4a4a38');
+    m(
+      K('plate', () => rbox(2.9, 3.7, 0.75, 0.22)),
+      V_,
+      0,
+      4.6,
+      1.35,
+      top,
+    );
+    m(
+      K('plateb', () => rbox(3, 3.9, 0.6, 0.22)),
+      V_,
+      0,
+      4.6,
+      -1.4,
+      top,
+    );
+    for (const s of [-1, 1])
+      m(
+        K('side', () => rbox(0.5, 1.7, 2.3, 0.15)),
+        V_,
+        s * 1.85,
+        3.8,
+        0,
+        top,
+      );
+    for (const x of [-0.95, 0, 0.95])
+      m(
+        K('pouch', () => rbox(0.8, 1.35, 0.55, 0.12)),
+        pack,
+        x,
+        3.4,
+        1.85,
+        top,
+      );
+  }
   const arm = (id, s, hand, elbow) => {
     const sh = V3(s * 2.15, 6.35, 0);
     m(
@@ -206,9 +246,9 @@ function realPerson(kind, weapon, plain) {
   } else {
     arm('gr', 1, V3(1, 4.75, 2), V3(2.9, 3.9, 0.2));
     arm('gl', -1, V3(0.75, 5, 5), V3(-1.8, 4, 2.7));
-    const ar = weapon === 'ar15',
+    const ar = weapon === 'ar15' || weapon === 'ak',
       sg = weapon === 'shotgun',
-      w = ar ? steel : stock,
+      w = weapon === 'ar15' ? steel : stock,
       tube = (r0, L, x, y, z, mt) => {
         const o = m(new THREE.CylinderGeometry(r0, r0, L, 9), mt, x, y, z + L / 2, gun);
         o.rotation.x = Math.PI / 2;
@@ -345,9 +385,10 @@ function realPerson(kind, weapon, plain) {
   for (const o of [g.L.k, g.R.k, top]) weldPerson(o);
   weldPerson(g.L, [g.L.k]);
   weldPerson(g.R, [g.R.k]);
-  g.kind = kind + weapon;
+  g.kind = lookKey(kind, weapon, o);
   return g;
 }
+const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '');
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
@@ -360,8 +401,8 @@ function mapFigure(kind) {
   if (FIG[kind]) return FIG[kind];
   const g = realPerson(
       kind,
-      kind === 'foe' ? 'ar15' : kind === 'volunteer' ? 'none' : { scout: 'rifle', soldier: 'ar15', engineer: 'shotgun' }[kind] || 'pistol',
-      true,
+      kind === 'foe' || kind === 'un' ? 'ak' : kind === 'volunteer' ? 'none' : { scout: 'rifle', soldier: 'ar15', engineer: 'shotgun' }[kind] || 'pistol',
+      { vest: kind === 'foe' || kind === 'un', plain: true },
     ),
     root = new THREE.Group();
   g.L.rotation.x = 0.18;

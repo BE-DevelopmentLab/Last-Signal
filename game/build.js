@@ -138,7 +138,8 @@ const beam = (g, a, b, r, m, n = 5) => {
   o.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize());
   return o;
 };
-const solid = (o, x, y, w, d, h, r) => SOLIDS.push({ o, h, x, y, w: w / 2, d: d / 2, r: r || 0 });
+// m: what it is made of, for bullets. 'wood', 'hard' or 'car'
+const solid = (o, x, y, w, d, h, r, m = 'wood') => SOLIDS.push({ o, h, x, y, w: w / 2, d: d / 2, r: r || 0, m });
 
 // kind: house, church, brick (school, clinic, store), barn, shed, bays (garage, fire station)
 function house(g, x, z, w, d, h, kind, col, ry = 0) {
@@ -273,7 +274,7 @@ function house(g, x, z, w, d, h, kind, col, ry = 0) {
   o.position.set(x, hAt(x, z) - 0.4, z);
   o.rotation.y = ry;
   g.add(o);
-  solid(o, x, z, w, d, h * 1.75, ry);
+  solid(o, x, z, w, d, h * 1.75, ry, flatRoof ? 'hard' : 'wood');
   return o;
 }
 
@@ -417,7 +418,7 @@ function wreck(g, x, y, ry, kind = 'sedan', color) {
   const o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6]);
   sit(o, x, y, ry);
   g.add(o);
-  solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry);
+  solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry, 'car');
   return o;
 }
 function sit(o, x, y, ry, lift = 0) {
@@ -653,7 +654,7 @@ function placeDetails(g, p, r) {
       part(o, new THREE.CylinderGeometry(7, 7, 34, 20), surf('metal', '#c9c5ba'), 0, 16, 0);
       part(o, new THREE.SphereGeometry(7.1, 18, 8, 0, 6.3, 0, 1.57), surf('metal', '#a8a298'), 0, 33, 0);
     });
-    solid(new THREE.Object3D(), p.x + 76, p.y + 2, 13, 13, 36, 0);
+    solid(new THREE.Object3D(), p.x + 76, p.y + 2, 13, 13, 36, 0, 'hard');
     for (let i = 0; i < 6; i++)
       at(-46 + (i % 3) * 11, -40 - ((i / 3) | 0) * 9, i, o => {
         part(o, new THREE.CylinderGeometry(3.6, 3.6, 6, 16), surf('canvas', '#a8925c'), 0, 3.4, 0).rotation.x = Math.PI / 2;

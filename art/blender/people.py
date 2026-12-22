@@ -1,4 +1,4 @@
-"""The six starting people, each from a short description in WHO. They face -y, so the right hand is at -x.
+"""The six starting people, the coalition soldier (foe) and the volunteers (vol...), each from a short description in WHO. They face -y, so the right hand is at -x.
 Built with the arms held out, then posed on a skeleton. blender -b --factory-startup -P art/blender/people.py -- <folder> <name>
 Add the word fast for a quick draft without baking."""
 import os, sys, math
@@ -35,8 +35,8 @@ WHO = {
         vest=('#2f3d48', '#3a4954'), pack='medic', packc=('#8a2f29', '#752621'), gun='pistol', belt=True, holster=True, cargo=True, armband=True,
     ),
     # licensed at eleven: hooded jacket, headset, a radio on her back
-    'june': dict(
-        woman=True, pants=('#5b5648', '#686254'), jacket=('#35495f', '#42566c'), hat=None, hair='tail', fur=('#6d3a22', '#8d5030'), skin=('#d3a88f', '#c4957c'),
+    'jude': dict(
+        pants=('#5b5648', '#686254'), jacket=('#35495f', '#42566c'), hat=None, hair='short', beard=0.45, wide=0.97, fur=('#5e3520', '#7d482c'), skin=('#cb9f86', '#b98a72'),
         hood=True, headset=True, pack='radio', packc=('#565c45', '#484d39'), gun='pistol', belt=True, holster=True, jeans=True,
     ),
     # taught mathematics: wool coat, spectacles, a satchel of notebooks
@@ -44,6 +44,32 @@ WHO = {
         pants=('#4c4438', '#595044'), jacket=('#64434b', '#724f57'), hat='beanie', hatc=('#4a4f57', '#585d65'), scarf=('#8d8672', '#9b947f'), jeans=True,
         beard=0.55, fur=('#2b2725', '#6b6661'), skin=('#6a4633', '#593928'), spectacles=True, satchel=('#6b4a2d', '#5a3d25'), pack='roll', packc=('#5d5540', '#4f4936'),
         rollc=('#4f5a4a', '#434d3f'), gun='rifle', belt=True,
+    ),
+    # the ordinary coalition soldier: olive uniform, helmet and goggles, face wrapped, plate vest, a dull red band on the arm
+    'foe': dict(
+        pants=('#6a6848', '#5f5d40'), jacket=('#716e4c', '#656344'), hat='helmet', hatc=('#5b5a40', '#504f38'), scarf=('#4d4b3a', '#575543'), mask=True,
+        plates=('#45453a', '#3b3b31'), pack=None, packc=('#4d4b36', '#434130'), gun='ak', gloves=True, belt=True, cargo=True, armband=('#7e2f28', '#6d2822'),
+    ),
+    # volunteers, one for each weapon and two without
+    'volrifle': dict(
+        pants=('#4a535c', '#565f67'), jacket=('#7d6a52', '#6b5a46', [('#54483a', 0.56)]), hat='cap', hatc=('#6a6354', '#5c5648'), jeans=True, beard=1.0,
+        fur=('#8a857c', '#b3ada2'), skin=('#bd8f76', '#a97962'), pack='slim', packc=('#5b5344', '#4d4639'), rollc=('#6f6957', '#5f5a4a'), gun='rifle', belt=True, px=512,
+    ),
+    'volshotgun': dict(
+        woman=True, pants=('#564c40', '#62574a'), jacket=('#8b8169', '#7a715c'), hat='beanie', hatc=('#5d6a63', '#4f5b55'), scarf=('#7f7768', '#8d8575'), hair='tail',
+        fur=('#4a3525', '#604833'), skin=('#cda188', '#bd8f77'), pack='roll', packc=('#5b5344', '#4d4639'), rollc=('#7a6f5a', '#6a604e'), gun='shotgun', gloves=True, belt=True, px=512,
+    ),
+    'volpistol': dict(
+        pants=('#474b50', '#53575c'), jacket=('#73757a', '#65676c'), hat='cap', hatc=('#454a52', '#50555d'), hood=True, jeans=True, beard=0.35, fur=('#1f1b19', '#332c28'),
+        skin=('#7a523c', '#684530'), pack='slim', packc=('#4b4f4a', '#3f433e'), rollc=('#645b4b', '#554d3f'), gun='pistol', belt=True, holster=True, px=512,
+    ),
+    'volnone': dict(
+        pants=('#5a5245', '#665d4f'), jacket=('#77705f', '#696353'), hat='cap', hatc=('#5f5648', '#6b6152'), wide=1.05, beard=0.7, fur=('#4b3a2b', '#644e3a'),
+        skin=('#c1937a', '#ae7f68'), pack=None, packc=('#5b5344', '#4d4639'), gun=None, jeans=True, belt=True, px=512,
+    ),
+    'volnone2': dict(
+        woman=True, pants=('#4c5058', '#585c64'), jacket=('#86766c', '#77685f'), hat=None, hair='bun', fur=('#77706a', '#9a938b'), scarf=('#6d7a74', '#7a8781'),
+        skin=('#c99d85', '#b98b74'), pack=None, packc=('#5b5344', '#4d4639'), gun=None, jeans=True, px=512,
     ),
 }
 NAME = next(a for a in sys.argv[sys.argv.index('--') + 2 :] if a in WHO)
@@ -183,9 +209,13 @@ FACE, EYE, BARE = face(), eye(), bare_skin()
 PARTS = []  # dense, light, the bones that may move it
 
 
-def part(g, d, name, mat, n, bones):
+def part(g, d, name, mat, n, bones, piece=None):
+    """piece: the name of a separate shape in the finished file, for things that can be taken off"""
     o = g.mesh(d, name, mat)
-    PARTS.append((o, thin(o, n), bones))
+    lo = thin(o, n)
+    if piece:
+        lo.vertex_groups.new(name=piece).add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
+    PARTS.append((o, lo, bones))
 
 
 def hard(o, bones):
@@ -289,7 +319,7 @@ if on('hood'):
 part(g, d, 'jacket', JACKET, 1400, ARMS)
 if on('armband'):
     along = (g.x - SHO[0] - (g.z - SHO[2])) * 0.7071
-    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE, 130, ['upperarm_l'])
+    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME == 'nora' else dyed('band', C['armband']), 130, ['upperarm_l'])
 if on('vest'):  # quilted
     v = bare - 0.023 - 0.011 * np.abs(np.sin(g.z * math.pi / 0.062)) ** 0.6
     v = np.maximum(np.maximum(v, 0.99 - g.z), np.abs(g.x) - 0.15 * WIDE - 0.045 * step(1.3, 1.18, g.z) - 0.06 * step(1.16, 1.06, g.z))
@@ -321,6 +351,19 @@ if on('rig'):
     part(g, np.maximum(sling, np.maximum(1.06 - g.z, np.abs(g.x) - 0.155)), 'sling', BLACK, 170, ['spine', 'chest'])
     hard(cube(BLACK, (-0.2, 0.0, 0.875), (0.017, 0.042, 0.07), (0, -0.06, 0), 0.008, 1), ['thigh_r'])  # holster
     hard(cube(BLACK, (-0.212, 0.022, 0.95), (0.012, 0.02, 0.035), (0.25, 0, 0), 0.006, 1), ['thigh_r'])
+if on('plates'):
+    PLATE = dyed('plates', C['plates'], worn='#8a866e')
+    ax = np.abs(g.x)
+    v = both(np.maximum(bare - 0.038, np.maximum(1.09 - g.z, g.z - 1.4)), ax - 0.138, 0.014)
+    v = np.minimum(v, np.maximum(bare - 0.03, np.abs(g.z - 1.155) - 0.055))  # side straps
+    v = np.minimum(v, np.maximum(bare - 0.028, np.maximum(np.abs(ax - 0.1) - 0.028, 1.36 - g.z)))
+    for x in (-0.088, 0.0, 0.088):
+        y = -0.172 + 0.016 * (x / 0.088) ** 2
+        v = np.minimum(v, box(g, (x, y, 1.155), (0.037, 0.022, 0.07), 0.01, (0, 0, x * 2.2)))
+        v = np.minimum(v, box(g, (x, y - 0.004, 1.21), (0.04, 0.024, 0.02), 0.008, (0, 0, x * 2.2)))
+    v = np.minimum(v, box(g, (-0.05, -0.158, 1.33), (0.055, 0.016, 0.03), 0.009, (0.12, 0, -0.1)))
+    v = np.minimum(v, box(g, (0, 0.172, 1.25), (0.095, 0.022, 0.09), 0.018))
+    part(g, v, 'plates', PLATE, 900, ['spine', 'chest'], 'VEST')
 HIPX = 0.19  # where things hang on the belt
 if on('belt'):
     b = np.maximum(bare - 0.02, np.abs(g.z - 1.0) - 0.019)
@@ -407,7 +450,7 @@ elif KIND == 'radio':
         hard(prim('torus', RIG, (0.165, 0.2, 1.27), (0, math.pi / 2, 0.06 * i), major_radius=0.075 - 0.004 * i, minor_radius=0.009, major_segments=14, minor_segments=4), ['chest'])
     for a in S:
         hard(cube(PACK, (0.09 * a, -0.0, 1.5), (0.02, 0.11, 0.008), (0, 0, 0), 0.003), ['chest'])
-if KIND not in ('radio', 'medic'):
+if KIND not in ('radio', 'medic', None):
     if KIND == 'roll':  # nothing but a blanket roll, slung across
         LOW = 0.2
     r = np.sqrt((g.y - 0.205) ** 2 + (g.z - (1.572 - LOW)) ** 2)
@@ -473,6 +516,22 @@ elif HAT == 'beanie':
     tilt = g.z - 1.728 + 0.12 * g.y
     c = np.minimum(np.maximum(c, -tilt), both(fold, np.abs(tilt - 0.012) - 0.021, 0.005))
     part(g, c, 'cap', CAP, 420, ['head'])
+elif HAT == 'helmet':
+    g2 = Grid((-0.15, -0.17, 1.62), (0.15, 0.19, 1.88), 0.003 if FAST else 0.002)
+    ax = np.abs(g2.x)
+    c = ball(g2, (0, 0.016, 1.735), (0.106, 0.13, 0.112))
+    low = 1.722 - 0.062 * step(-0.045, 0.02, g2.y) + 0.012 * step(0.06, 0.13, g2.y)  # higher over the brow, down over the ears
+    c = both(c, low - g2.z, 0.008)
+    c = smax(c, -ball(g2, (0, 0.012, 1.70), (0.092, 0.115, 0.1)), 0.004)
+    lip = np.maximum(ball(g2, (0, 0.016, 1.735), (0.111, 0.135, 0.117)), np.abs(g2.z - low - 0.006) - 0.006)
+    c = np.minimum(c, lip) - 0.0025 * folds(g2, (0.05, 0.05, 0.05), 15)
+    part(g2, c, 'cap', CAP, 700, ['head'])
+    band = np.maximum(ball(g2, (0, 0.016, 1.735), (0.1115, 0.1355, 0.1175)), np.abs(g2.z - 1.765 - 0.1 * g2.y) - 0.011)
+    part(g2, band, 'strap', BLACK, 200, ['head'])
+    for a in S:  # goggles pushed up on the helmet
+        hard(cube(BLACK, (0.034 * a, -0.112, 1.768), (0.036, 0.016, 0.024), (-0.35, 0, 0.32 * a), 0.01), ['head'])
+        hard(cube(SOLE, (0.035 * a, -0.127, 1.77), (0.028, 0.005, 0.016), (-0.35, 0, 0.32 * a), 0.003), ['head'])
+        hard(tube(BLACK, (0.088 * a, -0.02, 1.68), (0.03 * a, -0.06, 1.575), 0.005, 4), ['head'])
 elif HAT == 'brim':
     g2 = Grid((-0.2, -0.2, 1.68), (0.2, 0.22, 1.86), 0.003 if FAST else 0.002)
     q = np.sqrt((g2.x / 0.95) ** 2 + (g2.y - 0.012) ** 2)
@@ -493,7 +552,10 @@ if on('hair'):
         line = 1.752 - 1.75 * (g2.y + 0.088) - 0.25 * np.abs(g2.x) + 0.024 * np.exp(-(((g2.x - 0.022) / 0.028) ** 2))  # the hairline, down in front of the ears
         h2 = np.maximum(h2, np.maximum(line, 1.61) - g2.z)
         h2 = np.where((np.abs(g2.x - 0.022) < 0.0022) & (g2.z > 1.77) & (g2.y < 0.05), h2 + 0.003, h2)  # parting
-    if on('hair') == 'bun':
+    if on('hair') == 'short':  # cropped at the back and sides, longer and swept over on top
+        h2 = smax(h2, 1.722 - 0.055 * step(0.03, 0.09, g2.y) - g2.z, 0.006)
+        h2 = smin(h2, np.maximum(ball(g2, (-0.006, -0.012, 1.774), (0.07, 0.081, 0.047)), 1.757 - g2.z), 0.014)
+    elif on('hair') == 'bun':
         h2 = smin(h2, ball(g2, (0, 0.128, 1.755), (0.045, 0.04, 0.042)), 0.012)
     else:
         t0 = 1.67 if HAT else 1.735
@@ -514,6 +576,13 @@ if on('headset'):
         hard(tube(BLACK, a, b, 0.0075, 5), ['head'])
     hard(tube(BLACK, (0.1, 0.0, 1.67), (0.055, -0.1, 1.625), 0.003, 4), ['head'])
     hard(cube(BLACK, (0.045, -0.108, 1.624), (0.011, 0.007, 0.007), bevel=0.002), ['head'])
+if on('mask'):  # cloth pulled up over the nose
+    q = np.sqrt((g.x / 0.074) ** 2 + ((g.y + 0.002) / 0.1) ** 2) * 0.08 - 0.08
+    q = smin(q, ball(g, (0, -0.075, 1.645), (0.032, 0.043, 0.045)), 0.02)
+    for a in S:  # over the cheekbones
+        q = smin(q, ball(g, (0.044 * a, -0.055, 1.655), (0.028, 0.032, 0.032)), 0.02)
+    q = both(q, np.maximum(1.52 - g.z, g.z - 1.676), 0.006) - 0.006 * folds(g, (0.06, 0.06, 0.022), 61)
+    part(g, q, 'mask', SCARF, 420, ['head', 'neck'])
 if on('scarf'):
     k = np.sqrt((np.sqrt((g.x / 1.02) ** 2 + (g.y - 0.014 + 0.1 * (g.z - 1.52)) ** 2) - 0.073) ** 2 + ((g.z - 1.527 + 0.18 * g.y) / 1.25) ** 2) - 0.026
     k = smin(k, ball(g, (0.01, -0.085, 1.5), (0.055, 0.028, 0.05)), 0.03)
@@ -574,6 +643,23 @@ if GUN == 'ar15':
     rod(-0.35, -0.44, 0.019, 0.055, 12)
     rod(-0.438, -0.442, 0.0155, 0.055, 12, SOLE)
     bar((0, -0.395, 0.036), (0.009, 0.02, 0.008), b=0)
+elif GUN == 'ak':
+    bar((0, -0.085, -0.045), (0.015, 0.008, 0.055), b=0.004)
+    bar((0, -0.175, -0.034), (0.0155, 0.09, 0.034), (0.13, 0, 0), 0.01, STOCK)
+    bar((0, -0.375, 0.0), (0.0165, 0.1, 0.022), b=0.005)
+    bar((0, -0.37, 0.024), (0.0135, 0.09, 0.01), b=0.007)
+    bar((0, -0.325, -0.075), (0.0125, 0.016, 0.045), (-0.35, 0, 0), 0.006, STOCK)
+    bar((0, -0.358, -0.05), (0.004, 0.028, 0.003), b=0)
+    for i, (y, z, t) in enumerate(((-0.425, -0.05, 0.12), (-0.437, -0.098, 0.34), (-0.46, -0.142, 0.56))):
+        bar((0, y, z), (0.0115, 0.028, 0.033), (-t, 0, 0), 0.004)
+    bar((0, -0.555, -0.006), (0.019, 0.08, 0.018), b=0.008, mat=STOCK)
+    bar((0, -0.55, 0.024), (0.013, 0.068, 0.012), b=0.007, mat=STOCK)
+    rod(-0.61, -0.69, 0.0085, 0.022, 8)
+    bar((0, -0.69, 0.012), (0.007, 0.012, 0.018), b=0.002)
+    rod(-0.47, -0.9, 0.0085, 0.0, 8)
+    rod(-0.885, -0.93, 0.012, 0.0, 8)
+    bar((0, -0.86, 0.024), (0.004, 0.009, 0.026), b=0.002)
+    bar((0, -0.49, 0.04), (0.008, 0.02, 0.006), (-0.1, 0, 0), 0.002)
 elif GUN == 'pistol':
     bar((0, -0.5, 0.0), (0.0135, 0.092, 0.0165), b=0.004)
     bar((0, -0.49, -0.024), (0.0125, 0.075, 0.011), b=0.003)
@@ -581,7 +667,7 @@ elif GUN == 'pistol':
     bar((0, -0.468, -0.05), (0.004, 0.022, 0.003), b=0)
     rod(-0.59, -0.6, 0.007, 0.004, 8)
     bar((0, -0.58, 0.019), (0.002, 0.005, 0.004), b=0)
-else:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
+elif GUN:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
     PUMP = GUN == 'shotgun'
     bar((0, -0.09, -0.045), (0.017, 0.012, 0.06), b=0.005, mat=BLACK)
     bar((0, -0.16, -0.04), (0.017, 0.065, 0.045), (0.16, 0, 0), 0.014, STOCK)
@@ -608,7 +694,7 @@ else:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
 
 dense = [p[0] for p in PARTS]
 light = [p[1] for p in PARTS]
-rifle_hi, rifle = join([copy(o) for o in gun], 'rifle_dense'), join(gun, 'rifle')
+rifle_hi, rifle = (join([copy(o) for o in gun], 'rifle_dense'), join(gun, 'rifle')) if gun else (None, None)
 
 # ---- Skeleton ----
 A = bpy.data.armatures.new(NAME + '_rig')
@@ -664,16 +750,18 @@ for hi, lo, bones in PARTS:
     if FAST:
         bind(hi, bones)
 high, low = join(dense, NAME + '_dense'), join(light, NAME)
-print('TRIS light', tris(low), 'rifle', tris(rifle), 'dense', tris(high))
+print('TRIS light', tris(low), 'rifle', tris(rifle) if rifle else 0, 'dense', tris(high))
 
 
-if GUN == 'ar15':
+if GUN in ('ar15', 'ak'):
     RIGHT, LEFT = ((GX, -0.327, GZ - 0.082), (0.05, -1, 0.12), (1, 0, 0)), ((GX, -0.535, GZ - 0.003), (-0.5, -0.85, 0.1), (0.1, 0, 1))
 elif GUN == 'pistol':
     RIGHT, LEFT = ((GX, -0.427, GZ - 0.072), (0.1, -1, 0.05), (1, 0.1, 0)), ((GX - 0.012, -0.437, GZ - 0.085), (-0.35, -0.94, 0.1), (-0.94, 0.35, 0))
 else:
     RIGHT, LEFT = ((GX, -0.262, GZ - 0.026), (0.05, -0.92, 0.3), (1, 0, 0.1)), ((GX, -0.53, GZ - 0.014), (-0.5, -0.85, 0.1), (0.1, 0, 1))
 HOLD = (('r', -1, *RIGHT, (-0.55, 0.15, -1)), ('l', 1, *LEFT, (0.45, 0.1, -1)))
+if not GUN:  # arms at their sides
+    HOLD = tuple((q, s, (s * (SX + 0.045), -0.075, 0.845), (-0.05 * s, -0.2, -1), (-1, 0.15 * s, 0) if s > 0 else (1, 0.15, 0), (0.5 * s, 1, 0)) for q, s in (('r', -1), ('l', 1)))
 
 
 def pose():
@@ -701,7 +789,7 @@ def pose():
         return Matrix((u, n, u.cross(n))).transposed()
 
     up()
-    if GUN != 'pistol':
+    if GUN and GUN != 'pistol':
         turn_z('chest', -14)
         turn_z('head', 11)
     for q, s, hold, u, n, out in (
@@ -740,37 +828,47 @@ def dress(o):
 if FAST:
     dress(high)
     pose()
-    low.hide_render = rifle.hide_render = True
+    low.hide_render = True
+    if rifle:
+        rifle.hide_render = True
     shots()
     sys.exit()
 soft(low, 60)
-soft(rifle, 35)
-# the body and the rifle share one picture: join them for the unwrap and the paint, then part them again
-mark = rifle.vertex_groups.new(name='RIFLE')
-mark.add(range(len(rifle.data.vertices)), 1.0, 'REPLACE')
-high, low = join([rifle_hi, high], NAME + '_dense'), join([rifle, low], NAME)
+# the body and what it carries share one picture: join them for the unwrap and the paint, then part them again
+pieces = [g_.name for g_ in low.vertex_groups if g_.name.isupper()]
+if rifle:
+    soft(rifle, 35)
+    rifle.vertex_groups.new(name='RIFLE').add(range(len(rifle.data.vertices)), 1.0, 'REPLACE')
+    high, low = join([rifle_hi, high], NAME + '_dense'), join([rifle, low], NAME)
+    pieces.append('RIFLE')
 unwrap(low, 0.002, 60)
 bake(high, low, 2048, 0.012, 0.03, 0.25, 0.8)
 high.hide_render = True
-only(low)
-bpy.ops.object.mode_set(mode='EDIT')
-bpy.ops.mesh.select_all(action='DESELECT')
-low.vertex_groups.active_index = low.vertex_groups['RIFLE'].index
-bpy.ops.object.vertex_group_select()
-bpy.ops.mesh.separate(type='SELECTED')
-bpy.ops.object.mode_set(mode='OBJECT')
-rifle = next(o for o in bpy.context.selected_objects if o is not low)
-rifle.name = rifle.data.name = 'rifle'
-rifle.vertex_groups.clear()
-low.vertex_groups.remove(low.vertex_groups['RIFLE'])
+off = {}
+for name in pieces:
+    only(low)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='DESELECT')
+    low.vertex_groups.active_index = low.vertex_groups[name].index
+    bpy.ops.object.vertex_group_select()
+    bpy.ops.mesh.separate(type='SELECTED')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    o = off[name] = next(o for o in bpy.context.selected_objects if o is not low)
+    o.name = o.data.name = name.lower()
+    o.data.validate()
+    for q in (o, low):
+        q.vertex_groups.remove(q.vertex_groups[name])
+rifle = off.get('RIFLE')
+if rifle:
+    rifle.vertex_groups.clear()
+if 'VEST' in off:
+    dress(off['VEST'])
 low.data.validate()
 dress(low)
-rifle.hide_render = True
-stage((0, 0, 0.92), 4.6, -60, 14, (900, 1100), OUT + f'/{NAME}_arms_out.png', 70)
-rifle.hide_render = False
 pose()
-for size in (2048, 1024):
-    glb(OUT + (f'/{NAME}.glb' if size == 2048 else f'/{NAME}_game.glb'), [low, rifle, rig], size, export_rest_position_armature=False, export_animations=False)
+PX = on('px', 1024)
+for size in (2048, PX):
+    glb(OUT + (f'/{NAME}.glb' if size == 2048 else f'/{NAME}_game.glb'), [low, *off.values(), rig], size, export_rest_position_armature=False, export_animations=False)
     if size == 2048:
         shots()
         bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{NAME}.blend', compress=True)
