@@ -289,7 +289,7 @@ function syncTrucks(s) {
     if (!q) {
       q = truckPool[t.id] = { o: vehicle('truck', '#5c6147') };
       scene.add(q.o);
-      solid(q.o, t.x, t.y, 36, 10.6, 15, 0);
+      solid(q.o, t.x, t.y, 36, 10.6, 15, 0, 'car');
       q.wall = SOLIDS[SOLIDS.length - 1];
     }
     sit(q.o, at.x, at.y, (t.h || 0) - Math.PI / 2);
@@ -336,7 +336,7 @@ function sync3D() {
       scene.add(o);
     }
     o.position.set(p.x, hAt(p.x, p.y), p.y);
-    o.scale.set(s, s, s);
+    o.scale.setScalar(UI.field ? 1 : s); // life size up close, so its sandbags stand where bullets meet them
   }
   for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
   syncTrucks(UI.field ? 1 : s);

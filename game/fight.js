@@ -321,9 +321,9 @@ function coverNear(q, from, rad) {
 
 // ---- Shooting ----
 // Everything between the muzzle and the end of a bullet's reach that is not a person: [{ d, keep }], nearest first.
-// keep is the share of its speed left after going through; 0 stops it
+// keep is the share of its speed left after going through; 0 stops it. top: how high it stands, in real metres, if a bullet can pass over it
 function inTheWay(x, y, dx, dy, id) {
-  const kind = AMMO[id].cls > 2 ? 'rifle' : 'small',
+  const kind = AMMO[id].cls > 4 ? 'heavy' : AMMO[id].cls > 2 ? 'rifle' : 'small',
     L = [];
   for (const b of SOLIDS) {
     const d = wallHit(x, y, dx, dy, BODY.reach, b);
@@ -332,7 +332,7 @@ function inTheWay(x, y, dx, dy, id) {
       // +x is the front, and the engine fills the first third
       const e = { x: b.x + Math.cos(b.r) * b.w * 0.68, y: b.y - Math.sin(b.r) * b.w * 0.68, w: b.w * 0.32, d: b.d * 0.8, r: b.r },
         k = wallHit(x, y, dx, dy, BODY.reach, e);
-      if (k < BODY.reach) L.push({ d: k, keep: COVER.hard[kind] });
+      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind] });
     }
     L.push({ d, keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind] });
   }
@@ -340,7 +340,19 @@ function inTheWay(x, y, dx, dy, id) {
     const ex = s[0] - x,
       ey = s[1] - y,
       al = ex * dx + ey * dy;
-    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2]) L.push({ d: al, keep: COVER.hard[kind] });
+    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2]) L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind] });
+  }
+  for (const p of G.posts) {
+    const ex = p.x - x,
+      ey = p.y - y,
+      al = ex * dx + ey * dy,
+      off = ex * dy - ey * dx;
+    if (Math.abs(off) >= BAGS.r || al < -BAGS.r || al > BODY.reach) continue;
+    const half = Math.sqrt(BAGS.r ** 2 - off ** 2);
+    for (const d of [al - half, al + half]) {
+      const at = Math.atan2(y + dy * d - p.y, x + dx * d - p.x);
+      if (d > 2 && [at, at + 6.2832].some(q => q > BAGS.from && q < BAGS.to)) L.push({ d, keep: COVER.hard[kind], top: BAGS.top });
+    }
   }
   return L.sort((a, b) => a.d - b.d);
 }
@@ -350,7 +362,7 @@ function bullet(who, a, up_, id, far, aim, L) {
   const dx = Math.sin(a),
     dy = Math.cos(a),
     way = inTheWay(who.x, who.y, dx, dy, id),
-    stop = way.find(w => !w.keep),
+    stop = way.find(w => !w.keep && !w.top),
     end = stop ? stop.d : BODY.reach,
     hold = pathAt(id, far) / far;
   const near = [];
@@ -365,8 +377,10 @@ function bullet(who, a, up_, id, far, aim, L) {
   near.sort((x, y) => x.al - y.al);
   for (const { q, al, off } of near) {
     if (!q.id || gunOf(who).pins) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down, and your people when it is a machine gun
-    const z = AIM[aim] - (q.low ? 0.6 : 0) + pathAt(id, al) - hold * al + (up_ * al) / BODY.scale,
-      v = way.reduce((s, w) => (w.d < al ? s * w.keep : s), flown(id, al).v),
+    const high = d => AIM[aim] - (q.low ? 0.6 : 0) + pathAt(id, d) - hold * d + (up_ * d) / BODY.scale,
+      z = high(al);
+    if (way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
+    const v = way.reduce((s, w) => (w.d < al && !w.top ? s * w.keep : s), flown(id, al).v),
       r = strike(id, v, off / BODY.scale, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
     if (r) return { d: al, q, r };
   }
