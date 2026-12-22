@@ -126,15 +126,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   console.log(
     'empty tent',
     await ev(() => {
-      const t = teamOf('JUNE');
+      const t = teamOf('JUDE');
       order(t, { kind: 'move', x: t.x + 300, y: t.y });
       return [campRadio(), G.camp.operator];
     }),
   );
   await ev(() => {
-    order(teamOf('JUNE'), { kind: 'return' }, { byRunner: 1 });
+    order(teamOf('JUDE'), { kind: 'return' }, { byRunner: 1 });
     __ls.advance(60);
-    G.camp.operator = 'june';
+    G.camp.operator = 'jude';
   });
   await ev(() => {
     __ls.UI.sel = [];

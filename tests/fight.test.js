@@ -6,7 +6,7 @@ const L = require('./load.js')(
 );
 const runs = +process.argv[2] || 12,
   only = process.argv[3] || '',
-  SIX = ['RUTH', 'DEAN', 'ELI', 'NORA', 'JUNE', 'SAM'],
+  SIX = ['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'],
   cases = [
     { name: 'six stand and fight', who: SIX, rule: 'attack' },
     { name: 'six ambush', who: SIX, rule: 'ambush' },

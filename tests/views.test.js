@@ -210,7 +210,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('v');
   console.log('left', await ev(() => !UI.field));
   await ev(() => {
-    G.camp.operator = 'june';
+    G.camp.operator = 'jude';
     G.camp.scanner = true;
     G.t = 1440 + 15 * 60;
     advance(3);

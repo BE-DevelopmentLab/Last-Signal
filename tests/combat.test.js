@@ -91,7 +91,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     );
   await p.click('#tn');
   await ev(() => {
-    group(['RUTH', 'DEAN', 'ELI', 'NORA', 'JUNE', 'SAM'].map(teamOf));
+    group(['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 9 * 60;
   });

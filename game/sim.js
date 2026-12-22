@@ -75,7 +75,7 @@ function newGame(seed) {
   G.camp = {
     x: CAMP0.x,
     y: CAMP0.y,
-    operator: 'june',
+    operator: 'jude',
     food: TUNE.startFood,
     batt: TUNE.startBatt,
     parts: TUNE.startParts,
@@ -159,7 +159,7 @@ function newGame(seed) {
   G.link = { ever: false, ok: false, seen: null, next: 0 };
   G.goal = { key: false, contact: false };
   log('info', 'Dawn. Six of you, a beat-up military radio, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.');
-  log('info', 'June: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
+  log('info', 'Jude: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
   return G;
 }
 // Fills in what a game saved before captured gear lacks
