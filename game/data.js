@@ -46,10 +46,9 @@ const FIELD = {
   fov: 40,
   walk: 13.5,
   lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
-  shock: [2.2, 3.8], // seconds before soldiers caught in an ambush shoot back
-  ambushDmg: 1.5, // what your shots do more while they are off guard in an ambush
+  shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
   spring: 65, // an ambush opens fire by itself when they are this close
-  aim: { calm: 1.1, hot: 4.5, trained: 0.7, green: 1.4 }, // how wide your people shoot by themselves: before and after the enemy shoots back
+  aim: { calm: 0.95, hot: 4.8, trained: 0.9, green: 1.4 }, // how wide your people shoot by themselves: before and after the enemy shoots back
   runHard: 3.4, // how much wider soldiers shoot at someone running
   standOff: [95, 60, 78], // how close each third of a squad comes. Their rifles reach further than a shotgun or a pistol
   carry: 0.75, // speed of someone carrying a person who is down
@@ -68,26 +67,25 @@ const FIELD = {
   foeFire: 5, // downTime: seconds to reach someone who is down. foeFire: how many soldiers shoot at once
 };
 // Shooting on foot. spread in radians, cd and reload in seconds, range in metres
-// pen: the share of its damage that gets through a plate
+// ammo: the round it fires, from AMMO below. range: how far your people will shoot by themselves; the bullet itself flies on
 const GUNS = {
-  ar15: { pen: 0.45, dmg: 40, range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
-  ak: { pen: 0.45, dmg: 42, range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
-  rifle: { pen: 0.5, dmg: 95, range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
-  shotgun: { pen: 0.15, dmg: 17, pellets: 8, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.1 },
-  pistol: { pen: 0.15, dmg: 34, range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.036 },
-  foe: { pen: 0.4, dmg: 26, range: 155, cd: 0.7, mag: 30, reload: 2.4, spread: 0.024 },
+  ar15: { ammo: 'r556', range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
+  ak: { ammo: 'r762', range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
+  rifle: { ammo: 'r3006', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
+  shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
+  pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.028 },
+  foe: { ammo: 'r762', range: 155, cd: 0.7, mag: 30, reload: 2.4, spread: 0.063 },
 };
-// Body armor, kept simple. Where a bullet lands: head, a plate, or an arm or leg. A plate wears out as it is hit
-const ARMOR = { head: 0.1, plate: 0.6, headDmg: 2.4, limbDmg: 0.7, wear: 0.4, found: 70 }; // found: what is left in a vest taken from a body
-// The armies. armor: how much their plates can take. power: what one soldier is worth against strength() in sim.js
+// The armies. lv: the NIJ level of their body armor, from NIJ below. power: what one soldier is worth against strength() in sim.js
 const TROOPS = {
-  coalition: { name: 'coalition', armor: 100, power: 1.5, look: 'foe' },
-  un: { name: 'UN', armor: 120, power: 1.6, look: 'un' }, // none in the valley yet: give a patrol army: 'un'
+  coalition: { name: 'coalition', lv: 4, power: 1.5, look: 'foe' },
+  un: { name: 'UN', lv: 3, power: 1.6, look: 'un' }, // none in the valley yet: give a patrol army: 'un'
+  police: { name: 'police', lv: 2, power: 1.1, look: 'foe' }, // none in the valley yet either
 };
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
-// What a dead soldier may be carrying, as chances
-const LOOT = { ammo: 0.5, meds: 0.3, food: 0.4, uni: 0.5, vestMin: 30 };
+// What a dead soldier may be carrying, as chances. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
+const LOOT = { ammo: 0.5, meds: 0.3, food: 0.4, uni: 0.5, vestMin: 30, vest: 70, vestLv: 4 };
 const GEAR = {
   vest: { name: 'plate vest', many: 'plate vests', load: 2 },
   uni: { name: 'uniform', many: 'uniforms', load: 1 },
@@ -233,13 +231,17 @@ const SHIRT = {
   foe: '#7e2f28',
 };
 // ---- Ballistics ----
+const BODY = { scale: 7.2, reach: 450, dress: 5, spill: 25 }; // scale: people and vehicles are drawn this much larger than life. reach: metres a bullet is followed for.
+// dress: seconds to dress a wound oneself, standing still. spill: soldiers who would bleed out within this many seconds are lost to a patrol that pulls back
 // One entry for each round. gr: bullet weight in grains. fps: speed at the muzzle. bc: G1 ballistic coefficient. zero: metres at which the sights
-// are true. sight: metres from bore to sights. cls: the armor level needed to stop it (2 handgun and shot, 3 rifle, 4 .30-06). crack: how hard it is on a ceramic plate
+// are true: 100 for rifles and 25 for pistols (Brad). sight: metres from bore to sights. cls: the armor level needed to stop it (2 handgun and shot, 3 rifle, 4 .30-06, 5 nothing stops it). crack: how hard it is on a ceramic plate
 const AMMO = {
-  r3006: { name: '.30-06', gr: 150, fps: 2910, bc: 0.319, zero: 183, sight: 0.038, cls: 4, crack: 1 },
-  r308: { name: '.308', gr: 150, fps: 2900, bc: 0.398, zero: 183, sight: 0.038, cls: 3, crack: 1 },
-  r556: { name: '5.56', gr: 55, fps: 3240, bc: 0.243, zero: 183, sight: 0.065, cls: 3, crack: 1 },
+  r3006: { name: '.30-06', gr: 150, fps: 2910, bc: 0.319, zero: 100, sight: 0.038, cls: 4, crack: 1 },
+  r308: { name: '.308', gr: 150, fps: 2900, bc: 0.398, zero: 100, sight: 0.038, cls: 3, crack: 1 },
+  r556: { name: '5.56', gr: 55, fps: 3240, bc: 0.243, zero: 100, sight: 0.065, cls: 3, crack: 1 },
   r762: { name: '7.62x39', gr: 123, fps: 2350, bc: 0.275, zero: 100, sight: 0.05, cls: 3, crack: 1 },
+  r54: { name: '7.62x54R', gr: 180, fps: 2579, bc: 0.506, zero: 100, sight: 0.038, cls: 3, crack: 1 },
+  bmg: { name: '.50 BMG', gr: 660, fps: 2950, bc: 0.701, zero: 100, sight: 0.065, cls: 5, crack: 1 },
   p9: { name: '9mm', gr: 124, fps: 1165, bc: 0.165, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
   b00: { name: '00 buckshot', gr: 53.8, fps: 1325, bc: 0.047, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
 };

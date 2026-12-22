@@ -224,6 +224,9 @@ function fieldKey(k) {
   } else if (k === 'h') {
     F.stay = !F.stay;
     fieldHud();
+  } else if (k === 'f') {
+    F.aimAt = F.aimAt === 'head' ? 'chest' : 'head';
+    toast(F.aimAt === 'head' ? 'Aiming at the head. Hard to hit, and no plate covers it.' : 'Aiming at the chest.', 2200);
   } else if (k === 'l') {
     F.lamp = !F.lamp;
     fieldHud();
@@ -856,7 +859,10 @@ function fieldMarks(c, t, L, nt, whole) {
     g = GUNS[w.weapon],
     a = at(F.aim.x, F.aim.y, 4),
     d = dist(L, F.aim),
-    over = d > g.range,
+    far = F.on ? dist(L, F.on) : d,
+    over = far > BODY.reach,
+    drop = -pathAt(g.ammo, far) * 39.37,
+    left = joules(g.ammo, flown(g.ammo, far).v) / joules(g.ammo, flown(g.ammo, 0).v),
     m = at(L.x + Math.sin(L.ah || 0) * (L.mz || 4), L.y + Math.cos(L.ah || 0) * (L.mz || 4), 4.4);
   const px = Math.hypot(a.x - m.x, a.y - m.y) * g.spread * (L.v > 3 ? 2.2 : 0.8) + 5 + (L.kick || 0) * 7;
   c.strokeStyle = over ? '#9aa39c' : now - F.hitT < 0.18 ? '#ff5b47' : '#ffffff';
@@ -874,7 +880,30 @@ function fieldMarks(c, t, L, nt, whole) {
   c.stroke();
   if (over) halo(c, 'out of range', a.x, a.y + px + 26, '#c9d0c8', 11.5);
   else if (L.rel > 0) halo(c, 'reloading', a.x, a.y + px + 26, '#ffd27a', 12);
-  else if (!L.mag) halo(c, P(L.id).ammo ? 'press R to reload' : 'out of ammunition', a.x, a.y + px + 26, '#ff8b7d', 12);
+  else if (F.word && F.s - F.word.t < 1.6) {
+    const r = F.word.r,
+      dead = r.fatal || F.word.q.dead;
+    halo(
+      c,
+      r.stopped ? (r.broke ? 'armor broken' : 'armor stopped it') : `${WOUND[r.zone].name}${dead ? ', down' : r.bleed ? ', bleeding' : ''}`,
+      a.x,
+      a.y + px + 26,
+      r.stopped ? '#ffd27a' : '#ff8b7d',
+      13,
+    );
+  } else if (!L.mag) halo(c, P(L.id).ammo ? 'press R to reload' : 'out of ammunition', a.x, a.y + px + 26, '#ff8b7d', 12);
+  if (F.who && !over) {
+    // how far, and what the round has left when it gets there. People hold over by eye, so the drop is only as well judged as they are
+    halo(c, `${Math.round(far / 5) * 5} m, ${F.aimAt}`, a.x, a.y - px - 30, '#ffffff', 12);
+    halo(
+      c,
+      `${AMMO[g.ammo].name}: ${drop >= 1 ? `drops ${Math.round(drop)} in, ` : ''}${Math.round(left * 100)}% of its force`,
+      a.x,
+      a.y - px - 15,
+      left < 0.4 || drop > 24 ? '#ffd27a' : '#c9d0c8',
+      11.5,
+    );
+  }
 }
 function edge(c, p, L, text, col, size) {
   const a = Math.atan2(p.x - L.x, -(p.y - L.y)) - V.fyaw,

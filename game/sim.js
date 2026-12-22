@@ -1086,7 +1086,7 @@ const loadOf = t => carrying(t) + Object.keys(GEAR).reduce((s, k) => s + (t.bag[
 
 // ---------- Captured gear ----------
 // What one soldier has on them. rad: this one carried the patrol's radio. vest: what is left of the plates
-function newKit(rad, vest) {
+function newKit(rad, vest, lv) {
   return {
     ak: 1,
     ammo: +(R() < LOOT.ammo),
@@ -1095,13 +1095,16 @@ function newKit(rad, vest) {
     uni: +(R() < LOOT.uni),
     rad: +!!rad,
     vest: +(vest >= LOOT.vestMin),
+    left: vest,
+    lv: lv || LOOT.vestLv,
   };
 }
 // p goes through a kit. What p can use goes on p, the rest is carried as far as there is room, most useful first
 function takeKit(t, kit, p, haul = {}) {
   const got = k => (haul[k] = (haul[k] || 0) + 1);
   if (kit.vest && !(p.armor > 0)) {
-    p.armor = ARMOR.found;
+    p.armor = kit.left;
+    p.armorLv = kit.lv;
     kit.vest = 0;
     got('vest');
   }
@@ -1151,7 +1154,8 @@ function giveVest(t, p, on) {
   if (!atCamp(t)) return;
   if (on && !(p.armor > 0) && s.vest > 0) {
     s.vest--;
-    p.armor = ARMOR.found;
+    p.armor = LOOT.vest;
+    p.armorLv = LOOT.vestLv;
   } else if (!on && p.armor > 0) {
     if (p.armor >= LOOT.vestMin) s.vest++;
     p.armor = 0;

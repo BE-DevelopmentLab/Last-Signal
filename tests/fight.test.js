@@ -1,7 +1,7 @@
 // Runs firefights without a screen: who wins, what it costs, and that nothing breaks. node fight.test.js <fights each> [part of a name]
 // The team fights by its orders alone, so a player who aims well does better than this.
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'fight.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
   `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,PLACE,F,TUNE,FIELD,GUNS,fEnter,volley,fStep,fLeave,breakAway,oddsNow,oddsOf,foeStrength,loadOf,capOf,woodAt,G:()=>G,P,dist}})()`,
 );
 const runs = +process.argv[2] || 12,
@@ -23,7 +23,7 @@ const runs = +process.argv[2] || 12,
     { name: 'six ambush post guards', who: SIX, rule: 'ambush', post: true },
   ];
 const out = {};
-for (const c of cases.filter(c => c.name.includes(only))) {
+for (const c of cases.filter(c => (c.name + '@').includes(only))) {
   const s = { clean: 0, won: 0, gone: 0, quiet: 0, lost: 0, hurt: 0, kills: 0, help: 0, sec: 0, ms: 0, loot: 0, odds: {} };
   for (let k = 1; k <= runs; k++) {
     const G = L.newGame(k * 31);
