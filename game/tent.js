@@ -177,7 +177,9 @@ function initTent() {
       [
         k.name,
         k.cipher === 'pad' ? G.pads + ' pages left' : 'Key ' + k.key,
+        'Channel ' + k.freq.toFixed(2),
         k.letters + ' letters sent',
+        ...(G.sched.length ? ['Tomorrow: ' + keyOf(G.sched[0]).name] : []),
         '',
         ...Object.entries(G.book).map(([a, b]) => a + ' = ' + b),
         ...(Object.keys(G.book).length ? [] : ['No code words yet']),
@@ -376,7 +378,7 @@ function drawTent(snap) {
   tentL.knob.rotation.y = -(G.camp.freq - 146) * 2.4;
   tentL.scan.visible = G.camp.scanner;
   tentTex.dial.needsUpdate = tentTex.wall.needsUpdate = true;
-  const kk = `${Math.floor(G.t / 5)}|${G.key}|${G.logbook.length}|${Object.keys(G.book).length}|${G.contacts.map(c => c.mark + c.heard + c.met)}|${keyOf(G.key).letters}`;
+  const kk = `${Math.floor(G.t / 5)}|${G.key}|${G.logbook.length}|${Object.keys(G.book).length}|${G.contacts.map(c => c.mark + c.heard + c.met)}|${keyOf(G.key).letters}|${G.sched}`;
   if (kk !== TV.pages) {
     TV.pages = kk;
     for (const i of ['log', 'code', 'con', 'rep']) tentTex[i].redraw();

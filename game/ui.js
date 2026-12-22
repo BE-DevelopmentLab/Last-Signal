@@ -196,6 +196,18 @@ const sels = () => UI.sel.map(teamOf).filter(Boolean),
   };
 const names = t => t.people.map(i => first(i)).join(', '),
   fresh = t => atCamp(t) || G.t - t.rep.t < 20;
+// One of your six is gone, and somebody has told you or you noticed
+const knownLost = p =>
+  core(p) &&
+  p.st !== 'ok' &&
+  !G.teams.some(t => t.people.includes(p.id)) &&
+  G.log.some(
+    l =>
+      l.text.includes(p.name + (p.st === 'captured' ? ' was captured' : ' is dead')) ||
+      l.text.includes(p.name + ' left') ||
+      l.text.startsWith(p.id.toUpperCase() + ' has not') ||
+      l.text.startsWith(p.id.toUpperCase() + "'s group is gone"),
+  );
 function drawLeft(force) {
   const c = G.camp;
   UI.sel = UI.sel.filter(teamOf);
@@ -209,17 +221,7 @@ function drawLeft(force) {
     h += `<button class="team ${S_.includes(t) ? 'sel' : ''}" data-team="${esc(t.id)}"><span class="st">${t.people.includes(c.operator) && home ? 'radio tent' : home ? 'at camp' : 'heard ' + ago(t.rep.t)}</span><b><i style="background:${SHIRT[L.skill]}"></i>${t.people.length > 1 ? esc(first(L.id)) + "'s group of " + t.people.length : esc(L.name)}</b><br><span class="small">${t.people.length > 1 ? esc(names(t)) : esc(L.skill[0].toUpperCase() + L.skill.slice(1))}${home ? '' : '. ' + esc(planText(t))}</span></button>`;
   }
   for (const p of G.people)
-    if (
-      core(p) &&
-      p.st !== 'ok' &&
-      !G.teams.some(t => t.people.includes(p.id)) &&
-      G.log.some(
-        l =>
-          l.text.includes(p.name + (p.st === 'captured' ? ' was captured' : ' is dead')) ||
-          l.text.includes(p.name + ' left') ||
-          l.text.startsWith(p.id.toUpperCase() + ' has not'),
-      )
-    )
+    if (knownLost(p))
       h += `<p class="small k-bad">${esc(p.name)}: ${G.log.some(l => l.text.includes(p.name + ' was captured')) ? 'captured' : G.log.some(l => l.text.includes(p.name + ' is dead')) ? 'dead' : 'lost'}</p>`;
   if (S_.length > 1)
     h +=
@@ -262,13 +264,14 @@ function teamPanel(t) {
     const it = [
       ['ham', 'Spare ham handheld, to leave with a town', r.ham, t.bag.ham],
       ['rep', 'Repeater', G.camp.reps, t.bag.rep],
+      ['decoy', 'Decoy transmitter', G.camp.decoys, t.bag.decoy],
       ['scanner', 'Scanner', G.camp.scanner, t.bag.scanner],
     ].filter(i => i[2] || i[3]);
     h += gearRows(t);
     h += it.map(i => `<div class="row"><label><input type="checkbox" data-pack="${i[0]}" ${i[3] ? 'checked' : ''}> ${i[1]}</label></div>`).join('');
     if (!many && !t.people.includes(G.camp.operator)) h += '<div class="row"><button data-now="tent">Man the radio tent</button></div>';
   } else
-    h += `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}${t.bag.rep ? ', repeater' : ''}${t.bag.ham ? ', spare ham' : ''}${f ? gearCarried(t) : ''}${t.truck && f ? ', driving a truck' : ''}. ${teamPathMemo(t) ? '<span class="k-good">You can reach them now.</span>' : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`}</p>`;
+    h += `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}${t.bag.rep ? ', repeater' : ''}${t.bag.decoy ? ', decoy' : ''}${t.bag.ham ? ', spare ham' : ''}${f ? gearCarried(t) : ''}${t.truck && f ? ', driving a truck' : ''}. ${teamPathMemo(t) ? '<span class="k-good">You can reach them now.</span>' : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`}</p>`;
   h += `<h3>Standing orders</h3><div class="row"><select data-policy aria-label="Reporting"><option value="report" ${t.policy === 'report' ? 'selected' : ''}>Report what they see by radio</option><option value="silent" ${t.policy === 'silent' ? 'selected' : ''}>Radio silence until home</option></select><select data-stance aria-label="On contact"><option value="avoid" ${t.stance === 'avoid' ? 'selected' : ''}>Hold fire and hide from patrols</option><option value="push" ${t.stance === 'push' ? 'selected' : ''}>Hold fire and keep moving</option><option value="fight" ${t.stance === 'fight' ? 'selected' : ''}>Ambush patrols, if the odds are good</option></select></div>${home ? '' : `<div class="row"><button data-now="halt">Hold here</button><button data-now="hide">Hide</button><button data-now="return">Come home</button>${t.hunt && f && many ? '<button data-now="scatter">Scatter</button>' : ''}</div>`}`;
   return h;
 }
@@ -468,9 +471,18 @@ function routeTo(p, straight) {
     pts,
     min,
     straight,
-    text: `${TRAVEL[how].name}${straight ? ', straight' : ''}, ${min < 90 ? Math.round(min) + ' min' : (min / 60).toFixed(1) + ' h'}`,
+    text: `${TRAVEL[how].name}${straight ? ', straight' : ''}, ${min < 90 ? Math.round(min) + ' min' : (min / 60).toFixed(1) + ' h'}${atCamp(t) ? '' : '. ' + airWords([t], p)}`,
   };
 }
+// What it costs to say it by radio, for people who have already left
+const airWords = (ts, p) => {
+  const out = ts.filter(t => !atCamp(t));
+  if (!out.length || !campRadio()) return '';
+  const r = out.map(t =>
+    risk(orderText(t, [...legs(t), { kind: 'move', x: p.x, y: p.y, how: t.how }]), { key: t.key, kind: t.radio === 'frs' ? 'frs' : 'ham' }),
+  );
+  return riskWords({ ...r[0], sec: r.reduce((s, q) => s + q.sec, 0), ears: Math.max(...r.map(q => q.ears)) });
+};
 const spotAt = p => {
   const near = placeNear(p, clamp(V.flat ? 190 : V.D / 18, 130, 330)),
     post = [...G.known.posts, ...G.claims.filter(c => c.kind === 'post' && c.verdict !== 'contradicted')].find(q => dist(q, p) < 300);
@@ -537,6 +549,8 @@ function openMenu(sx, sy, p) {
     if (post) its.push(['sabotage', 'Hit the generator', 'Waits for dark. Watch the post first']);
     if (t.radio === 'ham') its.push(['relay', 'Relay from here', 'High ground works best']);
     if (t.bag.rep) its.push(['repeater', 'Place the repeater', '']);
+    if (t.bag.decoy) its.push(['decoy', 'Place the decoy', 'Sends noise for two days. Patrols come looking, so get clear']);
+    if (t.radio === 'ham' || t.bag.scanner) its.push(['listen', 'Listen from here', 'Six hours. Takes bearings; they cross with the ones from the tent']);
     its.push(['rally', 'Set the rally point', 'Where they run if hunted']);
   }
   const elev = Math.round((hAt(at.x, at.y) - hAt(riverX(at.y), at.y)) * 3.28);
@@ -546,6 +560,8 @@ function openMenu(sx, sy, p) {
     (t
       ? `<div class="row small"><label><input type="checkbox" id="mback" ${UI.back ? 'checked' : ''}> then come home</label><label><input type="checkbox" id="mq" ${ts.some(q => q.plan && q.plan.length) ? '' : 'disabled'}> after current orders</label></div>`
       : '');
+  const air = UI.camp ? '' : airWords(ts, at);
+  if (air) m.innerHTML += `<p class="small dim">Said by radio: about ${esc(air)}.</p>`;
   UI.hover = null;
   m.hidden = false;
   m.style.left = clamp(sx, 8, innerWidth - 275) + 'px';
@@ -574,7 +590,7 @@ function openMenu(sx, sy, p) {
       UI.back = $('mback').checked;
       const back = UI.back && !['relay', 'station'].includes(o),
         q = $('mq').checked,
-        to = o === 'truck' ? truck : ['move', 'relay', 'repeater'].includes(o) && !(near && near.kind === 'peak') ? p : at;
+        to = o === 'truck' ? truck : ['move', 'relay', 'repeater', 'decoy', 'listen'].includes(o) && !(near && near.kind === 'peak') ? p : at;
       giveAll(
         ts,
         (t, i) => [
@@ -1044,7 +1060,18 @@ function drawPane(force) {
     d = UI.draft;
   if (UI.tab === 'code') {
     const T = UI.test[k.id];
-    h = `<h2>${esc(k.name)}</h2><p>${CIPH[k.cipher][0]}${k.cipher === 'pad' ? `, ${G.pads} fresh pages left${k.reused ? '. <b class="k-bad">You are reusing a page.</b>' : ''}` : `, key <b class="mono">${esc(k.key)}</b>`}. In use since ${k.t ? 'day ' + day(k.t) : 'before the war'}. <b>${k.letters}</b> letters sent on it so far; the more there are, the easier it breaks.</p>`;
+    h = `<h2>${esc(k.name)}</h2><p>${CIPH[k.cipher][0]}${k.cipher === 'pad' ? `, ${G.pads} fresh pages left${k.reused ? '. <b class="k-bad">You are reusing a page.</b>' : ''}` : `, key <b class="mono">${esc(k.key)}</b>`}. In use since ${k.t ? 'day ' + day(k.t) : 'before the war'}. <b>${k.letters}</b> letters sent on it so far; the more there are, the easier it breaks.</p><p>Channel <b class="mono">${k.freq.toFixed(2)}</b>, ${k.sec < 1 ? 'not used yet' : Math.round(k.sec) + ' seconds of talk so far'}. The enemy has to find a channel before they can hear it, and the more you talk the sooner they do.</p>`;
+    const wait = (G.known.waited || []).filter(w => w.key === k.id),
+      lost = G.people.filter(p => knownLost(p) && (p.keys || []).includes(k.id));
+    if (wait.length)
+      h += `<p class="k-bad">Patrols were waiting for us ${wait.length > 1 ? wait.length + ' times' : 'once'} while we used this key, last at ${esc(wait[wait.length - 1].at)}. They may be reading it.</p>`;
+    if (lost.length) h += `<p class="k-bad">${esc(lost.map(p => first(p.id)).join(' and '))} carried this key and did not come back.</p>`;
+    h += `<h3>Key list</h3><p class="small dim">Everyone moves to the next key at six each morning, and nobody has to say a word. People take the list as it is when they leave camp. If one of them is caught, every key on their list is lost.</p>${G.sched
+      .map(
+        (i, n) =>
+          `<div class="row"><span style="flex:1">${n ? 'In ' + (n + 1) + ' mornings' : 'Next morning'}: <b>${esc(keyOf(i).name)}</b>, ${CIPH[keyOf(i).cipher][0].toLowerCase()}, ${keyOf(i).freq.toFixed(2)}</span><button data-unsched="${n}">Take off</button></div>`,
+      )
+      .join('')}${G.sched.length ? '' : '<p>Empty. This key stays in use until you change it.</p>'}`;
     h += campHas('cryptographer')
       ? `<button data-a="test">Have Sam attack our own traffic</button>${T ? `<div class="pad">${T.wait ? 'Working…' : T.none ? 'Nothing has been sent on this key yet.' : `From ${T.n} letters Sam recovered <b>${Math.round(T.share * 100)}%</b>. ${T.share >= 0.9 ? 'If the enemy heard all of it, they can read this key. Change it.' : T.share > 0.3 ? 'Partly open. It will not hold much longer.' : 'It holds, for now.'}<br><span class="mono">${esc(five(T.text.slice(0, 60)))}</span>`}</div>` : ''}`
       : '<p class="dim">With a cryptographer at camp you could test this key.</p>';
@@ -1052,8 +1079,8 @@ function drawPane(force) {
       .map(([i, c]) => `<option value="${i}" ${d.cipher === i ? 'selected' : ''}>${c[0]}</option>`)
       .join(
         '',
-      )}</select><input id="nn" style="flex:1" placeholder="Name for the key" maxlength="24" value="${esc(d.name)}" aria-label="Key name"></div><p class="small dim">${CIPH[d.cipher][1]}</p>${d.cipher === 'pad' ? '' : `<div class="row"><input id="nk" class="mono" style="flex:1" value="${esc(d.key)}" placeholder="Key" aria-label="Key"><button data-a="rand">Random</button></div>`}<div class="mono" id="nprev"></div><div class="row"><button data-a="make">Start using it</button><span class="small dim">People in the field keep the old key until they are back at camp.</span></div></div>`;
-    h += `<h3>Codebook</h3><p class="small dim">Your own words for places and things. They stay hidden even if the key breaks.</p><table>${Object.entries(
+      )}</select><input id="nn" style="flex:1" placeholder="Name for the key" maxlength="24" value="${esc(d.name)}" aria-label="Key name"></div><p class="small dim">${CIPH[d.cipher][1]}</p>${d.cipher === 'pad' ? '' : `<div class="row"><input id="nk" class="mono" style="flex:1" value="${esc(d.key)}" placeholder="Key" aria-label="Key"><button data-a="rand">Random</button></div>`}<div class="mono" id="nprev"></div><div class="row"><button data-a="make">Start using it now</button><button data-a="later" ${G.sched.length >= ONAIR.book ? 'disabled title="The list is full"' : ''}>Add to the key list</button></div><p class="small dim">Started now, people in the field keep the old key until they are back at camp. Every key gets its own channel.</p></div>`;
+    h += `<h3>Codebook</h3><p class="small dim">Your own words for places and things. They stay hidden even if the key breaks, and a short word saves time on the air.</p><table>${Object.entries(
       G.book,
     )
       .map(([a, b]) => `<tr><td class="mono">${a}</td><td class="mono">${esc(b)}</td><td><button data-unbook="${a}">Remove</button></td></tr>`)
@@ -1063,10 +1090,11 @@ function drawPane(force) {
       .join(
         '',
       )}</select><input id="bc" class="mono" style="flex:1" placeholder="Say instead" maxlength="10" aria-label="Code word"><button data-a="book">Add</button></div>`;
+    h += `<h3>Safe word</h3><p class="small dim">Your people add it to every report. Someone who calls without it may have a soldier beside them. It makes every report a little longer, and people learn it before they leave camp.</p><div class="row"><input id="sw" class="mono" style="flex:1" placeholder="None" maxlength="10" value="${esc(G.safe)}" aria-label="Safe word"><button data-a="safe">Set</button></div>`;
     h += `<h3>Send any message</h3><p class="small dim">Goes out from camp to whoever is listening. False orders in a key you know is broken can pull patrols away.</p><div class="pad"><textarea id="mt" rows="2" placeholder="ELI MOVE QUARRY" aria-label="Message">${esc(UI.msg)}</textarea><div class="row"><select id="mk" style="flex:1" aria-label="Key"><option value="0">In the clear</option>${G.keys.map(q => `<option value="${q.id}" ${(UI.msgKey === 'cur' ? G.key : +UI.msgKey) === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select><button data-a="send">Send</button></div><div class="mono" id="mprev"></div></div>`;
   } else if (UI.tab === 'contacts') {
     const known = G.contacts.filter(c => c.heard || c.met);
-    h = `<p>One of the voices on this band is lying to you. Compare what they say with what your teams see, take bearings, and challenge them.</p><p class="small dim">Until your team meets someone in person there is no shared key, so your questions go out in the clear.</p>`;
+    h = `${callBox()}<p>One of the voices on this band is lying to you. Compare what they say with what your teams see, take bearings, and challenge them.</p><p class="small dim">Until your team meets someone in person there is no shared key, so your questions go out in the clear.</p>`;
     if (!known.length) h += '<p>Nobody has called yet. Keep the radio on and tuned to 146.52, and watch the dial for marks on other frequencies.</p>';
     for (const c of known) {
       const D = CON[c.id],
@@ -1113,6 +1141,25 @@ function drawPane(force) {
   $('pane').innerHTML = h;
   previews();
 }
+// Someone who was captured is on the air and says they got away
+function callBox() {
+  const c = G.call;
+  if (!c || !c.heard) return '';
+  const p = P(c.p),
+    b = G.bearings.filter(q => q.label === first(p.id)).slice(-1)[0];
+  return `<div class="pad"><h3>${esc(p.name)} is calling</h3><p class="mono">${esc(c.heard)}</p><p class="small">${p.safe ? `The safe word when ${esc(first(p.id))} left was <b class="mono">${esc(p.safe)}</b>.` : `There was no safe word when ${esc(first(p.id))} left.`}${b ? ` The signal comes from ${Math.round(b.deg)}°, give or take ${Math.round(b.err)}°.` : ''}</p>${
+    c.reply
+      ? '<p class="k-radio">Waiting for an answer…</p>'
+      : `<div class="row"><button data-call="safe">Ask for the safe word</button><button data-call="no">Say nothing</button></div><div class="row"><select id="cp" style="flex:1" aria-label="Meeting place">${PLACES.filter(
+          q => q.kind !== 'town',
+        )
+          .sort((q, r) => dist(q, G.camp) - dist(r, G.camp))
+          .map(q => `<option value="${q.id}">${esc(q.name)}</option>`)
+          .join(
+            '',
+          )}</select><button data-call="meet">Tell them to wait there</button></div><p class="small dim">They will wait a day. You can watch the place from hiding before anyone shows themselves.</p>`
+  }</div>`;
+}
 function previews() {
   const a = $('nprev');
   if (a) {
@@ -1128,7 +1175,7 @@ function previews() {
     else {
       const kid = UI.msgKey === 'cur' ? G.key : +UI.msgKey,
         q = kid && keyOf(kid);
-      m.textContent = `${q && q.cipher !== 'pad' ? five(N2A(encipher(p, q.cipher, q.key))) : five(p)} (${p.length} letters, ${airtime(p.length, G.method, !q).toFixed(0)} s)`;
+      m.textContent = `${q && q.cipher !== 'pad' ? five(N2A(encipher(p, q.cipher, q.key))) : five(p)} (${p.length} letters. ${riskWords(risk(UI.msg, { key: kid || null }))}.)`;
     }
   }
   const o = $('hout');
@@ -1184,14 +1231,15 @@ $('pane').addEventListener('click', e => {
     d = UI.draft;
   let w = null;
   if (s.a === 'rand') d.key = randKey(d.cipher);
-  else if (s.a === 'make') {
+  else if (s.a === 'make' || s.a === 'later') {
     const key = d.cipher === 'shift' ? String(+d.key) : d.key.toUpperCase().trim();
     w = badKey(d.cipher, key);
     if (!w) {
-      newKey(d.name.trim() || `Key ${G.keys.length + 1}`, d.cipher, key);
+      const later = s.a === 'later';
+      newKey(d.name.trim() || `Key ${G.keys.length + 1}`, d.cipher, key, later);
       UI.draft = { cipher: d.cipher, key: '', name: '' };
       UI.msgKey = 'cur';
-      w = 'New key in use.';
+      w = later ? 'Added to the key list.' : 'New key in use.';
     }
   } else if (s.a === 'test') {
     const id = G.key;
@@ -1211,7 +1259,20 @@ $('pane').addEventListener('click', e => {
     else if (PLACE[v] || Object.values(G.book).includes(v)) w = 'That word is already taken.';
     else G.book[$('bw').value] = v;
   } else if (s.unbook) delete G.book[s.unbook];
-  else if (s.a === 'send') {
+  else if (s.unsched) G.sched.splice(+s.unsched, 1);
+  else if (s.a === 'safe') {
+    const v = $('sw')
+      .value.toUpperCase()
+      .replace(/[^A-Z]/g, '');
+    if (v && v.length < 3) w = 'Use at least three letters.';
+    else {
+      G.safe = v;
+      w = v ? 'People at camp have learned it.' : 'No safe word.';
+    }
+  } else if (s.call) {
+    const r = answerCall(s.call, s.call === 'meet' ? $('cp').value : null);
+    w = r.ok ? (s.call === 'no' ? 'You said nothing.' : UI.speed ? 'Sent.' : 'Sent. Time is paused, so run it to see what happens.') : r.why;
+  } else if (s.a === 'send') {
     const kid = UI.msgKey === 'cur' ? G.key : +UI.msgKey,
       r = sendFree(UI.msg, kid || null);
     w = r.ok ? 'Sent.' : r.why;
@@ -1286,7 +1347,7 @@ function drawWall() {
   }
   drawMarks(c, pr, null, 'wall');
   $('wnote').textContent = bs.length
-    ? 'Each line is the latest direction a signal came from. The wedge is how wrong it could be.'
+    ? 'Each line is the latest direction a signal came from. The wedge is how wrong it could be. Where two people hear the same signal, the lines cross and a ring shows where it came from.'
     : 'When a voice or enemy signal is heard, its direction is drawn here.';
 }
 function drawRoom(force) {
@@ -1315,7 +1376,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic.</li><li><b>To win,</b> meet both towns, make sure each has a ham handheld, and put a relay or repeater on high ground between them.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To win,</b> meet both towns, make sure each has a ham handheld, and put a relay or repeater on high ground between them.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;
