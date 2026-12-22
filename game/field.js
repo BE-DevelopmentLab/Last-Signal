@@ -582,6 +582,30 @@ function initField() {
   FG.visible = false;
   scene.add(FG);
 }
+// The patrol with a dog has it out in front of its first soldier in sight
+let dogG = null;
+function drawDog(t, dt) {
+  const p = G.patrols.find(q => q.dog && !q.out && dist(q, t) < 1000);
+  let at = null;
+  if (p) {
+    const f = F.foes.find(q => q.p === p.id && !q.dead && q.seen);
+    if (f) at = { x: f.x, y: f.y, h: f.h || 0, v: f.v || 0 };
+    else if (!p.fight && !F.foes.some(q => q.p === p.id) && seesFoe(t, p)) at = { x: p.x, y: p.y, h: p.path[0] ? headTo(p, p.path[0]) : 0, v: 0 };
+  }
+  if (!at) {
+    if (dogG) dogG.visible = false;
+    return;
+  }
+  if (!dogG) FG.add((dogG = realDog()));
+  const x = at.x + Math.sin(at.h + 0.35) * 7,
+    y = at.y + Math.cos(at.h + 0.35) * 7;
+  dogG.visible = true;
+  dogG.ph = (dogG.ph || 0) + at.v * dt * 0.9;
+  dogG.position.set(x, hAt(x, y), y);
+  dogG.rotation.y = at.h;
+  dogG.scale.setScalar(FIELD.scale);
+  dogG.legs.forEach((l, i) => (l.rotation.x = Math.sin(dogG.ph + (i % 3 ? Math.PI : 0)) * clamp(at.v / 13, 0, 1) * 0.6));
+}
 let peopleN = 0;
 function putPerson(kind, weapon, m, dt, o = {}) {
   let i = peopleN,
@@ -769,6 +793,7 @@ function drawField() {
         });
       }
     }
+  drawDog(t, dt);
   for (const p of PLACES)
     if (p.kind === 'town' && dist(p, L) < 520 && !nt)
       for (let i = 0; i < p.n; i++) {
