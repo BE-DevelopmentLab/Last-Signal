@@ -265,10 +265,15 @@ const WOUND = {
 };
 // The share of its speed a bullet keeps after going through. 0 stops it
 const COVER = {
-  door: { rifle: 0.88, small: 0.7 }, // car doors, glass and seats
-  wood: { rifle: 0.8, small: 0.5 }, // both walls of a frame house or barn
-  hard: { rifle: 0, small: 0 }, // tree trunks, engine blocks, brick, stone, concrete
+  // heavy is .50 BMG. Only thick trees, sandbags, brick and steel stop it (Brad)
+  door: { heavy: 0.98, rifle: 0.88, small: 0.7 }, // car doors, glass and seats
+  wood: { heavy: 0.95, rifle: 0.8, small: 0.5 }, // both walls of a frame house or barn
+  tree: { heavy: 0.8, rifle: 0, small: 0 }, // a trunk up to THICK
+  engine: { heavy: 0.5, rifle: 0, small: 0 },
+  hard: { heavy: 0, rifle: 0, small: 0 }, // thick trees, sandbags, brick, stone and steel
 };
+const THICK = 1.4; // trunk radius in map metres from which a tree is thick: 40 cm through at life size
+const BAGS = { r: 47, from: 1.02, to: 3.35, top: 0.5 }; // the sandbags round a listening post, as drawn by postSite: an arc, and its height in real metres
 const AIM = { chest: 1.27, head: 1.6 }; // height in metres that people aim at
 // How far out people are when they judge the distance, as a share of it. The drop they allow for is wrong by as much
 const JUDGE = { scout: 0.05, soldier: 0.06, other: 0.14, green: 0.24, foe: 0.1 };
