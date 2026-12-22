@@ -12,7 +12,8 @@ const WEAR = {
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-function realPerson(kind, weapon) {
+function realPerson(kind, weapon, plain) {
+  if (BLENDER && !plain && kind === 'soldier' && weapon === 'ar15') return modelPerson('dean', kind, weapon);
   const g = new THREE.Group(),
     [jc, pc, hat, hc] = WEAR[kind] || WEAR.volunteer,
     J = wear(jc),
@@ -359,6 +360,7 @@ function mapFigure(kind) {
   const g = realPerson(
       kind,
       kind === 'foe' ? 'ar15' : kind === 'volunteer' ? 'none' : { scout: 'rifle', soldier: 'ar15', engineer: 'shotgun' }[kind] || 'pistol',
+      true,
     ),
     root = new THREE.Group();
   g.L.rotation.x = 0.18;
