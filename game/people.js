@@ -441,8 +441,7 @@ function realPerson(kind, weapon, o = {}) {
 }
 // roles that show. These, captured uniforms and UN troops have no Blender model yet
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
-const lookKey = (kind, weapon, o) =>
-  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + roleLook(o.role);
+const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + roleLook(o.role);
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
