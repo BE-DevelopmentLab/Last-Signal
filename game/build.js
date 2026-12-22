@@ -280,6 +280,7 @@ function house(g, x, z, w, d, h, kind, col, ry = 0) {
 
 // ---- Vehicles: +x is the front ----
 // The Blender cars are painted once. Each code colour becomes a tint over that; anything not listed keeps its own paint
+const CAR_LIFE = (10 * FIELD.scale) / 5.25; // brings a vehicle to the same scale as people on foot: they are drawn 10 to a metre, vehicles 5.25
 const CAR_TINT = {
   '#a3b0a8': '#a6bdb6',
   '#a89a80': '#cbb893',
@@ -1108,6 +1109,7 @@ function campBuild() {
   line(0, 47, 0, 0, 57, 0, tw, 0.25, black);
   const tk = vehicle('pickup', '#a3b0a8');
   tk.position.set(-58, -0.5, 36);
+  tk.scale.setScalar(CAR_LIFE / 0.8); // the camp is drawn at 0.8 when on foot
   tk.rotation.y = 2.45;
   g.add(tk);
   for (const o of RL.fire) o.userData.live = true;

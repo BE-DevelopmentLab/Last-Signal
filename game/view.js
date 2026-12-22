@@ -293,9 +293,9 @@ function syncTrucks(s) {
       q.wall = SOLIDS[SOLIDS.length - 1];
     }
     sit(q.o, at.x, at.y, (t.h || 0) - Math.PI / 2);
-    q.o.scale.setScalar(UI.field ? 0.62 : s);
+    q.o.scale.setScalar(UI.field ? CAR_LIFE : s);
     // walls are only for the spot it stands on, and only up close
-    Object.assign(q.wall, { x: t.x, y: t.y, w: 11.2, d: 3.3, h: 9, r: (t.h || 0) - Math.PI / 2 });
+    Object.assign(q.wall, { x: t.x, y: t.y, w: 18 * CAR_LIFE, d: 5.6 * CAR_LIFE, h: 15 * CAR_LIFE, r: (t.h || 0) - Math.PI / 2 });
     q.o.visible = t.known;
   }
 }
