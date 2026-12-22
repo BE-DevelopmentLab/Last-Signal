@@ -10,12 +10,47 @@ const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale c
     'radio operator': 'jude',
     cryptographer: 'sam',
     foe: 'foe',
+    un: 'un',
+    police: 'police',
   },
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
-  // who holds each weapon as built. Anyone else given one borrows the weapon and the grip from them
-  MODEL_GUN = { ar15: 'dean', ak: 'foe', rifle: 'ruth', shotgun: 'eli', pistol: 'nora', none: 'volnone' },
-  MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak' },
-  MUZZLE = { ar15: 9.5, ak: 9.3, rifle: 10.6, shotgun: 9.6, pistol: 6, none: 0 },
+  // whose grip goes with each weapon. The weapon comes from them too, unless it is one of MODEL_KIT, which are in the gear model
+  MODEL_GUN = {
+    ar15: 'dean',
+    ak: 'foe',
+    rifle: 'ruth',
+    shotgun: 'eli',
+    pistol: 'nora',
+    none: 'volnone',
+    m4: 'dean',
+    m110: 'dean',
+    rpk: 'foe',
+    pkm: 'foe',
+    m249: 'foe',
+    svd: 'foe',
+    dshk: 'nora',
+    m2: 'nora',
+  },
+  MODEL_KIT = ['m4', 'm110', 'rpk', 'pkm', 'm249', 'svd', 'dshk', 'm2'],
+  // what marks a soldier's job
+  MODEL_ROLE = { radio: ['set'], gunner: ['rounds'], leader: ['band', 'maps'], medic: ['cross'] },
+  MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak', un: 'none', police: 'none' },
+  MUZZLE = {
+    ar15: 9.5,
+    ak: 9.3,
+    rifle: 10.6,
+    shotgun: 9.6,
+    pistol: 6,
+    none: 0,
+    m4: 8.7,
+    m110: 10.6,
+    rpk: 10.3,
+    pkm: 11,
+    m249: 9.9,
+    svd: 11.1,
+    dshk: 17.4,
+    m2: 16.8,
+  },
   MODELS = {},
   BLENDER = typeof MODEL_DATA !== 'undefined' && !/plain/.test(location.search);
 function model(name) {
@@ -115,13 +150,41 @@ function model(name) {
     });
     return { g, by };
   };
-  // puts one skinned piece of this model on someone else's skeleton: all the people have the same bones
-  copy.lend = (piece, by) => {
+  // a shape with only its head, or with everything but the head: the triangles that the head and neck bones move
+  const cuts = {};
+  copy.cut = (piece, head) => {
+    if (cuts[piece + head]) return cuts[piece + head];
+    const q = J.nodes.find(n => n.name === piece),
+      a = geo[q.mesh],
+      up = J.skins[q.skin].joints.map(j => /^(head|neck)$/.test(J.nodes[j].name)),
+      { skinIndex: si, skinWeight: sw } = a.attributes,
+      isHead = i => {
+        let n = 0;
+        for (let c = 0; c < 4; c++) if (up[si.array[i * 4 + c]]) n += sw.array[i * 4 + c];
+        return n > 127;
+      },
+      g = new THREE.BufferGeometry(),
+      ix = a.index.array,
+      keep = [];
+    for (let t = 0; t < ix.length; t += 3) if (isHead(ix[t]) + isHead(ix[t + 1]) + isHead(ix[t + 2]) > 1 === head) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    for (const k in a.attributes) g.setAttribute(k, a.attributes[k]);
+    g.setIndex(keep);
+    return (cuts[piece + head] = g);
+  };
+  // one piece of this model for someone else. All the people have the same bones, so what bends goes on their skeleton
+  copy.lend = (piece, by, head) => {
     const q = J.nodes.find(n => n.name === piece),
       s = J.skins[q.skin],
-      o = new THREE.SkinnedMesh(geo[q.mesh], bent);
+      shape = head ? copy.cut(piece, true) : geo[q.mesh],
+      o = s ? new THREE.SkinnedMesh(shape, bent) : new THREE.Mesh(shape, still);
     o.castShadow = o.receiveShadow = true;
     o.userData.live = true;
+    if (!s) {
+      if (q.translation) o.position.fromArray(q.translation);
+      if (q.rotation) o.quaternion.fromArray(q.rotation);
+      if (q.scale) o.scale.fromArray(q.scale);
+      return o;
+    }
     o.bind(
       new THREE.Skeleton(
         s.joints.map(j => by[J.nodes[j].name]),
@@ -143,6 +206,8 @@ let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
 function modelPerson(name, kind, weapon, o) {
   if (Array.isArray(name)) name = name[turnN++ % name.length];
+  const own = name;
+  if (o.uni) name = 'foe'; // a captured uniform: a soldier's clothes under their own head
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
   const { g: body, by } = model(name)(),
     g = new THREE.Group(),
@@ -156,9 +221,15 @@ function modelPerson(name, kind, weapon, o) {
     const from = model(MODEL_GUN[weapon])().by;
     for (const k in by) if (by[k].isBone && from[k]) by[k].quaternion.copy(from[k].quaternion);
     if (by.rifle) by.rifle.parent.remove(by.rifle);
-    by.rifle = from.rifle;
+    by.rifle = MODEL_KIT.includes(weapon) ? model('gear').lend(weapon) : from.rifle;
     if (by.rifle) body.add(by.rifle);
   }
+  const veiled = kind === 'foe' && o.role === 'marksman';
+  if (o.uni || veiled) {
+    by[name].geometry = model(name).cut(name, false);
+    body.add(veiled ? model('gear').lend('sniper', by) : model(own).lend(own, by, true));
+  }
+  for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));
   if (by.vest) by.vest.visible = !!o.vest;
   else if (o.vest) body.add(model('foe').lend('vest', by));
   body.scale.setScalar(10);

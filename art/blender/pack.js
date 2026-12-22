@@ -2,7 +2,7 @@
 const fs = require('fs'),
   path = require('path'),
   from = process.argv[2],
-  NAMES = ['pickup', 'ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
+  NAMES = ['pickup', 'ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
 // Stores each number in as few bytes as it needs. Positions become steps between the smallest and largest, which models.js turns back into metres
 function tight(file) {
   const b = fs.readFileSync(file),

@@ -50,6 +50,21 @@ WHO = {
         pants=('#6a6848', '#5f5d40'), jacket=('#716e4c', '#656344'), hat='helmet', hatc=('#5b5a40', '#504f38'), scarf=('#4d4b3a', '#575543'), mask=True,
         plates=('#45453a', '#3b3b31'), pack=None, packc=('#4d4b36', '#434130'), gun='ak', gloves=True, belt=True, cargo=True, armband=('#7e2f28', '#6d2822'),
     ),
+    # UN soldier: grey-green, blue helmet and vest, face showing
+    'un': dict(
+        pants=('#5b6358', '#667062'), jacket=('#6b7466', '#768071'), hat='helmet', hatc=('#4f93cf', '#5b9dd6'), plates=('#3b5f86', '#345577'), scarf=('#6f7a86', '#7b8691'),
+        skin=('#8d6248', '#7b523b'), fur=('#241d19', '#352b25'), beard=0.4, pack=None, packc=('#5b5344', '#4d4639'), gun=None, gloves=True, belt=True, cargo=True, px=512,
+    ),
+    # police: dark blue, cap, black vest
+    'police': dict(
+        pants=('#2b303a', '#353b46'), jacket=('#33405a', '#3c4a66'), hat='cap', hatc=('#232a36', '#2c3442'), plates=('#26282c', '#2f3236'), skin=('#c0927a', '#ad7f68'),
+        fur=('#3a2c21', '#4d3b2d'), beard=0.3, pack=None, packc=('#5b5344', '#4d4639'), gun=None, belt=True, holster=True, jeans=True, px=512,
+    ),
+    # not a person: every gun not held above, and what marks a soldier's job. The marksman's whole head is here, with a brimmed hat
+    'gear': dict(
+        pants=('#6a6848', '#5f5d40'), jacket=('#716e4c', '#656344'), hat='brim', hatc=('#8a7b4c', '#79693f'), scarf=('#857648', '#74663c'), mask=True,
+        pack=None, packc=('#4d4b36', '#434130'), gun=None, gloves=True,
+    ),
     # volunteers, one for each weapon and two without
     'volrifle': dict(
         pants=('#4a535c', '#565f67'), jacket=('#7d6a52', '#6b5a46', [('#54483a', 0.56)]), hat='cap', hatc=('#6a6354', '#5c5648'), jeans=True, beard=1.0,
@@ -139,7 +154,7 @@ def faded(c, k=0.35):
 
 
 def dyed(name, c, **k):
-    if NAME != 'dean' and not (name == 'pack' and C['pack'] == 'medic'):
+    if NAME != 'dean' and not (NAME == 'un' and name in ('cap', 'plates')) and not (name == 'pack' and C['pack'] == 'medic'):
         c = (faded(c[0]), faded(c[1]), *c[2:])
     return cloth(name, c[:2], c[2] if len(c) > 2 else (), **k)
 
@@ -218,8 +233,11 @@ def part(g, d, name, mat, n, bones, piece=None):
     PARTS.append((o, lo, bones))
 
 
-def hard(o, bones):
-    PARTS.append((o, copy(o), bones))
+def hard(o, bones, piece=None):
+    lo = copy(o)
+    if piece:
+        lo.vertex_groups.new(name=piece).add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
+    PARTS.append((o, lo, bones))
 
 
 LEGS = ['pelvis', 'thigh_l', 'thigh_r', 'shin_l', 'shin_r']
@@ -473,6 +491,7 @@ if on('coil') or on('snares'):
         )
 
 # ---- Head, scarf, cap ----
+HEAD = len(PARTS)
 g = Grid((-0.14, -0.21, 1.44), (0.14, 0.15, 1.84), 0.003 if FAST else 0.0018)
 JAW = 0.047 if LADY else 0.054
 h = ball(g, (0, 0.012, 1.705), (0.074, 0.094, 0.1))
@@ -589,6 +608,8 @@ if on('scarf'):
     k = k - 0.013 * folds(g, (0.09, 0.09, 0.02), 16) + 0.004
     part(g, k, 'scarf', SCARF, 340, ['neck', 'chest'])
 
+HEAD = PARTS[HEAD:]
+
 # ---- Gloved hands, fingers curled to grip ----
 for s, side in zip(S, 'rl'):
     x0, x1 = (WRI[0] - 0.04) * s, (WRI[0] + 0.16) * s
@@ -692,6 +713,193 @@ elif GUN:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
         gun.append(tube(STEEL, (GX - 0.01, -0.32, GZ + 0.01), (GX - 0.05, -0.31, GZ - 0.015), 0.005, 5))
         gun.append(prim('uv_sphere', BLACK, (GX - 0.052, -0.31, GZ - 0.016), radius=0.009, segments=6, ring_count=4))
 
+# ---- Guns and gear that anyone can be given ----
+ASIDE = {}  # each piece is painted on its own patch of ground, so that they do not shade one another
+STILL = ['RPK', 'PKM', 'M249', 'M4', 'M110', 'SVD', 'DSHK', 'M2']
+if NAME == 'gear':
+    for hi, lo, _ in PARTS:
+        if not any(lo is q[1] for q in HEAD):
+            bpy.data.objects.remove(hi)
+            bpy.data.objects.remove(lo)
+    PARTS[:] = HEAD
+    for _, lo, _ in PARTS:
+        lo.vertex_groups.new(name='SNIPER').add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
+    BRASS = cloth('brass', ('#8d7236', '#a3863f'), worn='#cdb26a', rough=0.45, soil=0.2)
+    RED = cloth('red', ('#a5342c', '#932c25'), soil=0.15)
+    PALE = cloth('pale', ('#d9cfa4', '#cbc195'), soil=0.2)
+    GX, GZ = -0.088, 1.405
+
+    def grip(y=-0.325, mat=BLACK):
+        bar((0, y, -0.066), (0.0125, 0.016, 0.053), (-0.35, 0, 0), 0.006, mat)
+        bar((0, y - 0.033, -0.05), (0.004, 0.028, 0.003), b=0)
+
+    def butt(mat, h=0.034):
+        bar((0, -0.085, -0.045), (0.015, 0.008, 0.055), b=0.004)
+        bar((0, -0.185, -0.032), (0.0155, 0.102, h), (0.13, 0, 0), 0.01, mat)
+
+    def legs(y, n=0.26):  # folded under the barrel
+        for a in S:
+            gun.append(tube(BLACK, (GX + 0.012 * a, y, GZ - 0.02), (GX + 0.022 * a, y + n, GZ - 0.035), 0.0065, 5))
+
+    def scope(y0, y1, z=0.062):
+        rod(y0, y1, 0.0145, z, 10)
+        rod(y1, y1 - 0.06, 0.022, z, 10)
+        rod(y0 + 0.05, y0, 0.019, z, 10)
+        for y in (y0 - 0.03, y1 + 0.03):
+            bar((0, y, z - 0.024), (0.008, 0.01, 0.018), b=0)
+
+    def m4():
+        rod(-0.12, -0.3, 0.014, -0.004)
+        bar((0, -0.135, -0.022), (0.016, 0.055, 0.032), (0.12, 0, 0), 0.008)
+        bar((0, -0.385, 0.002), (0.0165, 0.1, 0.024), b=0.006)
+        grip()
+        bar((0, -0.43, -0.09), (0.0105, 0.03, 0.078), (0.16, 0, 0), 0.004)
+        bar((0, -0.575, 0.0), (0.02, 0.095, 0.021), b=0.006)
+        for x in (-0.021, 0.021):
+            bar((x, -0.575, 0.0), (0.003, 0.09, 0.008), b=0)
+        rod(-0.66, -0.83, 0.0085, 0, 8)
+        rod(-0.82, -0.865, 0.012, 0, 8)
+        bar((0, -0.4, 0.045), (0.016, 0.035, 0.02), b=0.006)
+
+    def rpk():
+        butt(STOCK, 0.042)
+        bar((0, -0.375, 0.0), (0.0175, 0.1, 0.024), b=0.005)
+        grip(mat=STOCK)
+        gun.append(tube(BLACK, (GX - 0.024, -0.44, GZ - 0.09), (GX + 0.024, -0.44, GZ - 0.09), 0.06, 16))
+        bar((0, -0.43, -0.035), (0.011, 0.024, 0.02), b=0.003)
+        bar((0, -0.555, -0.006), (0.0195, 0.08, 0.02), b=0.008, mat=STOCK)
+        bar((0, -0.55, 0.025), (0.013, 0.068, 0.012), b=0.007, mat=STOCK)
+        rod(-0.62, -1.03, 0.0105, 0, 8)
+        rod(-0.61, -0.72, 0.0085, 0.022, 8)
+        bar((0, -0.98, 0.024), (0.004, 0.009, 0.026), b=0.002)
+        legs(-0.95)
+
+    def pkm():
+        butt(STOCK, 0.05)
+        bar((0, -0.4, 0.0), (0.024, 0.13, 0.034), b=0.006)
+        bar((0, -0.4, 0.04), (0.028, 0.1, 0.01), b=0.004)
+        grip()
+        bar((0.012, -0.43, -0.095), (0.045, 0.07, 0.055), b=0.008, mat=RIG)  # belt box
+        gun.append(cube(BRASS, (GX + 0.045, -0.42, GZ - 0.02), (0.012, 0.02, 0.04), (0, 0.4, 0), 0.002, 1))
+        bar((0, -0.575, -0.012), (0.018, 0.05, 0.016), b=0.004)
+        rod(-0.53, -1.06, 0.014, 0.008, 8)
+        rod(-0.53, -0.86, 0.0095, -0.022, 8)
+        rod(-1.05, -1.1, 0.018, 0.008, 8, BLACK, 0.012)
+        bar((0, -0.6, 0.06), (0.007, 0.055, 0.007), b=0.003, mat=STOCK)
+        bar((0, -0.55, 0.04), (0.005, 0.006, 0.022), b=0)
+        bar((0, -1.02, 0.034), (0.004, 0.008, 0.022), b=0.002)
+        legs(-0.88)
+
+    def m249():
+        bar((0, -0.09, -0.03), (0.016, 0.012, 0.062), b=0.005)
+        bar((0, -0.18, -0.022), (0.0155, 0.09, 0.04), (0.1, 0, 0), 0.012)
+        bar((0, -0.385, 0.0), (0.024, 0.125, 0.032), b=0.006)
+        bar((0, -0.37, 0.038), (0.027, 0.09, 0.01), b=0.004)
+        grip()
+        bar((0.008, -0.44, -0.1), (0.05, 0.06, 0.06), b=0.012, mat=PACK)
+        gun.append(cube(BRASS, (GX + 0.045, -0.42, GZ - 0.018), (0.012, 0.02, 0.036), (0, 0.4, 0), 0.002, 1))
+        bar((0, -0.58, -0.008), (0.024, 0.075, 0.022), b=0.008)
+        rod(-0.5, -0.95, 0.0125, 0.008, 8)
+        rod(-0.94, -0.99, 0.0155, 0.008, 8)
+        bar((0.0, -0.57, 0.058), (0.007, 0.05, 0.007), b=0.003)
+        bar((0, -0.9, 0.034), (0.004, 0.008, 0.022), b=0.002)
+        legs(-0.82)
+
+    def svd():
+        bar((0, -0.085, -0.045), (0.015, 0.008, 0.055), b=0.004)
+        bar((0, -0.18, -0.012), (0.014, 0.09, 0.012), (0.1, 0, 0), 0.006, STOCK)
+        bar((0, -0.165, -0.075), (0.014, 0.075, 0.012), (0.18, 0, 0), 0.006, STOCK)
+        bar((0, -0.38, 0.0), (0.0165, 0.11, 0.022), b=0.005)
+        grip(mat=STOCK)
+        bar((0, -0.43, -0.06), (0.0115, 0.032, 0.036), (-0.08, 0, 0), 0.004)
+        bar((0, -0.57, 0.004), (0.019, 0.085, 0.022), b=0.008, mat=STOCK)
+        rod(-0.62, -1.06, 0.0085, 0.004, 8)
+        rod(-1.05, -1.11, 0.0115, 0.004, 8)
+        rod(-0.65, -0.78, 0.008, 0.024, 8)
+        bar((0, -1.0, 0.026), (0.004, 0.008, 0.022), b=0.002)
+        scope(-0.29, -0.44)
+
+    def m110():
+        bar((0, -0.09, -0.03), (0.016, 0.012, 0.056), b=0.005)
+        rod(-0.2, -0.3, 0.013, -0.004)
+        bar((0, -0.17, -0.014), (0.016, 0.08, 0.026), (0.05, 0, 0), 0.008, RIG)
+        bar((0, -0.385, 0.002), (0.018, 0.105, 0.026), b=0.006, mat=RIG)
+        grip(mat=RIG)
+        bar((0, -0.435, -0.07), (0.0125, 0.036, 0.044), (0.06, 0, 0), 0.004, RIG)
+        bar((0, -0.61, 0.0), (0.02, 0.125, 0.021), b=0.006, mat=RIG)
+        rod(-0.73, -0.87, 0.0095, 0, 8)
+        rod(-0.86, -1.06, 0.018, 0, 10)
+        scope(-0.3, -0.46)
+        legs(-0.76, 0.2)
+
+    def heavy(m2):
+        global GX, GZ
+        GX, GZ = -0.02, 1.4  # two upright grips where both hands meet, and three legs to the ground
+        for x in (-0.035, 0.035):
+            gun.append(tube(STOCK, (GX + x, -0.43, GZ - 0.09), (GX + x, -0.43, GZ + 0.03), 0.013, 8))
+        bar((0, -0.455, -0.03), (0.05, 0.012, 0.065), b=0.004)
+        bar((0, -0.7, -0.02), (0.045 if m2 else 0.04, 0.24, 0.055), b=0.006)
+        bar((0.115, -0.66, -0.05), (0.06, 0.09, 0.075), b=0.006, mat=PACK)
+        gun.append(cube(BRASS, (GX + 0.06, -0.66, GZ + 0.03), (0.035, 0.05, 0.01), (0, 0.3, 0), 0.002, 1))
+        rod(-0.93, -1.15, 0.032 if m2 else 0.026, 0, 10)
+        rod(-1.15, -1.68, 0.018, 0, 10)
+        if m2:
+            rod(-1.62, -1.68, 0.025, 0, 10)
+        else:
+            for i in range(9):
+                rod(-1.0 - i * 0.045, -1.012 - i * 0.045, 0.034, 0, 10)
+            rod(-1.64, -1.74, 0.036, 0, 10)
+        bar((0, -1.55, 0.04), (0.005, 0.01, 0.03), b=0.002)
+        bar((0, -0.72, -0.11), (0.035, 0.05, 0.04), b=0.006)
+        for a in (0.0, 2.25, -2.25):
+            gun.append(tube(BLACK, (GX, -0.72, GZ - 0.13), (GX + math.sin(a) * 0.5, -0.72 - math.cos(a) * 0.6, 0.02), 0.02, 6))
+            gun.append(cube(BLACK, (GX + math.sin(a) * 0.5, -0.72 - math.cos(a) * 0.6, 0.015), (0.035, 0.05, 0.012), (0, 0, -a), 0.003, 1))
+
+    for name, make in dict(M4=m4, RPK=rpk, PKM=pkm, M249=m249, SVD=svd, M110=m110, DSHK=lambda: heavy(False), M2=lambda: heavy(True)).items():
+        gun = []
+        GX, GZ = -0.088, 1.405
+        make()
+        for o in gun:
+            hard(o, None, name)
+    gun = []
+    BACK = ['chest']
+    # the radio operator's set, with a whip aerial
+    hard(cube(PACK, (0, 0.262, 1.27), (0.125, 0.062, 0.165), bevel=0.012), BACK, 'SET')
+    hard(cube(BLACK, (0, 0.262, 1.443), (0.112, 0.052, 0.01), bevel=0.003), BACK, 'SET')
+    hard(cube(PACK, (0, 0.335, 1.2), (0.085, 0.016, 0.065), bevel=0.008), BACK, 'SET')
+    for x in (-0.07, -0.02, 0.03):
+        hard(tube(STEEL, (x, 0.25, 1.45), (x, 0.25, 1.47), 0.013, 8), BACK, 'SET')
+    hard(tube(BLACK, (0.095, 0.29, 1.44), (0.095, 0.3, 1.53), 0.011, 6), BACK, 'SET')
+    hard(tube(BLACK, (0.095, 0.3, 1.53), (0.12, 0.38, 2.15), 0.0055, 4), BACK, 'SET')
+    # the machine gunner's belt of rounds, over the vest
+    g = Grid((-0.26, -0.26, 0.95), (0.26, 0.26, 1.6), VOX)
+    q = trunk(g)
+    slant = g.x * 0.76 - (g.z - 1.27) * 0.65
+    along = g.x * 0.65 + g.z * 0.76
+    d = np.maximum(q - 0.068 - 0.006 * np.sin(along * 330), np.abs(slant) - 0.034)
+    d = np.maximum(np.maximum(d, 0.05 - q), 1.08 - g.z)
+    part(g, d, 'rounds', BRASS, 420, BACK, 'ROUNDS')
+    # the squad leader's pale helmet band, map case and pistol
+    g = Grid((-0.15, -0.17, 1.62), (0.15, 0.19, 1.88), 0.002)
+    c = ball(g, (0, 0.016, 1.735), (0.1125, 0.1365, 0.1185))
+    part(g, np.maximum(c, np.abs(g.z - 1.796 - 0.1 * g.y) - 0.012), 'band', PALE, 160, ['head'], 'BAND')
+    hard(cube(LEATHER, (0.222, 0.03, 0.93), (0.022, 0.085, 0.1), (0, -0.05, 0), 0.01), ['spine'], 'MAPS')
+    hard(cube(PALE, (0.243, 0.03, 0.915), (0.003, 0.06, 0.06), (0, -0.05, 0), 0), ['spine'], 'MAPS')
+    hard(cube(BLACK, (-0.205, 0.0, 0.9), (0.017, 0.04, 0.075), (0, -0.05, 0), 0.01), ['spine'], 'MAPS')
+    # the medic's bag and arm band
+    hard(cube(PACK, (0, 0.262, 1.26), (0.14, 0.065, 0.15), bevel=0.02), BACK, 'CROSS')
+    hard(cube(WHITE, (0, 0.33, 1.27), (0.085, 0.004, 0.085), bevel=0), BACK, 'CROSS')
+    hard(cube(WHITE, (0, 0.262, 1.412), (0.075, 0.05, 0.004), bevel=0), BACK, 'CROSS')
+    for h in ((0.062, 0.005, 0.02), (0.02, 0.0055, 0.062)):
+        hard(cube(RED, (0, 0.332, 1.27), h, bevel=0), BACK, 'CROSS')
+    for h in ((0.044, 0.014, 0.005), (0.014, 0.044, 0.0055)):
+        hard(cube(RED, (0, 0.262, 1.413), h, bevel=0), BACK, 'CROSS')
+    g = Grid((-0.45, -0.12, 1.15), (-0.12, 0.13, 1.55), VOX)
+    along = (-g.x - SHO[0] - (g.z - SHO[2])) * 0.7071
+    part(g, np.maximum(limb(g, at(SHO, -1), at(ELB, -1), 0.077, 0.064), np.abs(along - 0.13) - 0.04), 'band', WHITE, 130, ['upperarm_r'], 'CROSS')
+    for i, name in enumerate(STILL + ['SET', 'ROUNDS', 'BAND', 'MAPS', 'CROSS']):
+        ASIDE[name] = 3.0 * (i + 1)
+
 dense = [p[0] for p in PARTS]
 light = [p[1] for p in PARTS]
 rifle_hi, rifle = (join([copy(o) for o in gun], 'rifle_dense'), join(gun, 'rifle')) if gun else (None, None)
@@ -746,9 +954,14 @@ def bind(o, bones):
 
 
 for hi, lo, bones in PARTS:
-    bind(lo, bones)
-    if FAST:
-        bind(hi, bones)
+    if bones:
+        bind(lo, bones)
+        if FAST:
+            bind(hi, bones)
+    if ASIDE:
+        name = next(q.name for q in lo.vertex_groups if q.name.isupper())
+        for o in (hi, lo):
+            o.location.x += ASIDE.get(name, 0)
 high, low = join(dense, NAME + '_dense'), join(light, NAME)
 print('TRIS light', tris(low), 'rifle', tris(rifle) if rifle else 0, 'dense', tris(high))
 
@@ -825,6 +1038,14 @@ def dress(o):
     o.parent = rig
 
 
+if FAST and NAME == 'gear':
+    low.hide_render = True
+    for i, name in enumerate(STILL):
+        stage((ASIDE[name] - 0.05, -0.6, 1.35), 1.9 if i < 6 else 3.6, 180 if i < 6 else 215, 8, (700, 400), OUT + f'/gear_{name}.png', 60)
+    for name in ('SET', 'ROUNDS', 'CROSS'):
+        stage((ASIDE[name], 0, 1.3), 1.6, 140, 14, (400, 400), OUT + f'/gear_{name}.png', 60)
+    stage((0, 0, 1.65), 1.2, -60, 8, (400, 400), OUT + '/gear_SNIPER.png', 60)
+    sys.exit()
 if FAST:
     dress(high)
     pose()
@@ -858,11 +1079,22 @@ for name in pieces:
     o.data.validate()
     for q in (o, low):
         q.vertex_groups.remove(q.vertex_groups[name])
+    for v in o.data.vertices:
+        v.co.x -= ASIDE.get(name, 0)
 rifle = off.get('RIFLE')
 if rifle:
     rifle.vertex_groups.clear()
-if 'VEST' in off:
-    dress(off['VEST'])
+for name, o in off.items():
+    if name in STILL:
+        o.vertex_groups.clear()
+    elif name != 'RIFLE':
+        dress(o)
+if NAME == 'gear':  # nothing is left of the body
+    bpy.data.objects.remove(low)
+    glb(OUT + '/gear.glb', [*off.values(), rig], 2048, export_rest_position_armature=False, export_animations=False)
+    bpy.ops.wm.save_as_mainfile(filepath=OUT + '/gear.blend', compress=True)
+    glb(OUT + '/gear_game.glb', [*off.values(), rig], 1024, export_rest_position_armature=False, export_animations=False)
+    sys.exit()
 low.data.validate()
 dress(low)
 pose()
