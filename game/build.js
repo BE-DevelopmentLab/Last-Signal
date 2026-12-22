@@ -279,9 +279,20 @@ function house(g, x, z, w, d, h, kind, col, ry = 0) {
 }
 
 // ---- Vehicles: +x is the front ----
+// The Blender cars are painted once. Each code colour becomes a tint over that; anything not listed keeps its own paint
+const CAR_TINT = {
+  '#a3b0a8': '#a6bdb6',
+  '#a89a80': '#cbb893',
+  '#8a5a4c': '#86402f',
+  '#7d8a94': '#8fa6bd',
+  '#5f6b5c': '#8a9e80',
+  'pickup#a3b0a8': '',
+  'pickup#8a5a4c': '#d3a58f',
+  '#6d7058': '#94806c', // the wrecked convoy
+};
 function vehicle(kind, color) {
-  if (kind === 'pickup' && BLENDER) {
-    const o = model('pickup')().g;
+  if (BLENDER) {
+    const o = model(kind).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]).g;
     o.children[0].scale.setScalar(5.25);
     return o;
   }

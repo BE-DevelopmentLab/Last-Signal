@@ -150,6 +150,16 @@ function model(name) {
     });
     return { g, by };
   };
+  // the same thing in another colour, for things that do not bend
+  const tints = {};
+  copy.tinted = c => {
+    const q = copy();
+    if (c)
+      q.g.traverse(o => {
+        if (o.isMesh) o.material = tints[c] || (tints[c] = std({ ...maps, color: c }, 'glb'));
+      });
+    return q;
+  };
   // a shape with only its head, or with everything but the head: the triangles that the head and neck bones move
   const cuts = {};
   copy.cut = (piece, head) => {
