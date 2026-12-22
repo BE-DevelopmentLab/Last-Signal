@@ -8,6 +8,7 @@ let FG = null,
 Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, fx3: 0, fy3: 0, mx: 0, my: 0, ox: 0, oy: 0 });
 
 function goWith(t) {
+  if (t.truck && !atCamp(t)) parkTruck(t);
   if (t.people.length > FIELD.maxPeople) {
     toast(`Groups of up to ${FIELD.maxPeople} can be led on foot. Split this one first.`);
     return;
@@ -39,7 +40,7 @@ function goWith(t) {
   V.my = V.H * 0.3;
   keys.clear();
   hudKey = '';
-  UI.sneak = F.rule === 'stealth';
+  UI.sneak = RULES[F.rule].gait === 'hidden';
   document.body.classList.add('onfoot');
   $('fhud').hidden = $('fmap').hidden = false;
   LU.uFoot.value = 1;
@@ -68,6 +69,7 @@ function leaveField(why) {
   sun.target.updateMatrixWorld();
   document.body.classList.remove('onfoot');
   $('fhud').hidden = $('fmap').hidden = true;
+  $('fodds').hidden = true;
   keys.clear();
   stick = thumb = null;
   dyn.visible = true;
@@ -77,7 +79,7 @@ function leaveField(why) {
   V.yaw = V.fyaw;
   cam3.fov = 38;
   cam3.clearViewOffset();
-  for (const b of SOLIDS) b.o.visible = true;
+  for (const b of SOLIDS) if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = true;
   if (G.teams.includes(t)) heard(t, atCamp(t) ? 'At camp' : 'Last seen');
   if (why) toast(esc(why), 7000);
   drawLeft(true);
@@ -191,6 +193,7 @@ const troops = n => n + (n === 1 ? ' soldier' : ' soldiers');
 const setRule = r => {
   F.rule = r;
   F.sprung = false;
+  F.flee = false;
   UI.sneak = RULES[r].gait === 'hidden';
   UI.field.stance = r === 'ambush' ? 'fight' : 'avoid';
   toast(`<b>${RULES[r].name}.</b> ${RULES[r].text}`, 2600);
@@ -207,6 +210,7 @@ const bePerson = id => {
 };
 function fieldKey(k) {
   if (k === 'v' || k === 'escape') leaveField();
+  else if (k === 'f') runNow();
   else if (k === 'q') fireTogether();
   else if (k === 'r') {
     const L = lead();
@@ -224,14 +228,13 @@ function fieldKey(k) {
   } else if (k === 'h') {
     F.stay = !F.stay;
     fieldHud();
-  } else if (k === 'f') {
-    F.aimAt = F.aimAt === 'head' ? 'chest' : 'head';
-    toast(F.aimAt === 'head' ? 'Aiming at the head. Hard to hit, and no plate covers it.' : 'Aiming at the chest.', 2200);
+  } else if (k === 'n') {
+    aimHigh();
   } else if (k === 'l') {
     F.lamp = !F.lamp;
     fieldHud();
   } else if (k === 'e') {
-    if (lootNear().length) fieldAct('loot');
+    if (!F.men.some(m => m.down) && !F.hot() && lootNear().length) fieldAct('loot');
     return false;
   } else if (k === '0' || k === '`') bePerson(null);
   else if (k === 'tab') {
@@ -243,6 +246,23 @@ function fieldKey(k) {
   } else if ('gtm'.includes(k)) return true;
   else return false;
   return true;
+}
+F.say = s => toast(esc(s), 5000);
+function runNow() {
+  if (!F.hot()) toast('Nobody is after you. F breaks away once a fight has started.', 2500);
+  else {
+    breakAway();
+    toast(
+      F.flee ? '<b>Break away.</b> They run and take turns to shoot back. Steer with W A S D, or let go and they pick the way out.' : 'Standing your ground.',
+      3500,
+    );
+  }
+  fieldHud();
+}
+function aimHigh() {
+  F.aimAt = F.aimAt === 'head' ? 'chest' : 'head';
+  toast(F.aimAt === 'head' ? 'Aiming at the head. Hard to hit, and no plate covers it.' : 'Aiming at the chest.', 2200);
+  fieldHud();
 }
 function fireTogether() {
   if (!volley()) toast('Nobody in sight to shoot at.', 2000);
@@ -326,8 +346,13 @@ function fieldActs(t) {
     pl = placeNear(t, 170),
     town = pl && G.towns.find(o => o.id === pl.id),
     post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]);
-  if (lootNear().length) a.push(['loot', 'Take their ammunition (E)']);
+  const tr = truckNear(),
+    bodies = lootNear().length;
+  if (tr) a.push(['drive', F.hot() ? 'Drive off' : 'Drive it home']);
   if (F.hot()) return a;
+  if (bodies) a.push(['loot', F.strip ? 'Leave the bodies' : `Search ${bodies > 1 ? bodies + ' bodies' : 'the body'} (E)`]);
+  if (tr && Object.values(tr.cargo).some(v => v > 0)) a.push(['cargo', 'Unload the truck']);
+  if ((t.bag.uni || 0) >= t.people.length) a.push(['uni', dressed(t) ? 'Take off the uniforms' : 'Put on their uniforms']);
   if (working(t)) return [['stop', 'Stop']];
   if (pl && G.stock[pl.id]) a.push(['scavenge', 'Search ' + pl.name]);
   if (pl && (town || G.contacts.some(c => CON[c.id].place === pl.id))) {
@@ -338,7 +363,8 @@ function fieldActs(t) {
       if (!town.radio && t.bag.ham) a.push(['meet', 'Leave the ham handheld']);
     }
   }
-  if (post) a.push(['observe', 'Watch the post'], ['sabotage', 'Hit the generator']);
+  if (postNear()) a.push(['burn', 'Burn the generator']);
+  if (post) a.push(['observe', 'Watch the post']);
   else if (pl && !atCamp(t)) a.push(['observe', 'Watch from hiding']);
   if (t.bag.rep) a.push(['repeater', 'Place the repeater']);
   if (t.radio === 'ham' && !atCamp(t)) a.push(['relay', 'Relay from here']);
@@ -353,8 +379,25 @@ function fieldAct(o) {
   const t = UI.field;
   let w = null;
   if (o === 'loot') {
-    const n = loot();
-    w = n ? `Took ${n} ${n > 1 ? 'boxes' : 'box'} of ammunition.` : 'You cannot carry any more.';
+    F.strip = !F.strip;
+    if (!F.strip) stripDone();
+  } else if (o === 'cargo') {
+    const h = haulText(loadTruck(t, truckNear()));
+    w = h ? `Took ${h}.` : 'You cannot carry any more.';
+  } else if (o === 'drive') {
+    w = driveOff();
+    if (!w) {
+      t.tasks = [{ kind: 'return' }];
+      t.path = [];
+      leaveField('You are away in the truck, heading for camp. Give an order on the map to go somewhere else.');
+      return;
+    }
+  } else if (o === 'uni') {
+    wearUni(t, !dressed(t));
+    w = dressed(t) ? 'In their uniforms. From a distance you look like a patrol, until you fire.' : 'Back in your own clothes.';
+  } else if (o === 'burn') {
+    F.burn = 0.001;
+    w = 'Stand still while it is done.';
   } else if (o === 'stop') {
     t.tasks = [];
     t.path = [];
@@ -370,7 +413,7 @@ function fieldAct(o) {
   } else {
     const pl = placeNear(t, 170),
       post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]),
-      at = ['observe', 'sabotage'].includes(o) && post ? post : ['relay', 'repeater', 'return'].includes(o) ? t : pl || t;
+      at = o === 'observe' && post ? post : ['relay', 'repeater', 'return'].includes(o) ? t : pl || t;
     t.tasks = [{ kind: o, x: at.x, y: at.y, how: RULES[F.rule].gait, ...(o === 'observe' && dist(t, at) > 150 ? { spot: { x: t.x, y: t.y } } : {}) }];
     t.path = [];
     t.work = 0;
@@ -390,6 +433,8 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'map') leaveField();
   else if (d.a === 'far') lookFar();
   else if (d.a === 'volley') fireTogether();
+  else if (d.a === 'aim') aimHigh();
+  else if (d.a === 'run') runNow();
   else if (d.a === 'stay') {
     F.stay = !F.stay;
     fieldHud();
@@ -404,41 +449,45 @@ function fieldHud() {
   const L = lead(),
     seen = F.foes.filter(f => f.seen && !f.dead),
     nr = L && seen.length ? Math.min(...seen.map(f => dist(f, L))) : 0,
-    note = Math.max(0, ...G.patrols.map(p => (p.fight ? 0 : p.note || 0))),
+    note = Math.max(0, ...squads().map(p => (p.fight ? 0 : p.note || 0))),
     k = t.tasks[0],
     need = k && { scavenge: 75, observe: 240, meet: 30, recruit: 45, give: 45, repeater: 40 }[k.kind],
-    down = F.men.find(m => m.down);
+    down = F.men.find(m => m.down && !m.held),
+    odds = F.flee ? null : oddsNow(),
+    late = F.after ? F.after.at - F.s : Math.max(-1, ...squads().map(p => (p.fight && p.fight.help ? p.fight.help - F.s : -1)));
   const st = down
     ? `<b class="k-bad">${esc(first(down.id))} is down. Get someone to them: ${Math.ceil(down.down)} s. Hold E when close.</b>`
-    : F.hot()
-      ? `<b class="k-bad">${seen.length ? `Contact. ${seen.length} in sight.` : 'They know you are here. Stay out of sight.'}</b>`
-      : note > 0.05
-        ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
-        : seen.length
-          ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
-          : t.hide > G.t
-            ? 'Lying low'
-            : k
-              ? TASK[k.kind]
-              : L && woodAt(L.x, L.y) > 0.5
-                ? 'In the woods, hard to see'
-                : wetAt(t.x, t.y)
-                  ? 'Wading'
-                  : 'In the open';
+    : F.flee && F.hot()
+      ? '<b class="k-warn">Breaking away. Get out of their sight and keep going.</b>'
+      : F.hot()
+        ? `<b class="k-bad">${seen.length ? `Contact. ${seen.length} in sight.` : 'They know you are here. Stay out of sight.'}</b>`
+        : note > 0.05
+          ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
+          : seen.length
+            ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
+            : t.hide > G.t
+              ? 'Lying low'
+              : k
+                ? TASK[k.kind]
+                : L && woodAt(L.x, L.y) > 0.5
+                  ? 'In the woods, hard to see'
+                  : wetAt(t.x, t.y)
+                    ? 'Wading'
+                    : 'In the open';
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
-    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${WEAPONS[p.weapon].name}</span><span class="mono">${m.down ? 'down' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
+    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${WEAPONS[p.weapon].name}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
-    `<span>${st}</span><span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${carrying(t) ? `, carrying ${carrying(t)} of ${t.people.length * 7}` : ''}</span>`,
+    `<span>${st}</span><span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span>`,
     (F.men.length > 1 ? `<button data-who="" class="fman ${F.who ? '' : 'on'}"><b>0 Everyone</b><span>Whole team</span></button>` : '') +
       F.men.map(card).join(''),
     `<span class="grp">${Object.entries(RULES)
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${recon() ? 'on' : ''}">${recon() ? 'View back (X)' : 'Look further (B)'}</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="aim" class="${F.aimAt === 'head' ? 'on' : ''}">Aim: ${F.aimAt} (N)</button><button data-a="far" class="${recon() ? 'on' : ''}">${recon() ? 'View back (X)' : 'Look further (B)'}</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
@@ -450,8 +499,29 @@ function fieldHud() {
       if ($(id).innerHTML !== h[i]) $(id).innerHTML = h[i];
     });
   }
-  $('fbar').hidden = !(need && k.there);
-  $('fbar').firstChild.style.width = need ? clamp((t.work / need) * 100, 0, 100) + '%' : 0;
+  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.burn;
+  $('fbar').hidden = !(b || (need && k.there));
+  $('fbar').firstChild.style.width = b ? b * 100 + '%' : need ? clamp((t.work / need) * 100, 0, 100) + '%' : 0;
+  // the odds, from the soldiers your people have seen
+  const od = $('fodds'),
+    tip = !odds
+      ? ''
+      : odds === 'good'
+        ? F.hot()
+          ? 'Finish it, take what they have, and go.'
+          : 'Worth an ambush. Fire first.'
+        : F.hot()
+          ? 'Break away (F).'
+          : F.rule !== 'ambush' && oddsNow('ambush') === 'good'
+            ? 'Better from an ambush: lie still in cover.'
+            : odds === 'even'
+              ? 'Shoot and run, or let them pass.'
+              : 'Let them pass.',
+    o2 =
+      (odds ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>` : '') +
+      (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : '');
+  od.hidden = !o2;
+  if (od.innerHTML !== o2) od.innerHTML = o2;
   drawMini(t);
 }
 function drawMini(t) {
@@ -515,9 +585,9 @@ function initField() {
 let peopleN = 0;
 function putPerson(kind, weapon, m, dt, o = {}) {
   let i = peopleN,
-    p = people.find((q, j) => j >= i && q.g.kind === kind + weapon);
+    p = people.find((q, j) => j >= i && q.g.kind === lookKey(kind, weapon, o));
   if (!p) {
-    p = { g: realPerson(kind, weapon) };
+    p = { g: realPerson(kind, weapon, o) };
     FG.add(p.g);
     people.push(p);
   }
@@ -579,7 +649,7 @@ function lamps(t, nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
     if (F.lamp) for (const m of F.men) if (m !== L && up(m) && lampN < 7) lampAt(m.x, m.y, 5, 95, m.ah ?? m.h, 0.9, 0.9, COOL);
-    for (const p of G.patrols)
+    for (const p of squads())
       if (p.mode !== 'ambush')
         for (const f of F.foes) if (f.p === p.id && !f.dead && f.i % 2 === 0 && f.seen) lampAt(f.x, f.y, 5, 95, f.ah ?? f.h, 0.9, 1.1, [1.1, 1, 0.8]);
   }
@@ -669,7 +739,7 @@ function drawField() {
   sun.castShadow = true;
   lamps(L, nt);
   for (const b of SOLIDS) {
-    b.o.visible = true;
+    if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = true;
     if (dist(b, L) > 200) continue;
     const dx = cx - L.x,
       dz = cz - L.y,
@@ -678,18 +748,18 @@ function drawField() {
     if (hit < d && (hit * (cy - hAt(L.x, L.y))) / d < b.h) b.o.visible = false;
   } // a building between you and the camera is left out
   peopleN = 0;
-  for (const b of F.bodies) putPerson(b.kind, b.w, b, 0, { dead: true });
+  for (const b of F.bodies) putPerson(b.kind, b.w, b, 0, { dead: true, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
   for (const m of F.men) {
     const p = P(m.id);
-    putPerson(p.skill, p.weapon, m, dt);
+    putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t) });
   }
-  for (const f of F.foes) if (f.seen && !f.dead) putPerson('foe', 'ar15', f, dt);
+  for (const f of F.foes) if (f.seen && !f.dead) putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, 'ak', f, dt, { vest: true });
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length)
       for (let i = 0; i < Math.min(8, p.n); i++) {
         const h = p.path[0] ? headTo(p, p.path[0]) : 0,
           s = slot(i, h);
-        putPerson('foe', 'ar15', { x: p.x + s.x, y: p.y + s.y, h, v: 0 }, 0);
+        putPerson(TROOPS[p.army || 'coalition'].look, 'ak', { x: p.x + s.x, y: p.y + s.y, h, v: 0 }, 0, { vest: true });
       }
   for (const p of PLACES)
     if (p.kind === 'town' && dist(p, L) < 520 && !nt)
@@ -709,7 +779,7 @@ function drawField() {
     q.people.forEach((i, n) => {
       const s = slot(n, 0),
         p = P(i);
-      putPerson(p.skill, p.weapon, { x: x + s.x, y: y + s.y, h: headTo({ x, y }, G.camp), v: 0, low: q.hide > G.t }, 0);
+      putPerson(p.skill, p.weapon, { x: x + s.x, y: y + s.y, h: headTo({ x, y }, G.camp), v: 0, low: q.hide > G.t }, 0, { vest: p.armor > 0 });
     });
   }
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
@@ -787,7 +857,7 @@ function fieldMarks(c, t, L, nt, whole) {
       c.fillRect(q.x - 18, q.y - 46, (36 * m.hp) / 100, 5);
     }
   });
-  for (const p of G.patrols) {
+  for (const p of squads()) {
     const A = F.foes.filter(f => f.p === p.id && f.seen && !f.dead);
     if (!A.length) continue;
     const n = p.note || 0;
@@ -805,6 +875,7 @@ function fieldMarks(c, t, L, nt, whole) {
       c.lineTo(q.x, q.y - 5);
       c.lineTo(q.x + 5, q.y - 11);
       c.stroke();
+      if (f.rad && dist(f, L) < 260) halo(c, 'radio', q.x, q.y - 26, '#ffe48a', 11.5);
       if (F.volley > now && F.mark === f) ring(f, '#ff5b47', 2, 3.4);
       if (now - (f.hurtT ?? -9) < 1) {
         c.fillStyle = '#0b110f';
@@ -851,7 +922,29 @@ function fieldMarks(c, t, L, nt, whole) {
   for (const p of G.posts)
     if (t.seen[p.id] && dist(p, L) < 1100) {
       const q = at(p.x, p.y, 40);
-      if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `Listening post, ${p.guards} guards`, q.x, q.y, '#ffb3a8', 13);
+      if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
+        halo(
+          c,
+          p.down > G.t ? 'Listening post, burned' : dist(p, L) < 200 ? 'Listening post. Get to the generator to burn it' : 'Listening post',
+          q.x,
+          q.y,
+          '#ffb3a8',
+          13,
+        );
+    }
+  for (const b of F.bodies)
+    if (b.foe && !b.empty && dist(b, L) < 130) {
+      const q = at(b.x, b.y, 3);
+      c.lineWidth = 3;
+      c.strokeStyle = 'rgba(165,221,154,.9)';
+      c.beginPath();
+      c.arc(q.x, q.y, 7, -1.57, -1.57 + (b.look > 0 ? clamp(b.look, 0, 1) : 1) * 6.28);
+      c.stroke();
+    }
+  for (const p of G.trucks)
+    if (p.known && dist(p, L) < 600) {
+      const q = at(p.x, p.y, 14);
+      if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `Truck, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
   // sights: a cross that opens as aim gets worse
   if (UI.room || (stick && !thumb)) return;

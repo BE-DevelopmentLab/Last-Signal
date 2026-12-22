@@ -278,7 +278,33 @@ function showPos(t) {
   return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, age };
 }
 const postPool = {},
-  repPool = {};
+  repPool = {},
+  truckPool = {};
+function syncTrucks(s) {
+  for (const id in truckPool) if (!G.trucks.some(t => t.id === id)) dropTruck(id);
+  for (const t of G.trucks) {
+    const driver = G.teams.find(q => q.truck === t.id),
+      at = driver && !UI.field ? showPos(driver) : t;
+    let q = truckPool[t.id];
+    if (!q) {
+      q = truckPool[t.id] = { o: vehicle('truck', '#5c6147') };
+      scene.add(q.o);
+      solid(q.o, t.x, t.y, 36, 10.6, 15, 0);
+      q.wall = SOLIDS[SOLIDS.length - 1];
+    }
+    sit(q.o, at.x, at.y, (t.h || 0) - Math.PI / 2);
+    q.o.scale.setScalar(UI.field ? 0.62 : s);
+    // walls are only for the spot it stands on, and only up close
+    Object.assign(q.wall, { x: t.x, y: t.y, w: 11.2, d: 3.3, h: 9, r: (t.h || 0) - Math.PI / 2 });
+    q.o.visible = t.known;
+  }
+}
+function dropTruck(id) {
+  const q = truckPool[id];
+  scene.remove(q.o);
+  SOLIDS.splice(SOLIDS.indexOf(q.wall), 1);
+  delete truckPool[id];
+}
 function sync3D() {
   figN = 0;
   const c = G.camp;
@@ -301,7 +327,9 @@ function sync3D() {
     if (a < 480) figure(k.x, k.y, new Array(Math.min(9, k.n)).fill('foe'), a < 20 ? 1 : clamp(1 - a / 480, 0.2, 0.8));
   }
   for (; figN < figPool.length; figN++) figPool[figN].visible = false;
-  for (const p of G.known.posts) {
+  // posts your people can see on foot show before anyone has reported them
+  const seen = UI.field ? G.posts.filter(p => UI.field.seen[p.id] && !G.known.posts.some(q => q.id === p.id)) : [];
+  for (const p of [...G.known.posts, ...seen]) {
     let o = postPool[p.id];
     if (!o) {
       o = postPool[p.id] = postSite();
@@ -310,7 +338,8 @@ function sync3D() {
     o.position.set(p.x, hAt(p.x, p.y), p.y);
     o.scale.set(s, s, s);
   }
-  for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k);
+  for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
+  syncTrucks(UI.field ? 1 : s);
   for (const r of G.known.reps || []) {
     let o = repPool[r.id];
     if (!o) {
@@ -621,6 +650,11 @@ function drawMarks(c, pr, sel, paper) {
       dn = G.known.down && G.known.down[p.id] && G.t - G.known.down[p.id] < 2880;
     if (flat) mark(p, '#a01f14', 'tri', 8);
     if (q.ok) label(dn ? 'Listening post, burned' : 'Listening post', q.x, q.y + (flat ? 22 : -34), flat ? '#a01f14' : '#ffb3a8', 13);
+  }
+  for (const p of G.trucks) {
+    if (!p.known || G.teams.some(t => t.truck === p.id)) continue;
+    const q = mark(p, '#6fd08c', '', 5);
+    if (q) label(`Truck, ${Math.max(1, Math.round(p.fuel / 1000))} km of fuel`, q.x, q.y + 19, ink, 12);
   }
   for (const p of G.known.plans) {
     if (G.t - p.t > 420) continue;
