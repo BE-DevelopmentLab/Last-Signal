@@ -15,12 +15,42 @@ const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale c
   },
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
   // whose grip goes with each weapon. The weapon comes from them too, unless it is one of MODEL_KIT, which are in the gear model
-  MODEL_GUN = { ar15: 'dean', ak: 'foe', rifle: 'ruth', shotgun: 'eli', pistol: 'nora', none: 'volnone', m4: 'dean', m110: 'dean', rpk: 'foe', pkm: 'foe', m249: 'foe', svd: 'foe', dshk: 'nora', m2: 'nora' },
+  MODEL_GUN = {
+    ar15: 'dean',
+    ak: 'foe',
+    rifle: 'ruth',
+    shotgun: 'eli',
+    pistol: 'nora',
+    none: 'volnone',
+    m4: 'dean',
+    m110: 'dean',
+    rpk: 'foe',
+    pkm: 'foe',
+    m249: 'foe',
+    svd: 'foe',
+    dshk: 'nora',
+    m2: 'nora',
+  },
   MODEL_KIT = ['m4', 'm110', 'rpk', 'pkm', 'm249', 'svd', 'dshk', 'm2'],
   // what marks a soldier's job
   MODEL_ROLE = { radio: ['set'], gunner: ['rounds'], leader: ['band', 'maps'], medic: ['cross'] },
   MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak', un: 'none', police: 'none' },
-  MUZZLE = { ar15: 9.5, ak: 9.3, rifle: 10.6, shotgun: 9.6, pistol: 6, none: 0, m4: 8.7, m110: 10.6, rpk: 10.3, pkm: 11, m249: 9.9, svd: 11.1, dshk: 17.4, m2: 16.8 },
+  MUZZLE = {
+    ar15: 9.5,
+    ak: 9.3,
+    rifle: 10.6,
+    shotgun: 9.6,
+    pistol: 6,
+    none: 0,
+    m4: 8.7,
+    m110: 10.6,
+    rpk: 10.3,
+    pkm: 11,
+    m249: 9.9,
+    svd: 11.1,
+    dshk: 17.4,
+    m2: 16.8,
+  },
   MODELS = {},
   BLENDER = typeof MODEL_DATA !== 'undefined' && !/plain/.test(location.search);
 function model(name) {
@@ -136,7 +166,7 @@ function model(name) {
       g = new THREE.BufferGeometry(),
       ix = a.index.array,
       keep = [];
-    for (let t = 0; t < ix.length; t += 3) if ((isHead(ix[t]) + isHead(ix[t + 1]) + isHead(ix[t + 2]) > 1) === head) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    for (let t = 0; t < ix.length; t += 3) if (isHead(ix[t]) + isHead(ix[t + 1]) + isHead(ix[t + 2]) > 1 === head) keep.push(ix[t], ix[t + 1], ix[t + 2]);
     for (const k in a.attributes) g.setAttribute(k, a.attributes[k]);
     g.setIndex(keep);
     return (cuts[piece + head] = g);
