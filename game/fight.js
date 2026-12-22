@@ -229,6 +229,8 @@ const clearLine = (a, b) => {
   const d = dist(a, b);
   return d < 1 || (wallHit(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d - 0.1 && (d < 45 || canSee(a, b, 4)));
 };
+// Your people have an id, soldiers do not
+const gunOf = m => (m.id ? GUNS[P(m.id).weapon] : FOE_GUNS[m.gun]);
 function walk(m, dx, dy, sp, dt) {
   // one person, sliding round trunks and walls
   const n = Math.hypot(dx, dy);
@@ -238,7 +240,7 @@ function walk(m, dx, dy, sp, dt) {
   }
   dx /= n;
   dy /= n;
-  const v = sp * (m.limp ? 0.75 : 1) * clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05);
+  const v = sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05);
   let x = m.x + dx * v * dt,
     y = m.y + dy * v * dt;
   for (const q of F.stems) {
@@ -374,7 +376,7 @@ function bullet(who, a, up_, id, far, aim, L) {
   }
   near.sort((x, y) => x.al - y.al);
   for (const { q, al, off } of near) {
-    if (!q.id) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down
+    if (!q.id || gunOf(who).pins) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down, and your people when it is a machine gun
     const high = d => AIM[aim] - (q.low ? 0.6 : 0) + pathAt(id, d) - hold * d + (up_ * d) / BODY.scale,
       z = high(al);
     if (way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
@@ -403,7 +405,7 @@ const offGuard = f => {
 function shoot(who, a, foe, opt = {}) {
   // who fires along heading a. Returns false if they cannot
   const p = foe ? null : P(who.id),
-    g = GUNS[foe ? 'foe' : p.weapon];
+    g = gunOf(who);
   if (who.cd > 0 || who.rel > 0) return false;
   if (who.mag <= 0) {
     reload(who, foe);
@@ -419,7 +421,7 @@ function shoot(who, a, foe, opt = {}) {
   who.shotT = F.s;
   const sp = g.spread * (opt.spread || 1) * (who.v > 3 ? 2.2 : 1) * (p && p.wound ? 1.4 : 1) * (who.sup > F.s ? 1.7 : 1) * (who.arm ? 1.6 : 1);
   const aim = opt.aim || 'chest',
-    skill = foe ? 'foe' : p.vol && !p.trained ? 'green' : JUDGE[p.skill] ? p.skill : 'other',
+    skill = foe ? (who.role === 'marksman' ? 'soldier' : 'foe') : p.vol && !p.trained ? 'green' : JUDGE[p.skill] ? p.skill : 'other',
     far = Math.max(8, (opt.far || 60) * (1 + (Math.random() + Math.random() - 1) * 1.5 * JUDGE[skill])),
     wide = () => (Math.random() + Math.random() - 1) * sp * (g.pellets ? 0.35 : 1),
     b = a + wide(),
@@ -442,7 +444,7 @@ function shoot(who, a, foe, opt = {}) {
     wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
   }
-  if (F.sound) F.sound(foe ? 'foe' : p.weapon, dist(who, lead() || who));
+  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who));
   if (!foe) {
     if (hits.size) F.hitT = F.s;
     const first = [...hits][0];
@@ -466,7 +468,7 @@ function shoot(who, a, foe, opt = {}) {
 function reload(m, foe) {
   if (m.rel > 0) return;
   if (foe) {
-    m.rel = GUNS.foe.reload;
+    m.rel = gunOf(m).reload;
     return;
   }
   const p = P(m.id),
@@ -523,6 +525,7 @@ function lostTeam() {
     by = squads().filter(p => p.fight);
   for (const p of by) {
     p.n = Math.max(2, F.foes.filter(f => f.p === p.id && !f.dead).length);
+    keepRoles(p);
     if (p.lp) p.lp.guards = p.n;
     calm(p, 70);
   }
@@ -554,20 +557,31 @@ function killFoe(f, bled) {
     y: f.y,
     h: f.h,
     kind: TROOPS[(p && p.army) || 'coalition'].look,
-    w: 'ak',
+    w: FOE_GUNS[f.gun].tripod ? 'none' : f.gun,
+    role: f.role,
     vest: true,
     foe: true,
-    kit: newKit(f.rad, f.ar, f.lv),
+    kit: newKit(f.role, p && p.army, f.ar, f.lv, f.gun),
     look: 0,
   });
   if (!p) return;
   if (bled && !p.fight) {
     // died of it after the shooting stopped
     p.n--;
+    keepRoles(p);
     return;
   }
   alarm(p, 'shot');
   p.lost = (p.lost || 0) + 1;
+  if (f.role === 'leader') leaderDown(p);
+}
+// Who is left of a patrol
+const keepRoles = p => (p.roles = F.foes.filter(f => f.p === p.id && !f.dead).map(f => f.role));
+function leaderDown(p) {
+  // nobody gives orders for a moment, and they give up sooner
+  p.fight.noLead = true;
+  for (const f of F.foes) if (f.p === p.id && !f.dead) f.react = Math.max(f.react, 0) + lerp(...SQUAD.leaderless, Math.random());
+  tell('Their squad leader is down.');
 }
 function alarm(p, why) {
   // this patrol knows you are here
@@ -618,7 +632,9 @@ function alarm(p, why) {
 }
 function endFight(p) {
   // dead, driven off, or shaken off
-  for (const f of F.foes) if (f.p === p.id && !f.dead && f.bleed && f.hp / f.bleed < BODY.spill) killFoe(f, true);
+  // a medic who is still standing saves the ones who would bleed out
+  const saved = F.foes.some(f => f.p === p.id && !f.dead && f.role === 'medic');
+  for (const f of F.foes) if (!saved && f.p === p.id && !f.dead && f.bleed && f.hp / f.bleed < BODY.spill) killFoe(f, true);
   const t = F.t,
     L = F.foes.filter(f => f.p === p.id && !f.dead),
     gone = p.lost || 0;
@@ -633,6 +649,7 @@ function endFight(p) {
       text: `We put ${gone} of them down near ${locName(t)}.${L.length ? ' The rest pulled back.' : ''}`,
     });
   p.n = L.length;
+  keepRoles(p);
   F.sprung = false;
   F.flee = false;
   const sure = p.fight.help || p.fight.came;
@@ -649,6 +666,8 @@ function endFight(p) {
     p.x = PLACE.BRIDGE.x;
     p.y = PLACE.BRIDGE.y;
     p.n = 5 + ri(3);
+    delete p.roles;
+    delete p.special;
     F.foes = F.foes.filter(f => f.p !== p.id);
     truth(`${p.id} patrol was wiped out, and replaced a day later.`);
   } else if (gone) {
@@ -663,22 +682,29 @@ function endFight(p) {
   t.grace = G.t + 10;
   tryReport(t);
 }
+const soldier = (p, role) => {
+  // a heavy gunner whose truck is not here has only a rifle
+  const heavy = role === 'heavy' && !G.trucks.some(q => q.owner === p.id && dist(q, p) < 130),
+    gun = roleGun(heavy ? 'rifle' : role, p.army);
+  return { role, gun, mag: FOE_GUNS[gun].mag, ar: 100, lv: TROOPS[p.army || 'coalition'].lv };
+};
 function ensureFoes(p) {
-  const have = F.foes.filter(f => f.p === p.id && !f.dead).length;
+  const here = F.foes.filter(f => f.p === p.id && !f.dead),
+    have = here.length;
+  if (have >= p.n - (p.lost || 0)) return;
+  const roles = rolesOf(p).slice();
+  for (const f of here) roles.splice(roles.indexOf(f.role), 1);
   for (let i = have; i < p.n - (p.lost || 0); i++) {
     const s = p.lp ? sentry(i) : slot(i, p.fh || 0);
     F.foes.push({
       p: p.id,
       i,
-      rad: i === 0 && p.n > 2 && !p.fight,
-      ar: 100,
-      lv: TROOPS[p.army || 'coalition'].lv,
+      ...soldier(p, roles[i - have] || 'rifle'),
       x: p.x + s.x,
       y: p.y + s.y,
       h: p.fh || 0,
       v: 0,
       hp: 100,
-      mag: 30,
       cd: Math.random(),
       rel: 0,
       react: 0,
@@ -766,14 +792,12 @@ function moreSoldiers(p) {
     F.foes.push({
       p: p.id,
       i: i0 + i,
-      ar: 100,
-      lv: TROOPS[p.army || 'coalition'].lv,
+      ...soldier(p, i === 1 ? p.special : i === 3 ? 'medic' : 'rifle'),
       x: at.x + s.x,
       y: at.y + s.y,
       h: headTo(at, L),
       v: 0,
       hp: 100,
-      mag: 30,
       cd: Math.random(),
       rel: 0,
       react: 0.5 + i * 0.4,
@@ -802,6 +826,7 @@ function spotRange(p, m, f) {
   if (P(m.id).skill === 'scout') r *= 0.8;
   r *= 1 + Math.max(0, F.men.length - 2) * 0.05;
   if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, 190);
+  if (f && f.role === 'marksman') r *= SQUAD.eyes;
   if (F.rule === 'ambush' && m.v < 1 && m.low) r *= 0.7;
   if (f && Math.abs(wrap(headTo(f, m) - f.h)) > 1.25) r *= 0.35;
   if (!p.fight && dressed(t) && F.s - (m.shotT ?? -9) > 4) r = Math.max(Math.min(r, 30), r * 0.5);
@@ -1000,12 +1025,12 @@ function fStep(dt) {
   F.shots = F.shots.filter(s => F.s - s.t < 0.5);
   if (F.bodies.length > 40) F.bodies.shift();
 }
-// Who each person shoots at: close ones first, spread over the squad, and the radio operator before they can call for help
+// Who each person shoots at: close ones first, spread over the squad, and first those who matter most, such as the radio operator before they can call for help
 function pickFoe(m, L) {
   const g = GUNS[P(m.id).weapon].range * 0.85;
   if (m.tgt && !m.tgt.dead && m.tgt.seen && dist(m.tgt, m) < g && F.s < (m.tgtT || 0)) return m.tgt;
   m.tgtT = F.s + 1.5;
-  const score = f => dist(f, m) + 30 * F.men.filter(o => o !== m && o.tgt === f && up(o)).length - (f.rad ? 60 : 0);
+  const score = f => dist(f, m) + 30 * F.men.filter(o => o !== m && o.tgt === f && up(o)).length - ROLES[f.role].want;
   return L.filter(f => dist(f, m) < g)
     .sort((a, b) => score(a) - score(b))
     .find(f => clearLine(m, f));
@@ -1040,7 +1065,7 @@ function breakAway() {
 function oddsNow(rule = F.rule) {
   if (!F.foes.some(f => f.seen && !f.dead)) return null;
   const seen = F.foes.filter(f => f.spot && !f.dead); // everyone counted so far, not only those in view this moment
-  const foe = seen.reduce((s, f) => s + foeStrength(1, squadOf(f)?.army) * clamp(f.hp / 100, 0.4, 1), 0),
+  const foe = seen.reduce((s, f) => s + foeStrength(1, squadOf(f)?.army) * ROLES[f.role].power * clamp(f.hp / 100, 0.4, 1), 0),
     ready = rule === 'ambush' && (!F.hot() || seen.every(offGuard));
   return oddsOf(
     standing().map(m => P(m.id)),
@@ -1146,6 +1171,33 @@ function burnStep(L, moving, dt) {
   tell('The generator is burning. That post is deaf for two days at least. Now get out.');
 }
 
+// Where a tripod gun stands: beside the truck, on the side of whoever they are fighting
+function gunPost(f, p) {
+  if (f.post) return f.post;
+  const tr = G.trucks.find(q => q.owner === p.id);
+  if (!tr) {
+    // no truck, no gun
+    f.gun = roleGun('rifle', p.army);
+    f.mag = FOE_GUNS[f.gun].mag;
+    return null;
+  }
+  const a = headTo(tr, f.last || lead() || f);
+  return (f.post = { x: tr.x + Math.sin(a) * 22, y: tr.y + Math.cos(a) * 22 });
+}
+// Their medic goes to whoever is bleeding. True while busy with that
+function medicStep(f, L, dt) {
+  const q = f.bleed ? f : L.filter(o => !o.dead && o.bleed && dist(o, f) < 120).sort((a, b) => dist(a, f) - dist(b, f))[0];
+  if (!q || f.sup > F.s) return false;
+  if (q !== f && !goTo(f, q, FIELD.walk * FIELD.chase, dt, 4)) return dist(f, q) > 4.5 || false;
+  f.v = 0;
+  f.low = true;
+  q.patch = (q.patch || 0) + dt / SQUAD.dress;
+  if (q.patch >= 1) {
+    q.patch = 0;
+    q.bleed = 0;
+  }
+  return true;
+}
 function foesStep(dt) {
   const t = F.t;
   let firing = 0;
@@ -1160,8 +1212,8 @@ function foesStep(dt) {
       continue;
     }
     if (p.mode === 'raid') continue;
-    ensureFoes(p);
     if (p.truck) patrolTruck(p, dt);
+    ensureFoes(p);
     if (p.path[0]) p.fh = headTo(p, p.path[0]);
     const L = F.foes.filter(f => f.p === p.id && !f.dead);
     let best = 0;
@@ -1179,7 +1231,7 @@ function foesStep(dt) {
         f.rel -= dt;
         if (f.rel <= 0) {
           f.rel = 0;
-          f.mag = 30;
+          f.mag = gunOf(f).mag;
         }
       }
       f.chk -= dt;
@@ -1204,6 +1256,8 @@ function foesStep(dt) {
       }
       if (!p.fight) {
         f.low = p.mode === 'ambush';
+        f.set = 0;
+        f.post = null;
         if (p.lp) {
           // walk a little, stand and look out, walk again
           if (!f.beat || F.s > f.beatT) {
@@ -1228,36 +1282,45 @@ function foesStep(dt) {
         if (f.last) f.h += wrap(headTo(f, f.last) - f.h) * dt * 5;
         continue;
       }
-      const m = f.tg && up(f.tg) ? f.tg : null;
+      const g = gunOf(f),
+        m = f.tg && up(f.tg) ? f.tg : null;
       if (m) {
         f.last = { x: m.x, y: m.y };
         p.seenT = F.s;
         for (const o of L) if (!o.tg) o.last = f.last;
       }
+      const post = g.tripod && gunPost(f, p);
       f.plan -= dt;
       const to = f.last || t;
       if (f.plan <= 0) {
-        f.plan = 2.2 + Math.random() * 2.2;
-        const role = f.i % 3,
-          a = headTo(to, f) + (role === 2 ? (f.i % 2 ? 0.9 : -0.9) : (Math.random() - 0.5) * 0.5),
-          r = m ? FIELD.standOff[role] : 8,
+        f.plan = (2.2 + Math.random() * 2.2) * (p.fight.noLead ? 1.5 : 1);
+        const third = f.i % 3,
+          a = headTo(to, f) + (third === 2 ? (f.i % 2 ? 0.9 : -0.9) : (Math.random() - 0.5) * 0.5),
+          r = m ? Math.min(ROLES[f.role].stand || FIELD.standOff[third], g.range * 0.7) : 8,
           q = { x: to.x + Math.sin(a) * Math.min(r, dist(f, to)), y: to.y + Math.cos(a) * Math.min(r, dist(f, to)) };
         f.go = (m && coverNear(q, to, 16)) || q;
         if (!p.fight.came && dist(f.go, p.fight) > FIELD.leash) f.go = null;
         f.moveT = F.s + 0.8 + Math.random() * 1.6;
       }
+      if (f.role === 'medic' && medicStep(f, L, dt)) continue;
       const d2 = m ? dist(f, m) : 1e9;
       f.low = !!m && f.v < 1;
       const pinned = f.sup > F.s;
       if (pinned) f.low = true;
-      if (pinned && m) f.v = 0;
-      else if (f.go && (!m || F.s < f.moveT || d2 > GUNS.foe.range * 0.8)) {
+      if (post) {
+        // to the gun, a few seconds to get it ready, and there they stay
+        if (goTo(f, post, FIELD.walk * FIELD.chase, dt, 2)) f.v = 0;
+        f.set = f.v ? 0 : (f.set || 0) + dt;
+        f.low = !f.v;
+        if (f.set < SQUAD.setUp) continue;
+      } else if (pinned && m) f.v = 0;
+      else if (f.go && (!m || F.s < f.moveT || d2 > g.range * 0.8)) {
         if (goTo(f, f.go, FIELD.walk * FIELD.chase, dt, 1.5)) f.moveT = 0;
       } else f.v = 0;
       if (m && f.v < 3 && F.s > (f.dive || 0)) {
         f.ah = headTo(f, m);
         f.h += wrap(f.ah - f.h) * (1 - Math.exp(-dt * 9));
-        if (d2 < GUNS.foe.range && firing < FIELD.foeFire && Math.abs(wrap(f.ah - f.h)) < 0.3) {
+        if (d2 < g.range && firing < FIELD.foeFire && Math.abs(wrap(f.ah - f.h)) < 0.3) {
           firing++;
           if (
             shoot(f, f.ah, true, {
@@ -1281,7 +1344,7 @@ function foesStep(dt) {
         w = p.fight;
       if (w.call && F.s > w.call) {
         w.call = 0;
-        if (A.some(f => f.rad)) {
+        if (A.some(f => f.role === 'radio')) {
           w.help = F.s + lerp(...FIELD.helpAfter, Math.random());
           heat(t, 20);
           tell('Their radio operator has called for help. Finish it or go.');
@@ -1295,7 +1358,8 @@ function foesStep(dt) {
         p.x = A.reduce((s, f) => s + f.x, 0) / A.length;
         p.y = A.reduce((s, f) => s + f.y, 0) / A.length;
       }
-      if (A.length <= Math.floor(p.first * 0.34) || F.s - p.seenT > 16 || Math.min(...A.map(f => dist(f, L0))) > (F.flee ? 230 : 340)) endFight(p);
+      if (A.length <= Math.floor(p.first * SQUAD.quit[w.noLead ? 1 : 0]) || F.s - p.seenT > 16 || Math.min(...A.map(f => dist(f, L0))) > (F.flee ? 230 : 340))
+        endFight(p);
     }
   }
 }

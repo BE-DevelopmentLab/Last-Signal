@@ -8,12 +8,13 @@ const WEAR = {
   cryptographer: ['#6a5058', '#4a4238', 'beanie', '#4a4d52'],
   volunteer: ['#77705f', '#4c4840', 'cap', '#5f5648'],
   foe: ['#6a6646', '#625e42', 'helmet', '#53523a'],
+  police: ['#33405a', '#2b303a', 'cap', '#232a36'],
   un: ['#6b7466', '#5b6358', 'helmet', '#5f8fb8'],
 };
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-// o.vest: wearing plates. o.uni: in a captured uniform
+// o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform
 function realPerson(kind, weapon, o = {}) {
   const g = new THREE.Group(),
     [jc, pc, hat, hc] = WEAR[o.uni ? 'foe' : kind] || WEAR.volunteer,
@@ -244,9 +245,11 @@ function realPerson(kind, weapon, o = {}) {
   } else {
     arm('gr', 1, V3(1, 4.75, 2), V3(2.9, 3.9, 0.2));
     arm('gl', -1, V3(0.75, 5, 5), V3(-1.8, 4, 2.7));
-    const ar = weapon === 'ar15' || weapon === 'ak',
+    const ar = ['ar15', 'm4', 'ak', 'rpk'].includes(weapon),
+      mg = ['pkm', 'm249', 'dshk', 'm2'].includes(weapon),
+      big = weapon === 'dshk' || weapon === 'm2',
       sg = weapon === 'shotgun',
-      w = weapon === 'ar15' ? steel : stock,
+      w = ['ar15', 'm4', 'm249', 'm110', 'dshk', 'm2'].includes(weapon) ? steel : stock,
       tube = (r0, L, x, y, z, mt) => {
         const o = m(new THREE.CylinderGeometry(r0, r0, L, 9), mt, x, y, z + L / 2, gun);
         o.rotation.x = Math.PI / 2;
@@ -256,16 +259,40 @@ function realPerson(kind, weapon, o = {}) {
     st.rotation.x = 0.12;
     m(rbox(0.6, 0.95, 2.6, 0.1), steel, 1, 5.4, 2.6, gun);
     m(rbox(0.62, 0.72, sg ? 3 : 3.6, 0.16), w, 1, 5.3, 5.3, gun);
-    const L = sg ? 6 : ar ? 5.4 : 7.4;
+    const L = big ? 11 : sg ? 6 : weapon === 'rpk' ? 7.4 : ar ? 5.4 : mg ? 7 : 7.4;
     tube(sg ? 0.22 : 0.15, L, 1, 5.55, 4.4, steel);
     if (sg) tube(0.2, 4.6, 1, 5.2, 4.4, steel);
     if (ar) {
-      const mg = m(rbox(0.42, 1.9, 0.85, 0.08), steel, 1, 4.3, 3.1, gun);
-      mg.rotation.x = -0.18;
+      const mag = m(rbox(0.42, 1.9, 0.85, 0.08), steel, 1, 4.3, 3.1, gun);
+      mag.rotation.x = -0.18;
       m(rbox(0.4, 1.1, 0.5, 0.08), steel, 1, 4.5, 1.6, gun);
       m(rbox(0.3, 0.5, 2, 0.06), steel, 1, 6.05, 2.5, gun);
     }
-    if (weapon === 'rifle') {
+    if (mg) {
+      // a thick barrel, the ammunition box under it, a carrying handle and folded legs
+      tube(0.26, 4.6, 1, 5.55, 5, steel);
+      m(rbox(1.5, 1.5, 1.7, 0.1), pack, 0.95, 4.1, 3.2, gun);
+      m(rbox(0.75, 0.4, 2.2, 0.08), steel, 1, 6, 2.6, gun);
+      if (!big) for (const s of [-1, 1]) tube(0.09, 3.2, 1 + s * 0.3, 5.1, 7.4, steel);
+    }
+    if (weapon === 'rpk') {
+      // an AK with a drum and folded legs under a longer barrel
+      const d = m(new THREE.CylinderGeometry(0.95, 0.95, 0.9, 14), steel, 1, 3.7, 3.3, gun);
+      d.rotation.z = Math.PI / 2;
+      for (const s of [-1, 1]) tube(0.08, 3, 1 + s * 0.28, 5.15, 8, steel);
+    }
+    if (big) {
+      // a heavy receiver, a thick barrel and three legs down to the ground
+      m(rbox(1.3, 1.6, 5, 0.12), steel, 1, 5.5, 4.2, gun);
+      tube(0.34, 7.5, 1, 5.6, 6.4, steel);
+      if (weapon === 'dshk') tube(0.6, 1, 1, 5.6, 14.6, steel);
+      for (const a of [0.5, 2.6, 4.2]) {
+        const l = m(new THREE.CylinderGeometry(0.16, 0.2, 9.5, 6), steel, 1 + Math.sin(a) * 1.9, 0.9, 5 + Math.cos(a) * 1.9, gun);
+        l.rotation.set(-Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+      }
+    }
+    if (weapon === 'svd' || weapon === 'm110') m(rbox(0.4, 1.2, 0.75, 0.08), steel, 1, 4.5, 3, gun);
+    if (weapon === 'rifle' || weapon === 'svd' || weapon === 'm110') {
       tube(0.27, 3.2, 1, 6.2, 1.5, steel);
       tube(0.36, 0.7, 1, 6.2, 4.3, steel);
     }
@@ -371,7 +398,31 @@ function realPerson(kind, weapon, o = {}) {
       b.scale.x = 0.94;
     }
   }
-  if (kind === 'medic') {
+  if (o.role === 'radio') {
+    // a set on the back with a long whip antenna
+    m(rbox(2.3, 2.8, 1.1, 0.12), rmat('set', { color: '#3a3d33', roughness: 0.6 }), 0, 5.1, -3.1, top);
+    const a = m(new THREE.CylinderGeometry(0.05, 0.09, 8, 5), steel, 0.9, 10.2, -3.2, top);
+    a.rotation.x = -0.12;
+  } else if (o.role === 'gunner') {
+    // a belt of rounds across the chest
+    const b = m(new THREE.TorusGeometry(2.25, 0.3, 5, 26), rmat('brass', { color: '#8d7236', roughness: 0.45, metalness: 0.4 }), 0, 4.9, 0.1, top);
+    b.rotation.set(Math.PI / 2, 0.75, 0);
+    b.scale.set(1.15, 0.98, 1);
+  } else if (o.role === 'marksman') {
+    // a wide soft brim that breaks up the outline, and a scarf
+    const c = wear('#6f6238'),
+      b = m(new THREE.CylinderGeometry(1.45, 2.25, 0.38, 18), c, 0, 9.25, 0.2, top);
+    b.rotation.x = 0.06;
+    const w = m(new THREE.TorusGeometry(0.95, 0.42, 7, 16), c, 0, 7.55, 0.15, top);
+    w.rotation.x = Math.PI / 2;
+  } else if (o.role === 'leader') {
+    // a pale band round the helmet, a map case and a pistol on the hip
+    const b = m(new THREE.TorusGeometry(1.4, 0.1, 5, 22), rmat('band', { color: '#d9cfa4' }), 0, 9.9, 0.15, top);
+    b.rotation.x = Math.PI / 2;
+    m(rbox(0.5, 1.7, 1.5, 0.08), strap, -2.1, 2.2, 0.3, top);
+    m(rbox(0.5, 1.3, 0.8, 0.08), steel, 2.1, 1.9, 0.3, top);
+  }
+  if (kind === 'medic' || o.role === 'medic') {
     const w = rmat('white', { color: '#d8d4c8' }),
       rd = rmat('red', { color: '#a5342c' });
     const bnd = m(new THREE.CylinderGeometry(0.95, 0.98, 1.1, 12), w, -2.3, 5.2, 0.75, top);
@@ -386,7 +437,8 @@ function realPerson(kind, weapon, o = {}) {
   g.kind = lookKey(kind, weapon, o);
   return g;
 }
-const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '');
+const lookKey = (kind, weapon, o) =>
+  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.role && !['rifle', 'riot', 'rpk', 'heavy'].includes(o.role) ? o.role : '');
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
