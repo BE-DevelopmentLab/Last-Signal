@@ -46,23 +46,64 @@ const FIELD = {
   fov: 40,
   walk: 13.5,
   lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
+  shock: [2.2, 3.8], // seconds before soldiers caught in an ambush shoot back
+  ambushDmg: 1.5, // what your shots do more while they are off guard in an ambush
+  spring: 65, // an ambush opens fire by itself when they are this close
+  aim: { calm: 1.1, hot: 4.5, trained: 0.7, green: 1.4 }, // how wide your people shoot by themselves: before and after the enemy shoots back
+  runHard: 3.4, // how much wider soldiers shoot at someone running
+  standOff: [95, 60, 78], // how close each third of a squad comes. Their rifles reach further than a shotgun or a pistol
+  carry: 0.75, // speed of someone carrying a person who is down
+  scatter: 1.6, // seconds soldiers caught in an ambush spend getting to cover before they shoot back
+  slip: [1.3, 0.75], // how well soldiers keep sight of people breaking away, in the open and in the woods (1.7 otherwise)
+  leash: 150, // how far from where the fight began they will chase you. They fear a second ambush
+  chase: 0.95, // how fast soldiers in armor move in a fight, against your walk of 1 and run of 1.5
+  pinned: 1.6, // seconds a soldier keeps their head down after a near miss
+  callAfter: [9, 14], // seconds into a fight before their radio operator gets a call for help out
+  helpAfter: [35, 55], // seconds from that call until more soldiers arrive
+  helpSize: [4, 6],
+  helpTruck: 0.7, // chance that they come in a truck, where a road is close
+  strip: 3, // seconds to search one body
   see: [185, 72], // how far a soldier spots you in the open and in the woods, before stealth, light and night
   downTime: 40,
-  foeFire: 5, // seconds to reach someone who is down; how many soldiers shoot at once
+  foeFire: 5, // downTime: seconds to reach someone who is down. foeFire: how many soldiers shoot at once
 };
 // Shooting on foot. spread in radians, cd and reload in seconds, range in metres
+// pen: the share of its damage that gets through a plate
 const GUNS = {
-  ar15: { dmg: 40, range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
-  rifle: { dmg: 95, range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
-  shotgun: { dmg: 17, pellets: 8, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.1 },
-  pistol: { dmg: 34, range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.036 },
-  foe: { dmg: 24, range: 130, cd: 1.35, mag: 30, reload: 2.6, spread: 0.062 },
+  ar15: { pen: 0.45, dmg: 40, range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
+  ak: { pen: 0.45, dmg: 42, range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
+  rifle: { pen: 0.5, dmg: 95, range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
+  shotgun: { pen: 0.15, dmg: 17, pellets: 8, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.1 },
+  pistol: { pen: 0.15, dmg: 34, range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.036 },
+  foe: { pen: 0.4, dmg: 26, range: 155, cd: 0.7, mag: 30, reload: 2.4, spread: 0.024 },
 };
+// Body armor, kept simple. Where a bullet lands: head, a plate, or an arm or leg. A plate wears out as it is hit
+const ARMOR = { head: 0.1, plate: 0.6, headDmg: 2.4, limbDmg: 0.7, wear: 0.4, found: 70 }; // found: what is left in a vest taken from a body
+// The armies. armor: how much their plates can take. power: what one soldier is worth against strength() in sim.js
+const TROOPS = {
+  coalition: { name: 'coalition', armor: 100, power: 1.5, look: 'foe' },
+  un: { name: 'UN', armor: 120, power: 1.6, look: 'un' }, // none in the valley yet: give a patrol army: 'un'
+};
+// ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
+const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
+// What a dead soldier may be carrying, as chances
+const LOOT = { ammo: 0.5, meds: 0.3, food: 0.4, uni: 0.5, vestMin: 30 };
+const GEAR = {
+  vest: { name: 'plate vest', many: 'plate vests', load: 2 },
+  uni: { name: 'uniform', many: 'uniforms', load: 1 },
+  ak: { name: 'captured rifle', many: 'captured rifles', load: 1 },
+  ar15: { name: 'AR-15', many: 'AR-15s', load: 1 },
+  rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
+  shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
+  pistol: { name: 'pistol', many: 'pistols', load: 0 },
+};
+// A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
+const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
 // What the team does with its weapons when you are not firing for them, and how it moves
 const RULES = {
   stealth: { name: 'Stealth', gait: 'hidden', text: 'Slow and low. Nobody fires unless they are seen.' },
   attack: { name: 'Attack', gait: 'careful', text: 'Fire at any soldier in range.' },
-  ambush: { name: 'Ambush', gait: 'careful', text: 'Hold until they are close or you fire, then everyone fires.' },
+  ambush: { name: 'Ambush', gait: 'hidden', text: 'Lie still and hold fire until you shoot or they are close. Then everyone fires at once.' },
 };
 const RADIO = {
   // MHz, dBm
@@ -92,6 +133,7 @@ const PEOPLE = [
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres
 const WEAPONS = {
   ar15: { name: 'AR-15', fire: 1.6, noise: 2600, rounds: 90, use: 30 },
+  ak: { name: 'Captured rifle', fire: 1.2, noise: 2600, rounds: 60, use: 25 },
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 24, use: 6 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12 },
@@ -101,6 +143,7 @@ const TRAVEL = {
   fast: { name: 'Fast', text: 'Roads and open ground. Quick and easy to spot.', speed: 1.25, seen: 1.4, word: 'FAST' },
   careful: { name: 'Careful', text: 'The easiest way on foot.', speed: 1, seen: 1, word: '' },
   hidden: { name: 'Hidden', text: 'Keeps to the woods and off the roads. Slow, hard to see.', speed: 0.68, seen: 0.55, word: 'HIDDEN' },
+  drive: { name: 'Truck', text: 'By road. Fast, loud and easy to spot.', speed: 5, seen: 1.7, word: '' },
 };
 const NAMES = [
   'Abel Pruitt',
