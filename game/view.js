@@ -374,7 +374,24 @@ function estimate(t) {
         t._p.push(...(k.straight ? [{ x: to.x, y: to.y }] : findPath(q, to, k.how || 'careful')).map(p => ({ ...p, how: k.how })));
         q = to;
       }
-      t._p.push({ wait: { scavenge: 75, observe: 240, meet: 30, hide: 180, repeater: 40, sabotage: 240, recruit: 45, give: 45 }[k.kind] || 0, x: q.x, y: q.y });
+      t._p.push({
+        wait:
+          {
+            scavenge: 75,
+            observe: 240,
+            meet: 30,
+            hide: 180,
+            repeater: 40,
+            sabotage: 240,
+            recruit: 45,
+            give: 45,
+            decoy: ONAIR.decoy.place,
+            listen: ONAIR.listen,
+            wait: ONAIR.wait,
+          }[k.kind] || 0,
+        x: q.x,
+        y: q.y,
+      });
     }
   }
   let left = G.t - base;
@@ -613,7 +630,19 @@ function drawMarks(c, pr, sel, paper) {
   if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
   for (const r of G.known.reps || []) {
     const q = mark(r, '#e8e4d6', 'tri', 6);
-    if (q) label('Repeater', q.x, q.y + 20, ink, 12);
+    if (q) label(r.decoy ? 'Decoy' : 'Repeater', q.x, q.y + 20, ink, 12);
+  }
+  // where bearings on the same transmission cross: that is where it came from
+  for (const x of crossings()) {
+    if (G.t - x.t > 4320) continue;
+    const foe = x.label.startsWith('Enemy'),
+      col = foe ? (flat ? '#b41e14' : '#ff8a70') : flat ? '#143c96' : '#a8c8ff',
+      ring = [];
+    for (let i = 0; i <= 28; i++)
+      ring.push({ x: clamp(x.x + Math.cos((i / 28) * 6.2832) * x.r, 0, W), y: clamp(x.y + Math.sin((i / 28) * 6.2832) * x.r, 0, W) });
+    line(ring, col, 2, [5, 4]);
+    const q = pr(x.x, x.y, 10);
+    if (q.ok) label((foe ? 'Enemy radio, ' : x.label + ' calls from here, ') + (x.n > 1 ? x.n + ' crossings' : '1 crossing'), q.x, q.y, col, 12);
   }
   for (const t of G.teams) {
     const idle = isIdle(t),

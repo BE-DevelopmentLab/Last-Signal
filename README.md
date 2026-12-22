@@ -94,3 +94,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - With both listening posts burned, orders to patrols take twice as long.
 - Not in yet: drones and artillery.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
+
+**Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
+
+- Every key has its own channel. The enemy has to stumble on a channel before they can hear it, and the longer you talk the sooner they do. Messages in the clear, and talk with contacts and towns, are on channels they always watch.
+- The key list holds up to four keys. Everyone who has it moves to the next at six each morning, without a word on the air. People take the list as it is when they leave camp. If one is captured and made to talk, every key they carried is lost, including the ones not used yet.
+- Before you send, you see the seconds on the air and which of the posts you have found are in range. It never tells you about posts nobody has found.
+- "Listen from here" has someone with a ham handheld or a scanner take bearings for six hours. Where theirs cross the tent's on the same transmission, a ring on the maps shows where it came from. That finds listening posts, and the liar.
+- A safe word goes on the end of every report. One of your six who is captured may get away, or may be made to call you with a soldier beside them. The safe word and the bearing tell the two apart. You can name a meeting place, and watch it first.
+- A decoy transmitter (3 parts, 1 battery) sends noise for two days, and patrols go looking for it until they find it.
+- Hurt patrols twice using what you read, and the enemy changes its code and frequency.
+- The Codes page says when patrols were waiting for you while you used a key, and who was lost carrying it.
+- Not in yet: jamming, data bursts, enemies who learn your regular calling hours.
+- Tests: `node tests/radio.test.js` checks the rules, `node tests/radioroom.test.js <folder>` plays them in the real page.

@@ -594,10 +594,7 @@ function alarm(p, why) {
     guns = FIELD.shockGuns[0] + FIELD.shockGuns[1] * standing().length;
   p.first = F.foes.filter(f => f.p === p.id && !f.dead).length + (p.lost || 0);
   p.seenT = F.s;
-  if (p.mode === 'ambush' && p.readKey) {
-    log('bad', `A patrol was already waiting for ${t.id}. How did they know?`, t);
-    G.warned = true;
-  }
+  if (p.mode === 'ambush' && p.readKey) foreknown(t);
   for (const f of F.foes)
     if (f.p === p.id) {
       f.react =

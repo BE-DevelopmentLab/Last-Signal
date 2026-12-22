@@ -122,13 +122,14 @@ function newGame(seed) {
   G.key = 1;
   G.method = 'voice';
   G.book = {};
+  fitAir(G);
   G.pads = 6;
   G.table = Object.fromEntries('ABCDEFGHJK'.split('').map(c => [c, String.fromCharCode(65 + ri(26))]));
   G.ekeys = [
     { cipher: 'shift', key: 1 + ri(25) },
     { cipher: 'keyword', key: pick(WORDS.split(' ').filter(w => w.length > 4 && w.length < 8)) },
     { cipher: 'keyword', key: Array.from({ length: 6 }, () => String.fromCharCode(65 + ri(26))).join('') },
-  ].map((k, i) => ({ ...k, id: i, known: false }));
+  ].map((k, i) => ({ ...k, id: i, p: i, freq: EFREQ[i], known: false }));
   const liar = pick(CONTACT_DEFS).id;
   G.contacts = CONTACT_DEFS.map((c, i) => ({
     id: c.id,
@@ -170,6 +171,23 @@ function fitGame(g) {
   for (const t of g.teams) if (/^LP/.test(t.hunt || '')) t.hunt = null;
   g.tracks = g.tracks || [];
   if (g.en) g.en.alert = g.en.alert || 0;
+  if (g.keys) fitAir(g);
+}
+// The same for a game saved before keys had channels
+function fitAir(g) {
+  for (const k of g.keys) {
+    k.freq = k.freq || newChannel(k.id);
+    k.sec = k.sec || 0;
+  }
+  g.sched = g.sched || [];
+  g.safe = g.safe || '';
+  g.decoys = g.decoys || [];
+  g.camp.decoys = g.camp.decoys || 0;
+  g.call = g.call || null;
+  (g.ekeys || []).forEach((k, i) => {
+    k.p = k.p ?? i;
+    k.freq = k.freq || EFREQ[k.p];
+  });
 }
 const CON = Object.fromEntries(CONTACT_DEFS.map(c => [c.id, c]));
 function addTeam(id, people, radio = null, at = null) {
@@ -194,6 +212,8 @@ function addTeam(id, people, radio = null, at = null) {
     still: 0,
     relay: false,
     key: G.key || 1,
+    sched: [...(G.sched || [])],
+    safe: G.safe || '',
     obs: [],
     work: 0,
     away: false,
@@ -352,6 +372,7 @@ function transmit(nodes, text, o = {}) {
   }
   const method = o.method || G.method,
     sec = airtime(plain.length, method === 'morse' && !(o.morse ?? canMorse()) ? 'voice' : method, !key),
+    open = !key || o.open || key.found, // a channel they already watch
     heardBy = new Set();
   shown = N2A(c);
   for (const n of nodes) {
@@ -360,13 +381,20 @@ function transmit(nodes, text, o = {}) {
     for (const p of G.posts)
       if (p.down < G.t) {
         const m = pw(kind, n.pw) - loss(n, n.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + yagiGain(n, p);
-        if (m > 0) {
+        if (m > 0 && (open || R() < 1 - Math.exp(-sec / ONAIR.search))) {
           ears.push({ p, m });
           heardBy.add(p.id);
         }
       }
     if (ears.length) enemyHears(n, ears, sec, c, plain, text, pileId, key);
-    signal(n, kind === 'ham' ? G.camp.freq : 462.56, sec, 'us');
+    signal(n, kind === 'ham' ? (o.open || !key ? G.camp.freq : key.freq) : 462.56, sec, 'us');
+  }
+  if (key && !o.open) {
+    key.sec += sec;
+    if (!key.found && heardBy.size) {
+      key.found = true;
+      truth(`The enemy found the channel "${key.name}" was sent on, after ${Math.round(key.sec)} seconds of traffic.`);
+    }
   }
   G.sent++;
   bheat(nodes[0], Math.min(12, sec / 4));
@@ -387,18 +415,34 @@ const heat = (p, v) => {
   bheat = (p, v) => {
     G.bheat[hc(p)] = Math.min(100, G.bheat[hc(p)] + v);
   };
+// What they have collected on one key. If someone who carried it has talked, they can read it from the start
+function pileOf(key, id = String(key.id)) {
+  return (
+    G.en.piles[id] ||
+    (G.en.piles[id] = {
+      id,
+      cipher: key.cipher,
+      name: key.name,
+      msgs: [],
+      real: [],
+      text: [],
+      at: [],
+      n: 0,
+      broken: !!key.burned,
+      solved: 0,
+      use: key.burned ? G.t - 1 : 0,
+    })
+  );
+}
 function enemyHears(n, ears, sec, c, plain, text, pileId, key) {
   const best = Math.max(...ears.map(e => e.m)),
     copy = clamp(0.6 + best / 40, 0.6, 1),
-    got = c.map(v => (R() < copy ? v : -1)),
-    err = bearingErr(sec);
+    got = c.map(v => (R() < copy ? v : -1));
   if (G.en.lastQ === text + G.t) {
     /* the other end of a relay, already read */
   } else if (pileId === 'plain') G.en.queue.push({ t: G.t + rr(5, 25), text, sent: G.t });
   else {
-    const p =
-      G.en.piles[pileId] ||
-      (G.en.piles[pileId] = { id: pileId, cipher: key.cipher, name: key.name, msgs: [], real: [], text: [], at: [], n: 0, broken: false, solved: 0, use: 0 });
+    const p = pileOf(key, pileId);
     if (n.id !== p.lastFrom || G.t !== p.at[p.at.length - 1]) {
       p.msgs.push(got);
       p.real.push(A2N(plain));
@@ -410,6 +454,10 @@ function enemyHears(n, ears, sec, c, plain, text, pileId, key) {
     }
   }
   G.en.lastQ = text + G.t;
+  enemyLocates(n, ears, sec);
+}
+function enemyLocates(n, ears, sec) {
+  const err = bearingErr(sec);
   heat(n, 3 + sec / 10);
   if (ears.length > 1) {
     const d = (dist(n, ears[0].p) + dist(n, ears[1].p)) / 2,
@@ -424,7 +472,7 @@ function enemyHears(n, ears, sec, c, plain, text, pileId, key) {
     }
     G.en.fixes.push(f);
     G.nfix = (G.nfix || 0) + 1;
-    truth(`Two posts fixed a transmission from ${n.id === 'camp' ? 'camp' : n.id} to within about ${Math.round(f.r)} m.`);
+    truth(`Two posts fixed a transmission from ${n.id === 'camp' ? 'camp' : /^decoy/.test(n.id) ? 'the decoy' : n.id} to within about ${Math.round(f.r)} m.`);
     if (!G.en.fixes.some(q => q.acted && G.t - q.acted < 600 && dist(q, f) < 700) && dispatch(f, f.r, 'search', rr(...TUNE.react))) f.acted = G.t;
   } else if (R() < 0.3) {
     const e = ears[0],
@@ -454,10 +502,13 @@ function enemyTalk(text, at, pid) {
   const live = G.posts.filter(p => p.down < G.t);
   if (!live.length) return;
   const src = pick(live),
-    k = Math.min(2, Math.floor((day() - 1) / 3)),
-    key = G.ekeys[k],
+    key = enemyKey(),
+    k = key.id,
     c = encipher(lettersOnly(text), key.cipher, key.key),
-    freq = [151.2, 152.45, 154.1][k];
+    freq = key.freq,
+    sec = (c.length / 80) * 60,
+    tx = G.nextId++;
+  listeners(src, LP_ANT, ENEMY_TX, 152, sec, 'Enemy ' + freq.toFixed(2), tx);
   const ears = G.teams.filter(t => t.bag.scanner && t.charge > 0).map(t => ({ x: t.x, y: t.y, h: 1.6, t }));
   if (G.camp.scanner && campRadio()) ears.push({ x: G.camp.x, y: G.camp.y, h: campAnt() });
   let bestM = -99,
@@ -470,20 +521,67 @@ function enemyTalk(text, at, pid) {
     }
   }
   if (bestM < 0) return;
-  const sec = (c.length / 80) * 60;
   signal(src, freq, sec, 'enemy', bestM);
   if (e.t && !atCamp(e.t) && !teamPath(e.t)) {
     e.t.obs.push({ t: G.t, kind: 'int', c, k, freq, at: { x: at.x, y: at.y }, pid, plain: text });
     return;
   }
-  addIntercept({ t: G.t, c, k, freq, at, pid, plain: text }, e, src, sec);
+  // the tent takes its own bearing, even when someone in the field copied the message better
+  if (e.t && G.camp.scanner && campRadio() && ENEMY_TX - loss(src, LP_ANT, G.camp, campAnt(), 152) - RADIO.scanner.rx >= 0)
+    addBearing(G.camp, src, sec, 'Enemy ' + freq.toFixed(2), true, tx);
+  addIntercept({ t: G.t, c, k, freq, at, pid, plain: text }, e, src, sec, tx);
 }
-function addIntercept(o, e, src, sec) {
+const EFREQ = [151.2, 152.45, 154.1];
+// They change codes every three days, and sooner once they suspect you read them
+function enemyKey() {
+  const p = Math.min(2, Math.floor((day() - 1) / 3));
+  return G.ekeys.filter(k => k.p === p).pop();
+}
+function enemyRekey() {
+  const o = enemyKey(),
+    n = G.ekeys.filter(k => k.p === o.p).length;
+  G.en.rekey = 0;
+  G.en.acted = 0;
+  G.ekeys.push({
+    id: G.ekeys.length,
+    p: o.p,
+    freq: +(EFREQ[o.p] + 0.15 * n).toFixed(2),
+    cipher: 'keyword',
+    key: Array.from({ length: Math.min(9, 5 + n) }, () => String.fromCharCode(65 + ri(26))).join(''),
+    known: false,
+    after: o.id,
+  });
+  truth('The enemy changed its code, because you had acted on what you read too often.');
+}
+// Soldiers were hurt where only their own radio had said they would be
+function actedOn(p) {
+  const w = (G.known.plans || []).find(q => q.pid === p.id && !q.used && G.t - q.t < 360);
+  if (!w || G.en.rekey || w.k !== enemyKey().id) return;
+  w.used = true;
+  G.en.acted = (G.en.acted || 0) + 1;
+  if (G.en.acted >= ONAIR.acted) G.en.rekey = G.t + rr(...ONAIR.rekey);
+}
+// People told to listen write down where a signal came from, and tell you when they are done
+function listeners(src, h, dbm, mhz, sec, label, tx) {
+  for (const t of G.teams) {
+    if (!t.listen || !(t.bag.scanner || t.radio === 'ham') || t.charge <= 0) continue;
+    if (dbm - loss(src, h, t, 1.6, mhz) - RADIO.ham.rx < 0) continue;
+    t.ears = t.ears || [];
+    t.ears.push(makeBearing(t, src, sec, label, ONAIR.earErr, tx));
+  }
+}
+
+function addIntercept(o, e, src, sec, tx) {
   const it = { id: G.nextId++, t: o.t, c: o.c, k: o.k, freq: o.freq, at: { x: o.at.x, y: o.at.y }, pid: o.pid, plain: o.plain, out: null };
   G.intercepts.push(it);
   if (G.intercepts.length > 60) G.intercepts.shift();
-  if (e && src) addBearing(e, src, sec, 'Enemy ' + o.freq.toFixed(2), !e.t);
-  if (G.ekeys[o.k].known) reveal(it);
+  if (e && src) addBearing(e, src, sec, 'Enemy ' + o.freq.toFixed(2), !e.t, tx);
+  const k = G.ekeys[o.k];
+  if (k.after != null && G.ekeys[k.after].known && !k.told) {
+    k.told = true;
+    log('warn', `Their traffic has moved to ${o.freq.toFixed(2)} and the old key does not open it. They must have guessed that we were reading them.`);
+  }
+  if (k.known) reveal(it);
   else log('radio', `Scanner: coded traffic on ${o.freq.toFixed(2)}, ${o.c.length} letters. Saved to the intercept pile.`);
 }
 function reveal(it) {
@@ -491,15 +589,79 @@ function reveal(it) {
   it.out = it.plain;
   if (G.t - it.t < 360) {
     G.known.plans = G.known.plans.filter(p => p.pid !== it.pid);
-    G.known.plans.push({ x: it.at.x, y: it.at.y, t: it.t, pid: it.pid, text: it.out });
+    G.known.plans.push({ x: it.at.x, y: it.at.y, t: it.t, pid: it.pid, text: it.out, k: it.k });
     log('good', `Read enemy traffic: ${it.out}`, it.at);
   }
 }
-function addBearing(from, src, sec, label, camp) {
-  const sd = (camp && G.camp.ant === 'yagi' ? 0.5 : 1) * bearingErr(sec);
-  G.bearings.push({ id: G.nextId++, t: G.t, x: from.x, y: from.y, deg: (bearing(from, src) + gauss() * sd + 360) % 360, err: sd * 1.5, label });
-  if (G.bearings.length > 24) G.bearings.shift();
+function makeBearing(from, src, sec, label, k, tx) {
+  const sd = k * bearingErr(sec);
+  return { id: G.nextId++, t: G.t, x: from.x, y: from.y, deg: (bearing(from, src) + gauss() * sd + 360) % 360, err: sd * 1.5, label, tx };
 }
+function addBearing(from, src, sec, label, camp, tx) {
+  G.bearings.push(makeBearing(from, src, sec, label, camp && G.camp.ant === 'yagi' ? 0.5 : 1, tx));
+  while (G.bearings.length > 60) G.bearings.shift();
+}
+// Where two bearings on the same transmission meet. r is how far off that could be. Crossings of the same voice or channel that agree are drawn together
+function crossings() {
+  const B = G.bearings,
+    L = [];
+  for (let i = 0; i < B.length; i++)
+    for (let j = i + 1; j < B.length; j++) {
+      const a = B[i],
+        b = B[j];
+      if (!a.tx || a.tx !== b.tx || dist(a, b) < 300) continue;
+      const A = (a.deg * Math.PI) / 180,
+        C = (b.deg * Math.PI) / 180,
+        s = Math.sin(C - A);
+      if (Math.abs(s) < Math.sin((ONAIR.cross * Math.PI) / 180)) continue;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        u = (dx * -Math.cos(C) - dy * Math.sin(C)) / s,
+        v = (dx * -Math.cos(A) - dy * Math.sin(A)) / s,
+        q = { x: a.x + Math.sin(A) * u, y: a.y - Math.cos(A) * u };
+      if (u < 0 || v < 0 || !inMap(q)) continue;
+      const r = (Math.max(u * Math.tan((a.err * Math.PI) / 180), v * Math.tan((b.err * Math.PI) / 180)) * 0.8) / Math.abs(s);
+      if (r < 2200) L.push({ ...q, r: Math.max(120, r), label: a.label, t: a.t, n: 1 });
+    }
+  const out = [];
+  for (const c of L.sort((a, b) => a.r - b.r)) {
+    const o = out.find(q => q.label === c.label && dist(q, c) < q.r0 + c.r);
+    if (!o) {
+      out.push({ ...c, r0: c.r, w: 1 / c.r ** 2 });
+      continue;
+    }
+    const w = 1 / c.r ** 2;
+    o.x = (o.x * o.w + c.x * w) / (o.w + w);
+    o.y = (o.y * o.w + c.y * w) / (o.w + w);
+    o.w += w;
+    o.n++;
+    o.t = Math.max(o.t, c.t);
+    o.r = Math.max(100, 1 / Math.sqrt(o.w));
+  }
+  return out;
+}
+// What sending something would cost, from what your people know. They only count posts they have found
+function risk(text, o = {}) {
+  const key = o.key ? keyOf(o.key) : null,
+    n = lettersOnly(applyBook(text)).length,
+    method = o.method || G.method,
+    from = o.from || node.camp(),
+    kind = o.kind || 'ham',
+    posts = G.known.posts.filter(p => !(G.known.down && G.t - G.known.down[p.id] < ONAIR.downFor)),
+    ears = posts.filter(p => pw(kind, from.pw) - loss(from, from.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + yagiGain(from, p) > 0).length;
+  return { n, sec: airtime(n, method === 'morse' && !canMorse() ? 'voice' : method, !key), ears, found: G.known.posts.length };
+}
+const riskWords = r =>
+  `${Math.round(r.sec)} s on the air. ` +
+  (r.ears > 1
+    ? 'Both posts we know of are in range, enough to find us'
+    : r.ears
+      ? 'One post we know of is in range'
+      : r.found > 1
+        ? 'Out of range of both posts, or they are burned'
+        : r.found
+          ? 'Out of range of the one post we have found'
+          : 'We have not found their posts yet');
 
 // The enemy reads a message: it looks for a place it knows or a grid reference, exactly as sent.
 function findPlace(text) {
@@ -596,6 +758,8 @@ function enemyStep(dt) {
       pl = placeNear(at, 600);
     enemyTalk(`${p.id} PATROL ${pl ? 'PASSING ' + pl.id : 'AT GRID ' + spell(gridRef(at))} NOTHING SEEN`, at, p.id);
   }
+  if (E.rekey && G.t > E.rekey) enemyRekey();
+  decoyStep(dt);
   layTracks();
   alertStep(dt);
   for (const p of G.patrols) patrolStep(p, dt);
@@ -622,7 +786,10 @@ function alertStep(dt) {
 }
 function countLosses(p) {
   if (p.had == null) p.had = p.n;
-  if (p.n < p.had) alertUp((p.had - p.n) * ENEMY.up.kill);
+  if (p.n < p.had) {
+    alertUp((p.had - p.n) * ENEMY.up.kill);
+    actedOn(p);
+  }
   p.had = p.n;
   if (p.n < ENEMY.weak && isFree(p)) {
     // too few to go on: back to the bridge for replacements
@@ -632,6 +799,7 @@ function countLosses(p) {
 }
 // A patrol that is wiped out misses its next call. The others go to see why, and somebody pays for it.
 function patrolLost(p, at) {
+  actedOn(p);
   alertUp(ENEMY.up.lost);
   p.out = G.t + 1440;
   p.x = p.y = -9000; // nobody to meet until the new ones come
@@ -1121,6 +1289,9 @@ const TASK = {
   truck: 'Take the truck',
   relay: 'Relaying',
   repeater: 'Placing repeater',
+  decoy: 'Placing the decoy',
+  listen: 'Listening',
+  wait: 'Waiting to be met',
   hide: 'Hiding',
   return: 'Returning to camp',
   deliver: 'Carrying a message',
@@ -1138,6 +1309,9 @@ const VERB = {
   truck: 'TAKE TRUCK',
   relay: 'RELAY FROM',
   repeater: 'PLACE REPEATER',
+  decoy: 'PLACE DECOY',
+  listen: 'LISTEN FROM',
+  wait: 'WAIT AT',
   hide: 'HIDE NOW',
   return: 'RETURN',
   station: 'STAY AT',
@@ -1195,6 +1369,7 @@ function order(t, task, o = {}) {
     t.relay = false;
     t.hide = 0;
     t.station = null;
+    stopListening(t);
   }
   t.tasks.push(...ks.map(k => ({ ...k })));
   if (!o.byRunner || t.rep.t === G.t) heard(t, face ? 'At camp' : 'Order received');
@@ -1280,6 +1455,8 @@ function split(t, ids) {
   for (const i of ids) {
     const n = addTeam(i.toUpperCase(), [i], null, t);
     n.key = t.key;
+    n.sched = [...(t.sched || [])];
+    n.safe = t.safe;
     n.away = !atCamp(t);
     n.seen = { ...t.seen };
     if (t.bag.frs) {
@@ -1387,6 +1564,10 @@ function deliver(t, face) {
     } else if (e.kind === 'int') {
       addIntercept(e, null);
       continue;
+    } else if (e.kind === 'ears') {
+      G.bearings.push(...e.list);
+      G.bearings.sort((a, b) => a.t - b.t);
+      while (G.bearings.length > 60) G.bearings.shift();
     } else if (e.kind === 'claim') {
       const c = G.claims.find(q => q.id === e.id);
       if (c && !c.verdict) c.verdict = e.v;
@@ -1395,7 +1576,7 @@ function deliver(t, face) {
       o.known = true;
       o.seen = { t: e.t, trust: e.trust, pool: e.pool, radio: e.radio };
     } else if (e.kind === 'place') G.known.places[e.id] = e.v;
-    else if (e.kind === 'rep') G.known.reps.push({ id: e.id, x: e.x, y: e.y, t: e.t });
+    else if (e.kind === 'rep') G.known.reps.push({ id: e.id, x: e.x, y: e.y, t: e.t, decoy: e.decoy });
     if (e.text) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
   }
   heard(t, face ? 'At camp' : 'Reported in');
@@ -1414,7 +1595,7 @@ function tryReport(t, force) {
   const path = teamPath(t);
   if (!path) return;
   const e = t.obs[t.obs.length - 1],
-    text = `${t.id} ${e.say || 'REPORT'} ${locWords(e.x ? e : t)}`;
+    text = `${t.id} ${e.say || 'REPORT'} ${locWords(e.x ? e : t)}${t.safe ? ' ' + t.safe : ''}`;
   transmit([...path].reverse().slice(0, -1), text, { key: t.key, method: G.method, morse: canMorse(t) });
   t.charge -= 0.8;
   deliver(t);
@@ -1644,6 +1825,7 @@ function driveStep(t, dt) {
   t.hide = 0;
   t.relay = false;
   t.station = null;
+  stopListening(t);
   t.gait = v.gait;
   if (t.people.includes(G.camp.operator)) {
     G.camp.operator = null;
@@ -1657,6 +1839,9 @@ function teamStep(t, dt) {
   if (t.radio) t.charge = Math.max(0, t.charge - dt * (t.relay ? 0.055 : 0.028));
   if (home) {
     t.key = G.key;
+    t.sched = [...G.sched];
+    t.safe = G.safe;
+    stopListening(t);
     for (const p of alive(t))
       if (p.ammo < WEAPONS[p.weapon].rounds / 2 && G.camp.ammo > 0) {
         G.camp.ammo--;
@@ -1905,6 +2090,38 @@ function doTask(t, k, dt) {
       });
       tryReport(t);
       return true;
+    case 'decoy':
+      if (t.work < ONAIR.decoy.place) return false;
+      if (!t.bag.decoy) {
+        observe(t, { kind: 'fact', text: 'We have no decoy with us.', tone: 'warn' });
+        return true;
+      }
+      t.bag.decoy--;
+      G.decoys.push({ id: G.nextId++, x: t.x, y: t.y, end: G.t + ONAIR.decoy.life, next: G.t + rr(...ONAIR.decoy.every) });
+      observe(t, {
+        kind: 'rep',
+        decoy: 1,
+        id: G.decoys[G.decoys.length - 1].id,
+        x: t.x,
+        y: t.y,
+        say: 'DECOY UP',
+        tone: 'good',
+        text: `The decoy is set at ${locName(t)}. It starts sending in a few hours, so we have time to get clear.`,
+      });
+      tryReport(t);
+      return true;
+    case 'listen':
+      if (!t.bag.scanner && t.radio !== 'ham') {
+        observe(t, { kind: 'fact', tone: 'warn', text: 'We need a ham handheld or a scanner to listen with.' });
+        return true;
+      }
+      t.listen = true;
+      if (t.work < ONAIR.listen) return false;
+      stopListening(t);
+      tryReport(t);
+      return true;
+    case 'wait':
+      return t.work > ONAIR.wait;
     case 'deliver': {
       const u = teamOf(k.to);
       if (u && dist(u, t) < 380) {
@@ -1913,6 +2130,8 @@ function doTask(t, k, dt) {
         u.obs = [];
         observe(t, { kind: 'fact', text: `Found ${u.id} and passed on the order.`, tone: 'good' });
         u.key = t.key;
+        u.sched = [...(t.sched || [])];
+        u.safe = t.safe;
         t.tasks.push({ kind: 'return' });
         return true;
       }
@@ -2219,6 +2438,8 @@ function burnPost(t, lp) {
   for (const p of G.people)
     if (p.st === 'captured') {
       p.st = 'ok';
+      p.call = p.real = 0;
+      if (G.call && G.call.p === p.id) G.call = null;
       t.people.push(p.id);
       observe(t, { kind: 'fact', tone: 'good', text: `We got ${p.name} out.` });
     }
@@ -2305,6 +2526,9 @@ function drop(t, p, st) {
   p.st = st;
   t.people = t.people.filter(i => i !== p.id);
   if (G.camp.operator === p.id) G.camp.operator = null;
+  p.keys = [t.key, ...(t.sched || [])];
+  p.safe = t.safe || '';
+  p.call = p.real = p.talked = 0;
   if (st === 'captured') {
     p.when = G.t + rr(600, 1400);
     observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} was captured. Assume they will learn what ${first(p.id)} knows.` });
@@ -2314,10 +2538,7 @@ function clash(p, t, ours) {
   const read = p.readKey;
   heat(t, 25);
   bheat(t, 25);
-  if (read) {
-    log('bad', `A patrol was already waiting for ${t.id}. How did they know?`, t);
-    G.warned = true;
-  }
+  if (read) foreknown(t);
   const us = strength(alive(t)) * (ours ? ODDS.ambush : 1),
     foe = foeStrength(p.n, p.army) * (p.mode === 'ambush' ? 1.5 : 1),
     noise = Math.max(...alive(t).map(q => WEAPONS[q.weapon].noise)),
@@ -2385,7 +2606,9 @@ function sayFrom(c, text, o = {}) {
       }
     }
   }
+  const tx = G.nextId++;
   signal(n, freq, sec, c.id, m);
+  listeners(n, n.h, RADIO.ham.hi, RADIO.ham.mhz, Math.max(sec, 12), d.voice, tx);
   if (m < 0) return false;
   if (Math.abs(G.camp.freq - freq) > 0.006 && !o.reply) {
     G.missed = { t: G.t, freq };
@@ -2403,7 +2626,7 @@ function sayFrom(c, text, o = {}) {
   G.logbook.push({ t: G.t, who: d.voice, freq, key: c.table ? 'our key' : 'in the clear', auth: auth || '', text: out });
   c.heard = true;
   G.goal.contact = true;
-  if (!via) addBearing(G.camp, c, Math.max(sec, 12), d.voice, true);
+  if (!via) addBearing(G.camp, c, Math.max(sec, 12), d.voice, true, tx);
   log('radio', `${d.voice}: "${out}"`);
   return true;
 }
@@ -2515,7 +2738,7 @@ function ask(c, q) {
     text += ' ' + spell(gridRef(fake));
   }
   // Until you have met, there is no shared key, so this goes out in the clear.
-  const tx = transmit(path.slice(0, -1), text, { key: c.table ? G.key : null, method: 'voice' });
+  const tx = transmit(path.slice(0, -1), text, { key: c.table ? G.key : null, method: 'voice', open: true });
   G.logbook.push({
     t: G.t,
     who: 'You to ' + d.voice,
@@ -2608,15 +2831,206 @@ function sendFree(text, keyId, node0) {
   log('radio', `Sent to nobody in particular: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
   return { ok: true, tx };
 }
-function newKey(name, cipher, key) {
-  const k = { id: G.keys.length + 1, name, cipher, key, t: G.t, letters: 0 };
+// A channel nobody in the valley uses. Every key comes with its own, so a new key also means a fresh start on the air
+const newChannel = id => +(144.2 + ((id * 0.37) % 2.2)).toFixed(2);
+// later: put it on the key list, which everyone moves along at six each morning
+function newKey(name, cipher, key, later) {
+  if (later && G.sched.length >= ONAIR.book) return null;
+  const id = G.keys.length + 1,
+    k = { id, name, cipher, key, t: G.t, letters: 0, freq: newChannel(id), sec: 0 };
   G.keys.push(k);
+  if (later) {
+    G.sched.push(k.id);
+    G.goal.key = true;
+    const out = G.teams.filter(t => !atCamp(t));
+    log('info', `${name} is on the key list.${out.length ? ' ' + out.map(t => t.id).join(' and ') + ' left without it.' : ''}`);
+    return k;
+  }
   G.key = k.id;
   G.goal.key = true;
   for (const t of G.teams) if (atCamp(t)) t.key = k.id;
   const out = G.teams.filter(t => !atCamp(t));
   log('info', `New key in use: ${name}.${out.length ? ' ' + out.map(t => t.id).join(' and ') + ' still use the old one until they come home.' : ''}`);
   return k;
+}
+// Six in the morning: everyone who has the list moves to the next key on it
+function keyDay() {
+  for (const t of G.teams) if (!atCamp(t) && t.sched && t.sched.length) t.key = t.sched.shift();
+  if (!G.sched.length) return;
+  G.key = G.sched.shift();
+  const k = keyOf(G.key);
+  k.t = G.t;
+  const old = G.teams.filter(t => !atCamp(t) && t.key !== G.key);
+  log(
+    'info',
+    `New day, new key: ${k.name}, on ${k.freq.toFixed(2)}.${old.length ? ' ' + old.map(t => t.id).join(' and ') + ' did not have the list, and still use an old one.' : ''}`,
+  );
+}
+// A patrol was waiting where one of your messages said you would be. Kept so you can see which key it happens on
+function foreknown(t) {
+  log('bad', `A patrol was already waiting for ${t.id}. How did they know?`, t);
+  G.warned = true;
+  G.known.waited = G.known.waited || [];
+  G.known.waited.push({ t: G.t, key: t.key, at: locName(t) });
+}
+function stopListening(t) {
+  t.listen = false;
+  const L = t.ears || [];
+  if (!L.length) return;
+  t.ears = [];
+  const n = new Set(L.map(b => b.label)).size;
+  observe(t, {
+    kind: 'ears',
+    list: L,
+    tone: 'good',
+    x: t.x,
+    y: t.y,
+    say: 'BEARINGS FROM',
+    text: `Took ${L.length} bearing${L.length > 1 ? 's' : ''} on ${n > 1 ? n + ' different stations' : L[0].label}. They are on the wall map.`,
+  });
+}
+
+// ---------- Decoys: noise that sounds like you, sent from somewhere you are not ----------
+function decoyStep(dt) {
+  for (const d of G.decoys.slice()) {
+    if (G.t > d.end) {
+      G.decoys = G.decoys.filter(q => q !== d);
+      truth('A decoy ran out of battery.');
+      continue;
+    }
+    if (G.t > d.next) {
+      d.next = G.t + rr(...ONAIR.decoy.every);
+      const n = { id: 'decoy' + d.id, x: d.x, y: d.y, h: 3, pw: 'hi' },
+        sec = rr(...ONAIR.decoy.sec),
+        ears = G.posts.filter(p => p.down < G.t && RADIO.ham.hi - loss(n, n.h, p, LP_ANT, RADIO.ham.mhz) - LP_RX > 0).map(p => ({ p }));
+      if (ears.length) enemyLocates(n, ears, sec);
+      if (campRadio()) signal(n, 145.9, sec, 'us', RADIO.ham.hi - loss(n, n.h, G.camp, campAnt(), RADIO.ham.mhz) - RADIO.ham.rx);
+    }
+    if (G.patrols.some(p => !p.out && near(p, d, 90)) && R() < dt * ONAIR.decoy.found) {
+      G.decoys = G.decoys.filter(q => q !== d);
+      truth('A patrol found the decoy and smashed it.');
+    }
+  }
+}
+
+// ---------- A voice you know, asking to be let in ----------
+// Someone who was captured calls. Either they got away, or a soldier is standing beside them.
+// Only the safe word, and where the signal comes from, tell the two apart.
+function callStep() {
+  const c = G.call;
+  if (c) {
+    if (c.reply && G.t > c.reply.t) {
+      hearCall(c, c.reply.text);
+      c.reply = null;
+    }
+    if (G.t > c.until) {
+      const p = P(c.p);
+      G.call = null;
+      log('info', `${first(p.id)} has stopped calling.`);
+      if (c.real) {
+        p.real = 0;
+        p.when = G.t + 600;
+        truth(`${p.name} really had got away. Nobody came, and they were caught again.`);
+      } else truth(`The call from ${p.name} was made with a soldier standing by.`);
+    }
+    return;
+  }
+  const p = G.people.find(q => q.call && q.st === 'captured' && G.t > q.call);
+  if (!p) return;
+  let at = null;
+  const post = pick(G.posts.filter(q => q.down < G.t).concat(G.posts.every(q => q.down >= G.t) ? [PLACE.BRIDGE] : []));
+  if (campRadio())
+    for (let i = 0; i < 20 && !at; i++) {
+      const a = R() * 6.283,
+        r = p.real ? rr(1300, 2600) : 40,
+        q = { x: post.x + Math.cos(a) * r, y: post.y + Math.sin(a) * r };
+      if (inMap(q) && !wetAt(q.x, q.y) && commPath(node.camp(), callNode(q), 0)) at = q;
+    }
+  if (!at) {
+    p.call = G.t + 90;
+    p.tries = (p.tries || 0) + 1;
+    if (p.tries > 12) {
+      p.call = p.tries = p.real = 0;
+      p.when = G.t + 600;
+    }
+    return;
+  }
+  p.call = p.tries = 0;
+  const N = p.id.toUpperCase(),
+    word = p.real && p.safe && R() > ONAIR.slip ? ' ' + p.safe : '';
+  G.call = { p: p.id, real: !!p.real, x: at.x, y: at.y, until: G.t + ONAIR.callFor, asked: false, reply: null };
+  hearCall(G.call, `THIS IS ${N}. ${pick(['I GOT AWAY FROM THEM.', 'I AM OUT. I RAN.', 'THEY LOST ME IN THE DARK.'])} I AM HURT. TELL ME WHERE TO GO.${word}`);
+  log('warn', `${first(p.id)} is calling, and says they got away. Open the radio room to answer, or say nothing.`);
+}
+const callNode = q => ({ id: 'caller', x: q.x, y: q.y, h: 1.6, kinds: ['ham'], pw: 'hi' });
+function hearCall(c, text) {
+  if (!campRadio()) return;
+  const tx = G.nextId++,
+    p = P(c.p);
+  const k = keyOf(p.keys[0]);
+  signal(callNode(c), k.freq, 20, 'call', 20);
+  listeners(c, 1.6, RADIO.ham.hi, RADIO.ham.mhz, 20, first(p.id), tx);
+  addBearing(G.camp, c, 20, first(p.id), true, tx);
+  G.logbook.push({ t: G.t, who: first(p.id), freq: k.freq, key: k.name, auth: '', text });
+  c.heard = text;
+}
+// what: 'safe' asks for the safe word, 'meet' names a place, 'no' stays silent
+function answerCall(what, place) {
+  const c = G.call;
+  if (!c) return { ok: false, why: 'Nobody is calling.' };
+  const p = P(c.p),
+    N = p.id.toUpperCase();
+  if (what === 'no') {
+    c.until = G.t;
+    return { ok: true };
+  }
+  if (c.reply) return { ok: false, why: 'Wait for the answer.' };
+  const path = campRadio() && commPath(node.camp(), callNode(c), 0);
+  if (!path) return { ok: false, why: campRadio() ? 'They cannot hear you.' : 'The radio is off.' };
+  const text = what === 'safe' ? `${N} GIVE THE SAFE WORD` : `${N} GO TO ${place} AND WAIT`;
+  transmit(path.slice(0, -1), text, { key: p.keys[0] });
+  G.logbook.push({ t: G.t, who: 'You to ' + first(p.id), freq: keyOf(p.keys[0]).freq, key: keyOf(p.keys[0]).name, auth: '', text });
+  if (what === 'safe') {
+    c.asked = true;
+    c.reply = {
+      t: G.t + rr(2, 6),
+      text: !p.safe
+        ? 'WE NEVER AGREED ON ONE. YOU KNOW MY VOICE.'
+        : c.real
+          ? `${p.safe}. IT IS ${p.safe}. PLEASE HURRY.`
+          : pick(['I CAN NOT REMEMBER IT. PLEASE JUST TELL ME WHERE.', 'THERE IS NO TIME FOR THAT.', 'YOU KNOW MY VOICE. WHERE ARE YOU CAMPED']),
+    };
+    return { ok: true };
+  }
+  const at = PLACE[place];
+  G.call = null;
+  if (!c.real) {
+    dispatch(at, 120, 'ambush', rr(5, 25));
+    truth(`You told ${p.name} to go to ${at.name}. A soldier was listening, and a patrol went there to wait.`);
+    return { ok: true };
+  }
+  p.st = 'ok';
+  p.real = 0;
+  p.wound = 1440;
+  p.ammo = 0;
+  const t = addTeam(N, [p.id], null, c);
+  Object.assign(t, {
+    key: p.keys[0],
+    sched: [],
+    policy: 'silent',
+    away: true,
+    grace: G.t + 60,
+    tasks: [
+      { kind: 'move', x: at.x, y: at.y, how: 'hidden' },
+      { kind: 'wait', x: at.x, y: at.y },
+      { kind: 'return', how: 'hidden' },
+    ],
+  });
+  heard(t, 'Said they would go');
+  t.rep = { x: at.x, y: at.y, t: G.t, note: 'Should be going there' };
+  t.plan = [{ kind: 'wait', x: at.x, y: at.y }];
+  truth(`${p.name} really had got away, and went to ${at.name} to wait for you.`);
+  return { ok: true };
 }
 // Our own cryptographer attacks our own traffic with the same solver the enemy has.
 // cb gets the share of letters recovered, as if the enemy had heard every message clearly.
@@ -2720,6 +3134,7 @@ function campStep(dt) {
       c.yagi = true;
       c.ant = 'yagi';
     } else if (id === 'repeater') c.reps++;
+    else if (id === 'decoy') c.decoys++;
     else c.radios.ham++;
     log('good', `Workshop: ${BUILDS[id].name.toLowerCase()} finished.`, c);
   }
@@ -2747,26 +3162,22 @@ function campStep(dt) {
       }
     }
   for (const p of G.people)
-    if (p.st === 'captured' && !p.talked && G.t > p.when) {
+    if (p.st === 'captured' && !p.talked && !p.real && G.t > p.when) {
+      p.keys = p.keys || [G.key];
+      if (core(p) && R() < ONAIR.escape) {
+        p.real = 1;
+        p.call = G.t + rr(...ONAIR.callAfter) / 4;
+        continue;
+      }
       p.talked = true;
-      truth(`${p.name} was made to talk. The enemy learned the key in use and roughly where the camp was.`);
-      const k = G.key,
-        pile =
-          G.en.piles[k] ||
-          (G.en.piles[k] = {
-            id: String(k),
-            cipher: keyOf(k).cipher,
-            name: keyOf(k).name,
-            msgs: [],
-            real: [],
-            text: [],
-            at: [],
-            n: 0,
-            broken: false,
-            solved: 0,
-            use: 0,
-          });
-      if (keyOf(k).t < p.when - 600) crack(pile, 'by questioning a prisoner', true);
+      // whoever carried the key list gives away every key on it
+      const ks = [...new Set(p.keys)].map(keyOf).filter(Boolean);
+      truth(`${p.name} was made to talk. The enemy learned ${ks.map(k => `"${k.name}"`).join(', ')} and roughly where the camp was.`);
+      for (const k of ks) {
+        k.burned = k.found = true;
+        if (k.cipher !== 'pad') crack(pileOf(k), 'by questioning a prisoner', true);
+      }
+      if (core(p) && R() < ONAIR.baited) p.call = G.t + rr(...ONAIR.callAfter);
       dispatch({ x: c.x + rr(-200, 200), y: c.y + rr(-200, 200) }, 320, 'search', 30);
       G.contacts.forEach(q => {
         if (q.liar) q.stole = true;
@@ -2856,6 +3267,15 @@ function pack(t, item, on) {
       G.camp.reps++;
     }
   }
+  if (item === 'decoy') {
+    if (on && G.camp.decoys > 0) {
+      G.camp.decoys--;
+      t.bag.decoy = (t.bag.decoy || 0) + 1;
+    } else if (!on && t.bag.decoy) {
+      t.bag.decoy--;
+      G.camp.decoys++;
+    }
+  }
   if (item === 'scanner') {
     if (on && G.camp.scanner) {
       G.camp.scanner = false;
@@ -2941,7 +3361,7 @@ function linkStep() {
   }
   if (G.t > G.link.next) {
     G.link.next = G.t + rr(900, 1700);
-    if (p) transmit(p.slice(0, -1), 'HARLOW TO PINEFORK ALL WELL HERE HOLDING ON', { key: G.key, method: 'voice', morse: false });
+    if (p) transmit(p.slice(0, -1), 'HARLOW TO PINEFORK ALL WELL HERE HOLDING ON', { key: G.key, method: 'voice', morse: false, open: true });
   }
 }
 function lose(why, text) {
@@ -2955,13 +3375,17 @@ function step(dt) {
   const d0 = day(),
     h0 = hour();
   G.t += dt;
-  if (h0 < 6 && hour() >= 6) morning();
+  if (h0 < 6 && hour() >= 6) {
+    keyDay();
+    morning();
+  }
   if (hour(G.t - dt) < 20 && hour() >= 20) log('info', 'Dark. Patrols see less, and so do you.');
   campStep(dt);
   for (const t of G.teams.slice()) if (G.teams.includes(t)) teamStep(t, dt);
   enemyStep(dt);
   if (G.over) return;
   contactStep();
+  callStep();
   jobStep();
   G.acc = (G.acc || 0) + dt;
   if (G.acc >= 5) {
