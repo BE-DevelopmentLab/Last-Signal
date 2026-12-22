@@ -150,8 +150,14 @@ const save = () => {
     /* storage may be off */
   }
 };
-// June Ashby became Jude Ashby: games saved before that carry over. June Lee Ratliff, a volunteer, keeps that name
-const renamed = s => s && s.replace(/\bjune\b/g, 'jude').replace(/\bJUNE\b/g, 'JUDE').replace(/\bJune\b(?! Lee)/g, 'Jude');
+// June Ashby became Jude Ashby: games saved before that carry over, once. June Lee Ratliff, a volunteer, is still called June in games saved since
+const renamed = s =>
+  !s || !s.includes('"id":"june"')
+    ? s
+    : s
+        .replace(/\bjune\b/g, 'jude')
+        .replace(/\bJUNE\b/g, 'JUDE')
+        .replace(/\bJune\b(?! Lee)/g, 'Jude');
 const loadSave = () => {
   try {
     const s = JSON.parse(renamed(localStorage.getItem(SAVE)));
@@ -1479,6 +1485,7 @@ function boot() {
     addEventListener('resize', resize);
     resize();
     showTitle('start');
+    setTimeout(warmModels, 200);
     requestAnimationFrame(t => {
       last = t;
       if (!window.__still) frame(t);

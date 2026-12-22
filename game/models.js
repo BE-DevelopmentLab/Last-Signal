@@ -49,6 +49,7 @@ function model(name) {
     o.onload = () => {
       t.image = o;
       t.needsUpdate = true;
+      ren.initTexture(t); // hand it to the graphics card now, not when the model first comes into view
     };
     o.src = `data:${im.mimeType};base64,${btoa(s)}`;
     return t;
@@ -131,6 +132,12 @@ function model(name) {
     return o;
   };
   return (MODELS[name] = copy);
+}
+// Unpacks every model while the title is up, one at a time. A model first unpacked in play stops the picture and shows black for a moment
+function warmModels(names = BLENDER ? Object.keys(MODEL_DATA) : []) {
+  if (!names.length) return;
+  model(names[0]);
+  setTimeout(warmModels, 30, names.slice(1));
 }
 let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
