@@ -111,8 +111,10 @@ function newGame(seed) {
   G.posts = [ri(2), 2 + ri(2)].map((i, k) => ({ id: 'LP' + (k + 1), spot: i, x: LP_POS[i].x, y: LP_POS[i].y, down: 0, guards: 5 + ri(4), fuel: 1 + ri(4) }));
   G.patrols = FACTION.patrol.map((name, i) => {
     const at = [PLACE.BRIDGE, G.posts[0], G.posts[1]][i];
-    return { id: name, x: at.x, y: at.y, n: 5 + ri(3), mode: 'route', path: [], until: 0, home: i };
+    return { id: name, x: at.x, y: at.y, n: 5 + ri(3), mode: 'route', path: [], until: 0, home: i, army: 'coalition' };
   });
+  pick(G.patrols).truck = true; // one patrol keeps a truck on the nearest road
+  fitGame(G);
   G.known = { enemy: {}, posts: [], places: {}, plans: [], reps: [] };
   G.en = { heat: new Array(64).fill(0), fixes: [], piles: {}, camp: null, raid: 0, queue: [], reads: 0, nextSolve: 600, nextTalk: 500 };
   G.bheat = new Array(64).fill(0);
@@ -159,6 +161,13 @@ function newGame(seed) {
   log('info', 'Dawn. Six of you, a beat-up military radio, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.');
   log('info', 'June: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
   return G;
+}
+// Fills in what a game saved before captured gear lacks
+function fitGame(g) {
+  g.trucks = g.trucks || [];
+  g.camp.gear = g.camp.gear || {};
+  for (const k in GEAR) g.camp.gear[k] = g.camp.gear[k] || 0;
+  for (const t of g.teams) if (/^LP/.test(t.hunt || '')) t.hunt = null;
 }
 const CON = Object.fromEntries(CONTACT_DEFS.map(c => [c.id, c]));
 function addTeam(id, people, radio = null, at = null) {
@@ -455,7 +464,7 @@ function enemyTalk(text, at, pid) {
   const sec = (c.length / 80) * 60;
   signal(src, freq, sec, 'enemy', bestM);
   if (e.t && !atCamp(e.t) && !teamPath(e.t)) {
-    e.t.obs.push({ t: G.t, kind: 'int', c, k, freq, at, pid, plain: text });
+    e.t.obs.push({ t: G.t, kind: 'int', c, k, freq, at: { x: at.x, y: at.y }, pid, plain: text });
     return;
   }
   addIntercept({ t: G.t, c, k, freq, at, pid, plain: text }, e, src, sec);
@@ -551,6 +560,17 @@ function crack(p, how, quick) {
 
 function enemyStep(dt) {
   const E = G.en;
+  for (const p of G.posts)
+    if (p.back && G.t > p.back) {
+      p.back = 0;
+      p.guards = 5 + ri(4); // fresh guards a day after a fight
+    }
+  if (G.trucks.length)
+    G.trucks = G.trucks.filter(q => {
+      if (q.owner || q.ours) return true;
+      if (!q.until) q.until = G.t + TRUCK.stay;
+      return G.t < q.until;
+    });
   for (let i = 0; i < 64; i++) {
     E.heat[i] = Math.max(0, E.heat[i] - dt * 0.012);
     G.bheat[i] = Math.max(0, G.bheat[i] - dt * 0.012);
@@ -744,6 +764,7 @@ function visR(p, t) {
   r *= 1 + Math.max(0, t.people.length - 2) * 0.07;
   if (!t.still) r *= TRAVEL[t.gait || 'careful'].seen;
   if (t.station && t.still) r *= 0.3;
+  if (dressed(t) && p.mode !== 'hunt') r *= 0.55;
   if (p.mode === 'ambush') r *= 0.8;
   return r;
 }
@@ -755,6 +776,7 @@ const TASK = {
   observe: 'Watching',
   meet: 'Making contact',
   sabotage: 'Sabotage',
+  truck: 'Take the truck',
   relay: 'Relaying',
   repeater: 'Placing repeater',
   hide: 'Hiding',
@@ -771,6 +793,7 @@ const VERB = {
   observe: 'WATCH',
   meet: 'MEET',
   sabotage: 'HIT',
+  truck: 'TAKE TRUCK',
   relay: 'RELAY FROM',
   repeater: 'PLACE REPEATER',
   hide: 'HIDE NOW',
@@ -884,6 +907,10 @@ function group(ts) {
         a.charge = t.charge;
       } else a.bag[t.radio]++;
     }
+    if (t.truck) {
+      if (a.truck) parkTruck(t);
+      else a.truck = t.truck;
+    }
     Object.assign(a.seen, t.seen);
     G.teams = G.teams.filter(q => q !== t);
   }
@@ -943,14 +970,27 @@ function volunteer(o) {
   G.people.push(p);
   return p;
 }
+// How a group measures up, before the ground and the surprise. Armor counts
 const strength = ps =>
   ps.reduce(
-    (s, p) => s + WEAPONS[p.weapon].fire * (p.ammo > 0 ? 1 : 0.15) * (p.skill === 'soldier' ? 1.4 : 1) * (p.wound ? 0.5 : 1) * (p.vol && !p.trained ? 0.6 : 1),
+    (s, p) =>
+      s +
+      WEAPONS[p.weapon].fire *
+        (p.ammo > 0 ? 1 : 0.15) *
+        (p.skill === 'soldier' ? 1.4 : 1) *
+        (p.wound ? 0.5 : 1) *
+        (p.vol && !p.trained ? 0.6 : 1) *
+        (p.armor > 0 ? 1.25 : 1),
     0,
   );
+const foeStrength = (n, army) => n * TROOPS[army || 'coalition'].power;
+const oddsOf = (ps, foe, ambush) => {
+  const r = (strength(ps) * (ambush ? ODDS.ambush : 1)) / (foe || 0.01);
+  return r >= ODDS.good ? 'good' : r >= ODDS.even ? 'even' : 'bad';
+};
 function casualties(t, risk, home) {
   for (const q of alive(t)) {
-    const v = R(),
+    const v = R() * (q.armor > 0 ? 1.6 : 1),
       w = WEAPONS[q.weapon];
     q.ammo = Math.max(0, q.ammo - w.use);
     if (v < risk * 0.13) drop(t, q, 'gone');
@@ -972,6 +1012,7 @@ function endGroup(t) {
     rename(t);
     return false;
   }
+  if (t.truck) parkTruck(t);
   for (const i of t.people) {
     const p = P(i);
     p.st = 'home';
@@ -982,7 +1023,7 @@ function endGroup(t) {
 }
 function heard(t, note) {
   t.rep = { x: t.x, y: t.y, t: G.t, note };
-  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: k.how, straight: k.straight }));
+  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: t.truck && k.how !== 'hidden' ? 'drive' : k.how, straight: k.straight }));
   t.planT = G.t;
 }
 
@@ -1037,6 +1078,148 @@ function tryReport(t, force) {
   deliver(t);
 }
 const carrying = t => t.carry.food + t.carry.batt + t.carry.parts + t.carry.meds + t.carry.ammo;
+const dressed = t => !!t.uni && (t.bag.uni || 0) >= t.people.length; // everyone is in a captured uniform
+// Gear weighs too, except uniforms being worn
+const loadOf = t => carrying(t) + Object.keys(GEAR).reduce((s, k) => s + (t.bag[k] || 0) * GEAR[k].load, 0) - (dressed(t) ? t.people.length : 0),
+  capOf = t => t.people.length * 7 + (t.truck ? TRUCK.load : 0),
+  gearWords = (k, n) => `${n} ${n > 1 ? GEAR[k].many : GEAR[k].name}`;
+
+// ---------- Captured gear ----------
+// What one soldier has on them. rad: this one carried the patrol's radio. vest: what is left of the plates
+function newKit(rad, vest) {
+  return {
+    ak: 1,
+    ammo: +(R() < LOOT.ammo),
+    meds: +(R() < LOOT.meds),
+    food: +(R() < LOOT.food),
+    uni: +(R() < LOOT.uni),
+    rad: +!!rad,
+    vest: +(vest >= LOOT.vestMin),
+  };
+}
+// p goes through a kit. What p can use goes on p, the rest is carried as far as there is room, most useful first
+function takeKit(t, kit, p, haul = {}) {
+  const got = k => (haul[k] = (haul[k] || 0) + 1);
+  if (kit.vest && !(p.armor > 0)) {
+    p.armor = ARMOR.found;
+    kit.vest = 0;
+    got('vest');
+  }
+  if (kit.ak && p.weapon === 'pistol') {
+    p.weapon = 'ak';
+    p.ammo = WEAPONS.ak.rounds;
+    t.bag.pistol = (t.bag.pistol || 0) + 1;
+    kit.ak = 0;
+    got('ak');
+  }
+  if (kit.rad) {
+    // the first one stays tuned to their traffic, the next are worth more as radios
+    kit.rad = 0;
+    if (G.camp.scanner || G.teams.some(q => q.bag.scanner)) t.bag.found = (t.bag.found || 0) + 1;
+    else t.bag.scanner = 1;
+    got('rad');
+  }
+  for (const k of ['meds', 'ammo', 'vest', 'ak', 'uni', 'food'])
+    if (kit[k] && loadOf(t) + (GEAR[k] ? GEAR[k].load : 1) <= capOf(t)) {
+      kit[k] = 0;
+      if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
+      else t.carry[k]++;
+      got(k);
+    }
+  return haul;
+}
+const haulText = h =>
+  Object.entries(h)
+    .filter(e => e[1])
+    .map(([k, n]) =>
+      GEAR[k]
+        ? gearWords(k, n)
+        : `${n} ${{ rad: n > 1 ? 'enemy radios' : 'enemy radio', ammo: n > 1 ? 'boxes of ammunition' : 'box of ammunition', meds: 'medicine', food: 'food', batt: n > 1 ? 'batteries' : 'battery' }[k]}`,
+    )
+    .join(', ');
+// Handing gear out at camp
+function giveWeapon(t, p, w) {
+  const s = G.camp.gear;
+  if (!atCamp(t) || w === p.weapon || !(s[w] > 0)) return;
+  s[w]--;
+  s[p.weapon]++;
+  p.weapon = w;
+  p.ammo = 0; // filled again from the camp's ammunition
+}
+function giveVest(t, p, on) {
+  const s = G.camp.gear;
+  if (!atCamp(t)) return;
+  if (on && !(p.armor > 0) && s.vest > 0) {
+    s.vest--;
+    p.armor = ARMOR.found;
+  } else if (!on && p.armor > 0) {
+    if (p.armor >= LOOT.vestMin) s.vest++;
+    p.armor = 0;
+  }
+}
+function wearUni(t, on) {
+  // all of them or none: one person in the wrong coat gives it away
+  const n = t.people.length;
+  if (atCamp(t) && on) {
+    const need = n - (t.bag.uni || 0);
+    if (need > G.camp.gear.uni) return;
+    G.camp.gear.uni -= Math.max(0, need);
+    t.bag.uni = Math.max(n, t.bag.uni || 0);
+  }
+  t.uni = on && (t.bag.uni || 0) >= n;
+  if (atCamp(t) && !t.uni) {
+    G.camp.gear.uni += t.bag.uni || 0;
+    t.bag.uni = 0;
+  }
+}
+// ---------- Trucks. They stay where they are left; tr.known means your people have seen it ----------
+const truckOf = t => G.trucks.find(q => q.id === t.truck);
+function newTruck(q, owner) {
+  const tr = {
+    id: 'T' + G.nextId++,
+    x: q.x,
+    y: q.y,
+    h: q.h,
+    owner,
+    known: false,
+    fuel: TRUCK.range,
+    until: 0,
+    cargo: { food: 2 + ri(5), ammo: 1 + ri(3), meds: ri(3), batt: 1 + ri(3) },
+  };
+  G.trucks.push(tr);
+  return tr;
+}
+function loadTruck(t, tr, haul = {}) {
+  for (const k of ['meds', 'ammo', 'batt', 'food'])
+    while (tr.cargo[k] > 0 && loadOf(t) < capOf(t)) {
+      tr.cargo[k]--;
+      t.carry[k]++;
+      haul[k] = (haul[k] || 0) + 1;
+    }
+  return haul;
+}
+function boardTruck(t, tr) {
+  if (t.truck || G.teams.some(q => q.truck === tr.id)) return false;
+  t.truck = tr.id;
+  tr.owner = null;
+  tr.known = tr.ours = true;
+  t.x = tr.x;
+  t.y = tr.y;
+  t.path = [];
+  loadTruck(t, tr);
+  return true;
+}
+function parkTruck(t) {
+  const tr = truckOf(t);
+  t.truck = null;
+  if (tr) {
+    const q = roadNear(t, 120);
+    tr.x = q ? q.x : t.x;
+    tr.y = q ? q.y : t.y;
+    if (q) tr.h = q.h;
+    tr.until = 0;
+  }
+}
 function unload(t) {
   const c = t.carry,
     got = Object.entries(c)
@@ -1045,6 +1228,14 @@ function unload(t) {
   for (const k in c) {
     G.camp[k] += c[k];
     c[k] = 0;
+  }
+  for (const k in GEAR) {
+    const n = (t.bag[k] || 0) - (k === 'uni' && dressed(t) ? t.people.length : 0);
+    if (n > 0) {
+      G.camp.gear[k] += n;
+      t.bag[k] -= n;
+      got.push(gearWords(k, n));
+    }
   }
   if (t.bag.scanner && !G.camp.scanner) {
     G.camp.scanner = true;
@@ -1074,6 +1265,7 @@ const seesFoe = (t, p) => {
 function driveStep(t, dt) {
   const v = t.drive;
   if (!v.x && !v.y) return false;
+  if (t.truck) parkTruck(t);
   t.tasks = [];
   t.path = [];
   t.work = 0;
@@ -1134,8 +1326,13 @@ function teamStep(t, dt) {
       tryReport(t);
     } else if (sees && t.stance === 'avoid' && !t.hunt && !home && !t.drive && d < 480) t.hide = Math.max(t.hide, G.t + 12);
     if (t.drive || p.mode === 'raid' || p.hunt || t.hunt || t.grace > G.t) continue;
+    // an ambush is sprung on a patrol that walks into it, and only when it is worth it
+    if (t.stance === 'fight' && sees && t.still && d < 160 && p.mode !== 'ambush' && oddsOf(alive(t), foeStrength(p.n, p.army), true) === 'good') {
+      clash(p, t, true);
+      return;
+    }
     if (d < visR(p, t) && R() < dt * (0.012 + 0.13 * (1 - d / visR(p, t))) && canSee(p, t)) {
-      if (t.stance === 'fight' && !t.drive && sees && d < 260) {
+      if (t.stance === 'fight' && !t.drive && sees && d < 260 && oddsOf(alive(t), foeStrength(p.n, p.army), true) === 'good') {
         clash(p, t, true);
         return;
       }
@@ -1146,6 +1343,11 @@ function teamStep(t, dt) {
       return;
     }
   }
+  for (const q of G.trucks)
+    if (!q.known && !q.owner && near(t, q, 350) && canSee(t, q)) {
+      q.known = true;
+      observe(t, { kind: 'fact', tone: 'good', x: q.x, y: q.y, say: 'TRUCK AT', text: `An empty army truck at ${locName(q)}.` });
+    }
   for (const p of G.posts)
     if (!t.seen[p.id] && near(t, p, 1000) && canSee(t, p)) {
       t.seen[p.id] = G.t;
@@ -1186,9 +1388,12 @@ function teamStep(t, dt) {
     t.still = 1;
     return;
   }
-  let sp = TUNE.walk * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1) * (t.hunt ? 1.1 : TRAVEL[(t.tasks[0] || {}).how || 'careful'].speed);
+  let sp = TUNE.walk * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1);
   const k = t.tasks[0];
-  t.gait = k && !t.hunt ? k.how || 'careful' : 'careful';
+  if (t.truck && k && k.how === 'hidden') parkTruck(t);
+  const how = t.truck ? 'drive' : (k && k.how) || 'careful';
+  if (!t.truck) sp *= t.hunt ? 1.1 : TRAVEL[how].speed;
+  t.gait = t.truck ? 'drive' : k && !t.hunt ? how : 'careful';
   if (!k) {
     t.still = 1;
     return;
@@ -1197,10 +1402,29 @@ function teamStep(t, dt) {
     let to = k.kind === 'return' ? G.camp : k;
     if (k.kind === 'observe') to = hidePoint(k, t);
     if (dist(t, to) < 25) k.there = true;
-    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, k.how || 'careful');
+    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how);
   }
   if (t.path.length) {
     let left = sp * dt;
+    if (t.truck) {
+      const tr = truckOf(t);
+      if (!tr || tr.fuel <= 0 || (!ROAD[pIdx(t.x, t.y)] && !t.path.some(q => ROAD[pIdx(q.x, q.y)]))) {
+        // no more road ahead, or no fuel: the rest is on foot
+        if (tr && tr.fuel <= 0) G.trucks = G.trucks.filter(q => q !== tr);
+        observe(t, {
+          kind: 'fact',
+          x: t.x,
+          y: t.y,
+          say: 'TRUCK LEFT AT',
+          text: tr && tr.fuel > 0 ? `Left the truck at ${locName(t)}. The rest is on foot.` : 'The truck is out of fuel. We are walking.',
+        });
+        parkTruck(t);
+        return;
+      }
+      if (ROAD[pIdx(t.x, t.y)]) left *= TRAVEL.drive.speed;
+      tr.fuel -= left;
+      if (R() < dt * 0.1) heat(t, 4);
+    }
     while (left > 0 && t.path.length) {
       const q = t.path[0],
         d = dist(t, q),
@@ -1215,6 +1439,11 @@ function teamStep(t, dt) {
         t.y += ((q.y - t.y) / d) * v;
         left = 0;
       }
+    }
+    if (t.truck) {
+      const tr = truckOf(t);
+      tr.x = t.x;
+      tr.y = t.y;
     }
     if (!t.path.length) k.there = true;
     return;
@@ -1252,6 +1481,17 @@ function doTask(t, k, dt) {
   t.work += dt;
   const pl = placeNear(k, 200);
   switch (k.kind) {
+    case 'truck': {
+      const tr = G.trucks.find(q => q.id === k.id && !q.owner && dist(q, t) < 80);
+      observe(
+        t,
+        tr && boardTruck(t, tr)
+          ? { kind: 'fact', tone: 'good', x: t.x, y: t.y, say: 'HAVE TRUCK AT', text: 'We have the truck. It will take us wherever the roads go.' }
+          : { kind: 'fact', tone: 'warn', x: t.x, y: t.y, text: 'The truck is gone.' },
+      );
+      tryReport(t);
+      return true;
+    }
     case 'halt':
       return true;
     case 'move':
@@ -1316,10 +1556,10 @@ function doTask(t, k, dt) {
       }
       if (t.work < 75) return false;
       const s = G.stock[pl.id],
-        cap = t.people.length * 7,
+        cap = capOf(t),
         got = [];
       for (const i of ['meds', 'batt', 'ammo', 'parts', 'food'])
-        while (s[i] > 0 && carrying(t) < cap) {
+        while (s[i] > 0 && loadOf(t) < cap) {
           s[i]--;
           t.carry[i]++;
           got.push(i);
@@ -1554,7 +1794,7 @@ function doTask(t, k, dt) {
         observe(t, { kind: 'fact', tone: 'warn', text: `There is no listening post at ${locName(k)}.` });
         return true;
       }
-      if (!isNight() && !k.now) return false;
+      if (!isNight() && !k.now && lp.guards > 1) return false;
       if ((k.w = (k.w || 0) + dt) < 25) return false;
       const rep = G.reports.some(r => r.post === lp.id) || t.obs.some(o => o.report && o.report.post === lp.id),
         ch =
@@ -1564,29 +1804,11 @@ function doTask(t, k, dt) {
           (has(t, 'engineer') ? 0.15 : 0) +
           Math.min(0.2, (t.people.length - 2) * 0.03) -
           (lp.guards - 5) * 0.03;
-      const win = R() < ch;
+      const win = lp.guards < 2 || R() < ch;
       heat(lp, 45);
       bheat(lp, 45);
       if (win) {
-        lp.down = G.t + rr(2, 3) * 1440;
-        lp.guards += 2;
-        observe(t, {
-          kind: 'fact',
-          tone: 'good',
-          x: lp.x,
-          y: lp.y,
-          say: 'GENERATOR BURNED AT',
-          text: 'The generator is burning. That post is deaf until they replace it, two days at least.',
-        });
-        truth(`${lp.id} was knocked out until day ${day(lp.down)}.`);
-        G.known.down = G.known.down || {};
-        G.known.down[lp.id] = G.t;
-        for (const p of G.people)
-          if (p.st === 'captured') {
-            p.st = 'ok';
-            t.people.push(p.id);
-            observe(t, { kind: 'fact', tone: 'good', text: `We got ${p.name} out.` });
-          }
+        burnPost(t, lp);
       } else
         observe(t, { kind: 'fact', tone: 'bad', text: `The attack failed${rep ? '' : '. We went in without watching it first'}. They know we were there.` });
       const p = [...G.patrols].sort((a, b) => dist(a, lp) - dist(b, lp))[0];
@@ -1601,6 +1823,27 @@ function doTask(t, k, dt) {
     }
   }
   return true;
+}
+function burnPost(t, lp) {
+  lp.down = G.t + rr(2, 3) * 1440;
+  lp.guards += 2;
+  observe(t, {
+    kind: 'fact',
+    tone: 'good',
+    x: lp.x,
+    y: lp.y,
+    say: 'GENERATOR BURNED AT',
+    text: 'The generator is burning. That post is deaf until they replace it, two days at least.',
+  });
+  truth(`${lp.id} was knocked out until day ${day(lp.down)}.`);
+  G.known.down = G.known.down || {};
+  G.known.down[lp.id] = G.t;
+  for (const p of G.people)
+    if (p.st === 'captured') {
+      p.st = 'ok';
+      t.people.push(p.id);
+      observe(t, { kind: 'fact', tone: 'good', text: `We got ${p.name} out.` });
+    }
 }
 function startHunt(p, t) {
   p.mode = 'hunt';
@@ -1695,14 +1938,19 @@ function clash(p, t, ours) {
     log('bad', `A patrol was already waiting for ${t.id}. How did they know?`, t);
     G.warned = true;
   }
-  const us = strength(alive(t)) * (ours ? 1.7 : 1),
-    foe = p.n * 0.8 * (p.mode === 'ambush' ? 1.5 : 1),
+  const us = strength(alive(t)) * (ours ? ODDS.ambush : 1),
+    foe = foeStrength(p.n, p.army) * (p.mode === 'ambush' ? 1.5 : 1),
     noise = Math.max(...alive(t).map(q => WEAPONS[q.weapon].noise)),
     name = t.id;
   casualties(t, (foe / (foe + us)) * (ours ? 0.5 : 1));
-  const down = Math.min(p.n, Math.round(us * (ours ? 1.2 : 0.5) * R() * 1.3));
+  const down = Math.min(p.n, Math.round((us / foe) * p.n * (ours ? 0.5 : 0.25) * (0.4 + R())));
   p.n -= down;
-  if (down && t.people.length) observe(t, { kind: 'fact', tone: 'good', text: `We put ${down} of them down.` });
+  if (down && t.people.length) {
+    // time to search the dead only after an ambush
+    const h = {};
+    if (ours) for (let i = 0; i < down; i++) takeKit(t, newKit(i === 0 && p.n < 2, 100 * R()), pick(alive(t)), h);
+    observe(t, { kind: 'fact', tone: 'good', text: `We put ${down} of them down.${haulText(h) ? ` Took ${haulText(h)}.` : ''}` });
+  }
   if (p.n < 2) {
     p.x = PLACE.BRIDGE.x;
     p.y = PLACE.BRIDGE.y;

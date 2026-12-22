@@ -179,10 +179,32 @@ function cellCost(k, m) {
   let c;
   if (m === 'foe') c = ROAD[k] ? 0.55 : 1 + WOOD[k] * 1.1;
   else if (m === 'fast') c = ROAD[k] ? 0.6 : 1 + WOOD[k] * 0.6;
+  else if (m === 'drive') c = ROAD[k] ? 0.2 : 1.5 + WOOD[k];
   else if (m === 'hidden') c = ROAD[k] ? 3 : 2.6 - WOOD[k] * 1.6;
   else c = ROAD[k] ? 0.9 : 1 + WOOD[k] * 0.35;
   if (WET[k] && !ROAD[k]) c = m === 'foe' ? 9 : m === 'hidden' ? 6 : 5;
   return c;
+}
+// The closest point on a road, how far it is, and which way the road runs there
+function roadNear(p, max = 1e9) {
+  let b = null,
+    bd = max;
+  for (const r of ROADS)
+    for (let i = 1; i < r.length; i++) {
+      const a = r[i - 1],
+        q = r[i],
+        dx = q.x - a.x,
+        dy = q.y - a.y,
+        t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1),
+        x = a.x + dx * t,
+        y = a.y + dy * t,
+        d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd) {
+        bd = d;
+        b = { x, y, d, h: Math.atan2(dx, dy) };
+      }
+    }
+  return b;
 }
 const slopeF = s => clamp(1 - Math.abs(s) * 1.7 - Math.max(0, s) * 0.6, 0.28, 1.05);
 const gScore = new Float32Array(PN * PN),
@@ -201,7 +223,7 @@ function findPath(a, b, foe = 'careful') {
     hk = k => {
       const dx = Math.abs((k % PN) - tx),
         dy = Math.abs(((k / PN) | 0) - ty);
-      return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) * HR * (foe === 'foe' ? 0.52 : foe === 'fast' ? 0.57 : 0.85);
+      return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) * HR * (foe === 'foe' ? 0.52 : foe === 'fast' ? 0.57 : foe === 'drive' ? 0.19 : 0.85);
     };
   const hp = [],
     hq = [];
