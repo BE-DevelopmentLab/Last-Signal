@@ -56,7 +56,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Combat on foot (Dec 22, 2026):** Brad's rule is hit and run: fight only with good odds and something to gain, otherwise shoot and leave. Soldiers are favored in a fair fight. Numbers are in `FIELD`, `TROOPS`, `ODDS`, `LOOT` and `TRUCK` in `data.js`.
 
-- Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds.
+- Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).
 - The panel shows good, even or bad odds, from the soldiers your people have seen, not from what is really there.
 - F breaks away: people run, take turns to shoot back, and carry anyone who is down. Soldiers do not chase far, because they fear a second ambush.
 - The soldier marked "radio" calls for help 9 to 14 seconds into a fight, unless that soldier falls first. More arrive 35 to 55 seconds later, often in a truck. Survivors who pull back also return with help.
@@ -66,6 +66,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Listening post guards are people you can shoot. With them gone, or by sneaking in, stand at the generator to burn it. New guards come after a day.
 - On the map, "Ambush patrols" now springs only with good odds.
 - UN troops have their own gear and look, but none are in the valley yet.
+- Soldiers win about two of three stand-up fights against your six. An ambush by all six wins about 85%, and about 70% of the time nobody dies. Two people ambushing six win about half.
 - Tests: `node tests/fight.test.js 60` checks who should win, `node tests/combat.test.js <folder>` plays it in the real page.
 
 **The look (Dec 22, 2026):** Brad tried a painted pixel sample at the camp, found it too pixelated, and approved a realistic one "for now". That look now covers the whole valley, and the painted and old looks are gone.

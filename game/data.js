@@ -47,6 +47,7 @@ const FIELD = {
   walk: 13.5,
   lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
   shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
+  shockGuns: [0.65, 0.11], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
   spring: 65, // an ambush opens fire by itself when they are this close
   aim: { calm: 0.95, hot: 4.8, trained: 0.9, green: 1.4 }, // how wide your people shoot by themselves: before and after the enemy shoots back
   runHard: 3.4, // how much wider soldiers shoot at someone running

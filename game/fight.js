@@ -562,7 +562,8 @@ function alarm(p, why) {
   ensureFoes(p);
   // their radio operator starts calling at once; if that person falls first, no help comes
   p.fight = { x: p.x, y: p.y, call: F.s + lerp(...FIELD.callAfter, Math.random()), help: 0 };
-  const shock = F.rule === 'ambush' && why !== 'seen';
+  const shock = F.rule === 'ambush' && why !== 'seen',
+    guns = FIELD.shockGuns[0] + FIELD.shockGuns[1] * standing().length;
   p.first = F.foes.filter(f => f.p === p.id && !f.dead).length + (p.lost || 0);
   p.seenT = F.s;
   if (p.mode === 'ambush' && p.readKey) {
@@ -572,7 +573,7 @@ function alarm(p, why) {
   for (const f of F.foes)
     if (f.p === p.id) {
       f.react =
-        p.mode === 'ambush' ? 0.3 : why === 'seen' ? 0.9 + Math.random() * 0.8 : shock ? lerp(...FIELD.shock, Math.random()) : 1.3 + Math.random() * 1.2;
+        p.mode === 'ambush' ? 0.3 : why === 'seen' ? 0.9 + Math.random() * 0.8 : shock ? lerp(...FIELD.shock, Math.random()) * guns : 1.3 + Math.random() * 1.2;
       if (shock) {
         f.shock = F.s + f.react;
         f.dive = f.shock + FIELD.scatter;
