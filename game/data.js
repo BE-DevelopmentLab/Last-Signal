@@ -86,7 +86,7 @@ const FIELD = {
   walk: 13.5,
   lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
   shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
-  shockGuns: [0.65, 0.11], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
+  shockGuns: [0.52, 0.13], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
   spring: 65, // an ambush opens fire by itself when they are this close
   aim: { calm: 0.95, hot: 4.8, trained: 0.9, green: 1.4 }, // how wide your people shoot by themselves: before and after the enemy shoots back
   runHard: 3.4, // how much wider soldiers shoot at someone running
@@ -114,22 +114,86 @@ const GUNS = {
   rifle: { ammo: 'r3006', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
   shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
   pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.028 },
-  foe: { ammo: 'r762', range: 155, cd: 0.7, mag: 30, reload: 2.4, spread: 0.063 },
+  m4: { ammo: 'r556', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
+  rpk: { ammo: 'r762', range: 160, cd: 0.12, mag: 75, reload: 4, spread: 0.03, auto: true, slow: 0.9, pins: true },
+  pkm: { ammo: 'r54', range: 170, cd: 0.1, mag: 100, reload: 7, spread: 0.04, auto: true, slow: 0.8, pins: true },
+  m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
+  m110: { ammo: 'r308', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
+  svd: { ammo: 'r54', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
 };
-// The armies. lv: the NIJ level of their body armor, from NIJ below. power: what one soldier is worth against strength() in sim.js
+// The same guns in soldiers' hands: how fast and how well they shoot with them. slow: walking speed with it. tripod: comes on a truck and is fired from beside it. Nobody can carry it off. pins: rounds passing close spoil the other side's aim
+const FOE_GUNS = {
+  ak: { range: 155, cd: 0.7, spread: 0.063 },
+  m4: { range: 160, cd: 0.7, spread: 0.06 },
+  rpk: { range: 170, cd: 0.32, spread: 0.085 },
+  pkm: { range: 190, cd: 0.28, mag: 60, spread: 0.08 },
+  svd: { range: 240, cd: 2.4, spread: 0.034 },
+  m249: { range: 175, cd: 0.28, mag: 80, spread: 0.08 },
+  m110: { range: 235, cd: 2.1, spread: 0.032 },
+  dshk: { ammo: 'bmg', range: 260, cd: 0.45, mag: 50, reload: 8, spread: 0.06, pins: true, tripod: true },
+  m2: { ammo: 'bmg', range: 260, cd: 0.4, mag: 100, reload: 8, spread: 0.055, pins: true, tripod: true },
+  shotgun: { cd: 1.5, spread: 0.09 },
+  pistol: { cd: 0.9, spread: 0.07 },
+};
+for (const k in FOE_GUNS) FOE_GUNS[k] = { ...GUNS[k], ...FOE_GUNS[k] };
+// What soldiers do. gun: what they carry, unless their army has another. power: against an ordinary soldier. want: how many metres closer they seem when your people choose whom to shoot
+// stand: how far off they keep. mark: the word over their head once you are close enough to tell
+const ROLES = {
+  rifle: { name: 'rifleman', gun: 'ak', power: 1, want: 0 },
+  radio: { name: 'radio operator', gun: 'ak', power: 1, want: 60, mark: 'radio' },
+  leader: { name: 'squad leader', gun: 'ak', side: 'pistol', power: 1.1, want: 35, mark: 'leader' },
+  gunner: { name: 'machine gunner', gun: 'pkm', power: 1.6, want: 45, stand: 110, mark: 'machine gun' },
+  rpk: { name: 'light machine gunner', gun: 'rpk', power: 1.4, want: 45, stand: 95, mark: 'machine gun' },
+  heavy: { name: 'heavy machine gunner', gun: 'dshk', power: 2, want: 50, mark: 'heavy gun' }, // only in a patrol with a truck
+  marksman: { name: 'marksman', gun: 'svd', power: 1.4, want: 20, stand: 150, mark: 'marksman' },
+  medic: { name: 'medic', gun: 'ak', power: 1, want: 10, mark: 'medic' },
+  riot: { name: 'officer with a shotgun', gun: 'shotgun', power: 1, want: 0 }, // police
+};
+// leaderless: seconds a squad hesitates when its leader falls. quit: the share left when a squad pulls back, with a leader and without. dress: seconds a medic needs for a wound
+const SQUAD = { leaderless: [0.8, 1.8], quit: [0.34, 0.4], dress: 4, eyes: 1.2, setUp: 4 }; // eyes: how much further a marksman sees. setUp: seconds to get a tripod gun ready
+// The armies. squad: who a patrol is made of, in order; one is picked for each patrol from its special list. A patrol with a truck also has a heavy gunner. lv: the NIJ level of their body armor, from NIJ below. power: what one soldier is worth against strength() in sim.js
 const TROOPS = {
-  coalition: { name: 'coalition', lv: 4, power: 1.5, look: 'foe' },
-  un: { name: 'UN', lv: 3, power: 1.6, look: 'un' }, // none in the valley yet: give a patrol army: 'un'
-  police: { name: 'police', lv: 2, power: 1.1, look: 'foe' }, // none in the valley yet either
+  coalition: {
+    name: 'coalition',
+    lv: 4,
+    power: 1.5,
+    look: 'foe',
+    squad: ['radio', 'rifle', 'leader', 'special', 'rifle', 'medic', 'rifle', 'rifle'],
+    special: ['gunner', 'rpk', 'marksman'],
+  },
+  un: {
+    name: 'UN',
+    lv: 3,
+    power: 1.6,
+    look: 'un',
+    guns: { ak: 'm4', pkm: 'm249', svd: 'm110', dshk: 'm2' },
+    squad: ['radio', 'rifle', 'leader', 'special', 'rifle', 'medic', 'rifle', 'rifle'],
+    special: ['gunner', 'marksman'],
+  }, // none in the valley yet: give a patrol army: 'un'
+  police: {
+    name: 'police',
+    lv: 2,
+    power: 1.1,
+    look: 'police',
+    guns: { ak: 'pistol' },
+    squad: ['radio', 'riot', 'leader', 'rifle', 'riot', 'rifle'],
+    special: ['riot'],
+  }, // none in the valley yet either
 };
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
-// What a dead soldier may be carrying, as chances. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
-const LOOT = { ammo: 0.5, meds: 0.3, food: 0.4, uni: 0.5, vestMin: 30, vest: 70, vestLv: 4 };
+// What a dead soldier may be carrying, as chances. Their weapon is always there. kit: medicine on a medic. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
+const LOOT = { ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, vestMin: 30, vest: 70, vestLv: 4 };
 const GEAR = {
   vest: { name: 'plate vest', many: 'plate vests', load: 2 },
   uni: { name: 'uniform', many: 'uniforms', load: 1 },
-  ak: { name: 'captured rifle', many: 'captured rifles', load: 1 },
+  ak: { name: 'AK rifle', many: 'AK rifles', load: 1 },
+  m4: { name: 'M4', many: 'M4s', load: 1 },
+  rpk: { name: 'RPK', many: 'RPKs', load: 2 },
+  pkm: { name: 'PKM', many: 'PKMs', load: 4 },
+  m249: { name: 'M249', many: 'M249s', load: 3 },
+  m110: { name: 'M110', many: 'M110s', load: 1 },
+  svd: { name: 'SVD Dragunov', many: 'SVD Dragunovs', load: 1 },
   ar15: { name: 'AR-15', many: 'AR-15s', load: 1 },
   rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
   shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
@@ -171,7 +235,13 @@ const PEOPLE = [
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres
 const WEAPONS = {
   ar15: { name: 'AR-15', fire: 1.6, noise: 2600, rounds: 90, use: 30 },
-  ak: { name: 'Captured rifle', fire: 1.2, noise: 2600, rounds: 60, use: 25 },
+  ak: { name: 'AK rifle', fire: 1.2, noise: 2600, rounds: 60, use: 25 },
+  m4: { name: 'M4', fire: 1.6, noise: 2600, rounds: 90, use: 30 },
+  rpk: { name: 'RPK machine gun', fire: 1.7, noise: 2800, rounds: 150, use: 50 },
+  pkm: { name: 'PKM machine gun', fire: 2, noise: 3200, rounds: 100, use: 60 },
+  m249: { name: 'M249 machine gun', fire: 1.9, noise: 2800, rounds: 200, use: 60 },
+  m110: { name: 'M110 scoped rifle', fire: 1.5, noise: 2900, rounds: 40, use: 8 },
+  svd: { name: 'SVD Dragunov', fire: 1.5, noise: 3000, rounds: 30, use: 8 },
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 24, use: 6 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12 },

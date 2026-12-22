@@ -772,19 +772,27 @@ function drawField() {
     if (hit < d && (hit * (cy - hAt(L.x, L.y))) / d < b.h) b.o.visible = false;
   } // a building between you and the camera is left out
   peopleN = 0;
-  for (const b of F.bodies) putPerson(b.kind, b.w, b, 0, { dead: true, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
+  for (const b of F.bodies)
+    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
   for (const m of F.men) {
     const p = P(m.id);
     putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t) });
   }
-  for (const f of F.foes) if (f.seen && !f.dead) putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, 'ak', f, dt, { vest: true });
+  for (const f of F.foes)
+    if (f.seen && !f.dead)
+      putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, { vest: true, role: f.role });
   for (const p of G.patrols)
-    if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length)
+    if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length) {
+      const R_ = rolesOf(p);
       for (let i = 0; i < Math.min(8, p.n); i++) {
         const h = p.path[0] ? headTo(p, p.path[0]) : 0,
           s = slot(i, h);
-        putPerson(TROOPS[p.army || 'coalition'].look, 'ak', { x: p.x + s.x, y: p.y + s.y, h, v: 0 }, 0, { vest: true });
+        putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), { x: p.x + s.x, y: p.y + s.y, h, v: 0 }, 0, {
+          vest: true,
+          role: R_[i],
+        });
       }
+    }
   drawDog(t, dt);
   for (const p of PLACES)
     if (p.kind === 'town' && dist(p, L) < 520 && !nt)
@@ -900,7 +908,7 @@ function fieldMarks(c, t, L, nt, whole) {
       c.lineTo(q.x, q.y - 5);
       c.lineTo(q.x + 5, q.y - 11);
       c.stroke();
-      if (f.rad && dist(f, L) < 260) halo(c, 'radio', q.x, q.y - 26, '#ffe48a', 11.5);
+      if (ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
       if (F.volley > now && F.mark === f) ring(f, '#ff5b47', 2, 3.4);
       if (now - (f.hurtT ?? -9) < 1) {
         c.fillStyle = '#0b110f';
@@ -1048,8 +1056,11 @@ F.sound = (w, d) => {
   // a crack, a thump and a tail, quieter with distance
   if (!UI.sound || !AC) return;
   const n = AC.currentTime,
-    v = clamp(1 - d / 380, 0.08, 1) * ({ pistol: 0.28, foe: 0.3, ar15: 0.3, rifle: 0.5, shotgun: 0.55 }[w] || 0.3),
-    len = w === 'rifle' || w === 'shotgun' ? 0.5 : 0.22;
+    v =
+      clamp(1 - d / 380, 0.08, 1) *
+      ({ pistol: 0.28, ak: 0.3, ar15: 0.3, m4: 0.3, rpk: 0.35, pkm: 0.4, m249: 0.35, m110: 0.5, dshk: 0.8, m2: 0.8, svd: 0.5, rifle: 0.5, shotgun: 0.55 }[w] ||
+        0.3),
+    len = ['rifle', 'svd', 'm110', 'dshk', 'm2', 'shotgun'].includes(w) ? 0.5 : 0.22;
   const b = (F.nb =
     F.nb ||
     (() => {
