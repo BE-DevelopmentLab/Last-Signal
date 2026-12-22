@@ -69,7 +69,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Listening post guards are people you can shoot. With them gone, or by sneaking in, stand at the generator to burn it. New guards come after a day.
 - On the map, "Ambush patrols" now springs only with good odds.
 - UN troops have their own gear and look, but none are in the valley yet.
-- Soldiers win about two of three stand-up fights against your six. An ambush by all six wins about 85%, and about 70% of the time nobody dies. Against the patrol with the DShK that is about 57% and 40%. Two people ambushing six win a little under half.
+- Soldiers win about two of three stand-up fights against your six. An ambush by all six wins about 85%, and about 70% of the time nobody dies. Against the patrol with the DShK that is about 60% and 45%. Two people ambushing six win a little under half.
 - Tests: `node tests/fight.test.js 60` checks who should win, `node tests/combat.test.js <folder>` plays it in the real page.
 
 **The look (Dec 22, 2026):** Brad tried a painted pixel sample at the camp, found it too pixelated, and approved a realistic one "for now". That look now covers the whole valley, and the painted and old looks are gone.
