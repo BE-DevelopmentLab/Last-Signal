@@ -262,8 +262,7 @@ function supplyTask(t, k) {
         u.carry[i] += gave[i];
       }
       u.low = null;
-      t.obs.push(...u.obs); // and bring their news home
-      u.obs = [];
+      carryNews(t, u); // and bring their news home
       const w = loadWords(gave);
       say({ tone: w ? 'good' : 'warn', say: 'SUPPLIED ' + u.id + ' AT', text: w ? `Gave ${u.id} ${w}.` : `Found ${u.id}, but we had nothing to spare.` });
       if (w) {

@@ -549,6 +549,20 @@ h2 .st {
   display: block;
   margin-top: 6px;
 }
+#wall {
+  cursor: grab;
+  touch-action: none;
+}
+#wall:active {
+  cursor: grabbing;
+}
+.wall h2 {
+  display: inline-block;
+}
+#wzoom {
+  float: right;
+  margin-bottom: 8px;
+}
 #wnote {
   font-size: 14px;
   margin-top: 6px;
@@ -591,6 +605,22 @@ h2 .st {
   border-radius: 8px;
   padding: 11px;
   margin: 9px 0;
+}
+.trip .lb {
+  border-color: var(--line);
+}
+.trip .lb time {
+  color: var(--dim);
+}
+.trip .lb:last-child {
+  border: 0;
+}
+.trip > button {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
 }
 .con h3 {
   margin: 0 0 4px;

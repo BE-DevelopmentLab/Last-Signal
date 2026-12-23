@@ -63,6 +63,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Smoother on foot (Dec 23, 2026):** Brad found this view very jumpy. The view, the crosshair and poses now move evenly even when frames do not. Teammates keep their places behind the way you walk (`F.face`), not where you look, and stand still once there (`keepUp` in `fight.js`). Shadows are drawn every frame, with simpler trees in them, so frames no longer take turns being quick and slow. Going on foot sets the speed to 1x. `tests/smooth.test.js` checks this.
 
+**Moving and shooting like Brad's reference video (Dec 23, 2026):** walking or sneaking, the person you lead keeps facing where you aim and steps sideways or back (slower straight back, `backward` in `FIELD`). Running, they look where they go until they fire. The view leans further ahead (`lead`, `leadMax`). Rounds are drawn as streaks that fly (`SHOT` in `field.js`, picture only), with flashes, rounds left beside the shooter, empty cases and blood. The video's laser is left out, as Brad wants none.
+
 **Combat on foot (Dec 22, 2026):** Brad's rule is hit and run: fight only with good odds and something to gain, otherwise shoot and leave. Soldiers are favored in a fair fight. Numbers are in `FIELD`, `TROOPS`, `ODDS`, `LOOT` and `TRUCK` in `data.js`.
 
 - Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).
@@ -168,6 +170,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Claude's choices, not confirmed: 35 heat, 5 alert, a 500 m search, 15 minutes on the line, and people covering their trail walk a fifth slower and leave a quarter of the usual tracks.
 - `paceOrder` gives an order by the plan, `order` by radio only. `paceBar` and `paceAct` are for the order bar in `ui.js`.
 - Test: `node tests/pace.test.js`.
+
+**Written reports (Dec 22, 2026):** a team that comes back to camp writes down everything that happened (Brad). The rules are in `reports.js`.
+
+- Everything they saw and did goes in, with the time, including what they had already sent by radio, news they carried for others, what they brought back, who is wounded and who did not come back.
+- It is in the radio tent under Reports, above the graded reports on places they watched. The newest is open.
+- Nobody at camp goes on the air. The messages show one line, which opens the report when clicked, and says the worst thing that camp had not heard.
+- An empty walk of under 20 minutes is not written up. The last 40 reports are kept.
+- Test: `node tests/reports.test.js`.
 
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
 
