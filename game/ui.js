@@ -30,7 +30,7 @@ const UI = {
   hand: { key: '' },
   seed: 1,
 };
-const SAVE = 'last-signal-save-2'; // games saved by the first version used fixed teams and cannot be carried over
+const SAVE = WATCH.on ? 'last-signal-demo' : 'last-signal-save-2'; // games saved by the first version used fixed teams and cannot be carried over
 
 // ---- The code breaker in the background ----
 let worker = null,
@@ -941,6 +941,7 @@ let drag = null,
   pinch = 0,
   hovT = 0;
 const pan = (dx, dy) => {
+  WATCH.follow = null;
   if (V.flat) {
     const s = (V.fz * Math.min(V.W, V.H)) / W;
     V.fx = clamp(V.fx - dx / s, 0, W);
@@ -1049,6 +1050,7 @@ ov.addEventListener('pointerup', e => {
     }
   }
   if (hit) pickTeams([hit.id], e.shiftKey);
+  else if (watchPick(e.clientX, e.clientY)) return;
   else if (d.touch && (UI.sel.length || UI.camp)) command(e.clientX, e.clientY, { touch: true });
   else {
     const s = proj(G.camp.x, G.camp.y, 10);
@@ -1860,14 +1862,14 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button><button class="big" id="tn">New game, skip the intro</button><p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about ten minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p><h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${WATCH.on ? '<p class="demo"><b>Demo.</b> The whole map is shown: every patrol and where it is going, listening posts, police, the UN, tracks and your own people. The enemy plays by the normal rules. This game is saved apart from your normal one.</p>' : ''}${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}${WATCH.on ? '' : `<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button>`}<button class="big ${WATCH.on && !s ? 'on' : ''}" id="tn">${WATCH.on ? 'New game' : 'New game, skip the intro'}</button>${WATCH.on ? '' : `<p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about ten minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p>`}<h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);
         resetUI();
         hideTitle();
       };
-    $('ti').onclick = startIntro;
+    if ($('ti')) $('ti').onclick = startIntro;
     $('tn').onclick = begin;
   }
 }
@@ -1914,6 +1916,7 @@ function begin() {
   V.tx = G.camp.x + 10;
   V.ty = G.camp.y + 20;
   V.pitch = 0.8;
+  if (WATCH.on) Object.assign(V, WATCHED.start); // the demo opens on the whole valley
   drawLeft(true);
   toast('Time is paused. Pick someone and right-click where they should go. Press Kit to hand out the two walkie-talkies. Jude is in the radio tent.', 12000);
 }
@@ -1939,6 +1942,7 @@ function advance(min) {
   while (min > 0 && !G.over) {
     const d = Math.min(0.5, min);
     step(d);
+    watchStep();
     min -= d;
   }
 }
@@ -1970,7 +1974,10 @@ function frame(now) {
   else if (FILM.on) filmStep(dt);
   else if (UI.room) tentKeys(dt);
   else if (UI.field) fieldKeys(dt);
-  else camKeys(dt);
+  else {
+    camKeys(dt);
+    watchCam(dt);
+  }
   if (UI.intro) {
     // time stands still in the story: only people on foot move
     introStep(dt);
@@ -1996,6 +2003,7 @@ function frame(now) {
     }
     drawTop();
     drawLog();
+    drawWatch();
     drawLeft();
     guideStep();
     if (UI.room) drawRoom(false);
@@ -2021,6 +2029,7 @@ function boot() {
     initField();
     gfxLabel();
     initTent();
+    initWatch();
     addEventListener('resize', resize);
     resize();
     showTitle('start');

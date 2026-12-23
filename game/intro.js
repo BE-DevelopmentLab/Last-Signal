@@ -111,10 +111,10 @@ function nextLine() {
     l = (q.lines || [])[++FILM.line];
   FILM.lineS = 0;
   $('filmSay').innerHTML = l ? (l[0] ? `<b>${esc(l[0])}</b> ` : '') + esc(l[1]) : FILM.line && !q.hush ? $('filmSay').innerHTML : '';
-  if (!l && q.ask) ask(q);
+  if (!l && q.ask) askNow(q);
   return !!l;
 }
-function ask(q) {
+function askNow(q) {
   if (FILM.asked === q) return;
   FILM.asked = q;
   $('filmAsk').innerHTML = q.ask.map((a, i) => `<button class="big ${i ? '' : 'on'}" data-ask="${i}">${esc(a[0])}</button>`).join('');
@@ -146,7 +146,7 @@ function filmSkip() {
     if (q.ask) {
       FILM.line = (q.lines || []).length - 1;
       $('filmSay').innerHTML = '';
-      ask(q);
+      askNow(q);
       return;
     }
     nextShot();
@@ -222,7 +222,7 @@ function along(road, d) {
     d -= l;
   }
 }
-const stand = (who, x, y, tx, ty, dt, o = {}) => {
+const castAt = (who, x, y, tx, ty, dt, o = {}) => {
   const p = PEOPLE.find(q => q.id === who),
     m = (FILM.own[who] = FILM.own[who] || {});
   Object.assign(m, { x, y, h: Math.atan2(tx - x, ty - y), v: 0, low: !!o.low });
@@ -328,7 +328,7 @@ function fireside(dt, who = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam']) {
   who.forEach((id, i) => {
     const a = i * 1.047 + 0.4,
       r = 15 + (i % 2) * 3;
-    stand(id, G.camp.x + Math.cos(a) * r, G.camp.y + Math.sin(a) * r, G.camp.x, G.camp.y, dt, { low: i % 3 === 1 });
+    castAt(id, G.camp.x + Math.cos(a) * r, G.camp.y + Math.sin(a) * r, G.camp.x, G.camp.y, dt, { low: i % 3 === 1 });
   });
 }
 const AFTER_HUNT = got => [
@@ -461,7 +461,7 @@ function nextStep() {
 }
 function hunt() {
   endScene();
-  const t = teamWith('ruth', 'dean');
+  const t = pairUp('ruth', 'dean');
   goWith(t);
   toastT = 0;
   t.x = HUNT.start[0];
@@ -574,7 +574,7 @@ function hunt() {
     say('Dean', IN.patrol ? 'Do not. Not with that many of them.' : 'Save it. A shot is heard for miles.');
   };
 }
-function teamWith(...ids) {
+function pairUp(...ids) {
   const L = [...new Set(ids.map(id => G.teams.find(t => t.people.includes(id))))];
   if (L.length > 1) group(L);
   return G.teams.find(t => t.people.includes(ids[0]));
