@@ -5,3 +5,4 @@ game/models-data.js
 game/models-cars.js
 game/models-buildings.js
 game/valley.js
+game/models-fleet.js
