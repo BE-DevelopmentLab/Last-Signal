@@ -83,6 +83,8 @@ The campaign crosses several regions: first the valley at Flag Pond, then toward
 
 5.  Set up a radio repeater near the gap, to keep continued overwatch of the I-26 gap and the truck stop.
 
+Overwatch needs one of your people on location to watch; the repeater only passes their reports on. They must bring enough supplies or be resupplied, and they risk capture.
+
 ### What the carrier can do depends on you
 
 | What you learned            | What it makes possible             |
