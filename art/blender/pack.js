@@ -5,7 +5,7 @@ const fs = require('fs'),
   zlib = require('zlib'),
   from = process.argv[2],
   CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit'],
-  BUILDINGS = ['farmA', 'farmAboarded', 'farmB', 'farmBboarded', 'trailer', 'trailerboarded'],
+  BUILDINGS = ['farmA', 'farmAboarded', 'farmB', 'farmBboarded', 'trailer', 'trailerboarded', 'school', 'store', 'pumps', 'church', 'cemetery', 'tobacco', 'redbarn', 'silo', 'sawmill', 'hamshack', 'hammast', 'shelter', 'post', 'clinic', 'garage', 'station', 'firetower', 'weigh', 'overlook'].filter(n => fs.existsSync(path.join(from, n + '_game.glb'))),
   PEOPLE = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
 // Stores each shape as steps from one corner to the next, in the order the triangles use them, because small steps compress well.
 // Positions keep 14 bits, places on the picture 13, facings and bone weights 8. `unpackMesh` in models.js is the way back
@@ -102,6 +102,7 @@ function tight(file) {
   const skins = (J.skins || []).map(s => ({ joints: s.joints, back: Array.from(read(s.inverseBindMatrices).t) })),
     mt = J.materials[0],
     pic = q => {
+      if (!q) return undefined;
       const x = J.textures[q.index];
       return ((x.extensions || {}).EXT_texture_webp || x).source;
     },

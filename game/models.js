@@ -209,8 +209,11 @@ function model(name) {
     o.src = `data:${type};base64,${btoa(s)}`;
     return t;
   };
-  const maps = { map: pic(J.color), normalMap: pic(J.dents), roughnessMap: pic(J.shine), roughness: 1 },
-    still = std({ ...maps, color: MODEL_TINT[name] || '#c6c2b8' }, 'glb'),
+  // buildings have only a colour picture, with the shade painted in, and the cheaper light to go with it
+  const flatLit = J.dents == null,
+    maps = flatLit ? { map: pic(J.color) } : { map: pic(J.color), normalMap: pic(J.dents), roughnessMap: pic(J.shine), roughness: 1 },
+    skin = o => (flatLit ? lit(new THREE.MeshLambertMaterial(o), 'build') : std(o, 'glb')),
+    still = skin({ ...maps, color: MODEL_TINT[name] || '#c6c2b8' }),
     bent = J.skins.length ? std({ ...maps, color: still.color, skinning: true }, 'glbskin') : null,
     geo = J.meshes.map(m => {
       const p = unpackMesh(m, body),
@@ -271,7 +274,7 @@ function model(name) {
     const q = copy();
     if (c)
       q.g.traverse(o => {
-        if (o.isMesh) o.material = tints[c] || (tints[c] = std({ ...maps, color: c }, 'glb'));
+        if (o.isMesh) o.material = tints[c] || (tints[c] = skin({ ...maps, color: c }));
       });
     return q;
   };
