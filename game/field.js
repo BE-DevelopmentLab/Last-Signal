@@ -216,7 +216,7 @@ function freeMouse() {
 document.addEventListener('pointerlockchange', () => {
   if (heldMouse()) V.hadLock = true;
   else if (UI.field && F.talk) talkKey('escape');
-  else if (UI.field && !busy()) openPanel(true); // Esc gives the mouse back
+  else if (UI.field && !busy() && !FILM.on) openPanel(true); // Esc gives the mouse back
 });
 document.addEventListener('pointerlockerror', () => (V.noLock = !V.hadLock));
 function openPanel(on = !V.panel) {
