@@ -429,7 +429,7 @@ function estimate(t) {
     for (const k of t.plan) {
       const to = k.kind === 'return' ? G.camp : k;
       if (k.kind !== 'hide') {
-        t._p.push(...(k.straight ? [{ x: to.x, y: to.y }] : findPath(q, to, k.how || 'careful')).map(p => ({ ...p, how: k.how })));
+        t._p.push(...(k.straight ? [{ x: to.x, y: to.y }] : findPath(q, to, k.how || 'careful', k.picked)).map(p => ({ ...p, how: k.how })));
         q = to;
       }
       t._p.push({
@@ -589,6 +589,16 @@ function drawDraft(c) {
       c.stroke();
       c.setLineDash([]);
     };
+  // while an order waits for its target, ring the places it can be given for
+  for (const p of aimSpots()) {
+    const q = proj(p.x, p.y, 8);
+    if (!q.ok) continue;
+    c.strokeStyle = col;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(q.x, q.y, 17, 0, 7);
+    c.stroke();
+  }
   for (const w of UI.wp) {
     path(w.pts, []);
     const q = proj(w.x, w.y, 8);

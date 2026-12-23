@@ -120,6 +120,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Not in yet: spoiled or stolen stores, a garden, generators, moving supplies through towns.
 - Tests: `node tests/supplies.test.js` checks the rules, `node tests/supplies-page.test.js <folder>` plays them in the real page.
 
+**A simpler screen (Dec 23, 2026):** Brad found the screen the biggest problem in play, so it shows less and orders take fewer steps.
+
+- The left side is a short list of people with what each is doing. Kit, packing and standing orders open with the Kit button. Reports show the latest four. Objectives show their hint when clicked. Reach, Graphics, Sound and Help are under More.
+- Picking someone opens an order bar at the bottom. Press Search, Watch or Meet people, then click the place: places that fit are ringed. Other opens the full list of orders for any spot, open ground included.
+- Right-click still sends people somewhere, or opens a menu on a place. The rarer orders in that menu are behind More choices, and Go here no longer brings them straight home again.
+- Shift and right-click picks the path, point by point (or Pick a path, then left clicks). Send them, Enter, or a right-click on the last stop starts it. Between points people stay within about 50 m of the line instead of finding their own way round. A truck still keeps to the roads. A path can end in a job.
+- Test: `node tests/orders-page.test.js <folder>`.
+
 **The objectives (Dec 23, 2026):** Brad's five objectives for Flag Pond replace linking two towns in ten days. The panel on the right ticks each one off when the news reaches camp, not when it happens. Numbers are in `GOALS` in `data.js`. Everything below is Claude's choice unless it says Brad.
 
 - *Contact.* Meet Flag Pond in person.
