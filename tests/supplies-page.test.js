@@ -57,6 +57,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   const change = (sel, v) => p.selectOption(sel, v);
   await ev(() => __ls.drawLeft(true));
+  await p.click('[data-kit-open]');
   await change('[data-kit=food]', '3');
   await change('[data-kit=batt]', '2');
   await change('[data-want]', 'food');
@@ -71,6 +72,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await change('[data-ration]', 'full');
   await ev(() => (__ls.drawLeft(true), (document.getElementById('left').scrollTop = 560)));
   await shot('s2-camp');
+  await p.click('[data-fold=shop]');
   await p.click('[data-build=service]');
   await ev(() => {
     for (let i = 0; i < 140; i++) step(0.5);
@@ -85,6 +87,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await p.evaluate(({ s, q }) => openMenu(s.x, s.y, q), { s, q });
     await shot('s3-' + item);
     await p.uncheck('#mback');
+    if (await p.locator('#menu [data-more]').count()) await p.click('#menu [data-more]');
     await p.click(`#menu [data-o=${item}]`);
   };
   const spot = await ev(() => {

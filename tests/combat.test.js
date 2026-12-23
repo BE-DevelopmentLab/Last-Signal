@@ -212,6 +212,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     pickTeams([G.teams[0].id]);
     drawLeft(true);
   });
+  await p.click('[data-kit-open]');
   await shot('9-gear');
   const gun = await p.$('[data-gun="nora"]');
   if (gun) await gun.selectOption('ak').catch(() => {});

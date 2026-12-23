@@ -175,6 +175,7 @@ function newGame(seed) {
   G.towns = ['FLAGPOND', 'RICEBEND', 'RICECREEK', 'HIGGINS'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
   fitGoals(G);
   fitFolk(G);
+  fitPace(G);
   log(
     'info',
     'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -195,6 +196,7 @@ function fitGame(g) {
   if (g.keys) fitAir(g);
   if (g.goal) fitGoals(g, true);
   if (g.goal) fitFolk(g);
+  if (g.en) fitPace(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -855,7 +857,7 @@ function enemyStep(dt) {
       if (!q.until) q.until = G.t + TRUCK.stay;
       return G.t < q.until;
     });
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < E.heat.length; i++) {
     E.heat[i] = Math.max(0, E.heat[i] - dt * 0.012);
     G.bheat[i] = Math.max(0, G.bheat[i] - dt * 0.012);
   }
@@ -1019,7 +1021,7 @@ function layTracks() {
       if (G.tlast) delete G.tlast[t.id];
       continue;
     }
-    drop(t.id, t, t.people.length, t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1);
+    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1));
   }
   if (G.camp.move && G.t > G.camp.move.pack) drop('CAMP', G.camp, 8, 1);
   while (T.length && G.t - T[0].t > ENEMY.fade * 1.7) T.shift();
@@ -1037,7 +1039,7 @@ function startTrack(p, k) {
   p.order = null;
 }
 function findTracks(p, dt) {
-  if (!['route', 'tosearch', 'search', 'toblock'].includes(p.mode) || G.t < (p.tkNext || 0)) return;
+  if (!['route', 'tosearch', 'search', 'toblock'].includes(p.mode) || G.t < (p.tkNext || 0) || (p.mode === 'tosearch' && p.goal.phone)) return;
   const k = freshTrack(p, p.dog ? ENEMY.nose : ENEMY.eye);
   if (!k) return;
   const ch = ENEMY.notice * k.s * (1 - (G.t - k.t) / lasts(p)) * (p.dog ? 3 : isNight() ? 0.35 : 1) * (p.mode === 'route' ? 1 : 2);
@@ -1215,6 +1217,7 @@ function patrolStep(p, dt) {
   }
   const night = isNight();
   let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'track' ? 0.85 : p.mode === 'route' ? (night && G.en.alert < ENEMY.dogs ? 0.6 : 0.9) : 1.05);
+  if (p.mode === 'tosearch' && p.goal.rush) sp *= p.goal.rush;
   if (p.mode === 'hunt') {
     const t = teamOf(p.hunt);
     if (!t) {
@@ -1449,7 +1452,7 @@ function order(t, task, o = {}) {
   if (!face && !o.byRunner) {
     if (o.how === 'runner') return sendRunner(t, ks, o);
     const path = teamPath(t);
-    if (!path)
+    if (!path && !onLine(t))
       return {
         ok: false,
         why: !manned()
@@ -1463,12 +1466,14 @@ function order(t, task, o = {}) {
               : 'No signal reaches them.',
         runner: !!freeRunner(),
       };
-    const tx = transmit(path.slice(0, -1), orderText(t, ks), { key: t.key, method: G.method });
-    t.charge -= 0.5;
+    if (path) {
+      const tx = transmit(path.slice(0, -1), orderText(t, ks), { key: t.key, method: G.method });
+      t.charge -= 0.5;
+      log('radio', `To ${t.id}: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
+    } else log('info', `To ${t.id} by phone: ${orderText(t, ks)}.`);
     heard(t, 'Order received');
-    log('radio', `To ${t.id}: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
   }
-  if (!o.queue) {
+  if (!o.queue || t.tasks.some(k => k.auto)) {
     t.tasks = [];
     t.path = [];
     t.work = 0;
@@ -1489,7 +1494,8 @@ const freeRunner = () => campTeams().find(t => t.people.length === 1 && !P(t.peo
 function sendRunner(t, ks, o) {
   const r = freeRunner();
   if (!r) return { ok: false, why: 'Nobody at camp is free to go.' };
-  order(r, [{ kind: 'deliver', x: t.rep.x, y: t.rep.y, to: t.id, task: ks, queue: !!o.queue, how: 'careful' }]);
+  const at = lookFor(t);
+  order(r, [{ kind: 'deliver', x: at.x, y: at.y, to: t.id, task: ks, queue: !!o.queue, how: 'careful' }]);
   log('info', `${first(r.people[0])} left camp on foot with an order for ${t.id}.`);
   return { ok: true, who: first(r.people[0]) };
 }
@@ -1655,7 +1661,7 @@ function endGroup(t) {
 }
 function heard(t, note) {
   t.rep = { x: t.x, y: t.y, t: G.t, note, sup: supplyDays(t) };
-  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: t.truck && k.how !== 'hidden' ? 'drive' : k.how, straight: k.straight }));
+  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: t.truck && k.how !== 'hidden' ? 'drive' : k.how, straight: k.straight, picked: k.picked }));
   t.planT = G.t;
 }
 
@@ -2094,6 +2100,7 @@ function teamStep(t, dt) {
   if (t.truck && k && k.how === 'hidden') parkTruck(t);
   const how = t.truck ? 'drive' : (k && k.how) || 'careful';
   if (!t.truck) sp *= t.hunt ? 1.1 : TRAVEL[how].speed;
+  if (sweeping(t)) sp *= PACE.sweep.speed;
   t.gait = t.truck ? 'drive' : k && !t.hunt ? how : 'careful';
   if (!k) {
     t.still = 1;
@@ -2104,7 +2111,7 @@ function teamStep(t, dt) {
     if (k.kind === 'observe') to = hidePoint(k, t);
     else if (k.kind === 'overwatch') to = lookPoint(k);
     if (dist(t, to) < 25) k.there = true;
-    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how);
+    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how, k.picked);
   }
   if (t.path.length) {
     let left = sp * dt;
@@ -2295,7 +2302,8 @@ function doTask(t, k, dt) {
         return true;
       }
       if (t.work > 90) {
-        observe(t, { kind: 'fact', text: `Could not find ${k.to}.`, tone: 'warn' });
+        observe(t, { kind: 'fact', text: `Could not find ${k.to}. The order will have to wait for the radio.`, tone: 'warn' });
+        if (u) holdOrder(u, k.task, k.queue);
         t.tasks.push({ kind: 'return' });
         return true;
       }
@@ -3550,6 +3558,7 @@ function step(dt) {
   G.acc = (G.acc || 0) + dt;
   if (G.acc >= 5) {
     G.acc -= 5;
+    paceStep();
     goalStep(5);
     for (const t of G.teams) {
       if (t.obs.length) tryReport(t);

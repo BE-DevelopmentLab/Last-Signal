@@ -14,13 +14,13 @@ const RL = {
     uGrow: { value: 1 },
   },
 };
-// scale: share of the screen's pixels. ao: corner shade. shadow: size of the shadow picture. grass: how far it grows, as a share
+// scale: share of the screen's pixels. ao: corner shade. shadow: size of the shadow picture. thin: how much simpler trees are in their shadows. grass: how far it grows, as a share
 const LEVELS = [
-  { scale: 1, dpr: 1.5, ao: true, blur: true, shadow: 2048, every: 2, grass: 1 },
-  { scale: 1, dpr: 1, ao: true, blur: true, shadow: 2048, every: 2, grass: 1 },
-  { scale: 0.85, dpr: 1, ao: false, blur: false, shadow: 1536, every: 2, grass: 0.8 },
-  { scale: 0.7, dpr: 1, ao: false, blur: false, shadow: 1024, every: 3, grass: 0.6 },
-  { scale: 0.55, dpr: 1, ao: false, blur: false, shadow: 1024, every: 4, grass: 0.45 },
+  { scale: 1, dpr: 1.5, ao: true, blur: true, shadow: 2048, thin: 1, grass: 1 },
+  { scale: 1, dpr: 1, ao: true, blur: true, shadow: 2048, thin: 1, grass: 1 },
+  { scale: 0.85, dpr: 1, ao: false, blur: false, shadow: 1536, thin: 1, grass: 0.8 },
+  { scale: 0.7, dpr: 1, ao: false, blur: false, shadow: 1024, thin: 2, grass: 0.6 },
+  { scale: 0.55, dpr: 1, ao: false, blur: false, shadow: 1024, thin: 2, grass: 0.45 },
 ];
 const GFX = { mode: 'auto', level: 1, ms: 16, wait: 90 };
 try {
@@ -104,6 +104,7 @@ function plant(o, key, { far = 0, sway = '.012', high = 1024, fill = 0.3, crisp 
 // ---- The camera's last steps: shade in corners, clean edges, a little lens blur, film colour ----
 const QUAD_V = 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 function initLook() {
+  thinShadows();
   RL.rt = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
   RL.rt.depthTexture = new THREE.DepthTexture(8, 8, THREE.UnsignedIntType);
   RL.ao = new THREE.WebGLRenderTarget(8, 8, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -140,6 +141,19 @@ function initLook() {
     void main() { float z = lin(texture2D(d, v).x), o = 0.; if (aoOn > 0.) { for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) o += texture2D(ao, v + (vec2(float(i), float(j)) - 1.5) * px * 2.).x; o /= 16.; } else o = 1.; vec3 c = clean(v); float coc = blur * clamp(abs(z - foc) / foc * 2.2 - .55, 0., 1.); if (coc > .3) { float n = 1.; for (int i = 0; i < 9; i++) { float a = float(i) * 2.4, k = sqrt((float(i) + .5) / 9.); vec2 u = v + vec2(cos(a), sin(a)) * k * coc * px; c += texture2D(t, u).rgb; n++; } c /= n; }
     c *= mix(1., o, .85) * mix(vec3(.94, .97, 1.05), vec3(1.), o); c = max(c, 0.) * mix(1.12, 1.24, day); c = (c * (2.2 * c + .1)) / (c * (1.9 * c + .62) + .13); float l = lum(c); c = mix(vec3(l), c, .92); c += (1. - l) * (1. - l) * vec3(.004, .009, .016); c *= mix(vec3(.94, .98, 1.08), vec3(1.03, 1., .95), smoothstep(.1, .7, l) * day); vec2 q = v - .5; c *= 1. - dot(q, q) * .42; gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2))) * 43758.) - .5) * .012, 1.); }`);
 }
+// Trees use a simpler shape for their shadows than for themselves
+function thinShadows() {
+  const all = ren.shadowMap.render;
+  ren.shadowMap.render = (lights, s, cam) => {
+    const thin = UI.field && ren.shadowMap.needsUpdate ? gfx().thin : 0,
+      put = n => {
+        for (const q of LAND.squares.values()) for (const [m, sp] of q.trees) m.geometry = LAND.geo.trees[sp][Math.min(2, q.lod + n)];
+      };
+    if (thin) put(thin);
+    all.call(ren.shadowMap, lights, s, cam);
+    if (thin) put(0);
+  };
+}
 const pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 function renderScene(cam, L) {
   // one frame. L is the person you lead, or null on the commander map
@@ -170,7 +184,7 @@ function renderScene(cam, L) {
     h = Math.max(8, Math.round(V.H * dpr));
   if (L) {
     const k = h / V.H,
-      z = clamp((V.H / V.fD) * 17, 40, 180) * k,
+      z = clamp((V.H / V.sD) * 17, 40, 180) * k,
       put = (i, a, r) => P_.uPk.value[i].set(a.x * k, h - a.y * k, r);
     for (let i = 1; i < 6; i++) P_.uPk.value[i].z = 0;
     put(0, proj(L.x, L.y, 4), z);
@@ -190,8 +204,8 @@ function renderScene(cam, L) {
   scene.fog.color.lerp(new THREE.Color('#b9b8ad'), haze);
   scene.background.copy(scene.fog.color);
   if (L && day_ > 0.4) {
-    scene.fog.near = 60 + V.fD * 1.05;
-    scene.fog.far = 700 + V.fD * 6.5;
+    scene.fog.near = 60 + V.sD * 1.05;
+    scene.fog.far = 700 + V.sD * 6.5;
   }
   sun.shadow.normalBias = 0.4;
   if (!L && V.D < 2600) {
@@ -226,7 +240,8 @@ function renderScene(cam, L) {
     }
   }
   ren.shadowMap.autoUpdate = false;
-  if (window.__still || !sun.shadow.map || RL.n % (L ? Q.every : 4) === 0) ren.shadowMap.needsUpdate = true;
+  // on foot shadows are drawn every frame: skipping some makes frames take turns being quick and slow, and people's shadows trail behind them
+  if (L || window.__still || !sun.shadow.map || RL.n % 4 === 0) ren.shadowMap.needsUpdate = true;
   if (RL.rt.width !== w || RL.rt.height !== h) {
     RL.rt.setSize(w, h);
     RL.ao.setSize(w >> 1, h >> 1);

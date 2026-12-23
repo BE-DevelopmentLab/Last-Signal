@@ -329,11 +329,11 @@ const CHASE = {
 function chaseOrder(t, id) {
   const p = G.patrols.find(q => q.id === t.hunt),
     path = teamPath(t);
-  if (!path) return 'They cannot hear you.';
+  if (!path && !onLine(t)) return 'They cannot hear you.';
   if (!p) return 'Nobody is after them now.';
   const ks = CHASE[id].to(t, p);
   if (!ks) return CHASE[id].none;
-  transmit(path.slice(0, -1), t.id + ' ' + CHASE[id].say, { key: t.key });
+  if (path) transmit(path.slice(0, -1), t.id + ' ' + CHASE[id].say, { key: t.key });
   t.tasks = ks;
   t.path = [];
   t.work = 0;

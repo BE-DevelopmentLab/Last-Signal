@@ -61,6 +61,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - You can join a team at camp or in radio contact, not one that is out of reach.
 - Tests: `node tests/fight.test.js 12` runs firefights without a screen, `node tests/views.test.js <folder>` plays both new views in a browser.
 
+**Smoother on foot (Dec 23, 2026):** Brad found this view very jumpy. The view, the crosshair and poses now move evenly even when frames do not. Teammates keep their places behind the way you walk (`F.face`), not where you look, and stand still once there (`keepUp` in `fight.js`). Shadows are drawn every frame, with simpler trees in them, so frames no longer take turns being quick and slow. Going on foot sets the speed to 1x. `tests/smooth.test.js` checks this.
+
 **Combat on foot (Dec 22, 2026):** Brad's rule is hit and run: fight only with good odds and something to gain, otherwise shoot and leave. Soldiers are favored in a fair fight. Numbers are in `FIELD`, `TROOPS`, `ODDS`, `LOOT` and `TRUCK` in `data.js`.
 
 - Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).
@@ -118,6 +120,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Not in yet: spoiled or stolen stores, a garden, generators, moving supplies through towns.
 - Tests: `node tests/supplies.test.js` checks the rules, `node tests/supplies-page.test.js <folder>` plays them in the real page.
 
+**A simpler screen (Dec 23, 2026):** Brad found the screen the biggest problem in play, so it shows less and orders take fewer steps.
+
+- The left side is a short list of people with what each is doing. Kit, packing and standing orders open with the Kit button. Reports show the latest four. Objectives show their hint when clicked. Reach, Graphics, Sound and Help are under More.
+- Picking someone opens an order bar at the bottom. Press Search, Watch or Meet people, then click the place: places that fit are ringed. Other opens the full list of orders for any spot, open ground included.
+- Right-click still sends people somewhere, or opens a menu on a place. The rarer orders in that menu are behind More choices, and Go here no longer brings them straight home again.
+- Shift and right-click picks the path, point by point (or Pick a path, then left clicks). Send them, Enter, or a right-click on the last stop starts it. Between points people stay within about 50 m of the line instead of finding their own way round. A truck still keeps to the roads. A path can end in a job.
+- Test: `node tests/orders-page.test.js <folder>`.
+
 **The objectives (Dec 23, 2026):** Brad's five objectives for Flag Pond replace linking two towns in ten days. The panel on the right ticks each one off when the news reaches camp, not when it happens. Numbers are in `GOALS` in `data.js`. Everything below is Claude's choice unless it says Brad.
 
 - *Contact.* Meet Flag Pond in person.
@@ -147,6 +157,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - With Ruth or Eli at camp you can ask a voice on the radio something only a local knows. Real locals are right 85% of the time, the liar 20%.
 - On the finished map, with stealth and recon, the automatic careful player won 12 of 54 whole games with this and 13 of 54 without. They use none of the new help.
 - Tests: `node tests/folk.test.js`, and `node tests/folk-page.test.js <folder>` in the browser.
+
+**The PACE plan (Dec 23, 2026):** Brad's plan for reaching the original six. Each step is tried when the one before it fails. The rules are in `pace.js`, the numbers in `PACE` in `data.js`.
+
+- Primary, radio: as before, if somebody is in the tent and the signal reaches.
+- Alternate, runner: somebody free at camp goes on foot to the last place that person was told to be. If the tent is only empty, you are told so and nobody is sent out.
+- Contingency, wait: with nobody to send, or a runner already on the way, the order waits at camp and goes out when the radio reaches them. Someone cut off with nothing left to do hides for two hours, then brushes out their tracks and comes home hidden, covering their trail on the way (Brad). Any order that reaches them replaces that. People with a task, relaying, or staying in a town keep at it.
+- Emergency, cell phone: all six have one, and it is used only when you choose it. They tell you what they know, take the order that was waiting, and stay on the line for 15 minutes. Somebody has to be at camp to call.
+- Each call away from camp raises heat there and the enemy's alert, and the nearest patrol that is not chasing or raiding goes to that spot, to be there within two hours and search around it (Brad). If the same person calls again, only the newest place counts.
+- Claude's choices, not confirmed: 35 heat, 5 alert, a 500 m search, 15 minutes on the line, and people covering their trail walk a fifth slower and leave a quarter of the usual tracks.
+- `paceOrder` gives an order by the plan, `order` by radio only. `paceBar` and `paceAct` are for the order bar in `ui.js`.
+- Test: `node tests/pace.test.js`.
 
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
 
