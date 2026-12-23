@@ -1221,6 +1221,7 @@ function sumHaul() {
   Object.assign(F, { haul: {}, left: {}, searched: 0 });
   tell(s);
   log(w ? 'good' : 'info', `${F.t.id}: ${s}`, F.t);
+  tripNote(F.t, { t: G.t, tone: w ? 'good' : 'info', text: s });
 }
 const truckNear = () => {
   const L = lead();

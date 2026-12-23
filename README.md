@@ -171,6 +171,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - `paceOrder` gives an order by the plan, `order` by radio only. `paceBar` and `paceAct` are for the order bar in `ui.js`.
 - Test: `node tests/pace.test.js`.
 
+**Written reports (Dec 22, 2026):** a team that comes back to camp writes down everything that happened (Brad). The rules are in `reports.js`.
+
+- Everything they saw and did goes in, with the time, including what they had already sent by radio, news they carried for others, what they brought back, who is wounded and who did not come back.
+- It is in the radio tent under Reports, above the graded reports on places they watched. The newest is open.
+- Nobody at camp goes on the air. The messages show one line, which opens the report when clicked, and says the worst thing that camp had not heard.
+- An empty walk of under 20 minutes is not written up. The last 40 reports are kept.
+- Test: `node tests/reports.test.js`.
+
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
 
 - Every key has its own channel. The enemy has to stumble on a channel before they can hear it, and the longer you talk the sooner they do. Messages in the clear, and talk with contacts and towns, are on channels they always watch.
