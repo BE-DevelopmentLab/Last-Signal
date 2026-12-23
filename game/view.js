@@ -298,7 +298,7 @@ function figure(x, y, kinds, alpha) {
 const figScale = () => clamp(V.D / 760, 0.9, 5);
 // Where to draw someone: around the fire or in the radio tent at camp, otherwise where you think they are
 function showPos(t) {
-  if (!isIdle(t)) return estimate(t);
+  if (!isIdle(t)) return revealed() ? { x: t.x, y: t.y, age: 0 } : estimate(t);
   const c = G.camp,
     k = clamp(V.D / 2600, 1, 2.4),
     age = 0;
@@ -335,7 +335,7 @@ function syncTrucks(s) {
     q.o.scale.setScalar(UI.field ? CAR_LIFE : s);
     // walls are only for the spot it stands on, and only up close
     Object.assign(q.wall, trBox(t), { h: 15 * CAR_LIFE });
-    q.o.visible = t.known;
+    q.o.visible = t.known || revealed();
   }
 }
 // Cars that were driven off or burnt, and what is left of the burnt ones
@@ -363,7 +363,8 @@ const sentence = s => s[0].toUpperCase() + s.slice(1);
 // The UN's aid truck and the armored carrier that follows it, wherever your people last saw them
 let aid;
 function syncAid(s) {
-  const k = G.known.law.UN,
+  const un = revealed() && G.law.find(u => u.kind === 'un' && lawHere(u)),
+    k = un ? { x: un.x, y: un.y, t: G.t } : G.known.law.UN,
     on = !!k && G.t - k.t < 300;
   if (!aid) {
     if (!on) return;
@@ -417,20 +418,22 @@ function sync3D() {
       e.age < 12 ? 1 : clamp(1 - e.age / 600, 0.35, 0.8),
     );
   }
-  for (const id in G.known.enemy) {
-    const k = G.known.enemy[id],
+  const told = revealed() ? { enemy: {}, law: {}, posts: G.posts } : G.known; // the demo shows what is true in place of what was reported
+  if (revealed()) watchFigures();
+  for (const id in told.enemy) {
+    const k = told.enemy[id],
       a = G.t - k.t;
     if (a < 480) figure(k.x, k.y, new Array(Math.min(9, k.n)).fill('foe'), a < 20 ? 1 : clamp(1 - a / 480, 0.2, 0.8));
   }
-  for (const id in G.known.law) {
-    const k = G.known.law[id],
+  for (const id in told.law) {
+    const k = told.law[id],
       a = G.t - k.t;
     if (a < 300) figure(k.x, k.y, new Array(k.n).fill(id === 'UN' ? 'un' : 'police'), a < 20 ? 1 : clamp(1 - a / 300, 0.2, 0.8));
   }
   for (; figN < figPool.length; figN++) figPool[figN].visible = false;
   // posts your people can see on foot show before anyone has reported them
-  const seen = UI.field ? G.posts.filter(p => UI.field.seen[p.id] && !G.known.posts.some(q => q.id === p.id)) : [];
-  for (const p of [...G.known.posts, ...seen]) {
+  const seen = UI.field ? G.posts.filter(p => UI.field.seen[p.id] && !told.posts.some(q => q.id === p.id)) : [];
+  for (const p of [...told.posts, ...seen]) {
     let o = postPool[p.id];
     if (!o) {
       o = postPool[p.id] = postSite();
@@ -439,7 +442,7 @@ function sync3D() {
     o.position.set(p.x, hAt(p.x, p.y), p.y);
     o.scale.setScalar(UI.field ? 1 : s); // life size up close, so its sandbags stand where bullets meet them
   }
-  for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
+  for (const k in postPool) postPool[k].visible = told.posts.some(p => p.id === k) || seen.some(p => p.id === k);
   syncHands();
   syncTrucks(UI.field ? 1 : s);
   syncAid(UI.field ? 1 : s);
@@ -712,7 +715,12 @@ function drawMarks(c, pr, sel, paper) {
       estimate(t);
       const on = sel && sel.includes(t);
       if (t._p && (on || !sel || !sel.length))
-        line(t._p, on ? (flat ? '#17508f' : '#ffffff') : flat ? 'rgba(23,80,143,.5)' : 'rgba(255,255,255,.4)', on ? 2.5 : 1.5, [7, 6]);
+        line(
+          revealed() ? [t, ...t.path] : t._p,
+          on ? (flat ? '#17508f' : '#ffffff') : flat ? 'rgba(23,80,143,.5)' : 'rgba(255,255,255,.4)',
+          on ? 2.5 : 1.5,
+          [7, 6],
+        );
     }
   const mark = (p, col, shape, r = 7) => {
     const q = pr(p.x, p.y, 10);
@@ -801,8 +809,10 @@ function drawMarks(c, pr, sel, paper) {
       if (m) label('Rally', m.x, m.y + 19, ink, 12);
     }
   }
-  for (const id in G.known.enemy) {
-    const k = G.known.enemy[id],
+  const told = revealed() ? { enemy: {}, law: {}, posts: [], plans: [] } : G.known;
+  if (revealed()) watchMarks({ c, pr, mark, label, line, flat, ink, paper });
+  for (const id in told.enemy) {
+    const k = told.enemy[id],
       a = G.t - k.t;
     if (a > 480) continue;
     c.globalAlpha = clamp(1.1 - a / 480, 0.35, 1);
@@ -810,13 +820,13 @@ function drawMarks(c, pr, sel, paper) {
     if (q) label(`${k.sure === false ? 'About ' : ''}${k.n} soldiers${k.doing || ''}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12);
     c.globalAlpha = 1;
   }
-  for (const id in G.known.law) {
-    const k = G.known.law[id];
+  for (const id in told.law) {
+    const k = told.law[id];
     if (!(G.t - k.t < 300)) continue;
     const q = mark(k, id === 'UN' ? '#4d9fe0' : '#8f8ce0', 'dia', 8);
     if (q) label(`${id === 'UN' ? 'UN aid truck' : lawOf(id).name}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#1d4f80' : '#b9dcff', 12);
   }
-  for (const p of G.known.posts) {
+  for (const p of told.posts) {
     const q = pr(p.x, p.y, 40),
       dn = G.known.down && G.known.down[p.id] && G.t - G.known.down[p.id] < 2880;
     if (flat) mark(p, '#a01f14', 'tri', 8);
@@ -827,7 +837,7 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(p, '#6fd08c', '', 5);
     if (q) label(`${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.max(1, Math.round(p.fuel / 1000))} km of fuel`, q.x, q.y + 19, ink, 12);
   }
-  for (const p of G.known.plans) {
+  for (const p of told.plans) {
     if (G.t - p.t > 420) continue;
     const q = mark(p, COL.plan, 'dia', 6);
     if (q) label(p.pid + ' patrol ordered here, ' + ago(p.t), q.x, q.y + 20, flat ? '#9a5200' : '#ffcf96', 12);
