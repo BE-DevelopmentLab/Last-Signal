@@ -138,6 +138,22 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('there is open ground to walk on', r.spots === 3, r.spots + ' places');
   check('the person you lead holds steady when frames are uneven', Math.max(...r.sneak) < 0.4, r.sneak.join(', ') + ' px');
   check('and on patrol', Math.max(...r.patrol) < 0.4, r.patrol.join(', ') + ' px');
+  r = await p.evaluate(() => {
+    // walking away from where they aim, then running
+    keys.clear();
+    keys.add('s');
+    V.my = 150;
+    const go = () => {
+      watch(2, () => 1 / 60);
+      const L = lead();
+      return { aim: Math.abs(wrap(L.h - L.ah)), feet: Math.abs(wrap(L.h - L.dir)), v: L.v };
+    };
+    const back = go();
+    keys.add('shift');
+    return { back, run: go() };
+  });
+  check('stepping back they keep facing where you aim', r.back.aim < 0.2 && r.back.feet > 2.5, JSON.stringify(r.back));
+  check('running they look where they go, and are quicker', r.run.feet < 0.3 && r.run.v > r.back.v * 1.6, JSON.stringify(r.run));
   check('no errors', !errs.length, errs.join(' | '));
   await b.close();
   srv.close();

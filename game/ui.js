@@ -1694,40 +1694,137 @@ $('pane').addEventListener('click', e => {
   if (w) toast(esc(w));
   drawRoom(true);
 });
-let wallBase = null;
+// The wall map. The sheet pinned up in the tent always shows the whole valley. The one you lean in to can be zoomed.
+// z: how many times closer. x, y: what is in the middle
+const WALL = 900,
+  WV = { z: 1, x: W / 2, y: W / 2 },
+  wallSheet = document.createElement('canvas');
+wallSheet.width = wallSheet.height = WALL;
+let wallBase = null,
+  wallNear = null, // a sharp drawing of the part last looked at closely
+  wallWait = 0;
+const nearIs = v => wallNear && wallNear.z === v.z && wallNear.x === v.x && wallNear.y === v.y;
 function drawWall() {
+  paintWall(wallSheet, { z: 1, x: W / 2, y: W / 2 });
+  drawWallView();
+  $('wnote').textContent = G.bearings.some(b => G.t - b.t < 1440)
+    ? 'Each line is the latest direction a signal came from. The wedge is how wrong it could be. Where two people hear the same signal, the lines cross and a ring shows where it came from.'
+    : 'When a voice or enemy signal is heard, its direction is drawn here.';
+}
+function drawWallView() {
+  paintWall($('wall'), WV);
+  $('wIn').disabled = WV.z >= 8;
+  $('wOut').disabled = $('wAll').disabled = WV.z <= 1;
+  clearTimeout(wallWait);
+  if (WV.z > 1 && !nearIs(WV))
+    wallWait = setTimeout(() => {
+      const v = { ...WV },
+        span = W / v.z;
+      wallNear = { ...v, cv: paperMap(WALL, v.x - span / 2, v.y - span / 2, span) };
+      paintWall($('wall'), WV);
+    }, 140);
+}
+// k: how many times closer to go. px, py: the spot on the map, in its own pixels, that stays put
+function wallZoom(k, px = WALL / 2, py = WALL / 2) {
+  const z = clamp(WV.z * k, 1, 8),
+    d = W / WALL / WV.z - W / WALL / z;
+  WV.x += (px - WALL / 2) * d;
+  WV.y += (py - WALL / 2) * d;
+  WV.z = z;
+  wallMove(0, 0);
+}
+function wallMove(dx, dy) {
+  const s = W / WALL / WV.z,
+    half = W / WV.z / 2;
+  WV.x = clamp(WV.x - dx * s, half, W - half);
+  WV.y = clamp(WV.y - dy * s, half, W - half);
+  drawWallView();
+}
+{
   const cv = $('wall'),
-    c = cv.getContext('2d');
-  wallBase = wallBase || paperMap(900);
-  c.drawImage(wallBase, 0, 0);
-  const s = 900 / W,
-    pr = (x, y) => ({ x: x * s, y: y * s, ok: true });
+    fingers = new Map(),
+    // from the screen to the map's own pixels, inside its white border
+    at = e => {
+      const r = cv.getBoundingClientRect(),
+        k = WALL / cv.clientWidth;
+      return { x: (e.clientX - r.left - cv.clientLeft) * k, y: (e.clientY - r.top - cv.clientTop) * k };
+    },
+    wheel = e => Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022);
+  cv.addEventListener(
+    'wheel',
+    e => {
+      e.preventDefault();
+      const p = at(e);
+      wallZoom(wheel(e), p.x, p.y);
+    },
+    { passive: false },
+  );
+  $('gl').addEventListener('wheel', e => {
+    if (UI.room && UI.focus === 'map') wallZoom(wheel(e)); // over the sheet in the tent itself
+  });
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, at(e));
+  });
+  cv.addEventListener('pointermove', e => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const p = at(e),
+      other = [...fingers].find(f => f[0] !== e.pointerId);
+    fingers.set(e.pointerId, p);
+    if (other) {
+      const o = other[1];
+      wallZoom(Math.hypot(p.x - o.x, p.y - o.y) / (Math.hypot(was.x - o.x, was.y - o.y) || 1), (p.x + o.x) / 2, (p.y + o.y) / 2);
+      wallMove((p.x - was.x) / 2, (p.y - was.y) / 2);
+    } else wallMove(p.x - was.x, p.y - was.y);
+  });
+  for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => fingers.delete(e.pointerId));
+  cv.addEventListener('dblclick', e => {
+    const p = at(e);
+    wallZoom(2, p.x, p.y);
+  });
+  $('wIn').onclick = () => wallZoom(1.6);
+  $('wOut').onclick = () => wallZoom(1 / 1.6);
+  $('wAll').onclick = () => wallZoom(0);
+}
+function paintWall(cv, v) {
+  const c = cv.getContext('2d'),
+    s = (WALL / W) * v.z,
+    x0 = v.x - W / v.z / 2,
+    y0 = v.y - W / v.z / 2,
+    pr = (x, y) => ({ x: (x - x0) * s, y: (y - y0) * s, ok: true });
+  pr.z = v.z;
+  wallBase = wallBase || paperMap(WALL);
+  c.drawImage(wallBase, (x0 * WALL) / W, (y0 * WALL) / W, WALL / v.z, WALL / v.z, 0, 0, WALL, WALL);
+  // the sharp drawing slides along while the map is dragged, until a new one is ready
+  if (v.z > 1 && wallNear && wallNear.z === v.z) c.drawImage(wallNear.cv, (wallNear.x - v.x) * s, (wallNear.y - v.y) * s);
   const bs = G.bearings.filter(b => G.t - b.t < 1440);
   const lines = {};
   for (const b of bs) lines[b.label + b.x] = b;
   for (const b of Object.values(lines)) {
     const col = b.label.startsWith('Enemy') ? '180,30,20' : '20,60,150';
     const L = 12000,
-      e = d => ({ x: (b.x + Math.sin((d * Math.PI) / 180) * L) * s, y: (b.y - Math.cos((d * Math.PI) / 180) * L) * s }),
+      at = pr(b.x, b.y),
+      e = d => pr(b.x + Math.sin((d * Math.PI) / 180) * L, b.y - Math.cos((d * Math.PI) / 180) * L),
       p = e(b.deg - b.err),
       q = e(b.deg + b.err),
       m = e(b.deg);
     c.fillStyle = `rgba(${col},.1)`;
     c.beginPath();
-    c.moveTo(b.x * s, b.y * s);
+    c.moveTo(at.x, at.y);
     c.lineTo(p.x, p.y);
     c.lineTo(q.x, q.y);
     c.fill();
     c.strokeStyle = `rgba(${col},.8)`;
     c.lineWidth = 2;
     c.beginPath();
-    c.moveTo(b.x * s, b.y * s);
+    c.moveTo(at.x, at.y);
     c.lineTo(m.x, m.y);
     c.stroke();
     c.textAlign = 'center';
-    for (let r = 340; r > 60; r -= 40) {
-      const tx = b.x * s + Math.sin((b.deg * Math.PI) / 180) * r,
-        ty = b.y * s - Math.cos((b.deg * Math.PI) / 180) * r;
+    for (let r = v.z > 1 ? 1300 : 340; r > 60; r -= 40) {
+      const tx = at.x + Math.sin((b.deg * Math.PI) / 180) * r,
+        ty = at.y - Math.cos((b.deg * Math.PI) / 180) * r;
       if (tx > 60 && ty > 20 && tx < 840 && ty < 880) {
         halo(c, b.label, tx, ty, `rgb(${col})`, 15, true);
         break;
@@ -1735,18 +1832,16 @@ function drawWall() {
     }
   }
   if (G.camp.ant === 'yagi') {
-    const a = (G.camp.aim * Math.PI) / 180;
+    const a = (G.camp.aim * Math.PI) / 180,
+      at = pr(G.camp.x, G.camp.y);
     c.strokeStyle = '#ff7a3d';
     c.lineWidth = 4;
     c.beginPath();
-    c.moveTo(G.camp.x * s, G.camp.y * s);
-    c.lineTo(G.camp.x * s + Math.sin(a) * 110, G.camp.y * s - Math.cos(a) * 110);
+    c.moveTo(at.x, at.y);
+    c.lineTo(at.x + Math.sin(a) * 110, at.y - Math.cos(a) * 110);
     c.stroke();
   }
   drawMarks(c, pr, null, 'wall');
-  $('wnote').textContent = bs.length
-    ? 'Each line is the latest direction a signal came from. The wedge is how wrong it could be. Where two people hear the same signal, the lines cross and a ring shows where it came from.'
-    : 'When a voice or enemy signal is heard, its direction is drawn here.';
 }
 function drawRoom(force) {
   drawDial();
@@ -1774,7 +1869,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map to send them. To choose the path yourself, hold Shift and right-click each point, then press Enter. The bar at the bottom has the other orders: press one, then click the place. T changes how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Patrol, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp and press Kit to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. Graphics, under More, picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map to send them. To choose the path yourself, hold Shift and right-click each point, then press Enter. The bar at the bottom has the other orders: press one, then click the place. T changes how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Patrol, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use. On the wall map, scroll to zoom in and drag to move around.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp and press Kit to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. Graphics, under More, picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;

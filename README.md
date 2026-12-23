@@ -63,6 +63,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Smoother on foot (Dec 23, 2026):** Brad found this view very jumpy. The view, the crosshair and poses now move evenly even when frames do not. Teammates keep their places behind the way you walk (`F.face`), not where you look, and stand still once there (`keepUp` in `fight.js`). Shadows are drawn every frame, with simpler trees in them, so frames no longer take turns being quick and slow. Going on foot sets the speed to 1x. `tests/smooth.test.js` checks this.
 
+**Moving and shooting like Brad's reference video (Dec 23, 2026):** walking or sneaking, the person you lead keeps facing where you aim and steps sideways or back (slower straight back, `backward` in `FIELD`). Running, they look where they go until they fire. The view leans further ahead (`lead`, `leadMax`). Rounds are drawn as streaks that fly (`SHOT` in `field.js`, picture only), with flashes, rounds left beside the shooter, empty cases and blood. The video's laser is left out, as Brad wants none.
+
 **Combat on foot (Dec 22, 2026):** Brad's rule is hit and run: fight only with good odds and something to gain, otherwise shoot and leave. Soldiers are favored in a fair fight. Numbers are in `FIELD`, `TROOPS`, `ODDS`, `LOOT` and `TRUCK` in `data.js`.
 
 - Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).

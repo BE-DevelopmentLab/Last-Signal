@@ -251,7 +251,8 @@ function walk(m, dx, dy, sp, dt) {
   }
   dx /= n;
   dy /= n;
-  const v = sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * lerp(1, clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05), FIELD.steep);
+  const back = m.eyes == null ? 1 : lerp(FIELD.backward, 1, clamp(1 + Math.cos(Math.atan2(dx, dy) - m.eyes), 0, 1)),
+    v = back * sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * lerp(1, clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05), FIELD.steep);
   let x = m.x + dx * v * dt,
     y = m.y + dy * v * dt;
   // walking for a while and getting nowhere, as between a trunk and a wall: turn the other way
@@ -310,7 +311,8 @@ function walk(m, dx, dy, sp, dt) {
   m.v = Math.hypot(x - m.x, y - m.y) / dt;
   m.x = x;
   m.y = y;
-  m.h += wrap(Math.atan2(dx, dy) - m.h) * (1 - Math.exp(-dt * 10));
+  m.dir = Math.atan2(dx, dy); // which way the feet go. eyes: what they keep facing meanwhile
+  m.h += wrap((m.eyes ?? m.dir) - m.h) * (1 - Math.exp(-dt * (m.eyes == null ? 10 : 14)));
 }
 // Round a building or a truck: keep turning the same way until the way ahead is clear again
 function wayRound(m, dx, dy, d) {
@@ -497,6 +499,9 @@ function shoot(who, a, foe, opt = {}) {
       t: F.s,
       foe: !!foe,
       hit: !!o.q,
+      blood: !!o.q && !o.r.stopped,
+      first: !k, // one flash and one empty case for each shot, however many pellets
+      gun: foe ? who.gun : p.weapon,
     });
     if (!o.q) continue;
     wounded(o.q, o.r);
@@ -953,7 +958,12 @@ function fStep(dt) {
     n = Math.hypot(v.x, v.y) || 1;
   F.go.x += (v.x / n - F.go.x) * ease;
   F.go.y += (v.y / n - F.go.y) * ease;
-  const pace = Math.hypot(F.go.x, F.go.y);
+  const pace = Math.hypot(F.go.x, F.go.y),
+    fired = F.trigger || L.shotT > F.s - 0.6;
+  // walking, they keep facing where you aim and step sideways or back. Running, they look where they go, unless they shoot.
+  // sights: there is a pointer or a thumb to aim with
+  for (const m of F.men) m.eyes = null;
+  if (F.sights && !flee && (v.gait !== 'fast' || fired)) L.eyes = L.ah ?? null;
   if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else if (flee) {
     const q = wayOut(L),
@@ -972,8 +982,8 @@ function fStep(dt) {
   else t.still = 0;
   // the sights settle on whoever is under them
   F.on = F.foes.filter(f => !f.dead && f.seen && dist(f, F.aim) < 4).sort((a, b) => dist(a, F.aim) - dist(b, F.aim))[0];
-  L.ah = headTo(L, F.on || F.aim);
-  if ((!moving && !flee) || F.trigger || L.shotT > F.s - 0.6) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
+  if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, F.on || F.aim); // a pointer on top of them does not spin them round
+  if ((!moving && !flee) || (fired && L.eyes == null)) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
   // the rest: help the fallen, then keep formation, hold, or take cover
   const seenFoes = F.foes.filter(f => !f.dead && f.seen),
     hurtMen = F.men.filter(m => m.down || m.bleed);
