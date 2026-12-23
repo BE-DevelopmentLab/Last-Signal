@@ -592,6 +592,15 @@ h2 .st {
   padding: 11px;
   margin: 9px 0;
 }
+.trip .lb {
+  border-color: var(--line);
+}
+.trip .lb time {
+  color: var(--dim);
+}
+.trip .lb:last-child {
+  border: 0;
+}
 .trip > button {
   display: flex;
   justify-content: space-between;
