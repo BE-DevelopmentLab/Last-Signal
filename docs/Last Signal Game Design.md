@@ -24,7 +24,7 @@ It should feel like a thinking game with a fun side: real codes, realistic radio
 
 ## Setting and factions
 
-It is October 25, 2030. The war began in early 2027 and ended eight months ago, on February 25, 2030. Chinese, Russian and North Korean forces occupy the major cities, partly under the guise of UN peacekeepers. You are the unseen leader of six people near Flag Pond, Tennessee, with a damaged military radio and a rumor: a US carrier group and its Marines are sailing for Virginia Beach or North Carolina. Raleigh is in Russian hands, and Asheville is rumored to have fallen to the Chinese.
+It is October 25, 2030. The war began in early 2027 and ended eight months ago, on February 25, 2030, when what was left of the government surrendered under UN supervision. The fighters in the Rockies never accepted it. Chinese, Russian and North Korean forces occupy the major cities, partly under the guise of UN peacekeepers. You are the unseen leader of six people near Flag Pond, Tennessee, with a damaged military radio and a rumor: a US carrier group and its Marines are sailing for Virginia Beach or North Carolina. Raleigh is in Russian hands, and Asheville is rumored to have fallen to the Chinese. North Korean troops patrol the valley for the Chinese command there.
 
 The full story, with what is decided and what is still open, is in the [Last Signal storyline](https://claude.ai/artifact/HkDNmUMLJgU31Vab6JCHAg).
 
@@ -79,6 +79,16 @@ The campaign crosses several regions: first the valley at Flag Pond, then toward
 | A scouted beach and tides   | A landing                          |
 | Enemy codes and schedules   | Surprise                           |
 | Bad or planted intelligence | Pilots and landing forces are lost |
+
+### Endings
+
+The ending depends on whether you reach the fleet commander, and on the intelligence you give him.
+
+- **Both cities:** Asheville and Raleigh are liberated.
+
+- **One city:** only one of them is liberated.
+
+- **Neither:** no city is liberated.
 
 ### The central tension
 
@@ -467,7 +477,11 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - The player is an unseen leader at camp, separate from the six
 
-- China, Russia and North Korea are the invaders
+- China, Russia and North Korea are the invaders; North Korean troops hold the first valley for the Chinese in Asheville
+
+- The war ended in a surrender under UN supervision, which the fighters in the Rockies never accepted
+
+- The ending depends on reaching the fleet commander and on the intelligence given: Asheville and Raleigh are both liberated, or one is, or neither
 
 - UN forces give aid but hand over the resistance; police work with them, and some may help the resistance
 
