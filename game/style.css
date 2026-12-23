@@ -1459,6 +1459,12 @@ select[data-want] {
   padding: 10px 20px;
   margin: 6px;
 }
+#film.asking .skips span {
+  display: none;
+}
+#film.asking .low {
+  padding-bottom: 44px;
+}
 #film .skips {
   position: absolute;
   right: 16px;
@@ -1512,10 +1518,9 @@ select[data-want] {
 #coach {
   position: fixed;
   z-index: 7;
-  left: 50%;
-  top: 74px;
-  transform: translateX(-50%);
-  width: min(380px, 92vw);
+  left: 14px;
+  bottom: 14px;
+  width: min(278px, 92vw);
   background: #1d2826;
   border: 1px solid var(--acc);
   border-radius: 10px;
@@ -1524,7 +1529,11 @@ select[data-want] {
 .intro #coach {
   left: 16px;
   top: 16px;
-  transform: none;
+  bottom: auto;
+  width: min(380px, 92vw);
+}
+.inroom:not(.intro) #coach {
+  bottom: 96px;
 }
 #coach > b {
   font-size: 18px;

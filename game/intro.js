@@ -57,7 +57,7 @@ const sayTime = w => clamp(1.4 + w.length * 0.055, 2.6, 9);
 function inScene(t) {
   // on foot without a player: the scene decides where the view is
   if (UI.room) showRoom(false);
-  if (UI.field !== t) stepOut(t);
+  if (UI.field !== t) setAfoot(t);
   freeMouse();
   V.glass = V.panel = false;
 }
@@ -97,6 +97,7 @@ function nextShot() {
   hum('drone', q.drone ?? 0.5, 3);
   hum('wind', q.wind ?? 0.5, 3);
   hum('hiss', q.hiss ?? 0);
+  $('film').classList.remove('asking');
   $('film').classList.toggle('black', !q.see);
   $('film').classList.toggle('titlecard', !!q.title);
   $('filmFade').style.opacity = q.see && !q.cut ? 1 : 0;
@@ -110,13 +111,14 @@ function nextLine() {
   const q = FILM.shots[FILM.i],
     l = (q.lines || [])[++FILM.line];
   FILM.lineS = 0;
-  $('filmSay').innerHTML = l ? (l[0] ? `<b>${esc(l[0])}</b> ` : '') + esc(l[1]) : FILM.line && !q.hush ? $('filmSay').innerHTML : '';
+  $('filmSay').innerHTML = l ? (l[0] ? `<b>${esc(l[0])}</b> ` : '') + esc(l[1]) : FILM.line > 0 ? $('filmSay').innerHTML : '';
   if (!l && q.ask) askNow(q);
   return !!l;
 }
 function askNow(q) {
   if (FILM.asked === q) return;
   FILM.asked = q;
+  $('film').classList.add('asking');
   $('filmAsk').innerHTML = q.ask.map((a, i) => `<button class="big ${i ? '' : 'on'}" data-ask="${i}">${esc(a[0])}</button>`).join('');
 }
 function endFilm() {
@@ -144,8 +146,8 @@ function filmSkip() {
   while (FILM.on) {
     const q = FILM.shots[FILM.i];
     if (q.ask) {
-      FILM.line = (q.lines || []).length - 1;
-      $('filmSay').innerHTML = '';
+      FILM.line = (q.lines || []).length - 2;
+      if (q.lines) nextLine(); // the line that asks
       askNow(q);
       return;
     }
@@ -195,6 +197,7 @@ const filmCast = dt => {
     const q = FILM.shots[FILM.i];
     if (q && q.lamps) q.lamps(FILM.s);
   };
+const FILE_ROLES = ['rifle', 'medic', 'rifle', 'gunner', 'leader', 'radio', 'rifle'];
 // A file of soldiers along a road. A: how each one stands, kept between pictures
 function march(A, road, n, s, speed, dt) {
   for (let i = 0; i < n; i++) {
@@ -205,8 +208,8 @@ function march(A, road, n, s, speed, dt) {
     m.y = p.y - Math.sin(p.h) * side;
     m.h = p.h;
     m.v = speed;
-    const role = TROOPS.coalition.squad[i % 8];
-    putPerson('foe', ROLES[role].gun === 'dshk' ? 'ak' : roleGun(role), m, dt, { vest: true, role });
+    const role = FILE_ROLES[i % FILE_ROLES.length];
+    putPerson('foe', roleGun(role), m, dt, { vest: true, role });
   }
 }
 // A point so far along a line of points, and the way it runs there
@@ -226,7 +229,7 @@ const castAt = (who, x, y, tx, ty, dt, o = {}) => {
   const p = PEOPLE.find(q => q.id === who),
     m = (FILM.own[who] = FILM.own[who] || {});
   Object.assign(m, { x, y, h: Math.atan2(tx - x, ty - y), v: 0, low: !!o.low });
-  putPerson(p.skill, o.bare ? 'none' : p.weapon, m, dt, { who: o.bare ? null : undefined, ruck: null });
+  putPerson(p.skill, 'none', m, dt, { ruck: false }); // nobody holds a gun at the fire
 };
 FILM.own = {};
 
@@ -280,7 +283,7 @@ const OPENING = () => {
     },
     {
       place: 'Eight months later',
-      hour: 7.9,
+      hour: 9.6,
       cam: [road[1][0] + 70, road[1][1] - 60, 9],
       cam2: [road[1][0] + 52, road[1][1] - 74, 8],
       see: [road[1][0], road[1][1], 7],
@@ -292,7 +295,7 @@ const OPENING = () => {
       ],
     },
     {
-      hour: 7.6,
+      hour: 9.2,
       cam: [PLACE.CONVOY.x + 95, PLACE.CONVOY.y + 85, 26],
       cam2: [PLACE.CONVOY.x + 60, PLACE.CONVOY.y + 60, 15],
       see: [PLACE.CONVOY.x, PLACE.CONVOY.y, 5],
@@ -301,9 +304,9 @@ const OPENING = () => {
     },
     {
       place: 'The hills above Flag Pond',
-      hour: 17.6,
-      cam: [C.x + 150, C.y + 120, 52],
-      cam2: [C.x + 70, C.y + 62, 22],
+      hour: 16.8,
+      cam: [C.x + 55, C.y + 40, 15],
+      cam2: [C.x + 44, C.y + 32, 12],
       see: [C.x, C.y, 7],
       fov: 42,
       cast: (s, dt) => fireside(dt),
@@ -382,9 +385,9 @@ const COUNCIL = () => {
     ),
     L(
       5.3,
-      [-46, 34],
+      [36, 34],
       12,
-      [0, 0],
+      [-9, -5],
       [
         ['Dean', 'If a fleet is coming, it needs eyes. We have eight months of watching them.'],
         ['Eli', 'Six of us, against a valley full of soldiers.'],
@@ -403,8 +406,8 @@ const COUNCIL = () => {
 const ANSWER = k => [
   {
     hour: 7.1,
-    cam: [G.camp.x + 60, G.camp.y - 34, 14],
-    cam2: [G.camp.x + 90, G.camp.y - 60, 34],
+    cam: [G.camp.x + 44, G.camp.y + 32, 11],
+    cam2: [G.camp.x + 55, G.camp.y + 40, 15],
     see: [G.camp.x, G.camp.y, 6],
     fov: 38,
     cast: (s, dt) => fireside(dt),
@@ -425,7 +428,7 @@ const PATROL_ROAD = [
     [1881, 5825],
     [1740, 5850],
   ],
-  HUNT = { start: [1870, 5190], run: [1900, 5310], sneak: [1955, 5420], hide: [1999, 5538], range: [105, 145], patrolSpeed: 13, near: 16 };
+  HUNT = { start: [1850, 5190], run: [1885, 5330], sneak: [1916, 5504], deer: [1878, 5633], hide: [1969, 5612], patrolSpeed: 13, near: 16 };
 let IN = null; // the lesson now: {steps, i, s, ...}
 const me = () => F.men.find(m => m.id === 'ruth') || F.men[0],
   nearTo = (p, r) => !!me() && Math.hypot(me().x - p[0], me().y - p[1]) < r;
@@ -442,7 +445,7 @@ const caps = k =>
 function coach(q, n, of) {
   $('coach').hidden = !q;
   if (!q) return;
-  const h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${esc(q.why)}</p>` : ''}<div class="row"><button data-in="next" class="small">Skip this</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button></div>`;
+  const h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${esc(q.why)}</p>` : ''}<div class="row"><button data-in="next" class="small">Skip this${UI.intro ? ' (N)' : ''}</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button></div>`;
   if ($('coach').now !== h) $('coach').innerHTML = $('coach').now = h;
 }
 function runSteps(steps) {
@@ -457,7 +460,7 @@ function nextStep() {
   if (!q) return;
   if (q.start) q.start();
   if (q.say) say(...q.say);
-  if (IN && IN.steps[IN.i] === q) coach(q, IN.i + 1, IN.steps.length);
+  if (IN && IN.steps[IN.i] === q && !q.quiet) coach(q, IN.i + 1, IN.steps.length);
 }
 function hunt() {
   endScene();
@@ -468,7 +471,7 @@ function hunt() {
   t.y = HUNT.start[1];
   fEnter(t);
   F.who = 'ruth';
-  G.t = 16.6 * 60;
+  G.t = 15.8 * 60;
   V.fyaw = Math.atan2(HUNT.run[0] - t.x, -(HUNT.run[1] - t.y)) - 0.7; // not quite the way to go, so there is a reason to look round
   V.fx3 = 9e4;
   UI.sneak = false;
@@ -506,7 +509,7 @@ function hunt() {
       why: 'Sneaking is slow, low and quiet. Press Z again to stand up.',
       to: point(HUNT.sneak),
       say: ['Ruth', 'Now slowly. Get down, and stay out of the open.'],
-      start: () => (DEER.at = deerSpot()),
+      near: 8, // from here nothing stands between Ruth and the deer
       also: () => UI.sneak,
       no: 'You are standing up. Press Z to sneak.',
     },
@@ -515,8 +518,9 @@ function hunt() {
       keys: 'Right_mouse then Left_mouse',
       why: 'Hold the right button to look through the scope, and press the left one to shoot. The mouse wheel zooms.',
       shoot: true,
+      start: () => Object.assign(DEER, { at: { x: HUNT.deer[0], y: HUNT.deer[1], h: 1.1 }, mood: 'graze', s: 0 }),
       mark: () => DEER.at && DEER.mood !== 'gone' && DEER.at,
-      say: ['Ruth', 'There. By the trees. Hold your breath.'],
+      say: ['Ruth', 'There, by the water. Hold your breath.'],
       done: () => DEER.mood === 'gone' || DEER.mood === 'down',
     },
     {
@@ -552,8 +556,7 @@ function hunt() {
       keys: 'Right_mouse',
       why: 'Press B to put the binoculars away first.',
       start: () => {
-        const n = F.foes.filter(f => !f.dead).length;
-        say('Ruth', `${n} of them. The one with the antenna can call for more. I have a clear shot.`);
+        say('Ruth', 'Six of them. The one with the antenna can call for more. I have a clear shot.');
       },
       also: () => V.ads && !V.glass && lookAtPatrol(0.07),
       hold: 1.6,
@@ -569,13 +572,14 @@ function hunt() {
     { text: '', start: () => afterHunt() },
   ]);
   IN.onFire = () => {
-    if (performance.now() - said < 4000) return;
+    if (performance.now() - said < 4000 || (IN.s < 1.5 && !IN.patrol)) return;
     said = performance.now();
     say('Dean', IN.patrol ? 'Do not. Not with that many of them.' : 'Save it. A shot is heard for miles.');
   };
 }
 function pairUp(...ids) {
   const L = [...new Set(ids.map(id => G.teams.find(t => t.people.includes(id))))];
+  for (const t of L) Object.assign(t, { x: G.camp.x, y: G.camp.y }); // a scene may have moved them
   if (L.length > 1) group(L);
   return G.teams.find(t => t.people.includes(ids[0]));
 }
@@ -597,7 +601,7 @@ function endScene() {
 // The patrol comes along the road by itself, at the pace of soldiers
 function patrolComes() {
   const p = HUNT.home;
-  G.t = 16.9 * 60;
+  G.t = 16.2 * 60;
   Object.assign(p, { x: PATROL_ROAD[0][0], y: PATROL_ROAD[0][1], n: 6, mode: 'route', path: [], fight: null, note: 0, truck: false });
   G.patrols = [p];
   IN.patrol = { p, d: 0, full: PATROL_ROAD.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - PATROL_ROAD[i - 1][0], q[1] - PATROL_ROAD[i - 1][1]) : 0), 0) - 5 };
@@ -630,7 +634,7 @@ function introStep(dt) {
   if (!UI.speed && UI.field) return;
   IN.s += dt;
   let ok = true;
-  if (q.to) ok = nearTo([q.to.x, q.to.y], HUNT.near);
+  if (q.to) ok = nearTo([q.to.x, q.to.y], q.near || HUNT.near);
   const also = !q.also || q.also();
   if (q.no && ok && !also && IN.s > 1 && performance.now() > (IN.noT || 0)) {
     IN.noT = performance.now() + 6000;
@@ -708,37 +712,6 @@ function introMarks(c) {
 
 // ---- The deer ----
 const DEER = { at: null, g: null, mood: 'graze', s: 0 };
-function deerSpot() {
-  // somewhere ahead with a clear view from where the shot is taken
-  const from = { x: HUNT.sneak[0], y: HUNT.sneak[1] },
-    ahead = Math.atan2(HUNT.hide[0] - from.x, HUNT.hide[1] - from.y);
-  let best = null,
-    most = -1;
-  for (let r = HUNT.range[0]; r <= HUNT.range[1]; r += 10)
-    for (let a = -1.5; a <= 1.5; a += 0.1) {
-      const x = from.x + Math.sin(ahead + a) * r,
-        y = from.y + Math.cos(ahead + a) * r;
-      if (wetAt(x, y) || houseAt({ x, y })) continue;
-      let n = 0;
-      for (const [i, j] of [
-        [0, 0],
-        [6, 0],
-        [-6, 0],
-        [0, 6],
-        [0, -6],
-        [10, 10],
-        [-10, -10],
-      ])
-        if (clearLine({ x: from.x + i, y: from.y + j, low: true }, { x, y })) n++;
-      n -= Math.abs(a) * 1.2;
-      if (n > most) {
-        most = n;
-        best = { x, y, h: ahead + a + 1.4 };
-      }
-    }
-  Object.assign(DEER, { mood: 'graze', s: 0, v: 0 });
-  return best;
-}
 function realDeer() {
   const g = new THREE.Group(),
     coat = wear('#7d5f42'),
@@ -795,14 +768,14 @@ function deerStep(dt, q) {
     if (s.foe || s.deer) continue;
     s.deer = true;
     if (D.mood === 'down' || D.mood === 'gone' || !q.shoot) continue;
-    const z = hAt(D.at.x, D.at.y) + 5.2,
+    const z = hAt(D.at.x, D.at.y) + 5.1 * FIELD.scale,
       z1 = s.z1 ?? hAt(s.x1, s.y1),
       d = [s.x1 - s.x0, s.y1 - s.y0, z1 - s.z0],
       e = [D.at.x - s.x0, D.at.y - s.y0, z - s.z0],
       l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1,
       k = clamp((d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) / l2, 0, 1),
       off = Math.hypot(e[0] - d[0] * k, e[1] - d[1] * k, e[2] - d[2] * k);
-    if (off < 3.4) Object.assign(D, { mood: 'down', s: 0 });
+    if (off < 2.8) Object.assign(D, { mood: 'down', s: 0 });
     else if (++IN.miss >= 2) {
       Object.assign(D, { mood: 'run', s: 0 });
       D.at.h = Math.atan2(D.at.x - me().x, D.at.y - me().y);
@@ -893,9 +866,7 @@ function nightRadio() {
         hum('hiss', 0.3);
         beep('voice', 'coast');
         IN.said = -1;
-        coach(null);
       },
-      quiet: true,
       done: () => {
         if (performance.now() > ($('say').until === 1 / 0 ? 0 : $('say').until) || IN.said < 0) {
           IN.said++;
@@ -973,7 +944,7 @@ function closeIntro() {
 function realGame() {
   closeIntro();
   begin();
-  toastT = 0;
+  $('toast').textContent = ''; // the lessons say it
   G.guide = { i: 0 };
   guideStep();
 }
@@ -1025,6 +996,10 @@ function introKey(k) {
     } else if (k === 'escape') filmSkip();
     return true;
   }
+  if (k === 'n') {
+    if (IN && IN.steps[IN.i] && !IN.steps[IN.i].quiet) skipStep();
+    return true;
+  }
   if (UI.room) return !['a', 'd', 'w', 's', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k);
   return !['w', 'a', 's', 'd', 'shift', 'z', 'b', 'x', 'r', '+', '-', '=', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', ',', '.'].includes(k);
 }
@@ -1053,7 +1028,7 @@ const GUIDE = [
   {
     text: 'Give them a walkie-talkie',
     keys: 'K',
-    why: 'Open the Kit and hand one over. Without a radio you hear nothing until they come home.',
+    why: 'Open the Kit and choose one under Radio. Without a radio you hear nothing until they come home.',
     skip: () => !pairOf(),
     done: () => !!pairOf()?.radio,
   },
@@ -1106,10 +1081,10 @@ function guideStep() {
   }
   if (!UI.guideAt || UI.guideAt.i !== g.i) {
     UI.guideAt = { i: g.i, o: q.at && q.at() };
-    if (q.look && !UI.room && !UI.field && typeof WATCH === 'undefined') {
-      V.tx = lerp(G.camp.x, q.look().x, 0.6);
-      V.ty = lerp(G.camp.y, q.look().y, 0.6);
-      V.D = Math.max(V.D, 2100);
+    if (q.look && !UI.room && !UI.field && !WATCH.on) {
+      V.tx = q.look().x;
+      V.ty = q.look().y;
+      V.D = 1300;
     }
   }
   if (q.done(UI.guideAt.o)) {

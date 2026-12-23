@@ -27,7 +27,7 @@ function goWith(t) {
   if (V.flat) $('bFlat').click();
   if (V.reach) $('bReach').click();
   $('menu').hidden = true;
-  stepOut(t);
+  setAfoot(t);
   toast(
     `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
@@ -36,7 +36,7 @@ function goWith(t) {
   fieldHud();
 }
 // From the map to the ground, for a player or for a scene
-function stepOut(t) {
+function setAfoot(t) {
   UI.wp = [];
   UI.hover = null;
   UI.camp = false;

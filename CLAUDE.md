@@ -14,6 +14,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 | Mechanic | Files |
 |---|---|
+| The story intro, which is also the tutorial; cut scenes; the first lessons on the map | `intro.js`: `playFilm(shots, next)` plays any scene (camera, people, subtitles, choices), `OPENING` and `COUNCIL` are the scenes, `hunt` and `nightRadio` the played parts, `GUIDE` the map lessons (`G.guide`). `UI.intro` is on until the real game begins, and nothing is saved then |
 | The demo (`?demo`): the whole truth on the map, what the enemy just did, staying with a patrol | `watch.js`, called from `view.js`, `ui.js` and `field.js` through `revealed()`. It must never change the game or call `R()` |
 | Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js`, numbers in `ONAIR` in `data.js` |
 | People, towns, supplies, tasks | `sim.js`, `data.js` |
@@ -45,6 +46,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 - `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/kit.test.js`, `node tests/neighbors.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/neighbors-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
+- `node tests/intro-page.test.js shots`: the whole intro, played through
 - `node tests/watch-page.test.js shots`: the demo, and that watching changes nothing
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
