@@ -345,7 +345,7 @@ function lateModel(name, make, standIn) {
   else lateModels.push({ name, fill });
   return o;
 }
-function loadLate(files = ['models-cars.js', 'models-buildings.js']) {
+function loadLate(files = ['models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
   if (!lateModels) return;
   const s = document.createElement('script'),
     rest = files.slice(1),

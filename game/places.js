@@ -609,6 +609,24 @@ function parked(p, u, v, a, kind, state, color) {
   wreck(scene, q.x, q.y, p.turn + a, kind, color, state);
 }
 
+// tries each spot in turn until one has room: [across, along, turn], in metres from the middle of p
+function standBy(p, turn, kind, spots) {
+  for (const [u, v, a] of spots) {
+    const q = p.to(u, v);
+    if (fits(q.x, q.y, turn + a, kind)) return stand(scene, q.x, q.y, turn + a, kind);
+  }
+}
+// a road tractor with its trailer on, u metres from the middle of the interstate near p. They stand or not together
+function rig(p, u, way) {
+  const n = nearOn([ROADS[1]], p),
+    a = n.h - (way * Math.PI) / 2,
+    q = placer(n.h, n.x, n.y).to(u, 0),
+    x = q.x - Math.cos(a) * 7.7 * 5.25,
+    y = q.y + Math.sin(a) * 7.7 * 5.25;
+  if (!fits(q.x, q.y, a, 'semi') || !fits(x, y, a, 'boxtrailer')) return;
+  stand(scene, q.x, q.y, a, 'semi');
+  stand(scene, x, y, a, 'boxtrailer');
+}
 function buildPlaces() {
   RL.mat.glow = new THREE.MeshBasicMaterial({ color: '#1c1a17' });
   const by = new Map();
@@ -637,6 +655,13 @@ function buildPlaces() {
 function yards(own, r, single) {
   // woodpiles, gas tanks, washing, a car, a mailbox by the road, and what is left of the fences
   for (const [b, i] of own) {
+    if (b.kind === 'church')
+      standBy(placer(b.r, b.x, b.y), b.r, 'van', [
+        [b.w / M + 3, -7, 1.5], // back from the road, where the army's truck may stand
+        [-b.w / M - 3, -3, 1.6],
+        [b.w / M + 3, -3, 1.5],
+        [0, b.d / M + 4, 0.1],
+      ]);
     if (!/^(farmA|farmB|trailer)$/.test(b.kind)) {
       if (single && r() < 0.8) {
         const p = placer(b.r, b.x, b.y);
@@ -759,6 +784,7 @@ const SITE = {
       [13, 25],
     ])
       if (free(side * u, v, 14)) parked(e, side * u, v, Math.PI / 2, 'truck', 'kept', '#6d7058');
+    rig(e.to(0, -52), -2.9, 1); // held in the line since the border closed
     e.put(side * 7.4, -34, Math.PI, o => {
       for (const x of [-1.6, 1.6]) part(o, slab(0.6, 20, 0.6), surf('metal', '#8d8c84'), x * M, 9, 0);
       sign(o, ['ALL VEHICLES', 'STOP AHEAD'], 5, 2.2, 0, 3.2, 0.08, 0, '#7a2f28');
@@ -928,8 +954,28 @@ const SITE = {
       });
     for (let i = 0; i < 5; i++) q.put(8 + i * 1.6, 2 + (i % 2) * 2, i, THING.boulder(3 + (i % 3), 20 + i));
   },
+  SCHOOL(q, p, r, b) {
+    const w = b.w / M,
+      d = b.d / M;
+    standBy(placer(b.r, b.x, b.y), b.r, 'bus', [
+      [w * 0.4, d + 6, 0.05],
+      [-w * 0.4, d + 6, 0.05],
+      [w + 5, 0, 1.5],
+      [-w - 5, 0, 1.6],
+    ]);
+  },
   FARM(q, p, r, b) {
     const e = placer(b.r, b.x, b.y);
+    for (const k of BUILT.filter(o => o.at === p.id && /redbarn|tobacco/.test(o.kind))) {
+      const c = placer(k.r, k.x, k.y),
+        w = k.w / M,
+        d = k.d / M;
+      standBy(c, k.r, k.kind === 'redbarn' ? 'tractor' : 'atv', [
+        [w * 0.3, d + 4, -1.2],
+        [w + 3, 2, -1.4],
+        [-w - 3, 2, -1.7],
+      ]);
+    }
     for (let i = 0; i < 8; i++) {
       const c = e.to(-11 + (i % 4) * 2.4, -16 - ((i / 4) | 0) * 2);
       if (!onBuilt(c.x, c.y, 5)) e.put(-11 + (i % 4) * 2.4, -16 - ((i / 4) | 0) * 2, i, THING.bale);

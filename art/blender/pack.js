@@ -1,10 +1,11 @@
-// Puts the light models into game/models-data.js (people), game/models-cars.js and game/models-buildings.js (fetched once the title is up),
+// Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js and game/models-fleet.js (fetched once the title is up),
 // so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
 const fs = require('fs'),
   path = require('path'),
   zlib = require('zlib'),
   from = process.argv[2],
   CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit'],
+  FLEET = ['bus', 'van', 'semi', 'boxtrailer', 'tractor', 'atvkept', 'untruckkept', 'apckept'], // these keep only their colour, as buildings do
   BUILDINGS = [
     'farmA',
     'farmAboarded',
@@ -49,11 +50,17 @@ const fs = require('fs'),
   PEOPLE = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
 // Stores each shape as steps from one corner to the next, in the order the triangles use them, because small steps compress well.
 // Positions keep 14 bits, places on the picture 13, facings and bone weights 8. `unpackMesh` in models.js is the way back
-function tight(file) {
+function tight(file, plain) {
   const b = fs.readFileSync(file),
     n = b.readUInt32LE(12),
     J = JSON.parse(b.subarray(20, 20 + n)),
     bin = 28 + n,
+    mt = J.materials[0],
+    pic = q => {
+      if (!q) return undefined;
+      const x = J.textures[q.index];
+      return ((x.extensions || {}).EXT_texture_webp || x).source;
+    },
     out = [];
   let at = 0;
   const add = u => {
@@ -82,7 +89,7 @@ function tight(file) {
       add(lo);
       add(hi);
     };
-  const pics = J.images.map(im => {
+  const pics = (plain ? [J.images[pic(mt.pbrMetallicRoughness.baseColorTexture)]] : J.images).map(im => {
     const v = J.bufferViews[im.bufferView],
       s = bin + (v.byteOffset || 0);
     return { type: im.mimeType, at: add(b.subarray(s, s + v.byteLength)), size: v.byteLength };
@@ -140,20 +147,14 @@ function tight(file) {
     return M;
   });
   const skins = (J.skins || []).map(s => ({ joints: s.joints, back: Array.from(read(s.inverseBindMatrices).t) })),
-    mt = J.materials[0],
-    pic = q => {
-      if (!q) return undefined;
-      const x = J.textures[q.index];
-      return ((x.extensions || {}).EXT_texture_webp || x).source;
-    },
     head = Buffer.from(
       JSON.stringify({
         meshes,
         skins,
         pics,
-        color: pic(mt.pbrMetallicRoughness.baseColorTexture),
-        dents: pic(mt.normalTexture),
-        shine: pic(mt.pbrMetallicRoughness.metallicRoughnessTexture),
+        color: plain ? 0 : pic(mt.pbrMetallicRoughness.baseColorTexture),
+        dents: plain ? undefined : pic(mt.normalTexture),
+        shine: plain ? undefined : pic(mt.pbrMetallicRoughness.metallicRoughnessTexture),
         nodes: J.nodes.map(({ name, mesh, skin, translation, rotation, scale, children }) => ({ name, mesh, skin, translation, rotation, scale, children })),
         scene: J.scenes[0].nodes,
         lit: fs.existsSync(file.replace('_game.glb', '_lit.json')) ? JSON.parse(fs.readFileSync(file.replace('_game.glb', '_lit.json'))) : undefined,
@@ -164,11 +165,12 @@ function tight(file) {
   const all = Buffer.concat([size, head, ...out]);
   return `'${all.length} ${zlib.deflateRawSync(all, { level: 9 }).toString('base64')}'`;
 }
-const write = (file, names, open, close) =>
+const write = (file, names, open, close, plain) =>
   fs.writeFileSync(
     path.join(__dirname, '../../game', file),
-    `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\n${open}\n${names.map(n => `  ${n}: ${tight(path.join(from, n + '_game.glb'))},`).join('\n')}\n${close}\n`,
+    `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\n${open}\n${names.map(n => `  ${n}: ${tight(path.join(from, n + '_game.glb'), plain)},`).join('\n')}\n${close}\n`,
   );
 write('models-data.js', PEOPLE, 'const MODEL_DATA = {', '};');
 write('models-cars.js', CARS, 'Object.assign(MODEL_DATA, {', '});');
 write('models-buildings.js', BUILDINGS, 'Object.assign(MODEL_DATA, {', '});');
+write('models-fleet.js', FLEET, 'Object.assign(MODEL_DATA, {', '});', true);

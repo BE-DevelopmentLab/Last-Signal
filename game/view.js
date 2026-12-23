@@ -324,6 +324,40 @@ function syncTrucks(s) {
     q.o.visible = t.known;
   }
 }
+// The UN's aid truck and the armored carrier that follows it, wherever your people last saw them
+let aid;
+function syncAid(s) {
+  const k = G.known.law.UN,
+    on = !!k && G.t - k.t < 300;
+  if (!aid) {
+    if (!on) return;
+    aid = ['untruck', 'apc'].map(kind => {
+      const o = vehicle(kind);
+      scene.add(o);
+      solid(o, k.x, k.y, 1, 1, 1, 0, 'car');
+      return { o, kind, wall: SOLIDS[SOLIDS.length - 1] };
+    });
+  }
+  const n = on && roadNear(k),
+    by = n && n.d < 60 ? n : k,
+    h = n ? n.h : 0;
+  aid.forEach((q, i) => {
+    q.o.visible = on;
+    const [l, w, t] = FLEET[q.kind].map(m => m * 5.25),
+      at = size => ({
+        x: on ? by.x + (Math.sin(h) * (i ? -24 : 24) + Math.cos(h) * 9) * size : -9000,
+        y: on ? by.y + (Math.cos(h) * (i ? -24 : 24) - Math.sin(h) * 9) * size : -9000,
+      }),
+      o = at(s),
+      wall = at(1); // the size it is on foot, also while you look at the map
+    if (on) sit(q.o, o.x, o.y, h - Math.PI / 2);
+    else q.o.position.set(-9000, 0, -9000); // on foot, whatever has walls is shown
+    q.o.scale.setScalar(s);
+    const moved = dist(q.wall, wall) > 1;
+    Object.assign(q.wall, wall, { w: l / 2, d: w / 2, h: t, r: h - Math.PI / 2 });
+    if (moved && UI.field) F.foes.concat(F.men).forEach(stepOut);
+  });
+}
 function dropTruck(id) {
   const q = truckPool[id];
   scene.remove(q.o);
@@ -370,6 +404,7 @@ function sync3D() {
   }
   for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
   syncTrucks(UI.field ? 1 : s);
+  syncAid(UI.field ? 1 : s);
   for (const r of G.known.reps || []) {
     let o = repPool[r.id];
     if (!o) {
