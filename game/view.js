@@ -292,7 +292,14 @@ function syncTrucks(s) {
       solid(q.o, t.x, t.y, 36, 10.6, 15, 0, 'car');
       q.wall = SOLIDS[SOLIDS.length - 1];
     }
-    sit(q.o, at.x, at.y, (t.h || 0) - Math.PI / 2);
+    // on the road it faces the way it is seen to go, which is only where you think it is
+    if (!driver || UI.field) q.was = q.h = null;
+    else if (!q.was) q.was = at;
+    else if (dist(at, q.was) > 1) {
+      q.h = headTo(q.was, at);
+      q.was = at;
+    }
+    sit(q.o, at.x, at.y, (q.h ?? (t.h || 0)) - Math.PI / 2);
     q.o.scale.setScalar(UI.field ? CAR_LIFE : s);
     // walls are only for the spot it stands on, and only up close
     Object.assign(q.wall, { x: t.x, y: t.y, w: 18 * CAR_LIFE, d: 5.6 * CAR_LIFE, h: 15 * CAR_LIFE, r: (t.h || 0) - Math.PI / 2 });

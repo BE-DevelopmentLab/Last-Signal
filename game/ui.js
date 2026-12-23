@@ -1409,7 +1409,7 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war was lost eight months ago. You have six people, a camp in the trees, a beat-up military radio and two walkie-talkies. Last ten days, and get the towns of Harlow and Pine Fork talking to each other for ${TUNE.linkHours} hours in all.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="tn">New game</button><h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees, a beat-up military radio and two walkie-talkies. Last ten days, and get the towns of Harlow and Pine Fork talking to each other for ${TUNE.linkHours} hours in all.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="tn">New game</button><h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);

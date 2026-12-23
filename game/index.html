@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="titled">
     <canvas id="gl"></canvas><canvas id="ov"></canvas>
     <header id="top">
       <h1>Last Signal</h1>
@@ -76,7 +76,12 @@
     </div>
     <canvas id="fmap" width="340" height="340" hidden></canvas>
     <div id="air" hidden></div>
-    <section id="title"><div class="card" id="titleCard"></div></section>
+    <section id="title">
+      <div class="card" id="titleCard">
+        <h1>Last Signal</h1>
+        <p>Loading the valley. The first time takes a little longer.</p>
+      </div>
+    </section>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="english.js"></script>
     <script src="solver.js"></script>
