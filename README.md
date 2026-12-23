@@ -106,6 +106,15 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Not in yet: drones and artillery.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
 
+**Demo with the whole map shown (Dec 23, 2026):** open the game with `?demo` at the end of the address. It is the same game under the same rules, with its own save. Everything is in `game/watch.js`.
+
+- The map shows every patrol, its strength, what it is doing, the road ahead of it and where it has been, and also the listening posts, soldiers who stay in one place, deputies, the UN, tracks that can still be followed, radio fixes and your own people where they really are. The ring round a patrol is how close your nearest people have to be before it can notice them.
+- The panel on the right gives the enemy's alert and lists what they just did. Click a patrol there or on the map to stay with it and see the stops of its round. 20× runs the clock faster.
+- Show only what we know switches to the map of the normal game and back, to compare the two.
+- On foot, soldiers out of sight are drawn and named as well.
+- Watching changes nothing: the test plays the same game with and without it and compares. Orders still need what your people know, so a post has to be scouted before it can be attacked.
+- Test: `node tests/watch-page.test.js <folder>`.
+
 **Kit and rucks (Dec 23, 2026):** what each person has on them. Rules are in `game/kit.js`, the screen in `game/kitview.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; Brad has not confirmed the numbers yet.
 
 - Clicking a name shows that person's specialty under it.

@@ -770,7 +770,7 @@ function drawMini(t) {
   };
   dot(G.camp, '#17508f', 8);
   for (const m of F.men) if (m !== L) dot(m, '#3c79b5', 5);
-  for (const f of F.foes) if (f.seen && !f.dead) dot(f, '#d3301f', 6);
+  for (const f of F.foes) if ((f.seen || revealed()) && !f.dead) dot(f, '#d3301f', 6);
   c.font = '800 24px Overpass,sans-serif';
   c.textAlign = 'center';
   c.fillStyle = '#b5301f';
@@ -1075,11 +1075,11 @@ function drawField() {
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
   drawHands(room, dt);
   for (const f of F.foes)
-    if (!f.dead && (f.seen || F.s - (f.seenT ?? -9) < 0.6))
+    if (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6))
       // a trunk that hides them for an instant does not make them blink
       putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, { vest: true, role: f.role });
   for (const p of G.patrols)
-    if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length) {
+    if (!p.fight && !F.foes.some(f => f.p === p.id) && (seesFoe(t, p) || (revealed() && !p.out && dist(t, p) < WATCHED.foot)) && standing().length) {
       const R_ = rolesOf(p),
         A = farOff(p, dt);
       for (let i = 0; i < Math.min(8, p.n); i++)
@@ -1092,6 +1092,7 @@ function drawField() {
   renderScene(cam3, L);
   drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
+  if (revealed()) watchFoot(octx, t, L);
 }
 // How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
 const SHOT = { speed: 650, streak: 16, flash: 0.05 };
