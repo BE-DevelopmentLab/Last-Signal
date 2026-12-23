@@ -71,6 +71,24 @@ The campaign crosses several regions: first the valley at Flag Pond, then toward
 
 5.  **Transmit.** Hold the station while the message goes out and every enemy in range closes in.
 
+### Objectives for the first map: Flag Pond
+
+1.  Make contact with Flag Pond.
+
+2.  Determine if there is a resistance.
+
+3.  Recon for an enemy presence in Flag Pond.
+
+4.  Recon the truck stop at I-26.
+
+5.  Set up a radio repeater near the gap, to keep continued overwatch of the I-26 gap and the truck stop.
+
+Overwatch needs one of your people on location to watch; the repeater only passes their reports on. They must bring enough supplies or be resupplied, and they risk capture.
+
+Completing the five objectives wins the map and opens the road to Asheville. There is no ten-day limit.
+
+Flag Pond has a resistance, small and frightened. The enemy operator on the radio also claims to belong to it.
+
 ### What the carrier can do depends on you
 
 | What you learned            | What it makes possible             |
@@ -375,7 +393,7 @@ The remaining US forces won’t risk their last ships on a rumor. The player bui
 
 The first version is one valley over 10 days, built to answer one question: is it fun to fight with radios and information instead of firepower?
 
-**Goal:** survive 10 days and link two settlements.
+**Goal:** survive 10 days and link two settlements. The Flag Pond objectives above replace this.
 
 **Included**
 
@@ -472,6 +490,10 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 - The war began in early 2027 and ended on February 25, 2030; the story opens on October 25, 2030
 
 - The first valley is at Flag Pond, Tennessee, near Sams Gap, on a slightly bigger map
+
+- The five objectives for the Flag Pond map, which replace linking two settlements within 10 days
+
+- A small, frightened resistance in Flag Pond, which the enemy operator on the radio claims to belong to
 
 - The campaign has several regions: the valley, toward Asheville, then near the coast
 
