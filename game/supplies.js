@@ -36,7 +36,7 @@ const foodDays = t => (fedByTown(t) ? SUPPLY.ample : toMorning() + Math.floor((t
   powerDays = t => (t.radio ? (t.charge / 100 + t.carry.batt + (cacheNear(t)?.batt || 0)) / ((t.relay ? 0.055 : 0.028) * 14.4) : SUPPLY.ample);
 // Days until a group goes without a meal or its radio dies, whichever is first
 const supplyDays = t => Math.min(SUPPLY.ample, atCamp(t) ? SUPPLY.ample : Math.min(foodDays(t), powerDays(t)));
-const pace = t => 1 - SUPPLY.weak * Math.min(4, hungry(t));
+const pace = t => (1 - SUPPLY.weak * Math.min(4, hungry(t))) * (0.5 + spirit(t) / 2);
 
 function use(t, k, n) {
   t.carry[k] -= n;

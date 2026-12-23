@@ -611,7 +611,7 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
@@ -642,9 +642,10 @@ function endFight(p) {
   for (const q of G.trucks) if (q.owner === p.id && gone) q.owner = null; // nobody left to drive it off
   if (p.lp) {
     p.lp.guards = p.n;
-    if (gone) p.lp.back = G.t + 1440;
+    if (p.law) lawHurt(p.lp, gone, t);
+    else if (gone) p.lp.back = G.t + 1440;
     calm(p, 0);
-    if (!p.n) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
+    if (!p.n && !p.law) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
   } else if (p.n < 2) {
     p.truck = false;
     calm(p, 1440);
@@ -707,9 +708,9 @@ const sentry = i => {
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
   F.guards = F.guards.filter(p => p.fight || (dist(p, L) < 420 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
-  for (const lp of G.posts.concat(liveHolds()))
+  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere)))
     if (lp.guards > 0 && dist(lp, L) < 360 && !F.guards.some(p => p.lp === lp))
-      F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: 'coalition' });
+      F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: lp.army || 'coalition', law: !!lp.army });
 }
 function patrolTruck(p, dt) {
   // the truck keeps to the road beside its patrol
@@ -1320,7 +1321,11 @@ function foesStep(dt) {
     if (!p.fight) {
       p.note = clamp((p.note || 0) + (best > 0 ? dt * (0.18 + best * 1.3) * (p.hunt === t.id ? 3 : 1) : -dt * 0.3), 0, 1);
       if (p.mode === 'ambush' && best > 0) p.note = 1;
-      if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
+      if (p.note >= 1 && p.law) {
+        // the UN and the deputies do not open fire. They look, and most of them call it in
+        p.note = 0;
+        if (G.t > (t.lawT || 0)) lawSees(p.lp, t);
+      } else if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
     } else {
       const A = F.foes.filter(f => f.p === p.id && !f.dead),
         w = p.fight;

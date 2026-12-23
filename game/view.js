@@ -351,6 +351,11 @@ function sync3D() {
       a = G.t - k.t;
     if (a < 480) figure(k.x, k.y, new Array(Math.min(9, k.n)).fill('foe'), a < 20 ? 1 : clamp(1 - a / 480, 0.2, 0.8));
   }
+  for (const id in G.known.law) {
+    const k = G.known.law[id],
+      a = G.t - k.t;
+    if (a < 300) figure(k.x, k.y, new Array(k.n).fill(id === 'UN' ? 'un' : 'police'), a < 20 ? 1 : clamp(1 - a / 300, 0.2, 0.8));
+  }
   for (; figN < figPool.length; figN++) figPool[figN].visible = false;
   // posts your people can see on foot show before anyone has reported them
   const seen = UI.field ? G.posts.filter(p => UI.field.seen[p.id] && !G.known.posts.some(q => q.id === p.id)) : [];
@@ -713,6 +718,12 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(k, '#e0392b', 'dia', 8);
     if (q) label(`${k.n} soldiers${k.doing || ''}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12);
     c.globalAlpha = 1;
+  }
+  for (const id in G.known.law) {
+    const k = G.known.law[id];
+    if (!(G.t - k.t < 300)) continue;
+    const q = mark(k, id === 'UN' ? '#4d9fe0' : '#8f8ce0', 'dia', 8);
+    if (q) label(`${id === 'UN' ? 'UN aid truck' : lawOf(id).name}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#1d4f80' : '#b9dcff', 12);
   }
   for (const p of G.known.posts) {
     const q = pr(p.x, p.y, 40),

@@ -255,7 +255,7 @@ function teamPanel(t) {
       .map(P)
       .map(
         p =>
-          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
+          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.vol ? p.trade + ' from ' + PLACE[p.home].name : p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}${f ? ` <span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
       )
       .join('');
   if (home) {
@@ -326,6 +326,31 @@ function teamPathMemo(t) {
   }
   return tpm.v;
 }
+// The towns as last heard of, and the volunteers at camp
+function folkPanel() {
+  const T = G.towns.filter(o => o.known && o.seen),
+    V_ = [...volsAtCamp(), ...heldPeople()];
+  let h = '';
+  if (T.length)
+    h +=
+      '<h3>Towns</h3>' +
+      T.map(
+        o =>
+          `<p class="small"><b>${PLACE[o.id].name}</b>: ${trustWord(o.seen.trust).toLowerCase()}, ${Math.round(o.seen.trust)} of 100 <span class="dim">(${ago(o.seen.t)})</span>${o.seen.need ? `<br><span class="k-warn">Asked for ${needWords(o.seen.need)}</span>` : ''}</p>`,
+      ).join('');
+  if (V_.length) {
+    const sites = PLACES.filter(q => q.kind === 'loot' && dist(q, G.camp) > 1200);
+    UI.tale = UI.tale || sites[0].id;
+    h += `<h3>Volunteers at camp</h3>${V_.map(
+      p =>
+        `<div class="vol small"><b>${esc(p.name)}</b>, ${esc(p.trade)} from ${PLACE[p.home].name}. <span class="dim">${p.st === 'held' ? 'Under guard' : moodWord(p)}${p.talked2 ? (p.seems === 'true' ? '. Seemed honest' : '. Something did not fit') : ''}${p.confessed ? '. <b class="k-bad">Works for the enemy</b>' : ''}${p.story ? `. Told about ${PLACE[p.story.id].name}` : ''}.</span><div class="row"><button data-folk="talk:${p.id}" ${p.talked2 ? 'disabled' : ''}>Talk</button><button data-folk="tale:${p.id}">Tell a story</button><button data-folk="${p.st === 'held' ? 'free' : 'hold'}:${p.id}">${p.st === 'held' ? 'Release' : 'Hold'}</button><button data-folk="home:${p.id}">Send home</button></div></div>`,
+    ).join(
+      '',
+    )}<div class="row small"><span style="flex:1">The story: we meet at</span><select data-tale aria-label="Place in the story">${sites.map(q => `<option value="${q.id}" ${UI.tale === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div><p class="small dim">Tell one person a place, and nobody else. Then have someone watch it.</p>`;
+  }
+  return h;
+}
+const FOLK_ACT = { talk: sitDown, tale: p => tellStory(p, UI.tale), hold: holdPerson, free: freePerson, home: sendHome };
 function campPanel() {
   const c = G.camp;
   let h = `<h3>Radio tent</h3><div class="row"><select data-op aria-label="Who is in the radio tent"><option value="">Nobody. Radio off, nothing heard or sent</option>${campPeople()
@@ -345,6 +370,7 @@ function campPanel() {
           )
           .join('')
   }`;
+  h += folkPanel();
   const g = Object.keys(GEAR).filter(k => c.gear[k] > 0);
   if (g.length) h += `<h3>Captured gear</h3><p class="small">${g.map(k => gearWords(k, c.gear[k])).join(', ')}. Pick someone at camp to hand it out.</p>`;
   return h + '<p class="small dim">To move the whole camp, keep Camp picked and right-click wooded ground.</p>';
@@ -372,7 +398,10 @@ $('left').addEventListener('click', e => {
     UI.hover = null;
     reachOff();
   } else if (d.build) w = build(d.build) || `The workshop has started. ${BUILDS[d.build].time ? 'One hour' : 'Three hours'}.`;
-  else if (d.how) for (const q of S_) q.how = d.how;
+  else if (d.folk) {
+    const [a, id] = d.folk.split(':');
+    w = FOLK_ACT[a](P(id)) || G.log[G.log.length - 1].text;
+  } else if (d.how) for (const q of S_) q.how = d.how;
   else if (d.off) {
     w = split(t, [d.off]);
   } else if (d.now === 'group') {
@@ -406,6 +435,7 @@ $('left').addEventListener('change', e => {
     G.camp.operator = e.target.value || null;
   } else if (d.kit) t.kit[d.kit] = +e.target.value;
   else if ('ration' in d) G.camp.ration = e.target.value;
+  else if ('tale' in d) UI.tale = e.target.value;
   else if ('fire' in d) G.camp.fire = e.target.checked;
   else if ('radio' in d) giveRadio(t, e.target.value || null);
   else if (d.pack) pack(t, d.pack, e.target.checked);
@@ -524,8 +554,8 @@ const spotAt = p => {
   const truck = G.trucks.find(q => q.known && !q.owner && !G.teams.some(t => t.truck === q.id) && dist(q, p) < clamp(V.flat ? 120 : V.D / 22, 60, 200));
   const r = clamp(V.flat ? 120 : V.D / 22, 60, 200),
     rep = G.known.reps.find(q => !q.decoy && dist(q, p) < r),
-    cell = G.goal.cell && !G.goal.res && dist(G.goal.cell, p) < r ? G.goal.cell : null;
-  return { near, post, truck, rep, cell };
+    note = G.goal.cell && dist(G.goal.cell, p) < r ? G.goal.cell : null;
+  return { near, post, truck, rep, cell: G.goal.res ? null : note, friends: G.goal.res ? note : null };
 };
 // Right-click: go there. On a place, or with a finger, a menu says what else can be done.
 function command(sx, sy, e) {
@@ -569,12 +599,12 @@ function openMenu(sx, sy, p) {
   const m = $('menu'),
     ts = sels(),
     t = ts[0],
-    { near, post, truck, rep, cell } = spotAt(p),
+    { near, post, truck, rep, cell, friends } = spotAt(p),
     mate = G.teams
       .filter(q => !ts.includes(q) && !isIdle(q) && dist(showPos(q), p) < clamp(V.flat ? 150 : V.D / 18, 90, 300))
       .sort((a, b) => dist(showPos(a), p) - dist(showPos(b), p))[0],
     cache = G.known.caches.filter(q => dist(q, p) < 200).sort((a, b) => dist(a, p) - dist(b, p))[0],
-    at = post || near || truck || p,
+    at = friends || post || near || truck || p,
     town = near && G.towns.find(o => o.id === near.id);
   let its = [];
   if (UI.camp) its = [['camp', 'Move the camp here', 'Costs a third of the stores. Radio off while moving.']];
@@ -582,6 +612,7 @@ function openMenu(sx, sy, p) {
     its.push(['move', 'Go here', '']);
     if (truck) its.push(['truck', 'Take the truck', 'Fast by road, carries 40 more, easy to spot']);
     if (cell) its.push(['cell', 'Meet whoever left the note', 'They come only after dark']);
+    if (friends) its.push(...friendOrders());
     if (rep) its.push(['battery', "Change the repeater's battery", 'Takes one battery they carry']);
     if (near && near.id === GOALS.town) its.push(['signs', 'Look for signs of a resistance', 'Three hours, asking quietly. By day someone may talk']);
     if (dist(at, PLACE[GOALS.gap]) < GOALS.near)
@@ -594,8 +625,17 @@ function openMenu(sx, sy, p) {
       const s = town.seen;
       its.push(
         ['station', 'Stay and help here', 'Builds trust. A medic builds it fastest'],
-        ['recruit', 'Ask for volunteers', `Trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15`],
-        ['give', 'Give them what we carry', 'Food, medicine, batteries and ammunition build trust'],
+        [
+          'recruit',
+          'Ask for volunteers',
+          `${trustWord(s.trust)}: trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15. The less they trust us, the less we know who is coming`,
+        ],
+        [
+          'give',
+          'Give them what we carry',
+          s.need ? `They asked for ${needWords(s.need)}, and will not forget who brought it` : 'Food, medicine, batteries and ammunition build trust',
+        ],
+        ...townOrders(town),
       );
     }
     if (near && !post && G.stock[near.id])
@@ -654,7 +694,8 @@ function openMenu(sx, sy, p) {
       }
     } else {
       UI.back = $('mback').checked;
-      const back = UI.back && !['relay', 'station', 'overwatch'].includes(o),
+      const job = folkOrder(o),
+        back = UI.back && !['relay', 'station', 'overwatch'].includes(o),
         q = $('mq').checked,
         to =
           o === 'truck'
@@ -678,7 +719,7 @@ function openMenu(sx, sy, p) {
         (t, i) => [
           ...legs(t),
           {
-            kind: o,
+            ...job,
             ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }),
             ...(o === 'truck' ? { id: truck.id } : {}),
             ...(o === 'resupply' ? { to: mate.id } : {}),
@@ -1188,8 +1229,11 @@ function drawPane(force) {
       const D = CON[c.id],
         cl = G.claims.filter(q => q.con === c.id),
         bs = G.bearings.filter(b => b.label === D.voice).slice(-1)[0];
-      h += `<div class="con"><h3>${D.voice} <span class="dim small">${D.who}. Says they are at ${PLACE[D.place].name}.</span></h3><div class="small">${bs ? `Last bearing from camp ${Math.round(bs.deg)}°, give or take ${Math.round(bs.err)}°. ${PLACE[D.place].name} is at ${Math.round(bearing(G.camp, PLACE[D.place]))}°. ` : ''}${cl.filter(q => q.verdict === 'confirmed').length} claims confirmed, ${cl.filter(q => q.verdict === 'contradicted').length} contradicted, ${cl.filter(q => !q.verdict).length} open.${c.met ? ' <b class="k-good">Met in person.</b>' : ''}</div><div class="row">${['trusted', 'unsure', 'suspect'].map(m => `<button data-mark="${c.id}:${m}" class="${c.mark === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>${c.reply ? '<p class="k-radio">Waiting for an answer…</p>' : `<div class="row">${(c.asks === 'camp' ? ['camp', 'fake', 'no'] : ['patrol', 'post', 'cache', 'place', 'resist', 'auth', 'meet']).map(q => `<button data-ask="${c.id}:${q}">${ASK[q][0]}</button>`).join('')}</div>${c.asks === 'camp' ? '<p class="small k-warn">They want to know where you are camped.</p>' : ''}`}</div>`;
+      h += `<div class="con"><h3>${D.voice} <span class="dim small">${D.who}. Says they are at ${PLACE[D.place].name}.</span></h3><div class="small">${bs ? `Last bearing from camp ${Math.round(bs.deg)}°, give or take ${Math.round(bs.err)}°. ${PLACE[D.place].name} is at ${Math.round(bearing(G.camp, PLACE[D.place]))}°. ` : ''}${cl.filter(q => q.verdict === 'confirmed').length} claims confirmed, ${cl.filter(q => q.verdict === 'contradicted').length} contradicted, ${cl.filter(q => !q.verdict).length} open.${c.met ? ' <b class="k-good">Met in person.</b>' : ''}</div><div class="row">${['trusted', 'unsure', 'suspect'].map(m => `<button data-mark="${c.id}:${m}" class="${c.mark === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>${c.reply ? '<p class="k-radio">Waiting for an answer…</p>' : `<div class="row">${(c.asks === 'camp' ? ['camp', 'fake', 'no'] : ['patrol', 'post', 'cache', 'place', ...(campPeople().some(p => GOALS.locals.who.includes(p.id)) ? ['local'] : []), 'resist', 'auth', 'meet']).map(q => `<button data-ask="${c.id}:${q}">${ASK[q][0]}</button>`).join('')}</div>${c.asks === 'camp' ? '<p class="small k-warn">They want to know where you are camped.</p>' : ''}`}</div>`;
     }
+    const cars = Object.keys(G.known.law).filter(id => id !== 'UN');
+    if (cars.length)
+      h += `<h3>Sheriff's deputies</h3><p class="small dim">Most work with the UN, who hand people like us to the soldiers. Some are said to help the resistance.</p>${cars.map(id => `<div class="con"><b>${lawOf(id).name}</b><div class="small">${esc(lawWords(id))}.</div></div>`).join('')}`;
   } else if (UI.tab === 'int') {
     if (!G.intercepts.length)
       h = `<p>${G.camp.scanner ? 'The scanner is sweeping. Enemy traffic will collect here.' : 'You need a scanner to copy enemy traffic. The Ham Shack is the place to look.'}</p>`;

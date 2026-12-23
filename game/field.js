@@ -364,6 +364,8 @@ function fieldActs(t) {
     }
   }
   if (pl && pl.id === GOALS.town) a.push(['signs', 'Look for signs of a resistance']);
+  if (town && town.known) a.push(...townOrders(town));
+  if (G.goal.cell && dist(G.goal.cell, t) < 100) a.push(...friendOrders());
   if (G.goal.cell && !G.goal.res && dist(G.goal.cell, t) < 100) a.push(['cell', 'Wait for whoever left the note']);
   if (dist(t, PLACE[GOALS.gap]) < GOALS.near) a.push(['overwatch', 'Keep overwatch from here']);
   if (t.carry.batt && G.known.reps.some(r => !r.decoy && dist(r, t) < 100)) a.push(['battery', "Change the repeater's battery"]);
@@ -429,12 +431,12 @@ function fieldAct(o) {
       at =
         o === 'observe' && post
           ? post
-          : ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery', 'stash', 'fetch', 'forage', 'resupply'].includes(o)
+          : /^friends/.test(o) || ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery', 'stash', 'fetch', 'forage', 'resupply'].includes(o)
             ? t
             : pl || t;
     t.tasks = [
       {
-        kind: o,
+        ...folkOrder(o),
         x: at.x,
         y: at.y,
         how: RULES[F.rule].gait,

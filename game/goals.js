@@ -348,6 +348,8 @@ const GOAL_TASK = {
     }
     if (!isNight() || (k.w = (k.w || 0) + dt) < 30) return false;
     c.met = true;
+    c.members = FOLK.cell.members;
+    c.risk = 0;
     const o = G.towns.find(q => q.id === GOALS.town),
       l = G.contacts.find(q => q.liar);
     o.trust = Math.min(100, o.trust + 15);
