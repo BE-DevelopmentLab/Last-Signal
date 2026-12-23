@@ -450,12 +450,12 @@ function drawTop() {
   const c = G.camp,
     l = G.link,
     hrs = Math.floor((l.mins || 0) / 60),
-    ch = `Day ${Math.min(TUNE.days, day())} · ${clock()}${isNight() ? ' night' : ''}`;
+    ch = `Day ${Math.min(TUNE.days, day())}, ${date(Math.min(G.t, TUNE.days * 1440 - 1))} · ${clock()}${isNight() ? ' night' : ''}`;
   $('clock').textContent = $('rclock').textContent = ch;
   $('stores').innerHTML =
     `<span><b>${Math.floor(c.food)}</b> food</span><span><b>${Math.floor(c.batt)}</b> batteries</span><span><b>${c.parts}</b> parts</span><span><b>${c.meds}</b> medicine</span><span><b>${c.ammo}</b> ammo</span>`;
   $('goal').innerHTML =
-    `<b>Goal:</b> ${l.seen ? (l.seen.ok ? `<b class="k-good">link up</b>, ${hrs} of ${TUNE.linkHours} h` : `<b class="k-bad">link silent</b>, ${hrs} of ${TUNE.linkHours} h`) : `link Harlow and Pine Fork for ${TUNE.linkHours} h, last ${TUNE.days} days`}`;
+    `<b>Goal:</b> ${l.seen ? (l.seen.ok ? `<b class="k-good">link up</b>, ${hrs} of ${TUNE.linkHours} h` : `<b class="k-bad">link silent</b>, ${hrs} of ${TUNE.linkHours} h`) : `link Flag Pond and Rice Bend for ${TUNE.linkHours} h, last ${TUNE.days} days`}`;
 }
 
 // ---- Orders ----
@@ -594,7 +594,7 @@ function openMenu(sx, sy, p) {
       its.push([
         'meet',
         town ? 'Meet the people here' : 'Meet whoever is here',
-        near.id === 'HARLOW' || near.id === 'PINEFORK' ? 'Bring a spare ham handheld if they need one' : 'Face to face',
+        near.id === 'FLAGPOND' || near.id === 'RICEBEND' ? 'Bring a spare ham handheld if they need one' : 'Face to face',
       ]);
     its.push(['observe', 'Watch from hiding', 'Four hours. Files a graded report']);
     if (post) its.push(['sabotage', 'Hit the generator', 'Waits for dark. Watch the post first']);
@@ -604,9 +604,9 @@ function openMenu(sx, sy, p) {
     if (t.radio === 'ham' || t.bag.scanner) its.push(['listen', 'Listen from here', 'Six hours. Takes bearings; they cross with the ones from the tent']);
     its.push(['rally', 'Set the rally point', 'Where they run if hunted']);
   }
-  const elev = Math.round((hAt(at.x, at.y) - hAt(riverX(at.y), at.y)) * 3.28);
+  const elev = Math.round(hAt(at.x, at.y) * 3.281).toLocaleString('en-US');
   m.innerHTML =
-    `<b>${esc(post ? 'Listening post' : near ? near.name : truck ? 'Army truck' : 'Grid ' + gridRef(p).slice(0, 2) + ' ' + gridRef(p).slice(2))}</b> <span class="dim small">${elev} ft above the river</span>` +
+    `<b>${esc(post ? 'Listening post' : near ? near.name : truck ? 'Army truck' : 'Grid ' + gridRef(p).slice(0, 2) + ' ' + gridRef(p).slice(2))}</b> <span class="dim small">${elev} ft up</span>` +
     its.map(i => `<button data-o="${i[0]}">${i[1]}${i[2] ? `<small>${i[2]}</small>` : ''}</button>`).join('') +
     (t
       ? `<div class="row small"><label><input type="checkbox" id="mback" ${UI.back ? 'checked' : ''}> then come home</label><label><input type="checkbox" id="mq" ${ts.some(q => q.plan && q.plan.length) ? '' : 'disabled'}> after current orders</label></div>`
@@ -1475,7 +1475,7 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees, a beat-up military radio and two walkie-talkies. Last ten days, and get the towns of Harlow and Pine Fork talking to each other for ${TUNE.linkHours} hours in all.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="tn">New game</button><h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Last ten days, and get the towns of Flag Pond and Rice Bend talking to each other for ${TUNE.linkHours} hours in all.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="tn">New game</button><h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);

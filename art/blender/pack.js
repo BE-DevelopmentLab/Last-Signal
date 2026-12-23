@@ -1,10 +1,11 @@
-// Puts the light models into game/models-data.js (people) and game/models-cars.js (vehicles, fetched once the title is up),
+// Puts the light models into game/models-data.js (people), game/models-cars.js and game/models-buildings.js (fetched once the title is up),
 // so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
 const fs = require('fs'),
   path = require('path'),
   zlib = require('zlib'),
   from = process.argv[2],
   CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit'],
+  BUILDINGS = ['farmA', 'farmAboarded', 'farmB', 'farmBboarded', 'trailer', 'trailerboarded'],
   PEOPLE = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
 // Stores each shape as steps from one corner to the next, in the order the triangles use them, because small steps compress well.
 // Positions keep 14 bits, places on the picture 13, facings and bone weights 8. `unpackMesh` in models.js is the way back
@@ -114,6 +115,7 @@ function tight(file) {
         shine: pic(mt.pbrMetallicRoughness.metallicRoughnessTexture),
         nodes: J.nodes.map(({ name, mesh, skin, translation, rotation, scale, children }) => ({ name, mesh, skin, translation, rotation, scale, children })),
         scene: J.scenes[0].nodes,
+        lit: fs.existsSync(file.replace('_game.glb', '_lit.json')) ? JSON.parse(fs.readFileSync(file.replace('_game.glb', '_lit.json'))) : undefined,
       }),
     ),
     size = Buffer.alloc(4);
@@ -128,3 +130,4 @@ const write = (file, names, open, close) =>
   );
 write('models-data.js', PEOPLE, 'const MODEL_DATA = {', '};');
 write('models-cars.js', CARS, 'Object.assign(MODEL_DATA, {', '});');
+write('models-buildings.js', BUILDINGS, 'Object.assign(MODEL_DATA, {', '});');

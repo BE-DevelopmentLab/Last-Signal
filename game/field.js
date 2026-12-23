@@ -723,7 +723,7 @@ function drawField() {
   campGrp.fire.intensity = 0;
   light();
   const nt = isNight(),
-    day_ = clamp(Math.sin(((hour() - 6) / 12) * Math.PI) * 2.2 + 0.62, 0, 1);
+    day_ = daylight();
   LU.uDark.value = lerp(0.2, 1, day_);
   amb.intensity *= lerp(1, 0.86, day_);
   sun.intensity *= lerp(1, 1.35, day_);

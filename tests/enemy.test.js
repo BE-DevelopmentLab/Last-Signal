@@ -34,7 +34,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
     all = G.patrols.flatMap(p => L.roundOf(p)),
     p = G.patrols[0],
     b = L.roundOf(p),
-    n = Object.values(PLACE).filter(q => q.kind !== 'peak').length;
+    n = Object.values(PLACE).filter(q => q.kind !== 'peak' && q.kind !== 'hide').length;
   check('every place is on exactly one round', all.length === n + 2, `${all.length} stops`);
   check('people can learn how often a patrol comes', L.roundAt(b[0]) >= 2 && L.roundAt({ x: 50, y: 50 }) === 0, `every ${L.roundAt(b[0])} h`);
 }
@@ -133,8 +133,8 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   o.trust = 50;
   o.pool = 5;
   const t = L.teamOf('NORA');
-  Object.assign(t, { station: 'HARLOW', x: PLACE.HARLOW.x, y: PLACE.HARLOW.y });
-  L.patrolLost(G.patrols[2], { x: PLACE.HARLOW.x + 300, y: PLACE.HARLOW.y });
+  Object.assign(t, { station: 'FLAGPOND', x: PLACE.FLAGPOND.x, y: PLACE.FLAGPOND.y });
+  L.patrolLost(G.patrols[2], { x: PLACE.FLAGPOND.x + 300, y: PLACE.FLAGPOND.y });
   G.posts.forEach(p => (p.down = 0));
   // both others may be busy with the search, so free one
   for (const p of G.patrols) if (!p.out && !p.order) Object.assign(p, { mode: 'rest', until: 1e9 });

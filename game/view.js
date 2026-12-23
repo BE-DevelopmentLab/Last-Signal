@@ -36,7 +36,7 @@ function paperMap(n) {
         g = lerp(g, 98, t);
         b = lerp(b, 52, t);
       }
-      if (riverD(i * s, j * s) < RIVER_W + 6) {
+      if (riverD(i * s, j * s) < RIVER_W + 3) {
         r = 92;
         g = 156;
         b = 200;
@@ -54,8 +54,8 @@ function paperMap(n) {
     ['#e5b9a4', 2],
   ]) {
     c.strokeStyle = col;
-    c.lineWidth = (w * n) / 1400;
     for (const r of ROADS) {
+      c.lineWidth = ((r.w > 12 ? w + 2 : r.paved ? w : w * 0.7) * n) / 1400;
       c.beginPath();
       r.forEach((p, i) => (i ? c.lineTo(q(p.x), q(p.y)) : c.moveTo(q(p.x), q(p.y))));
       c.stroke();
@@ -65,7 +65,7 @@ function paperMap(n) {
   c.fillStyle = 'rgba(30,45,70,.75)';
   c.lineWidth = 1;
   c.font = `600 ${n / 95}px Overpass, sans-serif`;
-  for (let i = 1; i < 8; i++) {
+  for (let i = 1; i < W / 1000; i++) {
     const v = q(i * 1000);
     c.beginPath();
     c.moveTo(v, 0);
@@ -160,7 +160,7 @@ function init3D(canvas) {
   const side = (a, b) => {
     const ha = hAt(a[0], a[1]),
       hb = hAt(b[0], b[1]);
-    skirt.push(a[0], ha, a[1], a[0], 120, a[1], b[0], hb, b[1], b[0], hb, b[1], a[0], 120, a[1], b[0], 120, b[1]);
+    skirt.push(a[0], ha, a[1], a[0], 480, a[1], b[0], hb, b[1], b[0], hb, b[1], a[0], 480, a[1], b[0], 480, b[1]);
   };
   for (let i = 0; i < W; i += 40) {
     side([i, W], [i + 40, W]);
@@ -174,16 +174,34 @@ function init3D(canvas) {
   scene.add(new THREE.Mesh(sg, lam('#5b4636', { side: THREE.DoubleSide })));
   // river
   const rv = [],
+    side_ = [],
     idx = [];
-  for (let y = 0, k = 0; y <= W; y += 40, k++) {
-    const x = riverX(y);
-    for (const e of [-1, 1]) rv.push(x + e * (RIVER_W + 12), Math.max(hAt(x, y), hAt(x - 45, y), hAt(x + 45, y)) + 1.5, y);
-    if (k) {
-      const b = k * 2;
-      idx.push(b - 2, b, b - 1, b - 1, b, b + 1);
+  for (const c of CREEKS) {
+    const P_ = [];
+    for (let i = 1; i < c.length; i++) {
+      const n = Math.ceil(dist(c[i - 1], c[i]) / 20);
+      for (let k = i > 1 ? 1 : 0; k <= n; k++) P_.push({ x: lerp(c[i - 1].x, c[i].x, k / n), y: lerp(c[i - 1].y, c[i].y, k / n) });
     }
+    P_.forEach((p, i) => {
+      const a = P_[Math.max(0, i - 1)],
+        b = P_[Math.min(P_.length - 1, i + 1)],
+        L = dist(a, b) || 1,
+        w = lerp(c.w0, c.w, i / (P_.length - 1)) + 9,
+        u = (-(b.y - a.y) / L) * w,
+        v = ((b.x - a.x) / L) * w,
+        h = Math.max(hAt(p.x, p.y), hAt(p.x + u * 0.7, p.y + v * 0.7), hAt(p.x - u * 0.7, p.y - v * 0.7)) + 1;
+      for (const e of [-1, 1]) {
+        rv.push(p.x + e * u, h, p.y + e * v);
+        side_.push(e * w, w - 9);
+      }
+      if (i) {
+        const q = rv.length / 3 - 4;
+        idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+      }
+    });
   }
   const rg = new THREE.BufferGeometry();
+  rg.setAttribute('side', new THREE.Float32BufferAttribute(side_, 2));
   rg.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3));
   rg.setIndex(idx);
   rg.computeVertexNormals();
@@ -427,12 +445,13 @@ function placeCam() {
   cam3.updateMatrixWorld();
 }
 function light() {
-  const h = hour(),
-    el = Math.sin(((h - 6) / 12) * Math.PI),
-    dayl = clamp(el * 2.2 + 0.62, 0, 1),
-    a = ((h - 12) / 12) * Math.PI;
+  const s = sunAt(),
+    el = s.up,
+    dayl = daylight();
   const warm = clamp(1 - Math.abs(el) * 2.4, 0, 1) * (dayl > 0.05 ? 1 : 0);
-  sun.position.set(Math.sin(a) * 5000 + 4000, Math.max(0.28, Math.abs(el)) * 7000, 3200 + Math.cos(a) * 800);
+  // by night the moon lights the valley from the south-east
+  if (dayl > 0.3) sun.position.set(s.x * 9000, Math.max(0.24, el) * 9000, s.y * 9000);
+  else sun.position.set(5000, 5000, 4000);
   sun.color.set(dayl > 0.3 ? '#fff1d8' : '#9db8e6').lerp(new THREE.Color('#ff9a55'), warm * 0.7);
   sun.intensity = lerp(0.34, 0.82, dayl);
   amb.intensity = lerp(0.42, 0.56, dayl);

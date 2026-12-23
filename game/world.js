@@ -1,5 +1,6 @@
-// The valley: ground, woods, water, roads, route finding, line of sight and radio paths.
-const W = 8000,
+// The valley at Flag Pond: ground, woods, water, roads, route finding, line of sight and radio paths.
+// Its shape comes from valley.js: real heights, creeks and roads. x runs east and y south, in metres from latitude 36.0346, longitude -82.597.
+const W = 10000,
   HR = 40,
   HN = W / HR + 1;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
@@ -40,30 +41,11 @@ const nBig = noiseGrid(11, 1500),
   nSml = noiseGrid(13, 240),
   nWood = noiseGrid(14, 420),
   nFine = noiseGrid(15, 90);
-const riverX = y => 3950 + 620 * Math.sin((y / 8000) * 5.4 + 0.5) + 170 * Math.sin(y / 760);
-function rawH(x, y) {
-  const d = x - riverX(y),
-    a = Math.abs(d),
-    floor = 330 - y * 0.006;
-  const n = (nBig(x, y) - 0.5) * 150 + (nMid(x, y) - 0.5) * 130 + (nSml(x, y) - 0.5) * 38;
-  const hill = sstep(330, 1500, a);
-  let h = floor + sstep(20, 330, a) * 10 + hill * (110 + n);
-  const crestW = -2150 + 200 * Math.sin(y / 1300),
-    crestE = 2050 + 180 * Math.sin(y / 1100 + 2);
-  h +=
-    330 * Math.exp(-(((d - crestW) / 620) ** 2)) * (0.82 + 0.36 * nBig(x + 900, y)) +
-    300 * Math.exp(-(((d - crestE) / 580) ** 2)) * (0.82 + 0.36 * nBig(x, y + 900));
-  const spur = Math.exp(-(((y - 4200 - d * 0.08) / 380) ** 2)); // the Narrows: spurs from both ridges pinch the valley
-  h += 330 * spur * sstep(150, 950, a);
-  // the camp hollow: a bowl on the west side with a rim that hides it, and shields its radio
-  const cy = 3180,
-    cd = Math.hypot(d + 1180, y - cy);
-  h -= 95 * Math.exp(-((cd / 270) ** 2));
-  h += 85 * Math.exp(-(((cd - 620) / 190) ** 2)) * sstep(-250, -700, d);
-  return h;
-}
 const HGT = new Float32Array(HN * HN);
-for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) HGT[j * HN + i] = rawH(i * HR, j * HR);
+{
+  const b = atob(VALLEY.h);
+  for (let k = 0; k < HGT.length; k++) HGT[k] = VALLEY.lo + (b.charCodeAt(k * 2) + b.charCodeAt(k * 2 + 1) * 256) / 20;
+}
 function hAt(x, y) {
   const fx = clamp(x, 0, W) / HR,
     fy = clamp(y, 0, W) / HR,
@@ -75,8 +57,93 @@ function hAt(x, y) {
   return lerp(lerp(HGT[k], HGT[k + 1], u), lerp(HGT[k + HN], HGT[k + HN + 1], u), v);
 }
 const inMap = p => p && p.x > 60 && p.y > 60 && p.x < W - 60 && p.y < W - 60;
-const RIVER_W = 34,
-  riverD = (x, y) => Math.abs(x - riverX(y));
+const points = p => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], y: p[i * 2 + 1] }));
+// Finds the nearest of many line segments quickly. Each line may carry w, its half width at the end, and w0, at the start
+function lineIndex(lines, wide = true) {
+  const S_ = [],
+    N = W / 100,
+    cells = Array.from({ length: N * N }, () => []);
+  for (const l of lines) {
+    let at = 0;
+    const all = l.slice(1).reduce((t, p, i) => t + dist(p, l[i]), 0) || 1;
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1],
+        b = l[i],
+        L = dist(a, b) || 1,
+        w = t => lerp(l.w0 ?? l.w, l.w, t / all),
+        k = S_.push({ a, b, dx: b.x - a.x, dy: b.y - a.y, L2: L * L, w0: w(at), w1: w(at + L), line: l }) - 1,
+        c = v => clamp((v / 100) | 0, 0, N - 1);
+      at += L;
+      for (let y = c(Math.min(a.y, b.y) - 100); y <= c(Math.max(a.y, b.y) + 100); y++)
+        for (let x = c(Math.min(a.x, b.x) - 100); x <= c(Math.max(a.x, b.x) + 100); x++) cells[y * N + x].push(k);
+    }
+  }
+  const to = (k, x, y) => {
+    const s = S_[k],
+      t = clamp(((x - s.a.x) * s.dx + (y - s.a.y) * s.dy) / s.L2, 0, 1);
+    return Math.hypot(x - s.a.x - s.dx * t, y - s.a.y - s.dy * t) - lerp(s.w0, s.w1, t);
+  };
+  const best = (L, x, y) => {
+    let m = 1e9,
+      b = -1;
+    for (const k of L) {
+      const d = to(k, x, y);
+      if (d < m) {
+        m = d;
+        b = k;
+      }
+    }
+    return [m, b];
+  };
+  // far from any line, distances are read off a grid. Each point asks its neighbours which segment is nearest to them
+  const near = new Int32Array(HN * HN).fill(-1),
+    far = new Float32Array(HN * HN).fill(1e9),
+    try_ = (i, j, k) => {
+      const q = j * HN + i;
+      if (k < 0 || k === near[q]) return;
+      const d = to(k, i * HR, j * HR);
+      if (d < far[q]) {
+        far[q] = d;
+        near[q] = k;
+      }
+    };
+  if (wide)
+    for (let j = 0; j < HN; j++)
+      for (let i = 0; i < HN; i++)
+        try_(i, j, best(cells[clamp(((j * HR) / 100) | 0, 0, N - 1) * N + clamp(((i * HR) / 100) | 0, 0, N - 1)], i * HR, j * HR)[1]);
+  for (let pass = 0; wide && pass < 4; pass++)
+    for (let n = 0; n < HN * HN; n++) {
+      const q = pass & 1 ? HN * HN - 1 - n : n,
+        i = q % HN,
+        j = (q / HN) | 0;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if (i + u >= 0 && i + u < HN && j + v >= 0 && j + v < HN) try_(i, j, near[q + v * HN + u]);
+    }
+  return {
+    lines,
+    segs: S_,
+    // distance from the nearest edge: below 0 is on it
+    d(x, y) {
+      const m = best(cells[clamp((y / 100) | 0, 0, N - 1) * N + clamp((x / 100) | 0, 0, N - 1)], x, y)[0];
+      if (m < 80) return m;
+      const fx = clamp(x, 0, W) / HR,
+        fy = clamp(y, 0, W) / HR,
+        i = Math.min(HN - 2, fx | 0),
+        j = Math.min(HN - 2, fy | 0),
+        k = j * HN + i;
+      return Math.max(80, lerp(lerp(far[k], far[k + 1], fx - i), lerp(far[k + HN], far[k + HN + 1], fx - i), fy - j));
+    },
+  };
+}
+const CREEKS = VALLEY.creeks.map(c => Object.assign(points(c.p), { name: c.name, w: c.w, w0: c.name === 'South Indian Creek' ? c.w - 2 : c.w * 0.55 })),
+  WATER = lineIndex(CREEKS),
+  RIVER_W = 16,
+  riverD = (x, y) => WATER.d(x, y) + RIVER_W; // below RIVER_W is in a creek, whatever its size
+// Does a straight line cross a creek?
+const crossing = (a, b, s) => {
+  const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return o(a, b, s.a) * o(a, b, s.b) < 0 && o(s.a, s.b, a) * o(s.a, s.b, b) < 0;
+};
+const overWater = (a, b) => WATER.segs.some(s => crossing(a, b, s));
 
 function localTop(x, y, r) {
   let b = { x, y },
@@ -92,104 +159,55 @@ function localTop(x, y, r) {
       }
   return b;
 }
-const PLACES = PLACE_DEFS.map(d => {
-  let p = { x: riverX(d.y) + d.dr, y: d.y };
-  if (d.kind === 'peak') p = localTop(p.x, p.y, 420);
-  return { ...d, ...p };
-});
+const PLACES = PLACE_DEFS.map(d => (d.kind === 'peak' ? { ...d, ...localTop(d.x, d.y, d.snap ?? 200) } : { ...d }));
 const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
-const LP_POS = LP_SPOTS.map(d => localTop(riverX(d.y) + d.dr, d.y, 300));
-const CAMP0 = { x: riverX(3180) - 1180, y: 3180 };
-
-// Roads: the state route follows the river, crosses at the Narrows, and side roads reach the places
-const ROADS = (() => {
-  const main = [];
-  for (let y = 0; y <= W; y += 80) {
-    const side = 250 - 500 * sstep(4100, 4260, y);
-    main.push({ x: riverX(y) + side, y });
-  }
-  const r = [main],
-    at = y => main[Math.round(y / 80)];
-  const link = (id, y) => {
-    const p = PLACE[id],
-      q = at(y);
-    r.push([0, 0.33, 0.66, 1].map((t, i) => ({ x: lerp(q.x, p.x, t), y: lerp(q.y, p.y, t) + (i % 3 ? 26 : 0) })));
-  };
-  link('HARLOW', 1150);
-  link('PINEFORK', 6900);
-  link('SCHOOL', 2250);
-  link('STORE', 3300);
-  link('ORCHARD', 5500);
-  // a second crossing in the south reaches the clinic, garage, quarry and fire station
-  const e = [];
-  for (let y = 4400; y <= 7400; y += 80) e.push({ x: riverX(y) + 300, y });
-  r.push(e);
-  r.push([at(6000), { x: riverX(6000) + 300, y: 6000 }]);
-  r.push([{ x: riverX(6240) + 300, y: 6240 }, PLACE.QUARRY]);
-  r.push([{ x: riverX(4640) + 300, y: 4640 }, PLACE.CONVOY]);
-  r.push([at(4100), { x: riverX(4400) + 300, y: 4400 }]);
-  return r;
-})();
-const BRIDGES = [{ y: 4180 }, { y: 6000 }].map(b => ({ x: riverX(b.y), y: b.y }));
-
-// 40 m grid used for woods, roads and routes
-const PN = W / HR,
-  WOOD = new Float32Array(PN * PN),
-  ROAD = new Uint8Array(PN * PN),
-  WET = new Uint8Array(PN * PN),
-  PH = new Float32Array(PN * PN);
-const pIdx = (x, y) => clamp((y / HR) | 0, 0, PN - 1) * PN + clamp((x / HR) | 0, 0, PN - 1);
-for (const r of ROADS)
-  for (let i = 1; i < r.length; i++) {
-    const a = r[i - 1],
-      b = r[i],
-      n = Math.ceil(dist(a, b) / 12) || 1;
-    for (let k = 0; k <= n; k++) ROAD[pIdx(lerp(a.x, b.x, k / n), lerp(a.y, b.y, k / n))] = 1;
-  }
-for (let j = 0; j < PN; j++)
-  for (let i = 0; i < PN; i++) {
-    const k = j * PN + i,
-      x = (i + 0.5) * HR,
-      y = (j + 0.5) * HR,
-      d = riverD(x, y);
-    PH[k] = hAt(x, y);
-    WET[k] = d < RIVER_W ? 1 : 0;
-    let w = nWood(x, y) * 0.75 + nFine(x, y) * 0.25 + sstep(350, 900, d) * 0.42 - 0.28;
-    w = clamp((w - 0.2) * 3, 0, 1);
-    if (WET[k]) w = 0;
-    if (ROAD[k]) w *= 0.15;
-    for (const p of PLACES) {
-      const r = p.kind === 'town' ? 230 : p.kind === 'peak' ? 90 : 110,
-        q = Math.hypot(p.x - x, p.y - y);
-      if (q < r) w *= sstep(r * 0.5, r, q);
+const LP_POS = LP_SPOTS.map(d => localTop(d.x, d.y, 200));
+const CAMP0 = { ...CAMP_AT };
+// Ground near each place is eased, so that houses stand and people fight on something close to level
+for (const [p, r, k] of [
+  ...PLACES.filter(p => p.kind !== 'hide').map(p => [
+    p,
+    p.kind === 'town' ? 230 : p.kind === 'peak' ? 60 : 110,
+    p.kind === 'peak' ? 0.5 : p.kind === 'town' ? 0.3 : 0.25,
+  ]),
+  ...LP_POS.map(p => [p, 70, 0.4]),
+  [CAMP0, 100, 0.2],
+]) {
+  const h = hAt(p.x, p.y),
+    R_ = r * 1.8,
+    c = v => clamp(Math.round(v / HR), 0, HN - 1);
+  for (let j = c(p.y - R_); j <= c(p.y + R_); j++)
+    for (let i = c(p.x - R_); i <= c(p.x + R_); i++) {
+      const q = j * HN + i;
+      HGT[q] = lerp(HGT[q], h + (HGT[q] - h) * k, 1 - sstep(r, R_, Math.hypot(i * HR - p.x, j * HR - p.y)));
     }
-    for (const p of LP_POS) if (Math.hypot(p.x - x, p.y - y) < 80) w = 0;
-    WOOD[k] = w;
-  }
-{
-  const k = pIdx(CAMP0.x, CAMP0.y);
-  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i || j) WOOD[k + j * PN + i] = Math.max(WOOD[k + j * PN + i], 0.85);
-  WOOD[k] = 0.4;
 }
-const woodAt = (x, y) => WOOD[pIdx(x, y)],
-  wetAt = (x, y) => riverD(x, y) < RIVER_W && !BRIDGES.some(b => Math.abs(b.y - y) < 60);
 
-// mode: 'foe' for patrols, or one of the TRAVEL styles
-function cellCost(k, m) {
-  let c;
-  if (m === 'foe') c = ROAD[k] ? 0.55 : 1 + WOOD[k] * 1.1;
-  else if (m === 'fast') c = ROAD[k] ? 0.6 : 1 + WOOD[k] * 0.6;
-  else if (m === 'drive') c = ROAD[k] ? 0.2 : 1.5 + WOOD[k];
-  else if (m === 'hidden') c = ROAD[k] ? 3 : 2.6 - WOOD[k] * 1.6;
-  else c = ROAD[k] ? 0.9 : 1 + WOOD[k] * 0.35;
-  if (WET[k] && !ROAD[k]) c = m === 'foe' ? 9 : m === 'hidden' ? 6 : 5;
-  return c;
-}
-// The closest point on a road, how far it is, and which way the road runs there
-function roadNear(p, max = 1e9) {
+// Roads: ROADS[0] is the Old Asheville Highway, ROADS[1] Interstate 26. w: half width
+const ROADS = VALLEY.roads.map(r => Object.assign(points(r.p), { name: r.name, w: r.w, paved: r.paved })),
+  PAVE = lineIndex(ROADS.map(r => Object.assign([...r], { w: 0 }))),
+  roadD = (x, y) => PAVE.d(x, y); // to the middle of the road
+ROADS.big = lineIndex([Object.assign([...ROADS[1]], { w: ROADS[1].w })], false); // the interstate, to its edge
+// Where a road meets a creek. h: which way the road runs. big: the interstate
+const BRIDGES = [];
+for (const r of ROADS)
+  for (let i = 1; i < r.length; i++)
+    for (const s of WATER.segs) {
+      const a = r[i - 1],
+        b = r[i];
+      if (!crossing(a, b, s)) continue;
+      const t = ((s.a.x - a.x) * s.dy - (s.a.y - a.y) * s.dx) / ((b.x - a.x) * s.dy - (b.y - a.y) * s.dx),
+        p = { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), h: Math.atan2(b.x - a.x, b.y - a.y), w: r.w, big: r.w > 12, road: r.name };
+      const skew = Math.abs(Math.sin(p.h - Math.atan2(s.dx, s.dy)));
+      p.len = Math.min(150, (2 * s.w1 + 10) / Math.max(0.35, skew) + 26);
+      if (!BRIDGES.some(q => dist(q, p) < 50)) BRIDGES.push(p);
+    }
+
+// The closest point on some lines, how far it is, and which way the line runs there
+function nearOn(lines, p, max = 1e9) {
   let b = null,
     bd = max;
-  for (const r of ROADS)
+  for (const r of lines)
     for (let i = 1; i < r.length; i++) {
       const a = r[i - 1],
         q = r[i],
@@ -205,6 +223,276 @@ function roadNear(p, max = 1e9) {
       }
     }
   return b;
+}
+const roadNear = (p, max) => nearOn(ROADS, p, max);
+const closest = (line, p) => nearOn([line], p);
+// kinds of place soldiers do not visit on their rounds
+const offRound = p => p.kind === 'peak' || p.kind === 'hide';
+// Where buildings stand. r: turn, the front looks along (sin r, cos r). w, d: half sizes as drawn. at: the place it belongs to
+const BUILT = [];
+{
+  const add = (kind, x, y, r, at) => BUILT.push({ kind, x, y, r, w: (STRUCT[kind].w * LIFE) / 2, d: (STRUCT[kind].d * LIFE) / 2, at });
+  const corners = (b, pad) =>
+    [-1, 0, 1].flatMap(i =>
+      [-1, 0, 1].map(j => ({
+        x: b.x + i * (b.w + pad) * Math.cos(b.r) + j * (b.d + pad) * Math.sin(b.r),
+        y: b.y - i * (b.w + pad) * Math.sin(b.r) + j * (b.d + pad) * Math.cos(b.r),
+      })),
+    );
+  const inside = (p, b, pad) => {
+    const dx = p.x - b.x,
+      dy = p.y - b.y;
+    return Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad && Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad;
+  };
+  const fits = (b, pad) =>
+    corners(b, 0).every(q => riverD(q.x, q.y) > RIVER_W + 10 && roadD(q.x, q.y) > 26 && inMap(q)) &&
+    !BUILT.some(o => dist(o, b) < 220 && (corners(b, pad).some(q => inside(q, o, 0)) || corners(o, pad).some(q => inside(q, b, 0))));
+  const size = k => ({ w: (STRUCT[k].w * LIFE) / 2, d: (STRUCT[k].d * LIFE) / 2 });
+  // single places first, so that towns fill in round them
+  for (const p of PLACES) {
+    const L = LAYOUT[p.id];
+    if (!L || !L.main) continue;
+    const n = roadNear(p),
+      face = n.d < 260 ? Math.atan2(n.x - p.x, n.y - p.y) : 0.6,
+      s = size(L.main);
+    let b = null;
+    // back from the road until it fits, then to either side
+    for (let k = 0; k < 60 && !b; k++) {
+      const back = s.d + ((STRUCT[L.main].porch || 0) + (L.back || 0)) * LIFE + 14 + (k % 6) * 10,
+        off = Math.ceil(((k / 6) | 0) / 2) * 14 * ((k / 6) & 1 ? 1 : -1),
+        q = { kind: L.main, x: p.x - Math.sin(face) * back + Math.cos(face) * off, y: p.y - Math.cos(face) * back - Math.sin(face) * off, r: face, ...s };
+      if (fits(q, 12)) b = q;
+    }
+    if (!b) throw new Error('No room for the building at ' + p.id);
+    add(b.kind, b.x, b.y, face, p.id);
+    for (const [k, right, behind] of L.with || []) {
+      const q = {
+        kind: k,
+        x: b.x + (Math.cos(face) * right - Math.sin(face) * behind) * LIFE,
+        y: b.y - (Math.sin(face) * right + Math.cos(face) * behind) * LIFE,
+        r: face,
+        ...size(k),
+      };
+      if (fits(q, 4) || (k === 'pumps' && riverD(q.x, q.y) > RIVER_W + 22)) add(k, q.x, q.y, face, p.id);
+    }
+  }
+  for (const p of PLACES) {
+    const L = LAYOUT[p.id];
+    if (!L || !L.homes) continue;
+    const spots = [],
+      R_ = 130 + p.n * 14;
+    for (const r of ROADS)
+      if (!(r.w > 12))
+        for (let i = 1; i < r.length; i++) {
+          const a = r[i - 1],
+            b = r[i],
+            n = Math.ceil(dist(a, b) / 9),
+            h = Math.atan2(b.x - a.x, b.y - a.y);
+          for (let k = 0; k < n; k++) {
+            const q = { x: lerp(a.x, b.x, k / n), y: lerp(a.y, b.y, k / n) };
+            if (dist(q, p) < R_) for (const s of [-1, 1]) spots.push({ ...q, face: h + (s * Math.PI) / 2, w: r.w });
+          }
+        }
+    // no road: a loose ring of homes facing each other
+    if (!spots.length)
+      for (let a = 0; a < 40; a++)
+        spots.push({
+          x: p.x + Math.cos(a * 2.4) * (30 + a * 5),
+          y: p.y + Math.sin(a * 2.4) * (30 + a * 5),
+          face: Math.atan2(-Math.cos(a * 2.4), -Math.sin(a * 2.4)),
+          w: 0,
+        });
+    spots.sort((a, b) => dist(a, p) - dist(b, p));
+    const rnd = mulberry(p.x);
+    for (const k of L.homes) {
+      const s = size(k),
+        extra = rnd() * 16;
+      for (const q of spots) {
+        const back = q.w + s.d + (STRUCT[k].porch || 0) * LIFE + 14 + extra,
+          b = { kind: k, x: q.x - Math.sin(q.face) * back, y: q.y - Math.cos(q.face) * back, r: q.face, ...s };
+        if (!fits(b, 14)) continue;
+        add(k, b.x, b.y, b.r, p.id);
+        if (k === 'church') {
+          // the graves lie up the hill behind it, or beside it
+          for (const [i, j] of [
+            [0, -1],
+            [1, 0],
+            [-1, 0],
+          ]) {
+            const c = size('cemetery'),
+              u = i * (s.w + c.w + 12),
+              v = j * (s.d + c.d + 12),
+              g = { kind: 'cemetery', x: b.x + Math.cos(b.r) * u + Math.sin(b.r) * v, y: b.y - Math.sin(b.r) * u + Math.cos(b.r) * v, r: b.r, ...c };
+            if (!fits(g, 4)) continue;
+            add('cemetery', g.x, g.y, g.r, p.id);
+            break;
+          }
+        }
+        break;
+      }
+    }
+  }
+}
+// Footpath: the Appalachian Trail comes along the ridge, crosses the interstate at the gap, and goes on over the hill
+const TRAIL = [
+  [2380, 9390],
+  [2560, 9270],
+  [2760, 9190],
+  [2960, 9130],
+  [3110, 9060],
+  [3231, 9001],
+  [3350, 8985],
+  [3500, 8990],
+  [3680, 9060],
+  [3900, 9100],
+  [4180, 9210],
+].map(([x, y]) => ({ x, y }));
+{
+  const q = closest(TRAIL, { x: 3010, y: 9110 }),
+    s = STRUCT.shelter;
+  BUILT.push({
+    kind: 'shelter',
+    x: q.x - Math.cos(q.h) * 34,
+    y: q.y + Math.sin(q.h) * 34,
+    r: q.h + Math.PI / 2,
+    w: (s.w * LIFE) / 2,
+    d: (s.d * LIFE) / 2,
+    at: 'GAP',
+  });
+}
+// The gravel ramp for trucks that lost their brakes coming down from the gap
+const RAMP = (() => {
+  const r = ROADS[1],
+    a = r[54],
+    b = r[51],
+    h = Math.atan2(b.x - a.x, b.y - a.y);
+  return [0, 1, 2, 3, 4].map(k => ({
+    x: a.x + Math.sin(h) * k * 75 + Math.cos(h) * -(22 + k * k * 4.5),
+    y: a.y + Math.cos(h) * k * 75 - Math.sin(h) * -(22 + k * k * 4.5),
+  }));
+})();
+// Paved lots. w, d: half sizes, laid like a building
+const LOTS = [];
+{
+  const o = PLACE.OVERLOOK,
+    t = PLACE.TRUCKSTOP,
+    n = nearOn([ROADS[1]], t),
+    b = BUILT.find(b => b.at === 'TRUCKSTOP'),
+    k = Math.sign((b.x - n.x) * Math.cos(n.h) - (b.y - n.y) * Math.sin(n.h)) || 1;
+  LOTS.push({ at: 'OVERLOOK', x: o.x - 32, y: o.y - 14, r: Math.PI, w: 50, d: 30 });
+  LOTS.push({ at: 'TRUCKSTOP', x: n.x + Math.cos(n.h) * k * 84, y: n.y - Math.sin(n.h) * k * 84, r: n.h, w: 58, d: 150 });
+  for (const b of BUILT)
+    if (/^(store|station|garage|clinic|post)$/.test(b.kind)) {
+      const d = b.kind === 'store' ? 34 : 13;
+      LOTS.push({ at: b.at, x: b.x + Math.sin(b.r) * (b.d + d), y: b.y + Math.cos(b.r) * (b.d + d), r: b.r, w: b.w + 6, d });
+    }
+}
+const inLot = (x, y, pad = 0) =>
+  LOTS.some(b => {
+    const dx = x - b.x,
+      dy = y - b.y;
+    return (
+      Math.abs(dx) < 220 &&
+      Math.abs(dy) < 220 &&
+      Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad &&
+      Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad
+    );
+  });
+// Nothing big grows on a footpath, a ramp or a lot
+const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })], false),
+  kept = (x, y) => PATHS.d(x, y) < 0 || inLot(x, y, 6);
+const onBuilt = (x, y, pad) =>
+  BUILT.some(b => {
+    const dx = x - b.x,
+      dy = y - b.y;
+    if (Math.abs(dx) > 100 || Math.abs(dy) > 100) return false;
+    return Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad && Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad;
+  });
+
+// Things to find in Flag Pond. Each stands by a building: metres to its right, and metres in front of its middle.
+// They are true, not known: the player has to see them. side: whose they are
+const SIGNS = {};
+for (const [id, side, name, kind, n, right, front] of [
+  ['CHALK', 'resistance', 'chalk mark on a barn', 'tobacco', 0, 0, 5.6],
+  ['CACHE', 'resistance', 'hidden supply cache', 'farmA', 1, 3, -12],
+  ['ANTENNA', 'resistance', 'covered antenna', 'trailer', 0, -2, -6],
+  ['CELLAR', 'resistance', 'cellar where people meet', 'farmB', 1, 8, -3],
+  ['GUARDED', 'enemy', 'guarded building', 'post', 0, 0, 6],
+  ['PARKED', 'enemy', 'parked patrol truck', 'post', 0, -7.5, 1],
+  ['NOTICES', 'enemy', 'posted notices', 'church', 0, 5.5, 9],
+  ['RATIONS', 'enemy', 'ration line', 'store', 0, 5, 9.5],
+]) {
+  const L = BUILT.filter(o => o.kind === kind && (o.at === 'FLAGPOND' || o.at === 'STORE')),
+    b = L[n % L.length],
+    at = (i, j) => ({
+      x: b.x + (Math.cos(b.r) * right * i + Math.sin(b.r) * front * j) * LIFE,
+      y: b.y + (Math.cos(b.r) * front * j - Math.sin(b.r) * right * i) * LIFE,
+    }),
+    // the other side of the building, if something stands there
+    p =
+      [at(1, 1), at(-1, 1), at(1, 1.35), at(-1, 1.35), at(1, -1), at(-1, -1)].find(q => id === 'CHALK' || (!onBuilt(q.x, q.y, 5) && roadD(q.x, q.y) > 13)) ||
+      at(1, 1);
+  SIGNS[id] = { id, side, name, r: b.r, ...p };
+}
+
+// 40 m grid used for woods, roads and routes
+const PN = W / HR,
+  WOOD = new Float32Array(PN * PN),
+  ROAD = new Uint8Array(PN * PN),
+  WET = new Uint8Array(PN * PN), // cells a creek runs through
+  PH = new Float32Array(PN * PN);
+const pIdx = (x, y) => clamp((y / HR) | 0, 0, PN - 1) * PN + clamp((x / HR) | 0, 0, PN - 1);
+for (const r of ROADS)
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1],
+      b = r[i],
+      n = Math.ceil(dist(a, b) / 12) || 1;
+    for (let k = 0; k <= n; k++) ROAD[pIdx(lerp(a.x, b.x, k / n), lerp(a.y, b.y, k / n))] = 1;
+  }
+for (const s of WATER.segs) {
+  const n = Math.ceil(Math.sqrt(s.L2) / 10);
+  for (let k = 0; k <= n; k++) WET[pIdx(s.a.x + (s.dx * k) / n, s.a.y + (s.dy * k) / n)] = 1;
+}
+for (let j = 0; j < PN; j++)
+  for (let i = 0; i < PN; i++) {
+    const k = j * PN + i,
+      x = (i + 0.5) * HR,
+      y = (j + 0.5) * HR,
+      h = hAt(x, y);
+    PH[k] = h;
+    // fields lie along the roads and creeks. The slopes are forest, up to the grass on top of Big Bald
+    let w = nWood(x, y) * 0.75 + nFine(x, y) * 0.25 + sstep(90, 330, Math.min(roadD(x, y), riverD(x, y) + 130)) * 0.5 - 0.28;
+    w -= sstep(BALD - 60, BALD + 20, h + (nFine(x, y) - 0.5) * 60);
+    w = clamp((w - 0.2) * 3, 0, 1);
+    if (WET[k]) w *= 0.3;
+    if (ROAD[k]) w *= 0.15;
+    for (const p of PLACES) {
+      if (p.kind === 'hide') continue;
+      const r = p.kind === 'town' ? 230 : p.kind === 'peak' ? 90 : 110,
+        q = Math.hypot(p.x - x, p.y - y);
+      if (q < r) w *= sstep(r * 0.5, r, q);
+    }
+    for (const p of LP_POS) if (Math.hypot(p.x - x, p.y - y) < 80) w = 0;
+    WOOD[k] = w;
+  }
+{
+  const k = pIdx(CAMP0.x, CAMP0.y);
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i || j) WOOD[k + j * PN + i] = Math.max(WOOD[k + j * PN + i], 0.85);
+  WOOD[k] = 0.4;
+}
+const woodAt = (x, y) => WOOD[pIdx(x, y)],
+  wetAt = (x, y) => riverD(x, y) < RIVER_W && !BRIDGES.some(b => Math.hypot(b.x - x, b.y - y) < b.len / 2);
+
+// mode: 'foe' for patrols, or one of the TRAVEL styles
+function cellCost(k, m) {
+  let c;
+  if (m === 'foe') c = ROAD[k] ? 0.55 : 1 + WOOD[k] * 1.1;
+  else if (m === 'fast') c = ROAD[k] ? 0.6 : 1 + WOOD[k] * 0.6;
+  else if (m === 'drive') c = ROAD[k] ? 0.2 : 1.5 + WOOD[k];
+  else if (m === 'hidden') c = ROAD[k] ? 3 : 2.6 - WOOD[k] * 1.6;
+  else c = ROAD[k] ? 0.9 : 1 + WOOD[k] * 0.35;
+  if (WET[k] && !ROAD[k]) c = m === 'foe' ? 5 : m === 'hidden' ? 3.4 : m === 'drive' ? 9 : 2.8; // creeks here can be waded
+  return c;
 }
 const slopeF = s => clamp(1 - Math.abs(s) * 1.7 - Math.max(0, s) * 0.6, 0.28, 1.05);
 const gScore = new Float32Array(PN * PN),
@@ -317,13 +605,13 @@ function trees() {
   const rnd = mulberry(5),
     hard = [],
     con = [];
-  for (let i = 0; i < 26000; i++) {
+  for (let i = 0; i < 40000; i++) {
     const x = rnd() * W,
       y = rnd() * W,
       w = woodAt(x, y);
-    if (rnd() > w || riverD(x, y) < 60 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85) continue;
+    if (rnd() > w || riverD(x, y) < 40 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85) continue;
     const h = hAt(x, y);
-    (h > 760 + rnd() * 160 || rnd() < 0.12 ? con : hard).push([x, h, y, rnd(), rnd()]);
+    (h > 1330 + rnd() * 160 || rnd() < 0.12 ? con : hard).push([x, h, y, rnd(), rnd()]);
   }
   return (forest = { hard, con });
 }
@@ -383,7 +671,7 @@ function pathLoss(a, ha, b, hb, mhz) {
   return Math.max(fs, tr) + J(v1) + 0.6 * J(v2) + leaf + antLoss(ha) + antLoss(hb);
 }
 const gridRef = p => {
-  const f = v => String(clamp(Math.floor(v / 100), 0, 79)).padStart(2, '0');
+  const f = v => String(clamp(Math.floor(v / 100), 0, 99)).padStart(2, '0');
   return f(p.x) + f(p.y);
 };
 const placeNear = (p, r = 330) => PLACES.filter(q => dist(p, q) < r).sort((a, b) => dist(a, p) - dist(b, p))[0];

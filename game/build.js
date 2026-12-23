@@ -1,5 +1,5 @@
-// Everything people made: the camp, houses and barns, vehicles, the enemy's listening posts. Buildings and wrecks also go in SOLIDS,
-// so they stop people and bullets.
+// How things people made are built: surfaces, vehicles, the enemy's listening posts, and the camp. places.js puts up the rest.
+// Buildings and wrecks also go in SOLIDS, so they stop people and bullets.
 const rbox = (w, h, d, q = 0.3) => {
   const s = new THREE.Shape(),
     a = w / 2 - q,
@@ -141,143 +141,6 @@ const beam = (g, a, b, r, m, n = 5) => {
 // m: what it is made of, for bullets. 'wood', 'hard' or 'car'
 const solid = (o, x, y, w, d, h, r, m = 'wood') => SOLIDS.push({ o, h, x, y, w: w / 2, d: d / 2, r: r || 0, m });
 
-// kind: house, church, brick (school, clinic, store), barn, shed, bays (garage, fire station)
-function house(g, x, z, w, d, h, kind, col, ry = 0) {
-  const o = new THREE.Group(),
-    r = mulberry(Math.round(x * 3 + z)),
-    flatRoof = kind === 'brick' || kind === 'bays',
-    wall =
-      kind === 'brick'
-        ? surf('brick')
-        : kind === 'bays'
-          ? surf('brick', '#d8cfc4')
-          : kind === 'barn'
-            ? surf('plank', col || '#a06a58')
-            : kind === 'shed'
-              ? surf('plank', '#b5a58e')
-              : surf('siding', col || '#d8d2c2'),
-    roof = kind === 'barn' || kind === 'shed' ? surf('metal', '#a89a8c') : surf('shingle', ['#8a8580', '#8a7466', '#70767a'][(r() * 3) | 0]),
-    trim = flat('#b8b1a2'),
-    base = surf('rock', '#8f8a82'),
-    dark = flat('#1d1c1b');
-  part(o, slab(w, h + 0.6, d), wall, 0, h / 2 + 0.3, 0);
-  part(o, slab(w + 1, 9, d + 1), base, 0, -3.4, 0);
-  if (flatRoof) {
-    part(o, slab(w + 1, 1, d + 1), surf('rock', '#9d978c'), 0, h + 1, 0);
-    for (const k of [-1, 1]) {
-      part(o, slab(w + 1.6, 2.2, 0.9), trim, 0, h + 1.6, k * (d / 2 + 0.3));
-      part(o, slab(0.9, 2.2, d + 1.6), trim, k * (w / 2 + 0.3), h + 1.6, 0);
-    }
-    part(o, slab(5, 3, 4), surf('metal'), w * 0.2, h + 2.8, -d * 0.2);
-    part(o, slab(3, 2, 3), surf('metal', '#8f8a80'), -w * 0.25, h + 2.4, d * 0.15);
-  } else {
-    const rise = h * 0.75,
-      sl = Math.hypot(w / 2 + 1.8, rise * (1 + 3.6 / w)),
-      a = Math.atan2(rise, w / 2);
-    for (const k of [-1, 1]) {
-      const q = part(o, slab(sl, 0.7, d + 3.4, 11), roof, k * (w / 4 + 0.85), h + rise / 2 - 0.45, 0);
-      q.rotation.z = -k * a;
-      const t = part(o, slab(sl, 0.9, 0.5), trim, k * (w / 4 + 0.85), h + rise / 2 - 0.7, d / 2 + 1.7);
-      t.rotation.z = -k * a;
-      const t2 = part(o, slab(sl, 0.9, 0.5), trim, k * (w / 4 + 0.85), h + rise / 2 - 0.7, -d / 2 - 1.7);
-      t2.rotation.z = -k * a;
-    }
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2, 0);
-    s.lineTo(0, rise);
-    s.lineTo(w / 2, 0);
-    const gg = new THREE.ShapeGeometry(s),
-      u = gg.attributes.uv;
-    for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 12, u.getY(i) / 12);
-    part(o, gg, wall, 0, h, d / 2);
-    const back = part(o, gg, wall, 0, h, -d / 2);
-    back.rotation.y = Math.PI;
-    part(o, slab(0.9, 0.7, d + 3.6), trim, 0, h + rise + 0.1, 0);
-  }
-  const win = (x, y, z, turn, a = 3.6, b = 4.6) => {
-    const q = r(),
-      live = kind === 'house' && q < 0.28,
-      m = q > 0.78 ? surf('boards') : live ? RL.mat.glow : surf('window'),
-      t = new THREE.Group();
-    t.position.set(x, y, z);
-    t.rotation.y = turn;
-    o.add(t);
-    part(t, new THREE.PlaneGeometry(a, b), m, 0, 0, 0.14);
-    part(t, slab(a + 0.9, 0.45, 0.5), trim, 0, -b / 2 - 0.2, 0.2);
-    part(t, slab(a + 0.9, 0.45, 0.4), trim, 0, b / 2 + 0.2, 0.15);
-    for (const k of [-1, 1]) part(t, slab(0.4, b, 0.4), trim, k * (a / 2 + 0.2), 0, 0.15);
-    if (live) {
-      part(t, slab(0.25, b, 0.2), trim, 0, 0, 0.2);
-      part(t, slab(a, 0.25, 0.2), trim, 0, 0, 0.2);
-    }
-  };
-  const row = (len, f) => {
-    const n = Math.max(1, Math.round(len / 9));
-    for (let i = 0; i < n; i++) f(((i + 0.5) / n) * len - len / 2, i);
-  };
-  if (kind !== 'barn')
-    for (const k of [-1, 1]) {
-      row(d - 3, v => win((k * w) / 2, h * 0.54, v, (k * Math.PI) / 2, kind === 'church' ? 2.4 : 3.6, kind === 'church' ? 8 : 4.6));
-      if (kind !== 'church')
-        row(w - 3, (v, i) => {
-          if (k > 0 && (kind === 'bays' || Math.abs(v) < 4)) return;
-          win(v, h * 0.54, (k * d) / 2, k > 0 ? 0 : Math.PI);
-        });
-    }
-  if (kind === 'bays')
-    row(w - 2, v => {
-      part(o, slab(8, 9.5, 0.4), surf('metal', '#a5564a'), v, 4.9, d / 2 + 0.2);
-      part(o, slab(8.8, 0.8, 0.8), trim, v, 10, d / 2 + 0.3);
-    });
-  else if (kind === 'barn') {
-    part(o, slab(9, 10, 0.4), surf('plank', '#7d4a3e'), 0, 5, d / 2 + 0.2);
-    for (const k of [-1, 1]) {
-      const q = part(o, slab(12.5, 0.6, 0.3), trim, 0, 5, d / 2 + 0.5);
-      q.rotation.z = k * 0.82;
-    }
-    for (const k of [-1, 1]) part(o, slab(0.6, 10, 0.3), trim, k * 4.6, 5, d / 2 + 0.5);
-    part(o, slab(4, 4, 0.3), dark, 0, h + 2.4, d / 2 + 0.1);
-  } else {
-    part(o, new THREE.PlaneGeometry(4.4, 8.8), surf('door', ['#c9b9a0', '#8fa09a', '#b5796a'][(r() * 3) | 0]), 0, 4.5, d / 2 + 0.15);
-    part(o, slab(5.4, 0.5, 0.5), trim, 0, 9.1, d / 2 + 0.2);
-    for (const k of [-1, 1]) part(o, slab(0.5, 9, 0.5), trim, k * 2.5, 4.5, d / 2 + 0.2);
-  }
-  if (kind === 'house') {
-    if (r() < 0.75) {
-      const pw = w * 0.82,
-        fl = part(o, slab(pw, 0.8, 6.4), surf('plank', '#a59a88'), 0, 0.5, d / 2 + 3.2),
-        rf = part(o, slab(pw + 1.6, 0.5, 7.8, 11), roof, 0, 10.6, d / 2 + 3.3);
-      rf.rotation.x = 0.2;
-      for (const k of [-1, -0.36, 0.36, 1]) part(o, slab(0.55, 9.6, 0.55), trim, k * (pw / 2 - 0.4), 5.4, d / 2 + 6);
-      for (const k of [-1, 1]) {
-        part(o, slab(pw * 0.3, 0.35, 0.3), trim, k * pw * 0.34, 4, d / 2 + 6);
-        part(o, slab(pw * 0.3, 0.3, 0.3), trim, k * pw * 0.34, 1.6, d / 2 + 6);
-      }
-      part(o, slab(5, 0.8, 2), base, 0, -0.2, d / 2 + 7.2);
-    }
-    part(o, slab(2.6, h * 0.75 + 6, 2.6, 8), surf('brick'), w * 0.24, h + h * 0.3, -d * 0.28);
-    part(o, slab(3.2, 0.6, 3.2), base, w * 0.24, h + h * 0.68 + 3, -d * 0.28);
-  }
-  if (kind === 'church') {
-    part(o, slab(9, 32, 9), wall, 0, 16, d / 2 - 2);
-    const sp = part(o, new THREE.ConeGeometry(7.4, 20, 4), roof, 0, 42, d / 2 - 2);
-    sp.rotation.y = Math.PI / 4;
-    for (const k of [0, 1, 2, 3]) {
-      const t = part(o, slab(3, 5, 0.3), dark, Math.sin(k * 1.571) * 4.6, 26, d / 2 - 2 + Math.cos(k * 1.571) * 4.6);
-      t.rotation.y = k * 1.571;
-    }
-    part(o, slab(0.4, 6, 0.4), flat('#d8d0bc'), 0, 54, d / 2 - 2);
-    part(o, slab(3, 0.4, 0.4), flat('#d8d0bc'), 0, 55, d / 2 - 2);
-    part(o, new THREE.PlaneGeometry(4.6, 9), surf('door', '#b5796a'), 0, 4.6, d / 2 + 2.6);
-  }
-  weld(o);
-  o.position.set(x, hAt(x, z) - 0.4, z);
-  o.rotation.y = ry;
-  g.add(o);
-  solid(o, x, z, w, d, h * 1.75, ry, flatRoof ? 'hard' : 'wood');
-  return o;
-}
-
 // ---- Vehicles: +x is the front ----
 // The Blender cars are painted once. Each code colour becomes a tint over that; anything not listed keeps its own paint
 const CAR_LIFE = (10 * FIELD.scale) / 5.25; // brings a vehicle to the same scale as people on foot: they are drawn 10 to a metre, vehicles 5.25
@@ -292,18 +155,54 @@ const CAR_TINT = {
 };
 // state: kept, worn (''), junk, or hit for one that was shot up and burnt. Only the Blender ones show it
 function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
-  if (!lateModels && !hasModel(kind + state)) return drawnVehicle(kind, color);
-  const o = new THREE.Group(),
-    fill = () => {
-      if (!hasModel(kind + state)) return o.add(drawnVehicle(kind, color));
-      const { g } = model(kind + state).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]);
+  return lateModel(
+    kind + state,
+    m => {
+      const { g } = m.tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]);
       g.scale.setScalar(5.25);
-      o.add(g);
-    };
-  if (hasModel(kind + state)) fill();
-  else lateModels.push(fill); // an empty place until the models arrive
-  return o;
+      return g;
+    },
+    () => drawnVehicle(kind, color),
+  );
 }
+// A Blender building, to a metre as people on foot are. Its middle is the middle of the walls, at ground level, and +z is the front.
+// state: '' or 'boarded'. standIn: a function that makes the one drawn in code, for when there is no model.
+// lights: how many of its windows are lit at night, from 0 to 1. seed: which ones
+function building(name, { state = '', color = '', standIn, lights = state ? 0 : 0.35, seed = 1 } = {}) {
+  return lateModel(
+    name + state,
+    m => {
+      const { g } = m.tinted(color || '#aaa69c'), // held back a little, because the game's sun is strong
+        r = mulberry(seed | 0),
+        P_ = [];
+      for (const [x, y, z, w, h, a] of m.lit) {
+        if (r() >= lights) continue;
+        for (const i of [-1, 1])
+          for (const k of [-1, 1]) {
+            // four panes, with the bars left dark between them
+            const at = (u, v) => [
+              x + Math.cos(a) * (i * w * 0.25 + u * w * 0.22),
+              z + k * h * 0.25 + v * h * 0.225,
+              -y - Math.sin(a) * (i * w * 0.25 + u * w * 0.22),
+            ];
+            P_.push(...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, -1), ...at(1, 1), ...at(-1, 1));
+          }
+      }
+      if (P_.length) {
+        const q = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)), lampMat());
+        q.userData.live = true;
+        g.add(q);
+      }
+      g.scale.setScalar(10 * FIELD.scale);
+      return g;
+    },
+    standIn,
+  );
+}
+// Lamplight adds to the picture under it, so by day it is black and does nothing. look.js brings it up at dusk
+const lampMat = () =>
+  RL.mat.lamp ||
+  (RL.mat.lamp = new THREE.MeshBasicMaterial({ color: '#000000', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
 function drawnVehicle(kind, color) {
   const tk = new THREE.Group(),
     paint = surf('rust', color),
@@ -432,12 +331,12 @@ function drawnVehicle(kind, color) {
   return tk;
 }
 const RUSTY = ['#a3b0a8', '#a89a80', '#8a5a4c', '#7d8a94', '#b0aca0', '#5f6b5c'];
-function wreck(g, x, y, ry, kind = 'sedan', color) {
+function wreck(g, x, y, ry, kind = 'sedan', color, state) {
   // left where it stopped, tilted with the ground
-  if (riverD(x, y) < 60) return;
-  const n = Math.abs(Math.round(x * 7 + y * 13)) % 10,
-    state = kind === 'truck' ? 'hit' : n < 4 ? 'kept' : n < 9 ? '' : 'junk', // the war ended eight months ago: few have rusted through
-    o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6], state);
+  if (riverD(x, y) < RIVER_W + 12) return;
+  const n = Math.abs(Math.round(x * 7 + y * 13)) % 10;
+  state ??= kind === 'truck' ? 'hit' : n < 4 ? 'kept' : n < 9 ? '' : 'junk'; // the war ended eight months ago: few have rusted through
+  const o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6], state);
   sit(o, x, y, ry);
   g.add(o);
   solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry, 'car');
@@ -534,276 +433,6 @@ function repSite() {
   for (const a of [0.4, 2.5, 4.6]) beam(o, V3(0, 24, 0), V3(Math.cos(a) * 12, 0, Math.sin(a) * 12), 0.06, blk, 3);
   weld(o);
   return o;
-}
-
-// ---- The places ----
-const SIDING = ['#e0dac8', '#a9b3b0', '#c9b78f', '#b08a78', '#9aa58c', '#cfcabd'];
-function buildPlaces() {
-  RL.mat.glow = new THREE.MeshBasicMaterial({ color: '#1c1a17' });
-  for (const p of PLACES) {
-    const g = new THREE.Group(),
-      r = mulberry(p.x | 0);
-    scene.add(g);
-    if (p.kind === 'town') {
-      for (let i = 0; i < p.n; i++) {
-        const a = i * 2.4,
-          q = 34 + i * 13;
-        house(g, p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, 20 + r() * 8, 26 + r() * 8, 13, 'house', SIDING[(r() * 6) | 0], r() * 3);
-      }
-      if (p.church) house(g, p.x, p.y, 20, 40, 18, 'church', '#e6e2d6', 0.3);
-      for (let i = 0; i < Math.ceil(p.n / 3); i++)
-        for (let n = 0; n < 12; n++) {
-          const a = r() * 6.28,
-            q = 50 + r() * (p.n * 11),
-            x = p.x + Math.cos(a) * q,
-            y = p.y + Math.sin(a) * q;
-          if (SOLIDS.some(b => Math.hypot(b.x - x, b.y - y) < Math.max(b.w, b.d) + 24)) continue;
-          wreck(g, x, y, r() * 6.28, r() < 0.4 ? 'pickup' : 'sedan');
-          break;
-        }
-      fences(g, p, r);
-    } else if (p.id === 'TOWER') {
-      const o = lattice(46, 9, 6.4),
-        h = hAt(p.x, p.y),
-        pl = surf('plank', '#b0a290');
-      part(o, slab(24, 1, 24), pl, 0, 46, 0);
-      part(o, slab(15, 9, 15), surf('siding', '#cfc8b4'), 0, 51, 0);
-      for (let k = 0; k < 4; k++) {
-        const t = new THREE.Group();
-        t.rotation.y = k * 1.571;
-        o.add(t);
-        part(t, new THREE.PlaneGeometry(12, 4.6), surf('window'), 0, 52, 7.65);
-        part(t, slab(24, 0.4, 0.4), pl, 0, 50, 11.8);
-        for (const x of [-11.6, -4, 4]) part(t, slab(0.4, 4, 0.4), pl, x, 48, 11.8);
-      }
-      const c = part(o, new THREE.ConeGeometry(15, 7, 4), surf('metal', '#8d6a58'), 0, 59, 0);
-      c.rotation.y = 0.785;
-      for (let i = 0; i < 22; i++) part(o, slab(4, 0.3, 1.2), pl, 13, 1 + i * 2.05, -11 + i * 1.05);
-      weld(o);
-      o.position.set(p.x, h - 0.5, p.y);
-      g.add(o);
-    } else if (p.kind === 'checkpoint') {
-      house(g, p.x + 20, p.y + 26, 16, 16, 11, 'shed', null, 0);
-      const o = new THREE.Group(),
-        con = surf('rock', '#c9c4b8');
-      beam(o, V3(-24, 5, 0), V3(20, 6.4, 0), 0.4, flat('#a5483a'), 8);
-      part(o, slab(2, 7, 2), con, -24, 3, 0);
-      for (const [x, z, t] of [
-        [-30, 16, 0.2],
-        [28, -16, -0.3],
-        [-14, -22, 1.2],
-      ]) {
-        const q = part(o, slab(12, 4.4, 3), con, x, 2, z);
-        q.rotation.y = t;
-      }
-      for (const [x, z] of [
-        [8, 14],
-        [11, 17],
-      ])
-        part(o, new THREE.CylinderGeometry(2.4, 2.4, 7, 16), surf('rust', '#8b5a45'), x, 3.4, z);
-      weld(o);
-      o.position.set(p.x, hAt(p.x, p.y), p.y);
-      g.add(o);
-    } else if (p.id === 'CONVOY') {
-      for (let i = 0; i < 4; i++) wreck(g, p.x + i * 42 - 60, p.y + r() * 18, r() * 0.5 - 0.2, 'truck', '#6d7058');
-      for (let i = 0; i < 7; i++) crate(g, p.x - 40 + r() * 100, p.y + 26 + r() * 16, 3.6 + r() * 2.4, r() * 3);
-    } else if (p.kind !== 'peak') {
-      const big = { SCHOOL: 60, STORE: 48, QUARRY: 30, SAWMILL: 46 }[p.id] || 28,
-        kind =
-          {
-            SCHOOL: 'brick',
-            STORE: 'brick',
-            CLINIC: 'brick',
-            GARAGE: 'bays',
-            STATION: 'bays',
-            SAWMILL: 'barn',
-            QUARRY: 'shed',
-            HAMSHACK: 'shed',
-            ORCHARD: 'shed',
-          }[p.id] || 'house',
-        a = r() * 3;
-      house(g, p.x, p.y, big * 0.6, big, 14, kind, kind === 'house' ? SIDING[0] : null, a);
-      if (p.n > 1) house(g, p.x + 48, p.y + 20, 20, 34, 18, 'barn', p.id === 'FARM' ? '#a85a48' : null, 1);
-      placeDetails(g, p, r);
-      wreck(g, p.x - 40, p.y + 34, r() * 6, r() < 0.5 ? 'pickup' : 'sedan');
-    }
-  }
-  roadside();
-}
-function crate(g, x, y, s, a) {
-  const o = new THREE.Group();
-  part(o, slab(s, s * 0.8, s, 8), surf('plank'), 0, s * 0.4, 0);
-  sit(o, x, y, a);
-  g.add(o);
-}
-function placeDetails(g, p, r) {
-  const at = (x, y, a, f) => {
-      const o = new THREE.Group();
-      f(o);
-      weld(o);
-      sit(o, p.x + x, p.y + y, a);
-      g.add(o);
-      return o;
-    },
-    logs = (n, L) => o => {
-      for (let i = 0; i < n; i++) {
-        const row = i < n * 0.5 ? 0 : i < n * 0.85 ? 1 : 2,
-          k = i - [0, Math.ceil(n * 0.5), Math.ceil(n * 0.85)][row];
-        part(o, new THREE.CylinderGeometry(1.8, 1.8, L, 10), surf('bark', '#c9b79c'), 0, 1.7 + row * 3.1, k * 3.6 + row * 1.8).rotation.z = Math.PI / 2;
-      }
-    };
-  if (p.id === 'SAWMILL') {
-    at(-40, -34, 0.2, logs(13, 30));
-    at(52, -34, 1.2, logs(11, 26));
-    for (let i = 0; i < 3; i++)
-      at(4 + i * 14, 40, 0.1, o => {
-        for (let k = 0; k < 5; k++) part(o, slab(11, 1, 20, 9), surf('plank', '#c9b08c'), 0, 0.7 + k * 1.3, 0);
-      });
-  } else if (p.id === 'QUARRY')
-    for (const [x, y, s] of [
-      [60, 10, 22],
-      [-54, -30, 17],
-      [24, -58, 14],
-    ])
-      at(x, y, 0, o => {
-        const q = part(o, new THREE.ConeGeometry(s, s * 0.62, 18, 3), surf('rock', '#a8a49a'), 0, s * 0.28, 0),
-          a = q.geometry.attributes.position;
-        for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (0.92 + 0.16 * vn(i * 0.7, s)));
-        q.geometry.computeVertexNormals();
-      });
-  else if (p.id === 'FARM') {
-    at(76, 2, 0, o => {
-      part(o, new THREE.CylinderGeometry(7, 7, 34, 20), surf('metal', '#c9c5ba'), 0, 16, 0);
-      part(o, new THREE.SphereGeometry(7.1, 18, 8, 0, 6.3, 0, 1.57), surf('metal', '#a8a298'), 0, 33, 0);
-    });
-    solid(new THREE.Object3D(), p.x + 76, p.y + 2, 13, 13, 36, 0, 'hard');
-    for (let i = 0; i < 6; i++)
-      at(-46 + (i % 3) * 11, -40 - ((i / 3) | 0) * 9, i, o => {
-        part(o, new THREE.CylinderGeometry(3.6, 3.6, 6, 16), surf('canvas', '#a8925c'), 0, 3.4, 0).rotation.x = Math.PI / 2;
-      });
-  } else if (p.id === 'HAMSHACK') {
-    const o = lattice(48, 2.6, 0.8);
-    for (let i = 0; i < 5; i++) part(o, slab(14 - i * 1.6, 0.3, 0.3), flat('#77756e'), 0, 47, -5 + i * 2.6);
-    part(o, slab(0.3, 0.3, 13), flat('#77756e'), 0, 47, 0);
-    weld(o);
-    sit(o, p.x + 26, p.y - 14, 0.4);
-    g.add(o);
-  } else if (p.id === 'ORCHARD') for (let i = 0; i < 6; i++) crate(g, p.x + 26 + r() * 16, p.y - 10 + r() * 26, 4, r() * 3);
-}
-function fences(g, p, r) {
-  // broken picket runs between the yards
-  const o = new THREE.Group(),
-    m = surf('plank', '#c9c2b4');
-  for (let i = 0; i < p.n; i++) {
-    const a = i * 2.4 + 1.1,
-      q = 48 + i * 12,
-      x0 = Math.cos(a) * q,
-      z0 = Math.sin(a) * q,
-      dx = -Math.sin(a),
-      dz = Math.cos(a);
-    for (let k = 0; k < 7; k++) {
-      if (r() < 0.18) continue;
-      const x = x0 + dx * k * 4,
-        z = z0 + dz * k * 4;
-      if (inWall(p.x + x, p.y + z, 4)) break;
-      if (ROAD[pIdx(p.x + x, p.y + z)] && roadD(p.x + x, p.y + z) < 16) break;
-      const h = hAt(p.x + x, p.y + z),
-        h1 = hAt(p.x + x + dx * 4, p.y + z + dz * 4);
-      part(o, slab(0.45, 4.6, 0.45), m, x, h + 2, z).rotation.z = (r() - 0.5) * 0.2;
-      for (const y of [1.6, 3.4]) beam(o, V3(x, h + y, z), V3(x + dx * 4, h1 + y, z + dz * 4), 0.16, m, 4);
-    }
-  }
-  weld(o);
-  o.position.set(p.x, 0, p.y);
-  g.add(o);
-}
-function roadside() {
-  // bridges, power poles with sagging wires, and a few cars that never got home
-  const g = new THREE.Group();
-  scene.add(g);
-  for (const b of BRIDGES) {
-    const o = new THREE.Group(),
-      con = surf('rock', '#b5b0a4'),
-      st = surf('rust', '#8d8a80');
-    part(o, slab(150, 3, 20), con, 0, 0, 0);
-    for (const k of [-1, 1]) {
-      part(o, slab(150, 1, 1), st, 0, 6, k * 9.4);
-      part(o, slab(150, 0.7, 0.7), st, 0, 3.8, k * 9.4);
-      for (let x = -72; x <= 72; x += 12) part(o, slab(1, 5.4, 1), st, x, 3.6, k * 9.4);
-    }
-    for (const x of [-36, 0, 36]) part(o, slab(5, 40, 16), con, x, -21, 0);
-    weld(o);
-    o.position.set(b.x, hAt(b.x - 90, b.y) + 3, b.y);
-    g.add(o);
-  }
-  const pole = new THREE.Group(),
-    wd = surf('bark', '#a89a86');
-  part(pole, new THREE.CylinderGeometry(0.5, 0.7, 34, 7), wd, 0, 16, 0);
-  part(pole, slab(11, 0.7, 0.7), wd, 0, 30, 0);
-  for (const x of [-5, -1.8, 1.8, 5]) part(pole, new THREE.CylinderGeometry(0.25, 0.25, 1, 6), flat('#5d6a68'), x, 30.9, 0);
-  weld(pole);
-  const main = ROADS[0],
-    ps = [];
-  for (let i = 1; i < main.length - 1; i += 1) {
-    const a = main[i - 1],
-      b = main[i + 1],
-      h = Math.atan2(b.x - a.x, b.y - a.y),
-      x = main[i].x + Math.cos(h) * 19,
-      y = main[i].y - Math.sin(h) * 19;
-    if (riverD(x, y) < 70 || Math.abs(main[i].y - 4180) < 130 || inWall(x, y, 6)) {
-      ps.push(null);
-      continue;
-    }
-    ps.push({ x, y, h, z: hAt(x, y) });
-  }
-  const good = ps.filter(Boolean);
-  for (const s of pole.children) {
-    const m = new THREE.InstancedMesh(s.geometry, s.material, good.length),
-      o = new THREE.Object3D();
-    good.forEach((p, i) => {
-      o.position.set(p.x, p.z, p.y);
-      o.rotation.set((((i * 7) % 5) - 2) * 0.012, p.h, (((i * 13) % 5) - 2) * 0.015);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-    });
-    m.frustumCulled = false;
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  }
-  const L = [];
-  for (let i = 1; i < ps.length; i++) {
-    const a = ps[i - 1],
-      b = ps[i];
-    if (!a || !b || i % 9 === 0) continue;
-    for (const k of [-5, -1.8, 1.8, 5]) {
-      let q = null;
-      for (let n = 0; n <= 6; n++) {
-        const t = n / 6,
-          v = [
-            lerp(a.x + Math.cos(a.h) * k, b.x + Math.cos(b.h) * k, t),
-            lerp(a.z, b.z, t) + 31 - Math.sin(t * Math.PI) * 4.5,
-            lerp(a.y - Math.sin(a.h) * k, b.y - Math.sin(b.h) * k, t),
-          ];
-        if (q) L.push(...q, ...v);
-        q = v;
-      }
-    }
-  }
-  const wg = new THREE.BufferGeometry();
-  wg.setAttribute('position', new THREE.Float32BufferAttribute(L, 3));
-  RL.wires = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#2a2a28', transparent: true, opacity: 0.6 }));
-  g.add(RL.wires);
-  const r = mulberry(404);
-  for (let i = 5; i < main.length - 3; i += 6 + ((r() * 5) | 0)) {
-    const p = main[i],
-      q = main[i + 1],
-      h = Math.atan2(q.x - p.x, q.y - p.y),
-      s = r() < 0.5 ? -1 : 1,
-      x = p.x + Math.cos(h) * 11 * s,
-      y = p.y - Math.sin(h) * 11 * s;
-    if (riverD(x, y) > 70 && Math.abs(p.y - 4180) > 160 && !inWall(x, y, 24))
-      wreck(g, x, y, h - Math.PI / 2 + (r() - 0.5) * 0.7, r() < 0.35 ? 'pickup' : 'sedan');
-  }
 }
 
 function campBuild() {

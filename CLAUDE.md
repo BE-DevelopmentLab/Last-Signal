@@ -6,7 +6,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 - Run `npx prettier --write` on the files you touch (settings are in `package.json`), so that changes stay easy to merge.
 - Balance numbers live in `game/data.js`. Rules live in `sim.js` and `fight.js` and never touch the screen, so they can be tested without a browser.
 - The player sees only what their people know. Keep what is true (`G.teams`, `G.patrols`, `G.posts`) apart from what is believed (`rep`, `G.known`, `G.claims`).
-- Everything on screen is drawn in code or built by our own scripts in Blender (`art/blender`, 5.3): run `blender -b --factory-startup -P art/blender/pickup.py -- <folder> <state>` (kept, worn or junk; the same for `sedan.py`; kept or hit for `truck.py`; `car.py` is what they share) or `... -P art/blender/people.py -- <folder> <name>` for each person in its `WHO` list, then `node art/blender/pack.js <folder>`. Add `?plain` to the page address to see the code-drawn versions. `art/models` holds the full-quality files for Unreal. Do not add downloaded pictures or models without asking Brad.
+- Everything on screen is drawn in code or built by our own scripts in Blender (`art/blender`, 5.3): run `blender -b --factory-startup -P art/blender/pickup.py -- <folder> <state>` (kept, worn or junk; the same for `sedan.py`; kept or hit for `truck.py`; `car.py` is what they share; for buildings `farmhouse.py -- <folder> <name> <state>`, lived or boarded, with `house.py` shared) or `... -P art/blender/people.py -- <folder> <name>` for each person in its `WHO` list, then `node art/blender/pack.js <folder>`. Add `?plain` to the page address to see the code-drawn versions. `art/models` holds the full-quality files for Unreal. Do not add downloaded pictures or models without asking Brad.
 - Names shared by shaders are global: a new uniform must not reuse a name from `LU`, `RL.peek` or `GR`.
 - The live page is the Claude artifact "Last Signal". Update that one; never make a second.
 
@@ -20,17 +20,19 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
 | Patrols, tracks, raids, reprisals | "How the enemy thinks" in `sim.js`, numbers in `ENEMY` in `data.js` |
 | Moving and fighting on foot | `fight.js` (rules), `field.js` (controls and camera) |
+| The lie of the land: heights, creeks, roads | `valley.js` (made by `tools/valley/make.py` from US Geological Survey data), `world.js` |
+| Where places and buildings stand | `PLACE_DEFS`, `LAYOUT` and `STRUCT` in `data.js`, `BUILT` in `world.js` |
 | The commander map and orders | `ui.js`, `view.js` |
 | Ground, woods, grass, water | `land.js`, `textures.js` |
-| Buildings, camp, vehicles, enemy posts | `build.js` |
+| Buildings, camp, vehicles, enemy posts | `build.js`, `places.js` (each building, roads, truck stop, overlook) |
 | People's looks | `people.js` |
 | Light, speed, graphics levels | `look.js` |
-| Models made in Blender | `models.js` (loads them), `models-data.js` (people) and `models-cars.js` (vehicles, fetched after the title appears), both made by a script, `art/blender` (how each is built) |
+| Models made in Blender | `models.js` (loads them), `models-data.js` (people), `models-cars.js` and `models-buildings.js` (fetched after the title appears), all made by a script. `building()` in `build.js` places a building, `art/blender` (how each is built) |
 
 ## Tests
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/radio.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/radio.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/supplies-page.test.js shots`: click through the real page
-- `node tests/look.test.js shots harlow,night`: pictures of places, with the triangles and draw calls each costs
+- `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs

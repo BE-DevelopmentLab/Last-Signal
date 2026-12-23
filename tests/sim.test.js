@@ -57,7 +57,7 @@ const bots = {
     if (free(B) && !L.isNight()) {
       if (c.reps) {
         L.pack(B, 'rep', true);
-        go(B, ['repeater', PLACE.EASTTOP]);
+        go(B, ['repeater', HIGH]);
         return;
       }
       const w =
@@ -80,7 +80,7 @@ const bots = {
       m.r = L.day();
       if (A.radio !== 'ham') L.giveRadio(A, 'ham');
       A.policy = 'silent';
-      order(A, { kind: 'relay', ...{ x: PLACE.EASTTOP.x, y: PLACE.EASTTOP.y } });
+      order(A, { kind: 'relay', ...{ x: HIGH.x, y: HIGH.y } });
       return;
     }
     if (free(A) && !L.isNight()) {
@@ -117,14 +117,14 @@ const bots = {
       m.nora = 1;
       N.policy = 'silent';
       order(N, [
-        { kind: 'meet', ...xy('CUTLER') },
-        { kind: 'station', ...xy('CUTLER') },
+        { kind: 'meet', ...xy('RICECREEK') },
+        { kind: 'station', ...xy('RICECREEK') },
       ]);
     }
     const n = G.teams.find(t => t.people.includes('nora'));
     if (n && n.station && L.day() >= 4 && !m.rec) {
       m.rec = 1;
-      order(n, [{ kind: 'recruit', ...xy('CUTLER') }, { kind: 'return' }], { byRunner: 1 });
+      order(n, [{ kind: 'recruit', ...xy('RICECREEK') }, { kind: 'return' }], { byRunner: 1 });
     }
     G.maxg = Math.max(G.maxg || 0, ...G.teams.map(t => t.people.length));
   },
@@ -135,6 +135,8 @@ const bots = {
   idle() {},
 };
 const xy = i => ({ x: PLACE[i].x, y: PLACE[i].y });
+// high ground between the two towns, for the repeater
+const HIGH = PLACE.GAPHILL;
 const rnd = (a, b) => a + Math.random() * (b - a);
 for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
   const T = { win: 0, part: 0, camp: 0, people: 0 };

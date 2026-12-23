@@ -4,8 +4,11 @@ const FACTION = {
   name: 'North Korean',
   short: 'NK',
   adj: 'North Korean',
-  patrol: ['JADE', 'IRON', 'PINE'],
+  patrol: ['JADE', 'IRON', 'PINE', 'OPAL'], // one based at the bridge, two at the listening posts, one at the truck stop
 };
+// The story opens on October 25, 2030. At Flag Pond the sun is then up from 07:50 to 18:43 daylight time, with half an hour of twilight on either side
+const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
+const SUN = { first: 7.4, last: 19.15, noon: 13.27, lat: 36, decl: -12.3 }; // first and last light and noon, in hours. decl: how far south the sun stands
 const TUNE = {
   days: 10,
   linkHours: 96,
@@ -52,7 +55,7 @@ const ENEMY = {
   calm: 14, // alert lost in a quiet day
   block0: 20, // alert from which a second patrol closes the road ahead of you
   dogs: 45, // alert from which one patrol has a tracking dog, and they walk as fast by night as by day
-  allOut: 70, // alert from which a raid brings all three patrols, not two
+  allOut: 70, // alert from which a raid brings three patrols, not two
   dogStay: 1440,
   rest: [20, 90], // at each stop of a round
   weak: 3, // a patrol smaller than this goes back for replacements
@@ -92,6 +95,7 @@ const FIELD = {
   minPerSec: 0.2,
   fightPerSec: 0.05, // game minutes a second on foot and in a fight. Searching and watching run at map speed
   scale: 0.5,
+  steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
   dist: 92,
   distMin: 50,
   distMax: 460,
@@ -236,9 +240,30 @@ const LP_RX = -125,
   LP_ANT = 9,
   ENEMY_TX = 40;
 const PEOPLE = [
-  { id: 'ruth', name: 'Ruth Calloway', skill: 'scout', weapon: 'rifle', kit: 'Binoculars, snares', bio: 'Hunting guide. Knows every hollow on the west side.' },
-  { id: 'dean', name: 'Dean Marsh', skill: 'soldier', weapon: 'ar15', kit: 'Field dressing, wire cutters', bio: 'Infantry, two tours. Sleeps badly.' },
-  { id: 'eli', name: 'Eli Stroud', skill: 'engineer', weapon: 'shotgun', kit: 'Tool roll, wire, tape', bio: 'Kept the county school buses running.' },
+  {
+    id: 'ruth',
+    name: 'Ruth Calloway',
+    skill: 'scout',
+    weapon: 'rifle',
+    kit: 'Binoculars, snares',
+    bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
+  },
+  {
+    id: 'dean',
+    name: 'Dean Marsh',
+    skill: 'soldier',
+    weapon: 'ar15',
+    kit: 'Field dressing, wire cutters',
+    bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
+  },
+  {
+    id: 'eli',
+    name: 'Eli Stroud',
+    skill: 'engineer',
+    weapon: 'shotgun',
+    kit: 'Tool roll, wire, tape',
+    bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
+  },
   { id: 'nora', name: 'Nora Voss', skill: 'medic', weapon: 'pistol', kit: 'Trauma bag', bio: 'Emergency room nurse from Roanoke.' },
   {
     id: 'jude',
@@ -307,36 +332,97 @@ const SKILL = {
   'radio operator': 'Sends Morse from the tent; strings a wire antenna when stopped, which reaches further',
   cryptographer: 'Tests your codes and works on intercepts faster',
 };
-// dr: metres east (+) or west (-) of the river at that point
+// Where everything stands, in metres east (x) and south (y) of the map's north-west corner. The towns other than Flag Pond are invented
 const PLACE_DEFS = [
-  { id: 'HARLOW', name: 'Harlow', kind: 'town', y: 1150, dr: 430, n: 11, church: true },
-  { id: 'PINEFORK', name: 'Pine Fork', kind: 'town', y: 6900, dr: -460, n: 9, church: false },
-  { id: 'CUTLER', name: 'Cutler', kind: 'town', y: 5150, dr: -430, n: 5, church: true },
-  { id: 'LAUREL', name: 'Laurel Camp', kind: 'town', y: 2900, dr: 1250, n: 4, church: false },
-  { id: 'BRIDGE', name: 'Narrows Bridge', kind: 'checkpoint', y: 4180, dr: 90, n: 2 },
-  { id: 'SCHOOL', name: 'County School', kind: 'loot', y: 2250, dr: 520, n: 1, loot: { food: 7, batt: 1, parts: 1 } },
-  { id: 'CLINIC', name: 'Valley Clinic', kind: 'loot', y: 5700, dr: 420, n: 1, loot: { meds: 5, batt: 1 } },
-  { id: 'STORE', name: 'Dollar Store', kind: 'loot', y: 3300, dr: 430, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
-  { id: 'GARAGE', name: 'Tate Garage', kind: 'loot', y: 4950, dr: 380, n: 1, loot: { parts: 6, batt: 2 } },
-  { id: 'HAMSHACK', name: 'Ham Shack', kind: 'loot', y: 2500, dr: -900, n: 1, loot: { parts: 4, batt: 2, ham: 1, scanner: 1 } },
-  { id: 'FARM', name: 'Miller Farm', kind: 'loot', y: 3750, dr: -640, n: 2, loot: { food: 9, parts: 1, ammo: 1 } },
-  { id: 'ORCHARD', name: 'Orchard', kind: 'loot', y: 5500, dr: -900, n: 1, loot: { food: 8 } },
-  { id: 'SAWMILL', name: 'Sawmill', kind: 'loot', y: 1750, dr: -520, n: 2, loot: { parts: 5, food: 1 } },
-  { id: 'QUARRY', name: 'Quarry', kind: 'loot', y: 6300, dr: 1000, n: 1, loot: { parts: 3, batt: 2 } },
-  { id: 'STATION', name: 'Fire Station', kind: 'loot', y: 7300, dr: 480, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
-  { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', y: 4700, dr: 1150, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
-  { id: 'TOWER', name: 'Fire Tower', kind: 'peak', y: 4150, dr: -1850, n: 0, loot: { parts: 2, batt: 1 } },
-  { id: 'EASTTOP', name: 'Bald Knob', kind: 'peak', y: 4300, dr: 1900, n: 0 },
+  { id: 'FLAGPOND', name: 'Flag Pond', kind: 'town', x: 3560, y: 2080, n: 11, church: true },
+  { id: 'RICEBEND', name: 'Rice Bend', kind: 'town', x: 3710, y: 6800, n: 9 },
+  { id: 'RICECREEK', name: 'Rice Creek', kind: 'town', x: 2950, y: 5040, n: 5, church: true },
+  { id: 'HIGGINS', name: 'Higgins Creek', kind: 'town', x: 5630, y: 4550, n: 4 },
+  { id: 'BRIDGE', name: 'Sams Creek Bridge', kind: 'checkpoint', x: 4130, y: 4420, n: 2 },
+  { id: 'TRUCKSTOP', name: 'I-26 Truck Stop', kind: 'checkpoint', x: 3440, y: 8620, n: 2 },
+  { id: 'GAP', name: 'Sams Gap', kind: 'sight', x: 3270, y: 9020, n: 0 },
+  { id: 'OVERLOOK', name: 'Sams Gap Overlook', kind: 'sight', x: 3650, y: 8170, n: 0 },
+  { id: 'SCHOOL', name: 'Old School', kind: 'loot', x: 3690, y: 1720, n: 1, loot: { food: 7, batt: 1, parts: 1 } },
+  { id: 'CLINIC', name: 'Valley Clinic', kind: 'loot', x: 4110, y: 5880, n: 1, loot: { meds: 5, batt: 1 } },
+  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3660, y: 2200, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
+  { id: 'GARAGE', name: 'Tate Garage', kind: 'loot', x: 4210, y: 4760, n: 1, loot: { parts: 6, batt: 2 } },
+  { id: 'HAMSHACK', name: 'Ham Shack', kind: 'loot', x: 2480, y: 4490, n: 1, loot: { parts: 4, batt: 2, ham: 1, scanner: 1 } },
+  { id: 'FARM', name: 'Miller Farm', kind: 'loot', x: 1520, y: 6060, n: 2, loot: { food: 9, parts: 1, ammo: 1 } },
+  { id: 'ORCHARD', name: 'Orchard', kind: 'loot', x: 2820, y: 4090, n: 1, loot: { food: 8 } },
+  { id: 'SAWMILL', name: 'Sawmill', kind: 'loot', x: 2250, y: 2740, n: 2, loot: { parts: 5, food: 1 } },
+  { id: 'QUARRY', name: 'Quarry', kind: 'loot', x: 5570, y: 5750, n: 1, loot: { parts: 3, batt: 2 } },
+  { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3780, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
+  { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
+  { id: 'TOWER', name: 'Fire Tower', kind: 'peak', x: 1960, y: 3780, n: 0, loot: { parts: 2, batt: 1 } },
+  { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3460, y: 8960, n: 0, snap: 0 },
+  { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2940, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
+  { id: 'EASTTOP', name: 'Big Bald', kind: 'peak', x: 9620, y: 4980, n: 0 },
 ];
+// Hilltops where the enemy may listen: one of the first two, and one of the last two
 const LP_SPOTS = [
-  { y: 2350, dr: 1650 },
-  { y: 1500, dr: -1700 },
-  { y: 5750, dr: 1650 },
-  { y: 6000, dr: -1750 },
+  { x: 5600, y: 1800 },
+  { x: 3000, y: 1380 },
+  { x: 4700, y: 6800 },
+  { x: 1200, y: 6200 },
 ];
+// Buildings. w, d and h are real metres: width along the front, depth, and height to the top. LIFE turns them into the size they are drawn,
+// to match people on foot. look: how the stand-in is drawn until art/blender has a model of the same name. m: what its walls are, for bullets
+const LIFE = 5;
+const STRUCT = {
+  farmA: { w: 7.5, d: 8, h: 6, porch: 2, look: 'house' },
+  farmB: { w: 10, d: 7.5, h: 6.5, porch: 2, look: 'house' },
+  trailer: { w: 14, d: 4.3, h: 3.8, porch: 1.2, look: 'trailer' },
+  school: { w: 28, d: 14, h: 8, porch: 2, look: 'brick', m: 'hard' },
+  store: { w: 11, d: 13, h: 6, porch: 2.5, look: 'store' },
+  pumps: { w: 4, d: 1.2, h: 2, look: 'pumps', m: 'car' },
+  church: { w: 8.5, d: 15, h: 15, porch: 1.5, look: 'church' },
+  cemetery: { w: 14, d: 10, h: 0, look: 'cemetery', open: true },
+  tobacco: { w: 9.5, d: 11, h: 10, look: 'tobacco' },
+  redbarn: { w: 11, d: 16, h: 9.5, look: 'barn' },
+  silo: { w: 4.5, d: 4.5, h: 12, look: 'silo', m: 'hard' },
+  post: { w: 8, d: 10, h: 5, look: 'brick', m: 'hard' },
+  clinic: { w: 12, d: 16, h: 5, look: 'brick', m: 'hard' },
+  garage: { w: 12, d: 10, h: 5.5, look: 'bays', m: 'hard' },
+  station: { w: 14, d: 15, h: 7, look: 'bays', m: 'hard' },
+  sawmill: { w: 10, d: 24, h: 6.5, look: 'sawmill', open: true },
+  hamshack: { w: 4.5, d: 6, h: 3.6, look: 'shed' },
+  hammast: { w: 1, d: 1, h: 12, look: 'hammast', open: true },
+  shed: { w: 6, d: 6, h: 4, look: 'shed' },
+  weigh: { w: 14, d: 7, h: 4.5, look: 'brick', m: 'hard' },
+  shelter: { w: 6, d: 4, h: 3.2, look: 'shelter' },
+};
+// What stands at each place. The first building faces the nearest road, back from the spot on the map (back: metres further); the others are [name, metres to its right, metres behind]
+// homes: how the houses of a town are mixed. They line its roads
+const LAYOUT = {
+  FLAGPOND: { homes: ['church', 'post', 'tobacco', 'farmA', 'trailer', 'farmB', 'farmA', 'farmB', 'trailer', 'farmA', 'farmB', 'farmA', 'trailer', 'farmB'] },
+  RICEBEND: { homes: ['farmB', 'farmA', 'trailer', 'farmA', 'tobacco', 'farmB', 'trailer', 'farmA', 'farmB', 'trailer'] },
+  RICECREEK: { homes: ['church', 'farmA', 'farmB', 'tobacco', 'farmA', 'trailer', 'farmB'] },
+  HIGGINS: { homes: ['trailer', 'farmA', 'trailer', 'shed'] },
+  BRIDGE: { main: 'shed' },
+  TRUCKSTOP: { main: 'weigh', back: 11 },
+  SCHOOL: { main: 'school' },
+  CLINIC: { main: 'clinic' },
+  STORE: { main: 'store', back: 4, with: [['pumps', 0, -13]] },
+  GARAGE: { main: 'garage' },
+  HAMSHACK: { main: 'hamshack', with: [['hammast', 6, 0]] },
+  FARM: {
+    main: 'farmB',
+    with: [
+      ['redbarn', 19, 8],
+      ['silo', 29, 2],
+      ['tobacco', -20, 9],
+    ],
+  },
+  ORCHARD: { main: 'farmA', with: [['tobacco', 19, 6]] },
+  SAWMILL: { main: 'sawmill', with: [['shed', 14, 4]] },
+  QUARRY: { main: 'shed' },
+  STATION: { main: 'station' },
+};
+const CAMP_AT = { x: 1840, y: 5000 };
+const BALD = 1560; // metres above the sea where the woods give way to grass
 const CONTACT_DEFS = [
-  { id: 'MERCER', voice: 'Mercer', who: 'a man with a slow drawl', place: 'HARLOW', freq: 146.52 },
-  { id: 'DOC', voice: 'Doc Abel', who: 'an older woman, precise', place: 'PINEFORK', freq: 146.55 },
+  { id: 'MERCER', voice: 'Mercer', who: 'a man with a slow drawl', place: 'FLAGPOND', freq: 146.52 },
+  { id: 'DOC', voice: 'Doc Abel', who: 'an older woman, precise', place: 'RICEBEND', freq: 146.55 },
   { id: 'WREN', voice: 'Wren', who: 'young, talks fast', place: 'QUARRY', freq: 147.09 },
 ];
 // Costs in parts and batteries

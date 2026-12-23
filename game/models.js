@@ -264,6 +264,7 @@ function model(name) {
     });
     return { g, by };
   };
+  copy.lit = J.lit || []; // where lamplight shows in a building's windows: middle, width, height, way it faces
   // the same thing in another colour, for things that do not bend
   const tints = {};
   copy.tinted = c => {
@@ -327,21 +328,34 @@ function warmModels() {
   model(name);
   setTimeout(warmModels, 30);
 }
-// The vehicles come in a file of their own once the title is up, so that the game can start sooner
-let lateModels = BLENDER ? [] : null; // what to do when they arrive. null: they have, or never will
+// The vehicles and buildings come in files of their own once the title is up, so that the game can start sooner
+let lateModels = BLENDER ? [] : null; // places waiting for a model. null: everything has arrived, or never will
 const hasModel = name => BLENDER && !!(MODELS[name] || MODEL_DATA[name]);
-function loadLate() {
+// An empty place that `make` fills from the model, now or when it arrives. If it never does, `standIn` fills it
+function lateModel(name, make, standIn) {
+  const o = new THREE.Group(),
+    fill = () => {
+      const q = hasModel(name) ? make(model(name)) : standIn && standIn();
+      if (q) o.add(q);
+    };
+  if (!lateModels || hasModel(name)) fill();
+  else lateModels.push({ name, fill });
+  return o;
+}
+function loadLate(files = ['models-cars.js', 'models-buildings.js']) {
   if (!lateModels) return;
   const s = document.createElement('script'),
+    rest = files.slice(1),
     done = () => {
-      const L = lateModels;
-      lateModels = null;
-      for (const f of L) f();
+      const L = lateModels.filter(q => !rest.length || hasModel(q.name));
+      lateModels = rest.length ? lateModels.filter(q => !L.includes(q)) : null;
+      for (const q of L) q.fill();
       ren.shadowMap.needsUpdate = true;
       warmModels();
+      if (rest.length) loadLate(rest);
     };
-  s.src = 'models-cars.js';
-  s.onload = s.onerror = done; // if they cannot be had, the code-drawn ones stand in
+  s.src = files[0];
+  s.onload = s.onerror = done;
   document.body.append(s);
 }
 let turnN = 0;

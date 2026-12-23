@@ -18,7 +18,21 @@ const ri = n => Math.floor(R() * n),
   };
 const hour = (t = G.t) => (t / 60) % 24,
   day = (t = G.t) => Math.floor(t / 1440) + 1,
-  isNight = (t = G.t) => hour(t) < 6 || hour(t) >= 20;
+  isNight = (t = G.t) => hour(t) < SUN.first || hour(t) >= SUN.last;
+const date = (t = G.t) =>
+  new Date(Date.UTC(DATE.y, DATE.m, DATE.d + day(t) - 1)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+// Where the sun stands: x east, y south, up. All between -1 and 1. up is 0 at sunrise and sunset
+function sunAt(t = G.t) {
+  const a = ((hour(t) - SUN.noon) * Math.PI) / 12,
+    f = (SUN.lat * Math.PI) / 180,
+    d = (SUN.decl * Math.PI) / 180;
+  return {
+    x: -Math.cos(d) * Math.sin(a),
+    y: Math.sin(f) * Math.cos(d) * Math.cos(a) - Math.cos(f) * Math.sin(d),
+    up: Math.sin(f) * Math.sin(d) + Math.cos(f) * Math.cos(d) * Math.cos(a),
+  };
+}
+const daylight = (t = G.t) => clamp(sunAt(t).up * 2.6 + 0.62, 0, 1); // 1 by day, 0 in the dark
 const clock = (t = G.t) => String(Math.floor(hour(t))).padStart(2, '0') + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const ago = t => {
   const m = G.t - t;
@@ -50,9 +64,10 @@ function truth(text) {
 function newGame(seed) {
   G = {
     v: 1,
+    map: 2, // 2 is Flag Pond. Games saved before it have none
     seed,
     rs: seed | 0,
-    t: 6 * 60,
+    t: 7.5 * 60,
     log: [],
     logN: 0,
     truth: [],
@@ -110,15 +125,15 @@ function newGame(seed) {
   for (const p of PEOPLE) addTeam(p.id.toUpperCase(), [p.id]);
   G.posts = [ri(2), 2 + ri(2)].map((i, k) => ({ id: 'LP' + (k + 1), spot: i, x: LP_POS[i].x, y: LP_POS[i].y, down: 0, guards: 5 + ri(4), fuel: 1 + ri(4) }));
   G.patrols = FACTION.patrol.map((name, i) => {
-    const at = [PLACE.BRIDGE, G.posts[0], G.posts[1]][i];
+    const at = [PLACE.BRIDGE, ...G.posts, PLACE.TRUCKSTOP][i];
     return { id: name, x: at.x, y: at.y, n: 5 + ri(3), mode: 'route', path: [], until: 0, home: i, army: 'coalition' };
   });
   pick(G.patrols).truck = true; // one patrol keeps a truck on the nearest road
   fitGame(G);
   G.known = { enemy: {}, posts: [], places: {}, plans: [], reps: [] };
   fitSupplies(G);
-  G.en = { heat: new Array(64).fill(0), fixes: [], piles: {}, camp: null, raid: 0, queue: [], reads: 0, nextSolve: 600, nextTalk: 500, alert: 0, spots: [] };
-  G.bheat = new Array(64).fill(0);
+  G.en = { heat: new Array(100).fill(0), fixes: [], piles: {}, camp: null, raid: 0, queue: [], reads: 0, nextSolve: 690, nextTalk: 590, alert: 0, spots: [] };
+  G.bheat = new Array(100).fill(0);
   G.keys = [{ id: 1, name: 'Found codebook', cipher: 'keyword', key: 'VALLEY', t: 0, letters: 0 }];
   G.key = 1;
   G.method = 'voice';
@@ -157,15 +172,19 @@ function newGame(seed) {
       truth(`${d.voice} was the liar: an enemy operator talking from a listening post, not from ${PLACE[d.place].name}.`);
     }
   }
-  G.towns = ['HARLOW', 'PINEFORK', 'CUTLER', 'LAUREL'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
+  G.towns = ['FLAGPOND', 'RICEBEND', 'RICECREEK', 'HIGGINS'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
   G.link = { ever: false, ok: false, seen: null, next: 0 };
   G.goal = { key: false, contact: false };
-  log('info', 'Dawn. Six of you, a beat-up military radio, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.');
+  log(
+    'info',
+    'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
+  );
   log('info', 'Jude: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
   return G;
 }
 // Fills in what a game saved before captured gear lacks
 function fitGame(g) {
+  if (!g.map) moveGame(g);
   g.trucks = g.trucks || [];
   g.camp.gear = g.camp.gear || {};
   for (const k in GEAR) g.camp.gear[k] = g.camp.gear[k] || 0;
@@ -174,6 +193,92 @@ function fitGame(g) {
   if (g.en) g.en.alert = g.en.alert || 0;
   if (g.known) fitSupplies(g);
   if (g.keys) fitAir(g);
+}
+// Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
+// place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
+const RENAMED = {
+  HARLOW: 'FLAGPOND',
+  PINEFORK: 'RICEBEND',
+  CUTLER: 'RICECREEK',
+  LAUREL: 'HIGGINS',
+  Harlow: 'Flag Pond',
+  'Pine Fork': 'Rice Bend',
+  Cutler: 'Rice Creek',
+  'Laurel Camp': 'Higgins Creek',
+};
+const OLD_MAP = [
+  ['FLAGPOND', 5143, 1150],
+  ['RICEBEND', 2988, 6900],
+  ['RICECREEK', 3141, 5150],
+  ['HIGGINS', 5486, 2900],
+  ['BRIDGE', 3809, 4180],
+  ['SCHOOL', 5059, 2250],
+  ['CLINIC', 3950, 5700],
+  ['STORE', 4471, 3300],
+  ['GARAGE', 3969, 4950],
+  ['HAMSHACK', 3531, 2500],
+  ['FARM', 3212, 3750],
+  ['ORCHARD', 2645, 5500],
+  ['SAWMILL', 4173, 1750],
+  ['QUARRY', 4485, 6300],
+  ['STATION', 3931, 7300],
+  ['CONVOY', 4769, 4700],
+  ['TOWER', 1577, 4010],
+  ['EASTTOP', 5611, 4360],
+  ['LP0', 6408, 2210],
+  ['LP1', 2765, 1360],
+  ['LP2', 5437, 5610],
+  ['LP3', 1498, 5860],
+  ['CAMP', 2918, 3180],
+];
+function moveGame(g) {
+  const now = { ...PLACE, CAMP: CAMP0, ...Object.fromEntries(LP_POS.map((p, i) => ['LP' + i, p])) },
+    was = { x: g.camp.x, y: g.camp.y },
+    done = new Set();
+  const to = p => {
+    let u = 0,
+      v = 0,
+      s = 0;
+    for (const [id, x, y] of OLD_MAP) {
+      const w = 1 / (Math.hypot(p.x - x, p.y - y) + 1) ** 4;
+      u += (now[id].x - x) * w;
+      v += (now[id].y - y) * w;
+      s += w;
+    }
+    return { x: clamp(p.x + u / s, 100, W - 100), y: clamp(p.y + v / s, 100, W - 100) };
+  };
+  const camp = to(was),
+    walk = (o, name) => {
+      if (!o || typeof o !== 'object' || done.has(o)) return;
+      done.add(o);
+      if (Number.isFinite(o.x) && Number.isFinite(o.y) && o.x > -1000 && !(o.x === 0 && o.y === 0))
+        Object.assign(o, Math.hypot(o.x - was.x, o.y - was.y) < 160 ? { x: o.x - was.x + camp.x, y: o.y - was.y + camp.y } : to(o));
+      for (const k of Object.keys(o)) {
+        if (k === 'path')
+          o.path = []; // they find a new way
+        else walk(o[k], k);
+        if (typeof o[k] === 'string' && name !== 'people')
+          o[k] = o[k].replace(/\b(HARLOW|PINEFORK|CUTLER|LAUREL|Harlow|Pine Fork|Cutler|Laurel Camp)\b/g, w => RENAMED[w]);
+        if (Object.hasOwn(RENAMED, k)) {
+          o[RENAMED[k]] = o[k];
+          delete o[k];
+        }
+      }
+    };
+  walk(g);
+  g.posts.forEach(p => Object.assign(p, { x: LP_POS[p.spot].x, y: LP_POS[p.spot].y }));
+  for (const p of g.patrols) delete p.beat;
+  g.bearings = [];
+  g.en.heat = new Array(100).fill(0);
+  g.bheat = new Array(100).fill(0);
+  g.map = 2;
+  g.moved = true;
+  g.log.push({
+    t: g.t,
+    kind: 'info',
+    text: 'This game was saved before the map became Flag Pond, Tennessee. Your camp, people and supplies are the same, on new ground.',
+  });
+  g.logN++;
 }
 // The same for a game saved before keys had channels
 function fitAir(g) {
@@ -412,7 +517,7 @@ function signal(n, freq, sec, who, m) {
 }
 
 // ---------- Enemy ----------
-const hc = p => clamp((p.y / 1000) | 0, 0, 7) * 8 + clamp((p.x / 1000) | 0, 0, 7);
+const hc = p => clamp((p.y / 1000) | 0, 0, 9) * 10 + clamp((p.x / 1000) | 0, 0, 9);
 const heat = (p, v) => {
     G.en.heat[hc(p)] = Math.min(100, G.en.heat[hc(p)] + v);
   },
@@ -796,9 +901,9 @@ function countLosses(p) {
   }
   p.had = p.n;
   if (p.n < ENEMY.weak && isFree(p)) {
-    // too few to go on: back to the bridge for replacements
+    // too few to go on: back to the truck stop at the gap, where replacements come in from Asheville
     p.mode = 'refit';
-    goPatrol(p, PLACE.BRIDGE);
+    goPatrol(p, PLACE.TRUCKSTOP);
   }
 }
 // A patrol that is wiped out misses its next call. The others go to see why, and somebody pays for it.
@@ -819,8 +924,8 @@ function patrolLost(p, at) {
 // Each patrol walks the same round of places in the same order, so watching pays. A worried enemy sometimes turns it about.
 function roundOf(p) {
   if (!p.beat) {
-    const base = [PLACE.BRIDGE, ...G.posts],
-      mine = PLACES.filter(q => q.kind !== 'peak' && base.every(b => dist(q, base[p.home]) <= dist(q, b))).concat(p.home ? [base[p.home]] : []),
+    const base = [PLACE.BRIDGE, ...G.posts, PLACE.TRUCKSTOP].slice(0, G.patrols.length), // older games have three patrols
+      mine = PLACES.filter(q => !offRound(q) && base.every(b => dist(q, base[p.home]) <= dist(q, b))).concat(base[p.home].id in PLACE ? [] : [base[p.home]]),
       c = { x: mine.reduce((s, q) => s + q.x, 0) / mine.length, y: mine.reduce((s, q) => s + q.y, 0) / mine.length };
     p.beat = mine.map(q => ({ x: q.x, y: q.y })).sort((a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x));
     p.at = ri(p.beat.length);
@@ -1088,8 +1193,8 @@ function patrolStep(p, dt) {
   if (p.out) {
     if (G.t < p.out) return;
     p.out = 0;
-    p.x = PLACE.BRIDGE.x;
-    p.y = PLACE.BRIDGE.y;
+    p.x = PLACE.TRUCKSTOP.x;
+    p.y = PLACE.TRUCKSTOP.y;
     p.mode = 'rest';
     p.until = G.t;
     p.had = p.n;
@@ -1172,7 +1277,7 @@ function patrolStep(p, dt) {
       );
       if (waitForYou(p)) return;
       let at = nextStop(p);
-      if (hot[0] > 14 && R() < 0.3) at = { x: ((hot[1] % 8) + R()) * 1000, y: (((hot[1] / 8) | 0) + R()) * 1000 };
+      if (hot[0] > 14 && R() < 0.3) at = { x: ((hot[1] % 10) + R()) * 1000, y: (((hot[1] / 10) | 0) + R()) * 1000 };
       goPatrol(p, { x: clamp(at.x + rr(-120, 120), 80, W - 80), y: clamp(at.y + rr(-120, 120), 80, W - 80) });
     } else if (p.mode === 'toambush') {
       p.mode = 'ambush';
@@ -2282,7 +2387,7 @@ function doTask(t, k, dt) {
           say: 'MET FRIENDS AT',
           x: k.x,
           y: k.y,
-          text: `${pl.name} is ${pl.id === 'LAUREL' ? 'a camp of families hiding in the trees' : 'a handful of houses'}. They will hear us out. Help them and some may follow us.`,
+          text: `${pl.name} is ${pl.id === 'HIGGINS' ? 'a camp of families hiding in the trees' : 'a handful of houses'}. They will hear us out. Help them and some may follow us.`,
         });
         tell();
         tryReport(t);
@@ -2513,12 +2618,7 @@ function runAway(t, p) {
       const a = (i / 16) * 6.283,
         q = { x: t.x + Math.cos(a) * 1300, y: t.y + Math.sin(a) * 1300 };
       if (!inMap(q)) continue;
-      const s =
-        dist(q, p) +
-        woodAt(q.x, q.y) * 500 -
-        dist(q, G.camp) * 0 +
-        (dist(q, G.camp) < 900 ? -900 : 0) +
-        (Math.sign(q.x - riverX(q.y)) !== Math.sign(t.x - riverX(t.y)) ? 250 : 0);
+      const s = dist(q, p) + woodAt(q.x, q.y) * 500 - dist(q, G.camp) * 0 + (dist(q, G.camp) < 900 ? -900 : 0) + (overWater(t, q) ? 250 : 0);
       if (s > bs) {
         bs = s;
         to = q;
@@ -3379,16 +3479,16 @@ function linkStep() {
   const hear = campRadio() && (p || []).slice(1, -1).some(n => n.id === 'camp' || commPath(node.camp(), n, 0));
   if (p && !G.link.ever) {
     G.link.ever = true;
-    log('good', 'Harlow and Pine Fork are talking to each other. Keep the link up for ' + TUNE.linkHours + ' hours in all by the end of day 10.');
+    log('good', 'Flag Pond and Rice Bend are talking to each other. Keep the link up for ' + TUNE.linkHours + ' hours in all by the end of day 10.');
     G.link.seen = { ok: true, t: G.t };
   } else if (hear) G.link.seen = { ok: true, t: G.t };
   else if (!p && G.link.seen && G.link.seen.ok && G.link.next < G.t) {
     G.link.seen = { ok: false, t: G.t };
-    log('bad', 'The daily call between Harlow and Pine Fork did not come. The link may be down.');
+    log('bad', 'The daily call between Flag Pond and Rice Bend did not come. The link may be down.');
   }
   if (G.t > G.link.next) {
     G.link.next = G.t + rr(900, 1700);
-    if (p) transmit(p.slice(0, -1), 'HARLOW TO PINEFORK ALL WELL HERE HOLDING ON', { key: G.key, method: 'voice', morse: false, open: true });
+    if (p) transmit(p.slice(0, -1), 'FLAGPOND TO RICEBEND ALL WELL HERE HOLDING ON', { key: G.key, method: 'voice', morse: false, open: true });
   }
 }
 function lose(why, text) {
@@ -3402,11 +3502,11 @@ function step(dt) {
   const d0 = day(),
     h0 = hour();
   G.t += dt;
-  if (h0 < 6 && hour() >= 6) {
+  if (h0 < SUN.first && hour() >= SUN.first) {
     keyDay();
     morning();
   }
-  if (hour(G.t - dt) < 20 && hour() >= 20) log('info', 'Dark. Patrols see less, and so do you.');
+  if (hour(G.t - dt) < SUN.last && hour() >= SUN.last) log('info', 'Dark. Patrols see less, and so do you.');
   campStep(dt);
   for (const t of G.teams.slice()) if (G.teams.includes(t)) teamStep(t, dt);
   enemyStep(dt);
@@ -3430,7 +3530,7 @@ function step(dt) {
       part: !l,
       t: G.t,
       text: l
-        ? 'Ten days. Harlow and Pine Fork are still talking, and the enemy never shut you up.'
+        ? 'Ten days. Flag Pond and Rice Bend are still talking, and the enemy never shut you up.'
         : G.link.ever
           ? 'You lasted ten days and opened the link, but it did not hold long enough. It was up for ' + Math.round((G.link.mins || 0) / 60) + ' hours in all.'
           : 'You lasted ten days, but the two towns never heard each other.',

@@ -1,7 +1,7 @@
 // Channels, key list, bearings, decoys and calls, one situation at a time and without a screen: node radio.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m.map(q=>q.map(()=>-1))});return {newGame,step,order,teamOf,newKey,transmit,node,keyOf,drop,answerCall,crossings,risk,applyBook,fitGame,enemyTalk,enemyKey,addIntercept,patrolLost,sendFree,inMap,wetAt,hAt,P,dist,PLACE,ONAIR,CON,get G(){return G}}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m.map(q=>q.map(()=>-1))});return {newGame,step,order,teamOf,newKey,transmit,node,keyOf,drop,answerCall,crossings,risk,applyBook,fitGame,enemyTalk,enemyKey,addIntercept,patrolLost,sendFree,pathLoss,inMap,wetAt,hAt,P,dist,PLACE,ONAIR,CON,get G(){return G}}})()`,
 );
 const { dist, PLACE, ONAIR } = L;
 let bad = 0;
@@ -64,19 +64,23 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
 }
 {
   // two people hear the same post
+  const at = (p, q) => ({ x: p.x + Math.cos(q) * 1500, y: p.y + Math.sin(q) * 1500 });
   let near = 0,
     n = 0;
   for (let i = 1; i <= 40; i++) {
     const G = L.newGame(i * 77);
     quiet(G);
     const lp = G.posts[0],
-      s = lp.x < 4000 ? 1 : -1;
+      // the camp and the listener stand where the hills let the post through, a good angle apart
+      hears = [...Array(36)].map((_, k) => (k * Math.PI) / 18).filter(q => L.pathLoss(at(lp, q), 4, lp, 9, 146) < 135),
+      square = ([q, o]) => Math.abs(Math.sin(q - o)),
+      [q0, q1] = hears.flatMap(q => hears.map(o => [q, o])).reduce((a, b) => (square(b) > square(a) ? b : a), [0, 0]);
     G.posts[1].down = 1e9;
     G.camp.scanner = true;
-    Object.assign(G.camp, { x: lp.x + s * 1500, y: lp.y - 500 });
+    Object.assign(G.camp, at(lp, q0));
     for (const q of G.teams) Object.assign(q, { x: G.camp.x, y: G.camp.y });
     const t = L.teamOf('SAM');
-    Object.assign(t, { x: lp.x + s * 700, y: lp.y + 1300, radio: 'ham', policy: 'silent' });
+    Object.assign(t, { ...at(lp, q1), radio: 'ham', policy: 'silent' });
     L.order(t, { kind: 'listen', x: t.x, y: t.y }, { byRunner: true });
     run(G, 3);
     for (let j = 0; j < 4; j++) L.enemyTalk('JADE PATROL PASSING STORE NOTHING SEEN', PLACE.STORE, 'JADE');
