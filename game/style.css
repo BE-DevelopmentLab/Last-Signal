@@ -821,6 +821,23 @@ td {
   z-index: 3;
   user-select: none;
 }
+/* the orders give way to the talk while it lasts */
+#fhud.talking > :not(#ftalk) {
+  display: none;
+}
+#ftalk[hidden] {
+  display: none;
+}
+#ftalk span {
+  margin-left: 8px;
+  opacity: 0.7;
+  font-size: 13px;
+}
+#ftalk p {
+  margin: 5px 0 0;
+  font-size: 15.5px;
+  max-width: 62ch;
+}
 #fhud .row {
   margin: 7px 0 0;
 }

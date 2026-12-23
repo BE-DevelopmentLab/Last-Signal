@@ -14,9 +14,9 @@ const WEAR = {
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-// o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform. o.plain: drawn in code
+// o.who: one model by name, for people who always look the same. o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform. o.plain: drawn in code
 function realPerson(kind, weapon, o = {}) {
-  const who = BLENDER && modelWho(kind, weapon);
+  const who = BLENDER && (o.who || modelWho(kind, weapon));
   if (who && !o.plain) return modelPerson(who, kind, weapon, o);
   const g = new THREE.Group(),
     [jc, pc, hat, hc] = WEAR[o.uni ? 'foe' : kind] || WEAR.volunteer,
@@ -443,7 +443,8 @@ function realPerson(kind, weapon, o = {}) {
 }
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
-const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role);
+const lookKey = (kind, weapon, o) =>
+  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role) + (o.who || '');
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {

@@ -2448,7 +2448,7 @@ function doTask(t, k, dt) {
         town = G.towns.find(o => o.id === (pl && pl.id));
       if (town && !town.ally) {
         town.ally = true;
-        town.trust = 25 + (town.id === GOALS.town && isLocal(t) ? GOALS.locals.trust : 0);
+        town.trust = Math.min(40, 25 + town.trust) + (town.id === GOALS.town && isLocal(t) ? GOALS.locals.trust : 0);
       }
       const tell = () => {
         if (town) observe(t, townNews(town));
