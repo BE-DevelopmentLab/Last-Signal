@@ -1400,11 +1400,11 @@ function creekRocks() {
         k = (r() < 0.5 ? -1 : 1) * s.w1 * (0.55 + r() * 0.6),
         x = s.a.x + s.dx * t + (s.dy / n) * k,
         y = s.a.y + s.dy * t - (s.dx / n) * k,
-        z = 0.35 + r() * r() * 1.1;
+        z = 0.55 + r() * r() * 1.3;
       if (roadD(x, y) < 26 || BRIDGES.some(b => Math.hypot(b.x - x, b.y - y) < b.len) || PLANKS.some(b => Math.hypot(b.x - x, b.y - y) < 30)) continue;
       const o = new THREE.Group(),
-        id = `${(x / 1200) | 0},${(y / 1200) | 0},${r() < 0.5 ? 'A' : 'B'}`;
-      o.position.set(x, hAt(x, y) - z * 1.2, y);
+        id = `${(x / 1800) | 0},${(y / 1800) | 0},${r() < 0.5 ? 'A' : 'B'}`;
+      o.position.set(x, hAt(x, y) - z * 0.5, y);
       o.rotation.set((r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.4);
       o.scale.set(z, z * (0.7 + r() * 0.4), z);
       if (!by.has(id)) by.set(id, []);

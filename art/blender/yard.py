@@ -117,7 +117,7 @@ elif WHICH == 'laundry':  # two posts 4.4 apart, three things left on the line
             P = [(x + (i / cols - 0.5) * 2 * w * (1 - 0.06 * j / rows), -0.33 + 0.05 * math.sin(i / cols * 13 + x) * j / rows + 0.1 * (j / rows) ** 2, 1.82 - 0.03 * math.sin(i / cols * math.pi) - h * j / rows) for j in range(rows + 1) for i in range(cols + 1)]
             F = [(j * (cols + 1) + i, j * (cols + 1) + i + 1, (j + 1) * (cols + 1) + i + 1, (j + 1) * (cols + 1) + i) for j in range(rows) for i in range(cols)]
             N = len(P)
-            me.from_pydata(P + [(p[0], p[1] + 0.012, p[2]) for p in P], [], F + [tuple(N + q for q in f[::-1]) for f in F])
+            me.from_pydata(P + [(p[0], p[1] + 0.012, p[2]) for p in P], [], [f[::-1] for f in F] + [tuple(N + q for q in f) for f in F])
             me.materials.append(CLOTH)
             A.append(link(bpy.data.objects.new('cloth', me)))
     ext, reach, dist, mid = 0.03, 0.08, 7, 1

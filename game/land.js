@@ -524,7 +524,7 @@ function initLand() {
     tree: plant(leaf, 'tree'),
     far: plant(leaf, 'tree', { far: 1 }),
     grass: plant({}, 'grass', { sway: '.05' }),
-    rock: lit(new THREE.MeshLambertMaterial({ map: texOf(RL.skins.rock, [2, 2]) }), 'rock'),
+    rock: lit(new THREE.MeshLambertMaterial({ map: texOf(RL.skins.rock, [2, 2]), color: '#99958a' }), 'rock'),
   });
   LAND.farDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: pic, alphaTest: 0.42, side: THREE.DoubleSide });
   LAND.farDepth.onBeforeCompile = s => {
