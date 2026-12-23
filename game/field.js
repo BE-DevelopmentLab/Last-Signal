@@ -1661,34 +1661,3 @@ function edge(c, p, L, text, col, size) {
   c.restore();
   halo(c, text, x, y + 22, col, size);
 }
-F.sound = (w, d) => {
-  // a crack, a thump and a tail, quieter with distance
-  if (!UI.sound || !AC) return;
-  const n = AC.currentTime,
-    v =
-      clamp(1 - d / 380, 0.08, 1) *
-      ({ pistol: 0.28, ak: 0.3, ar15: 0.3, m4: 0.3, rpk: 0.35, pkm: 0.4, m249: 0.35, m110: 0.5, dshk: 0.8, m2: 0.8, svd: 0.5, rifle: 0.5, shotgun: 0.55 }[w] ||
-        0.3),
-    len = ['rifle', 'svd', 'm110', 'dshk', 'm2', 'shotgun'].includes(w) ? 0.5 : 0.22;
-  const b = (F.nb =
-    F.nb ||
-    (() => {
-      const q = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate),
-        a = q.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-      return q;
-    })());
-  const s = AC.createBufferSource(),
-    f = AC.createBiquadFilter(),
-    g = AC.createGain();
-  s.buffer = b;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(clamp(7000 - d * 18, 900, 7000), n);
-  f.frequency.exponentialRampToValueAtTime(320, n + len);
-  g.gain.setValueAtTime(v, n);
-  g.gain.exponentialRampToValueAtTime(0.001, n + len);
-  s.connect(f);
-  f.connect(g);
-  g.connect(AC.destination);
-  s.start(n, Math.random() * 0.05, len + 0.02);
-};
