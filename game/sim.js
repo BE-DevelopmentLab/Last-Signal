@@ -174,6 +174,7 @@ function newGame(seed) {
   }
   G.towns = ['FLAGPOND', 'RICEBEND', 'RICECREEK', 'HIGGINS'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
   fitGoals(G);
+  fitFolk(G);
   log(
     'info',
     'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -193,6 +194,7 @@ function fitGame(g) {
   if (g.known) fitSupplies(g);
   if (g.keys) fitAir(g);
   if (g.goal) fitGoals(g, true);
+  if (g.goal) fitFolk(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -605,6 +607,8 @@ function dispatch(at, r, mode, delay, reach = 1e9) {
   if (!G.posts.some(q => q.down < G.t)) delay *= ENEMY.deaf;
   p.order = { x: at.x, y: at.y, r, mode, t: G.t + delay };
   enemyTalk(p.id + ' PATROL ' + ORDER[mode] + inWords(at), at, p.id);
+  if (mode === 'sweep') deputyTip(`soldiers will search ${locName(at)} in a few hours.`, at);
+  if (mode === 'ambush') deputyTip(`soldiers have been told to lie in wait near ${locName(at)}.`, at);
   return p;
 }
 function enemyTalk(text, at, pid) {
@@ -1110,6 +1114,7 @@ function raidStep(dt) {
     }
     enemyTalk('ALL PATROLS ASSEMBLE AT ' + inWords(b), b, L[0].id);
     truth(`${L.map(p => p.id).join(' and ')} began to gather near ${locName(b)} to raid the camp.`);
+    deputyTip('the patrols are gathering. They know where your camp is.', G.camp);
     return;
   }
   const M = G.patrols.filter(p => p.mode === 'gather'),
@@ -1168,7 +1173,7 @@ function sweepTown(p) {
     in_ = stationed(o);
   for (const t of in_) {
     observe(t, { kind: 'enemy', id: p.id, x: p.x, y: p.y, n: p.n, doing: DOING.sweep, tone: 'bad', say: 'SOLDIERS SEARCHING', text });
-    observe(t, { kind: 'town', id: o.id, trust: o.trust, pool: o.pool, radio: o.radio });
+    observe(t, townNews(o));
     tryReport(t);
   }
   if (!in_.length && o.ally && o.radio && campRadio() && commPath(node.town(o), node.camp(), 0)) log('bad', `${PLACE[o.id].name} on the radio: ${text}`, p);
@@ -1575,7 +1580,7 @@ function split(t, ids) {
   heard(t, atCamp(t) ? 'At camp' : 'Split up');
   return null;
 }
-function volunteer(o) {
+function volunteer(o, sworn) {
   const used = new Set(G.people.map(p => p.name)),
     n = pick(NAMES.filter(x => !used.has(x)).concat(used.size > 30 ? ['A neighbour'] : [])) || 'A neighbour',
     w = pick(['rifle', 'rifle', 'shotgun', 'pistol']),
@@ -1591,6 +1596,7 @@ function volunteer(o) {
       st: 'ok',
       wound: 0,
     };
+  makeVolunteer(p, o, sworn);
   G.people.push(p);
   return p;
 }
@@ -1600,6 +1606,7 @@ const strength = ps =>
     (s, p) =>
       s +
       WEAPONS[p.weapon].fire *
+        nerve(p) *
         (p.ammo > 0 ? 1 : 0.15) *
         (p.skill === 'soldier' ? 1.4 : 1) *
         (p.wound ? 0.5 : 1) *
@@ -1680,7 +1687,7 @@ function deliver(t, face) {
     } else if (e.kind === 'town') {
       const o = G.towns.find(q => q.id === e.id);
       o.known = true;
-      o.seen = { t: e.t, trust: e.trust, pool: e.pool, radio: e.radio };
+      o.seen = { t: e.t, trust: e.trust, pool: e.pool, radio: e.radio, need: e.need };
     } else if (e.kind === 'place') G.known.places[e.id] = e.v;
     else if (e.kind === 'rep') {
       G.known.reps = G.known.reps.filter(r => r.id !== e.id);
@@ -1688,6 +1695,7 @@ function deliver(t, face) {
     } else if (e.kind === 'norep') G.known.reps = G.known.reps.filter(r => r.id !== e.id);
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
+    if (e.folk) folkHeard(e.folk, t, e.t);
     if (e.text) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
   }
   regrade();
@@ -1716,7 +1724,7 @@ const carrying = t => t.carry.food + t.carry.batt + t.carry.parts + t.carry.meds
 const dressed = t => !!t.uni && (t.bag.uni || 0) >= t.people.length; // everyone is in a captured uniform
 // Gear weighs too, except uniforms being worn
 const loadOf = t => carrying(t) + Object.keys(GEAR).reduce((s, k) => s + (t.bag[k] || 0) * GEAR[k].load, 0) - (dressed(t) ? t.people.length : 0),
-  capOf = t => t.people.length * 7 + (t.truck ? TRUCK.load : 0),
+  capOf = t => t.people.length * 7 + tradesOf(t, 'farmhand') * FOLK.farmhand + (t.truck ? TRUCK.load : 0),
   gearWords = (k, n) => `${n} ${n > 1 ? GEAR[k].many : GEAR[k].name}`;
 
 // ---------- Who is in a patrol ----------
@@ -1764,11 +1772,12 @@ function takeKit(t, kit, p, haul = {}) {
     kit.vest = 0;
     got('vest');
   }
-  const w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun'].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
-  if (w && p.weapon === 'pistol') {
+  const bare_ = p.weapon === 'none',
+    w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
+  if (w && (bare_ || p.weapon === 'pistol')) {
     p.weapon = w;
     p.ammo = WEAPONS[w].rounds;
-    t.bag.pistol = (t.bag.pistol || 0) + 1;
+    if (!bare_) t.bag.pistol = (t.bag.pistol || 0) + 1;
     kit[w] = 0;
     got(w);
   }
@@ -1802,7 +1811,7 @@ function giveWeapon(t, p, w) {
   const s = G.camp.gear;
   if (!atCamp(t) || w === p.weapon || !(s[w] > 0)) return;
   s[w]--;
-  s[p.weapon]++;
+  if (p.weapon !== 'none') s[p.weapon]++;
   p.weapon = w;
   p.ammo = 0;
   if (G.camp.ammo > 0) {
@@ -1961,6 +1970,7 @@ function teamStep(t, dt) {
       }
     if (t.away) {
       t.away = false;
+      armUp(t);
       unload(t);
       tryReport(t);
     }
@@ -1968,6 +1978,7 @@ function teamStep(t, dt) {
       G.camp.batt -= (100 - t.charge) / 100;
       t.charge = 100;
     }
+    if (!t.tasks.length && G.gear.some(g => g.camp)) armUp(t);
     if (!t.tasks.length && !t.hunt) heard(t, 'At camp');
   } else {
     if (!t.away) loadUp(t);
@@ -2172,6 +2183,7 @@ const postAt = p => G.posts.find(q => dist(q, p) < 500);
 function doTask(t, k, dt) {
   t.work += dt;
   if (GOAL_TASK[k.kind]) return GOAL_TASK[k.kind](t, k, dt);
+  if (FOLK_TASK[k.kind]) return FOLK_TASK[k.kind](t, k, dt);
   if (isSupply(k.kind)) return supplyTask(t, k);
   const pl = placeNear(k, 200);
   switch (k.kind) {
@@ -2402,7 +2414,7 @@ function doTask(t, k, dt) {
         town.trust = 25 + (town.id === GOALS.town && isLocal(t) ? GOALS.locals.trust : 0);
       }
       const tell = () => {
-        if (town) observe(t, { kind: 'town', id: town.id, trust: town.trust, pool: town.pool, radio: town.radio });
+        if (town) observe(t, townNews(town));
       };
       if (!c && town) {
         observe(t, {
@@ -2478,7 +2490,7 @@ function doTask(t, k, dt) {
         observe(t, { kind: 'fact', tone: 'warn', text: `Nobody at ${locName(k)} knows us yet. We have to meet them first.` });
         return true;
       }
-      const tell = () => observe(t, { kind: 'town', id: o.id, trust: o.trust, pool: o.pool, radio: o.radio });
+      const tell = () => observe(t, townNews(o));
       if (k.kind === 'station') {
         t.station = o.id;
         tell();
@@ -2500,7 +2512,7 @@ function doTask(t, k, dt) {
         const c = t.carry,
           own = ownFood(t);
         c.food -= own;
-        const n = c.food + c.meds * 4 + c.batt * 2 + c.ammo * 3;
+        const n = gift(o, c);
         c.meds = c.batt = c.ammo = 0;
         c.food = own;
         t.took = { food: own };
@@ -2615,6 +2627,7 @@ function startHunt(p, t) {
   t.hide = 0;
   t.relay = false;
   heat(t, 18);
+  fameUp(alive(t), FOLK.fame.seen);
   t.saved = t.tasks.map(k => ({ ...k, there: false }));
   observe(t, {
     kind: 'enemy',
@@ -2685,6 +2698,7 @@ function drop(t, p, st) {
   p.keys = [t.key, ...(t.sched || [])];
   p.safe = t.safe || '';
   p.call = p.real = p.talked = 0;
+  grieve(p, st);
   if (st === 'captured') {
     p.when = G.t + rr(600, 1400);
     observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} was captured. Assume they will learn what ${first(p.id)} knows.` });
@@ -2703,6 +2717,7 @@ function clash(p, t, ours) {
   const down = Math.min(p.n, Math.round((us / foe) * p.n * (ours ? 0.5 : 0.25) * (0.4 + R())));
   const dead = rolesOf(p).splice(p.n - down);
   p.n -= down;
+  fameUp(alive(t), down * FOLK.fame.kill);
   if (down && t.people.length) {
     // time to search the dead only after an ambush
     const h = {};
@@ -2939,6 +2954,9 @@ function ask(c, q) {
         ? 'I would rather not describe it on the air.'
         : `We are on the ${s} bank. ${church ? 'There is a church with a steeple.' : 'No church here.'} About ${Math.max(1, pl.n + (c.liar ? ri(9) - 4 : 0))} buildings.`,
     );
+  } else if (q === 'local') {
+    const a = askLocal(c);
+    say(a.text, { auth: a.auth });
   } else if (q === 'resist') {
     if (c.liar) {
       const old = G.claims.find(x => x.con === c.id && x.kind === 'cell'),
@@ -3323,7 +3341,7 @@ function campStep(dt) {
           if (atCamp(t) && c.meds > 0) c.meds--;
           p.treated = true;
         }
-        p.wound -= dt * (p.treated ? 1.5 : 0.6) * (atCamp(t) ? (campHas('medic') ? 2 : 1) * healRate() : 1);
+        p.wound -= dt * (p.treated ? 1.5 : 0.6) * (atCamp(t) ? (campHas('medic') ? 2 : 1) * healRate() : 1) * (tradesOf(t, 'nurse') ? FOLK.nurse : 1);
         if (p.wound <= 0) {
           p.wound = 0;
           p.treated = false;
@@ -3340,6 +3358,11 @@ function campStep(dt) {
         continue;
       }
       p.talked = true;
+      fameUp(
+        G.people.filter(q => core(q) && q.st === 'ok'),
+        FOLK.fame.named,
+        true,
+      );
       // whoever carried the key list gives away every key on it
       const ks = [...new Set(p.keys)].map(keyOf).filter(Boolean);
       truth(`${p.name} was made to talk. The enemy learned ${ks.map(k => `"${k.name}"`).join(', ')} and roughly where the camp was.`);
@@ -3460,6 +3483,7 @@ function morning() {
   const c = G.camp;
   townDay();
   eatDay();
+  folkMorning();
   if (c.hungry > 3) {
     const t = pick(campTeams()),
       p = t && P(pick(t.people));
@@ -3495,7 +3519,7 @@ function townDay() {
         for (const p of G.patrols)
           if (dist(p, t) < 2200)
             observe(t, { kind: 'enemy', id: p.id, x: p.x, y: p.y, n: p.n, tone: 'warn', say: 'PATROL NEAR', text: `Patrol of ${p.n} near ${locName(p)}.` });
-      observe(t, { kind: 'town', id: o.id, trust: o.trust, pool: o.pool, radio: o.radio, say: 'ALL WELL AT', x: t.x, y: t.y });
+      observe(t, townNews(o, { say: 'ALL WELL AT', x: t.x, y: t.y }));
     }
 }
 function lose(why, text) {
@@ -3519,6 +3543,7 @@ function step(dt) {
   for (const t of G.teams.slice()) if (G.teams.includes(t)) teamStep(t, dt);
   enemyStep(dt);
   if (G.over) return;
+  folkStep(dt, h0);
   contactStep();
   callStep();
   jobStep();

@@ -467,7 +467,7 @@ function reload(m, foe) {
   }
   const p = P(m.id),
     g = GUNS[p.weapon];
-  if (p.ammo <= 0 && F.t.carry.ammo > 0) {
+  if (g.mag && p.ammo <= 0 && F.t.carry.ammo > 0) {
     F.t.carry.ammo--;
     p.ammo = WEAPONS[p.weapon].rounds;
   }
@@ -617,7 +617,7 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
@@ -630,6 +630,7 @@ function endFight(p) {
     L = F.foes.filter(f => f.p === p.id && !f.dead),
     gone = p.lost || 0;
   delete p.lost;
+  if (gone) fameUp(alive(t), gone * (p.law ? FOLK.fame.law : FOLK.fame.kill));
   if (gone)
     observe(t, {
       kind: 'fact',
@@ -648,9 +649,10 @@ function endFight(p) {
   for (const q of G.trucks) if (q.owner === p.id && gone) q.owner = null; // nobody left to drive it off
   if (p.lp) {
     p.lp.guards = p.n;
-    if (gone) p.lp.back = G.t + 1440;
+    if (p.law) lawHurt(p.lp, gone, t);
+    else if (gone) p.lp.back = G.t + 1440;
     calm(p, 0);
-    if (!p.n) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
+    if (!p.n && !p.law) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
   } else if (p.n < 2) {
     p.truck = false;
     calm(p, 1440);
@@ -713,9 +715,9 @@ const sentry = i => {
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
   F.guards = F.guards.filter(p => p.fight || (dist(p, L) < 420 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
-  for (const lp of G.posts.concat(liveHolds()))
+  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere)))
     if (lp.guards > 0 && dist(lp, L) < 360 && !F.guards.some(p => p.lp === lp))
-      F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: 'coalition' });
+      F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: lp.army || 'coalition', law: !!lp.army });
 }
 function patrolTruck(p, dt) {
   // the truck keeps to the road beside its patrol
@@ -818,6 +820,7 @@ function spotRange(p, m, f) {
   if (F.rule === 'ambush' && m.v < 1 && m.low) r *= 0.7;
   if (f && Math.abs(wrap(headTo(f, m) - f.h)) > 1.25) r *= 0.35;
   if (!p.fight && dressed(t) && F.s - (m.shotT ?? -9) > 4) r = Math.max(Math.min(r, 30), r * 0.5);
+  if (!p.fight && looksPlain(t)) r *= FOLK.plain;
   if (p.fight) r = Math.max(r * (F.flee ? lerp(...FIELD.slip, Math.max(w, brushAt(m.x, m.y) * 0.6)) : 1.7), m.low && brushAt(m.x, m.y) > 0.6 ? 28 : 45);
   return Math.max(r, STEALTH.near);
 }
@@ -1340,8 +1343,12 @@ function foesStep(dt) {
         1,
       );
       if (p.mode === 'ambush' && at) p.note = 1;
-      waryStep(p, L, at || ear);
-      if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
+      if (!p.law) waryStep(p, L, at || ear);
+      if (p.note >= 1 && p.law) {
+        // the UN and the deputies do not open fire. They look, and most of them call it in
+        p.note = 0;
+        if (G.t > (t.lawT || 0)) lawSees(p.lp, t);
+      } else if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
     } else {
       const A = F.foes.filter(f => f.p === p.id && !f.dead),
         w = p.fight;

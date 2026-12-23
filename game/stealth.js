@@ -171,7 +171,8 @@ function coverNow(t) {
   return b;
 }
 // How far this patrol, or a sentry, can see this team
-const visR = (p, t) => 520 * exposure(t) * (dressed(t) && p.mode !== 'hunt' ? 0.55 : 1) * (p.mode === 'ambush' ? 0.8 : 1);
+const visR = (p, t) =>
+  520 * exposure(t) * (dressed(t) && p.mode !== 'hunt' ? 0.55 : 1) * (looksPlain(t) && p.mode !== 'hunt' ? FOLK.plain : 1) * (p.mode === 'ambush' ? 0.8 : 1);
 
 // ---- On foot: how far one soldier can see or hear one of your people ----
 function brushHides(m, f) {
