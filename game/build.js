@@ -292,11 +292,50 @@ const CAR_TINT = {
 };
 // state: kept, worn (''), junk, or hit for one that was shot up and burnt. Only the Blender ones show it
 function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
-  if (BLENDER) {
-    const o = model(kind + state).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]).g;
-    o.children[0].scale.setScalar(5.25);
-    return o;
-  }
+  return lateModel(
+    kind + state,
+    m => {
+      const { g } = m.tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]);
+      g.scale.setScalar(5.25);
+      return g;
+    },
+    () => drawnVehicle(kind, color),
+  );
+}
+// A Blender building, to a metre as people on foot are. Its middle is the middle of the walls, at ground level, and +z is the front.
+// state: '' or 'boarded'. standIn: a function that makes the one drawn in code, for when there is no model.
+// lights: how many of its windows are lit at night, from 0 to 1. seed: which ones
+function building(name, { state = '', color = '', standIn, lights = state ? 0 : 0.35, seed = 1 } = {}) {
+  return lateModel(
+    name + state,
+    m => {
+      const { g } = m.tinted(color || '#aaa69c'), // held back a little, because the game's sun is strong
+        r = mulberry(seed | 0),
+        P_ = [];
+      for (const [x, y, z, w, h, a] of m.lit) {
+        if (r() >= lights) continue;
+        for (const i of [-1, 1])
+          for (const k of [-1, 1]) {
+            // four panes, with the bars left dark between them
+            const at = (u, v) => [x + Math.cos(a) * (i * w * 0.25 + u * w * 0.22), z + k * h * 0.25 + v * h * 0.225, -y - Math.sin(a) * (i * w * 0.25 + u * w * 0.22)];
+            P_.push(...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, -1), ...at(1, 1), ...at(-1, 1));
+          }
+      }
+      if (P_.length) {
+        const q = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)), lampMat());
+        q.userData.live = true;
+        g.add(q);
+      }
+      g.scale.setScalar(10 * FIELD.scale);
+      return g;
+    },
+    standIn,
+  );
+}
+// Lamplight adds to the picture under it, so by day it is black and does nothing. look.js brings it up at dusk
+const lampMat = () =>
+  RL.mat.lamp || (RL.mat.lamp = new THREE.MeshBasicMaterial({ color: '#000000', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+function drawnVehicle(kind, color) {
   const tk = new THREE.Group(),
     paint = surf('rust', color),
     glass = flat('#1f272a'),

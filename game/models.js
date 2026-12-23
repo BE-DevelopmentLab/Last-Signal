@@ -53,32 +53,152 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
   },
   MODELS = {},
   BLENDER = typeof MODEL_DATA !== 'undefined' && !/plain/.test(location.search);
+// Undoes the compression of a packed model (the standard "deflate"), in one go so that the caller need not wait
+function inflate(b, size) {
+  const out = new Uint8Array(size),
+    LEN = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258],
+    LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0],
+    DIST = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577],
+    ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  let at = 0,
+    o = 0,
+    hold = 0,
+    have = 0;
+  const bits = n => {
+      while (have < n) {
+        hold |= b[at++] << have;
+        have += 8;
+      }
+      const v = hold & ((1 << n) - 1);
+      hold >>>= n;
+      have -= n;
+      return v;
+    },
+    // every pattern of 15 bits, straight to its symbol and length
+    table = L => {
+      const t = new Uint16Array(32768),
+        count = new Uint16Array(16),
+        next = new Uint16Array(16);
+      for (const l of L) if (l) count[l]++;
+      for (let i = 1, c = 0; i < 16; i++) next[i] = c = (c + (i > 1 ? count[i - 1] : 0)) << 1;
+      L.forEach((l, s) => {
+        if (!l) return;
+        let c = next[l]++,
+          r = 0;
+        for (let i = 0; i < l; i++, c >>= 1) r = (r << 1) | (c & 1);
+        for (; r < 32768; r += 1 << l) t[r] = (s << 4) | l;
+      });
+      return t;
+    },
+    sym = t => {
+      while (have < 15) {
+        hold |= (b[at++] || 0) << have; // past the end there is nothing left to read, only to look at
+        have += 8;
+      }
+      const v = t[hold & 32767];
+      hold >>>= v & 15;
+      have -= v & 15;
+      return v >> 4;
+    };
+  for (let end = 0; !end;) {
+    end = bits(1);
+    const kind = bits(2);
+    if (!kind) {
+      at -= have >> 3; // whole bytes already taken go back
+      hold = have = 0;
+      const n = b[at] | (b[at + 1] << 8);
+      out.set(b.subarray(at + 4, at + 4 + n), o);
+      at += 4 + n;
+      o += n;
+      continue;
+    }
+    let lit, dist;
+    if (kind === 1) {
+      lit = table(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)));
+      dist = table(Array(30).fill(5));
+    } else {
+      const nl = bits(5) + 257,
+        nd = bits(5) + 1,
+        nc = bits(4) + 4,
+        C = Array(19).fill(0),
+        L = [];
+      for (let i = 0; i < nc; i++) C[ORDER[i]] = bits(3);
+      const ct = table(C);
+      while (L.length < nl + nd) {
+        const s = sym(ct);
+        if (s < 16) L.push(s);
+        else {
+          const v = s === 16 ? L[L.length - 1] : 0;
+          for (let k = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); k; k--) L.push(v);
+        }
+      }
+      lit = table(L.slice(0, nl));
+      dist = table(L.slice(nl));
+    }
+    for (let s; (s = sym(lit)) !== 256;) {
+      if (s < 256) {
+        out[o++] = s;
+        continue;
+      }
+      let n = LEN[s - 257] + bits(LX[s - 257]);
+      const d = sym(dist),
+        back = DIST[d] + bits(d < 4 ? 0 : (d >> 1) - 1);
+      for (; n; n--, o++) out[o] = out[o - back];
+    }
+  }
+  return out;
+}
+// Turns the steps written by pack.js back into the lists that three.js wants
+function unpackMesh(m, b) {
+  let at = m.at;
+  const { n, tris } = m,
+    out = { index: new Uint16Array(tris) };
+  for (let i = 0, top = 0; i < tris; i++) {
+    const d = b[at + i] | (b[at + tris + i] << 8);
+    out.index[i] = top - d;
+    if (!d) top++;
+  }
+  at += tris * 2;
+  for (const name in m.parts) {
+    const k = m.parts[name],
+      wide = name === 'POSITION' || name === 'TEXCOORD_0',
+      pos = name === 'POSITION',
+      nor = name === 'NORMAL',
+      w = nor ? 4 : k, // the graphics card wants facings in fours
+      t = (out[name] = new (pos ? Float32Array : wide ? Uint16Array : nor ? Int8Array : Uint8Array)(n * w));
+    for (let c = 0; c < k; c++) {
+      const low = pos ? m.min[c] : 0,
+        size = pos ? (m.max[c] - low) / 16383 : 1;
+      for (let i = 0, v = 0; i < n; i++) {
+        const z = b[at + i] | (wide ? b[at + n + i] << 8 : 0);
+        v += (z >> 1) ^ -(z & 1);
+        if (!wide) v = nor ? (v << 24) >> 24 : v & 255;
+        t[i * w + c] = pos ? low + v * size : wide ? (v * 65535) / 8191 + 0.5 : v;
+      }
+      at += wide ? n * 2 : n;
+    }
+  }
+  return out;
+}
+function openModel(packed) {
+  const cut = packed.indexOf(' '),
+    raw = atob(packed.slice(cut + 1)),
+    zip = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) zip[i] = raw.charCodeAt(i);
+  const buf = inflate(zip, +packed.slice(0, cut)),
+    n = new DataView(buf.buffer).getUint32(0, true);
+  return { J: JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + n))), body: buf.subarray(4 + n) };
+}
 function model(name) {
   if (MODELS[name]) return MODELS[name];
-  const raw = atob(MODEL_DATA[name]),
-    buf = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) buf[i] = raw.charCodeAt(i);
-  const n = new DataView(buf.buffer).getUint32(12, true),
-    J = JSON.parse(new TextDecoder().decode(buf.subarray(20, 20 + n))),
-    bin = 28 + n;
-  const read = i => {
-    const a = J.accessors[i],
-      v = J.bufferViews[a.bufferView],
-      T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType],
-      k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
-      at = bin + (v.byteOffset || 0) + (a.byteOffset || 0);
-    let t = new T(buf.buffer.slice(at, at + a.count * k * T.BYTES_PER_ELEMENT));
-    if (a.min && k === 3 && T === Uint16Array) t = Float32Array.from(t, (x, q) => a.min[q % 3] + (x / 65535) * (a.max[q % 3] - a.min[q % 3])); // see pack.js
-    return new THREE.BufferAttribute(t, k, !!a.normalized);
-  };
+  const { J, body } = openModel(MODEL_DATA[name]);
+  delete MODEL_DATA[name]; // unpacked now, so the packed copy only takes up room
   const pic = i => {
-    const im = J.images[((J.textures[i].extensions || {}).EXT_texture_webp || J.textures[i]).source],
-      v = J.bufferViews[im.bufferView],
+    const { at, size, type } = J.pics[i],
       t = new THREE.Texture(),
       o = new Image();
     let s = '';
-    const b = buf.subarray(bin + (v.byteOffset || 0), bin + (v.byteOffset || 0) + v.byteLength);
-    for (let k = 0; k < b.length; k += 8192) s += String.fromCharCode.apply(null, b.subarray(k, k + 8192));
+    for (let k = at; k < at + size; k += 8192) s += String.fromCharCode.apply(null, body.subarray(k, Math.min(k + 8192, at + size)));
     t.flipY = false;
     t.anisotropy = 4;
     o.onload = () => {
@@ -86,38 +206,32 @@ function model(name) {
       t.needsUpdate = true;
       ren.initTexture(t); // hand it to the graphics card now, not when the model first comes into view
     };
-    o.src = `data:${im.mimeType};base64,${btoa(s)}`;
+    o.src = `data:${type};base64,${btoa(s)}`;
     return t;
   };
-  const mt = J.materials[0],
-    pb = mt.pbrMetallicRoughness,
-    maps = { map: pic(pb.baseColorTexture.index), normalMap: pic(mt.normalTexture.index), roughnessMap: pic(pb.metallicRoughnessTexture.index), roughness: 1 },
+  const maps = { map: pic(J.color), normalMap: pic(J.dents), roughnessMap: pic(J.shine), roughness: 1 },
     still = std({ ...maps, color: MODEL_TINT[name] || '#c6c2b8' }, 'glb'),
-    bent = J.skins ? std({ ...maps, color: still.color, skinning: true }, 'glbskin') : null,
+    bent = J.skins.length ? std({ ...maps, color: still.color, skinning: true }, 'glbskin') : null,
     geo = J.meshes.map(m => {
-      const p = m.primitives[0],
-        A = p.attributes,
+      const p = unpackMesh(m, body),
         g = new THREE.BufferGeometry();
-      for (const [k, q] of [
+      for (const [k, q, unit] of [
         ['position', 'POSITION'],
-        ['normal', 'NORMAL'],
-        ['uv', 'TEXCOORD_0'],
+        ['normal', 'NORMAL', true],
+        ['uv', 'TEXCOORD_0', true],
         ['skinIndex', 'JOINTS_0'],
-        ['skinWeight', 'WEIGHTS_0'],
+        ['skinWeight', 'WEIGHTS_0', true],
       ])
-        if (A[q] != null) g.setAttribute(k, read(A[q]));
-      g.setIndex(read(p.indices));
+        if (p[q]) g.setAttribute(k, new THREE.BufferAttribute(p[q], p[q].length / m.n, !!unit));
+      g.setIndex(new THREE.BufferAttribute(p.index, 1));
       return g;
     }),
-    back = (J.skins || []).map(s => {
-      const a = read(s.inverseBindMatrices).array;
-      return s.joints.map((_, i) => new THREE.Matrix4().fromArray(a, i * 16));
-    });
+    back = J.skins.map(s => s.joints.map((_, i) => new THREE.Matrix4().fromArray(s.back, i * 16)));
   // a fresh copy that shares its shape and pictures with every other
   const copy = () => {
     const by = {},
       N = J.nodes.map(q => {
-        const joint = J.skins && J.skins.some(s => s.joints.includes(J.nodes.indexOf(q))),
+        const joint = J.skins.some(s => s.joints.includes(J.nodes.indexOf(q))),
           o = joint
             ? new THREE.Bone()
             : q.mesh == null
@@ -137,7 +251,7 @@ function model(name) {
       }),
       g = new THREE.Group();
     J.nodes.forEach((q, i) => (q.children || []).forEach(c => N[i].add(N[c])));
-    J.scenes[0].nodes.forEach(i => g.add(N[i]));
+    J.scene.forEach(i => g.add(N[i]));
     J.nodes.forEach((q, i) => {
       if (q.skin != null)
         N[i].bind(
@@ -150,6 +264,7 @@ function model(name) {
     });
     return { g, by };
   };
+  copy.lit = J.lit || []; // where lamplight shows in a building's windows: middle, width, height, way it faces
   // the same thing in another colour, for things that do not bend
   const tints = {};
   copy.tinted = c => {
@@ -207,10 +322,41 @@ function model(name) {
   return (MODELS[name] = copy);
 }
 // Unpacks every model while the title is up, one at a time. A model first unpacked in play stops the picture and shows black for a moment
-function warmModels(names = BLENDER ? Object.keys(MODEL_DATA) : []) {
-  if (!names.length) return;
-  model(names[0]);
-  setTimeout(warmModels, 30, names.slice(1));
+function warmModels() {
+  const name = BLENDER && Object.keys(MODEL_DATA)[0];
+  if (!name) return;
+  model(name);
+  setTimeout(warmModels, 30);
+}
+// The vehicles and buildings come in files of their own once the title is up, so that the game can start sooner
+let lateModels = BLENDER ? [] : null; // places waiting for a model. null: everything has arrived, or never will
+const hasModel = name => BLENDER && !!(MODELS[name] || MODEL_DATA[name]);
+// An empty place that `make` fills from the model, now or when it arrives. If it never does, `standIn` fills it
+function lateModel(name, make, standIn) {
+  const o = new THREE.Group(),
+    fill = () => {
+      const q = hasModel(name) ? make(model(name)) : standIn && standIn();
+      if (q) o.add(q);
+    };
+  if (!lateModels || hasModel(name)) fill();
+  else lateModels.push({ name, fill });
+  return o;
+}
+function loadLate(files = ['models-cars.js', 'models-buildings.js']) {
+  if (!lateModels) return;
+  const s = document.createElement('script'),
+    rest = files.slice(1),
+    done = () => {
+      const L = lateModels.filter(q => !rest.length || hasModel(q.name));
+      lateModels = rest.length ? lateModels.filter(q => !L.includes(q)) : null;
+      for (const q of L) q.fill();
+      ren.shadowMap.needsUpdate = true;
+      warmModels();
+      if (rest.length) loadLate(rest);
+    };
+  s.src = files[0];
+  s.onload = s.onerror = done;
+  document.body.append(s);
 }
 let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);

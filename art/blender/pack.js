@@ -1,108 +1,133 @@
-// Puts the light models into game/models-data.js, so that the game still opens from a file with nothing to load. node art/blender/pack.js <folder>
+// Puts the light models into game/models-data.js (people), game/models-cars.js and game/models-buildings.js (fetched once the title is up),
+// so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
 const fs = require('fs'),
   path = require('path'),
+  zlib = require('zlib'),
   from = process.argv[2],
-  NAMES = [
-    'pickup',
-    'pickupkept',
-    'pickupjunk',
-    'sedan',
-    'sedankept',
-    'sedanjunk',
-    'truckkept',
-    'truckhit',
-    'ruth',
-    'dean',
-    'eli',
-    'nora',
-    'jude',
-    'sam',
-    'foe',
-    'un',
-    'police',
-    'gear',
-    'volrifle',
-    'volshotgun',
-    'volpistol',
-    'volnone',
-    'volnone2',
-  ];
-// Stores each number in as few bytes as it needs. Positions become steps between the smallest and largest, which models.js turns back into metres
+  CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit'],
+  BUILDINGS = ['farmA', 'farmAboarded', 'farmB', 'farmBboarded', 'trailer', 'trailerboarded'],
+  PEOPLE = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
+// Stores each shape as steps from one corner to the next, in the order the triangles use them, because small steps compress well.
+// Positions keep 14 bits, places on the picture 13, facings and bone weights 8. `unpackMesh` in models.js is the way back
 function tight(file) {
   const b = fs.readFileSync(file),
     n = b.readUInt32LE(12),
     J = JSON.parse(b.subarray(20, 20 + n)),
     bin = 28 + n,
-    out = [],
-    views = [];
+    out = [];
   let at = 0;
   const add = u => {
-      views.push({ buffer: 0, byteOffset: at, byteLength: u.length });
-      const pad = -u.length & 3;
-      out.push(u, Buffer.alloc(pad));
-      at += u.length + pad;
-      return views.length - 1;
+      out.push(u);
+      at += u.length;
+      return at - u.length;
     },
-    bytes = t => Buffer.from(t.buffer, t.byteOffset, t.byteLength),
-    use = {};
-  for (const m of J.meshes) for (const [k, i] of Object.entries(m.primitives[0].attributes)) use[i] = k;
-  for (const im of J.images) {
-    const v = J.bufferViews[im.bufferView];
-    im.bufferView = add(b.subarray(bin + v.byteOffset, bin + v.byteOffset + v.byteLength));
-  }
-  J.accessors.forEach((a, i) => {
-    const v = J.bufferViews[a.bufferView],
-      size = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[a.componentType],
-      k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
-      s = bin + (v.byteOffset || 0) + (a.byteOffset || 0),
-      raw = b.subarray(s, s + a.count * k * size),
-      f = a.componentType === 5126 ? new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)) : null;
-    let t = raw;
-    if (use[i] === 'POSITION') {
-      t = bytes(Uint16Array.from(f, (x, q) => Math.round(((x - a.min[q % 3]) / (a.max[q % 3] - a.min[q % 3] || 1)) * 65535)));
-      a.componentType = 5123;
-    } else if (use[i] === 'NORMAL') {
-      const o = new Int8Array(a.count * 4);
-      for (let q = 0; q < a.count; q++) for (let c = 0; c < 3; c++) o[q * 4 + c] = Math.round(f[q * 3 + c] * 127);
-      t = bytes(o);
-      Object.assign(a, { componentType: 5120, type: 'VEC4', normalized: true });
-    } else if (use[i] === 'TEXCOORD_0') {
-      t = bytes(Uint16Array.from(f, x => Math.round(Math.min(1, Math.max(0, x)) * 65535)));
-      Object.assign(a, { componentType: 5123, normalized: true });
-    } else if (use[i] === 'WEIGHTS_0') {
-      const o = new Uint8Array(f.length);
-      for (let q = 0; q < f.length; q += 4) {
-        let big = 0,
-          sum = 0;
-        for (let c = 0; c < 4; c++) {
-          sum += o[q + c] = Math.round(f[q + c] * 255);
-          if (f[q + c] > f[q + big]) big = c;
-        }
-        o[q + big] += 255 - sum; // always exactly one in all
-      }
-      t = bytes(o);
-      Object.assign(a, { componentType: 5121, normalized: true });
-    }
-    delete a.byteOffset;
-    a.bufferView = add(t);
+    read = i => {
+      const a = J.accessors[i],
+        v = J.bufferViews[a.bufferView],
+        T = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType],
+        k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type],
+        s = b.byteOffset + bin + (v.byteOffset || 0) + (a.byteOffset || 0);
+      return { t: new T(b.buffer.slice(s, s + a.count * k * T.BYTES_PER_ELEMENT)), k, a };
+    },
+    // low bytes, then high bytes if there are any. Small steps either way become small numbers
+    steps = (L, wide) => {
+      const lo = Buffer.alloc(L.length),
+        hi = Buffer.alloc(wide ? L.length : 0);
+      L.forEach((x, i) => {
+        const d = wide ? (x << 16) >> 16 : (x << 24) >> 24,
+          z = (d << 1) ^ (d >> 31);
+        lo[i] = z & 255;
+        if (wide) hi[i] = (z >> 8) & 255;
+      });
+      add(lo);
+      add(hi);
+    };
+  const pics = J.images.map(im => {
+    const v = J.bufferViews[im.bufferView],
+      s = bin + (v.byteOffset || 0);
+    return { type: im.mimeType, at: add(b.subarray(s, s + v.byteLength)), size: v.byteLength };
   });
-  J.bufferViews = views;
-  J.buffers = [{ byteLength: at }];
-  let j = Buffer.from(JSON.stringify(J));
-  j = Buffer.concat([j, Buffer.alloc(-j.length & 3, 32)]);
-  const h = Buffer.alloc(28);
-  h.write('glTF', 0);
-  h.writeUInt32LE(2, 4);
-  h.writeUInt32LE(28 + j.length + at, 8);
-  h.writeUInt32LE(j.length, 12);
-  h.write('JSON', 16);
-  const body = Buffer.alloc(8);
-  body.writeUInt32LE(at, 0);
-  body.write('BIN\0', 4);
-  return Buffer.concat([h.subarray(0, 20), j, body, ...out]);
+  const meshes = J.meshes.map(m => {
+    const p = m.primitives[0],
+      ix = read(p.indices).t,
+      place = new Map(),
+      M = { at, tris: ix.length, parts: {} };
+    let top = 0;
+    const L = Array.from(ix, i => {
+      if (!place.has(i)) place.set(i, place.size);
+      const r = place.get(i),
+        d = top - r;
+      if (!d) top++;
+      return d;
+    });
+    if (place.size > 65535) throw new Error(`${file}: too many corners`);
+    const order = [...place.keys()];
+    M.n = order.length;
+    for (const x of [0, 8]) add(Buffer.from(L.map(d => (d >> x) & 255))); // never below zero, so no sign is needed
+    for (const [name, i] of Object.entries(p.attributes)) {
+      const { t, k, a } = read(i),
+        top = { POSITION: 16383, TEXCOORD_0: 8191, NORMAL: 127, WEIGHTS_0: 255 }[name],
+        flat = { POSITION: 0, NORMAL: 0, TEXCOORD_0: 0, JOINTS_0: 0, WEIGHTS_0: 0 };
+      if (!(name in flat)) continue;
+      let q = t;
+      if (name === 'POSITION') {
+        M.min = a.min;
+        M.max = a.max;
+        q = Array.from(t, (x, j) => Math.round(((x - a.min[j % 3]) / (a.max[j % 3] - a.min[j % 3] || 1)) * top));
+      } else if (name === 'TEXCOORD_0') q = Array.from(t, x => Math.round(Math.min(1, Math.max(0, x)) * top));
+      else if (name === 'NORMAL') q = Array.from(t, x => Math.round(x * top));
+      else if (name === 'WEIGHTS_0') {
+        q = Array.from(t, x => Math.round(x * top));
+        for (let j = 0; j < q.length; j += 4) {
+          let big = 0;
+          for (let c = 1; c < 4; c++) if (t[j + c] > t[j + big]) big = c;
+          q[j + big] += 255 - q[j] - q[j + 1] - q[j + 2] - q[j + 3]; // always exactly one in all
+        }
+      }
+      M.parts[name] = k;
+      for (let c = 0; c < k; c++) {
+        let last = 0;
+        steps(
+          order.map(o => {
+            const d = q[o * k + c] - last;
+            last = q[o * k + c];
+            return d;
+          }),
+          name === 'POSITION' || name === 'TEXCOORD_0',
+        );
+      }
+    }
+    return M;
+  });
+  const skins = (J.skins || []).map(s => ({ joints: s.joints, back: Array.from(read(s.inverseBindMatrices).t) })),
+    mt = J.materials[0],
+    pic = q => {
+      const x = J.textures[q.index];
+      return ((x.extensions || {}).EXT_texture_webp || x).source;
+    },
+    head = Buffer.from(
+      JSON.stringify({
+        meshes,
+        skins,
+        pics,
+        color: pic(mt.pbrMetallicRoughness.baseColorTexture),
+        dents: pic(mt.normalTexture),
+        shine: pic(mt.pbrMetallicRoughness.metallicRoughnessTexture),
+        nodes: J.nodes.map(({ name, mesh, skin, translation, rotation, scale, children }) => ({ name, mesh, skin, translation, rotation, scale, children })),
+        scene: J.scenes[0].nodes,
+        lit: fs.existsSync(file.replace('_game.glb', '_lit.json')) ? JSON.parse(fs.readFileSync(file.replace('_game.glb', '_lit.json'))) : undefined,
+      }),
+    ),
+    size = Buffer.alloc(4);
+  size.writeUInt32LE(head.length);
+  const all = Buffer.concat([size, head, ...out]);
+  return `'${all.length} ${zlib.deflateRawSync(all, { level: 9 }).toString('base64')}'`;
 }
-const L = NAMES.map(n => `  ${n}: '${tight(path.join(from, n + '_game.glb')).toString('base64')}',`);
-fs.writeFileSync(
-  path.join(__dirname, '../../game/models-data.js'),
-  `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\nconst MODEL_DATA = {\n${L.join('\n')}\n};\n`,
-);
+const write = (file, names, open, close) =>
+  fs.writeFileSync(
+    path.join(__dirname, '../../game', file),
+    `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\n${open}\n${names.map(n => `  ${n}: ${tight(path.join(from, n + '_game.glb'))},`).join('\n')}\n${close}\n`,
+  );
+write('models-data.js', PEOPLE, 'const MODEL_DATA = {', '};');
+write('models-cars.js', CARS, 'Object.assign(MODEL_DATA, {', '});');
+write('models-buildings.js', BUILDINGS, 'Object.assign(MODEL_DATA, {', '});');
