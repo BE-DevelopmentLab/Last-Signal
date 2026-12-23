@@ -432,7 +432,7 @@ h2 .st {
 #air {
   position: fixed;
   left: 50%;
-  bottom: calc(86px + var(--bar, 0px));
+  bottom: calc(108px + var(--bar, 0px)); /* clear of a message of two lines */
   transform: translateX(-50%);
   background: var(--acc);
   color: #1c1108;
@@ -903,7 +903,7 @@ td {
 }
 .onfoot #air {
   bottom: auto;
-  top: 130px;
+  top: 150px;
 }
 .onfoot #ov {
   cursor: none;
