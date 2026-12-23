@@ -329,6 +329,24 @@ const BUILT = [];
     }
   }
 }
+// Things to find in Flag Pond. Each stands by a building: metres to its right, and metres in front of its middle.
+// They are true, not known: the player has to see them. side: whose they are
+const SIGNS = {};
+for (const [id, side, name, kind, n, right, front] of [
+  ['CHALK', 'resistance', 'chalk mark on a barn', 'tobacco', 0, 0, 5.6],
+  ['CACHE', 'resistance', 'hidden supply cache', 'farmA', 1, 3, -12],
+  ['ANTENNA', 'resistance', 'covered antenna', 'trailer', 0, -2, -6],
+  ['CELLAR', 'resistance', 'cellar where people meet', 'farmB', 1, 8, -3],
+  ['GUARDED', 'enemy', 'guarded building', 'post', 0, 0, 6],
+  ['PARKED', 'enemy', 'parked patrol truck', 'post', 0, -7.5, 1],
+  ['NOTICES', 'enemy', 'posted notices', 'church', 0, 5.5, 9],
+  ['RATIONS', 'enemy', 'ration line', 'store', 0, 5, 9.5],
+]) {
+  const b = BUILT.filter(o => o.kind === kind && (o.at === 'FLAGPOND' || o.at === 'STORE'))[n],
+    u = right * LIFE,
+    v = front * LIFE;
+  SIGNS[id] = { id, side, name, r: b.r, x: b.x + Math.cos(b.r) * u + Math.sin(b.r) * v, y: b.y - Math.sin(b.r) * u + Math.cos(b.r) * v };
+}
 const onBuilt = (x, y, pad) =>
   BUILT.some(b => {
     const dx = x - b.x,
