@@ -1,6 +1,6 @@
 // Models made in Blender (see art/blender). Each is one shape with one set of pictures: colour, dents, shine.
 // Open the game with ?plain at the end of the address to see the code-drawn ones instead.
-const MODEL_TINT = { pickup: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
+const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
   // the model for each trade. Where there are two, people take turns. Anyone not listed is drawn in code
   MODEL_WHO = {
     scout: 'ruth',
@@ -72,7 +72,7 @@ function model(name) {
     return new THREE.BufferAttribute(t, k, !!a.normalized);
   };
   const pic = i => {
-    const im = J.images[J.textures[i].source],
+    const im = J.images[((J.textures[i].extensions || {}).EXT_texture_webp || J.textures[i]).source],
       v = J.bufferViews[im.bufferView],
       t = new THREE.Texture(),
       o = new Image();
@@ -149,6 +149,16 @@ function model(name) {
         );
     });
     return { g, by };
+  };
+  // the same thing in another colour, for things that do not bend
+  const tints = {};
+  copy.tinted = c => {
+    const q = copy();
+    if (c)
+      q.g.traverse(o => {
+        if (o.isMesh) o.material = tints[c] || (tints[c] = std({ ...maps, color: c }, 'glb'));
+      });
+    return q;
   };
   // a shape with only its head, or with everything but the head: the triangles that the head and neck bones move
   const cuts = {};
