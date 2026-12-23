@@ -232,6 +232,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On the map, Patrol is the new name of the Careful travel style, which was already the normal walk. Orders and saved games still call it `careful` inside.
 - Your people move 15% quicker everywhere: 77 metres a minute on a road instead of 67, and 15.5 metres a second on foot instead of 13.5. Hidden, fast and running go up with it. Soldiers and vehicles are as before. The numbers are `ours` in `TUNE` and `FIELD` in `data.js`.
 
+**Townspeople and bullets (Dec 23, 2026):** Brad asked for bullets to hit townspeople. If your people shoot one, the town loses all trust, fights you and informs on you. If soldiers shoot one, it turns to the resistance or helps you. The rules are in `crossfire.js` and the numbers in `FOLK.shot` in `data.js`; Brad has not confirmed the numbers.
+
+- Any bullet can hit anyone from a town who is out of doors, whoever fired it. A charge of yours that hurts someone counts the same as your bullet. The hurt are gone for ten days, the dead for good.
+- Your doing: trust in that town drops to 0. Up to three neighbors with a rifle, shotgun or pistol come after you, and again whenever someone there sees your faces. By day they report any group of yours near the town, on foot or on the map. They put out whoever was staying, and nobody there talks, joins or calls you. Volunteers from that town lose heart.
+- The way back is bringing supplies ("give"). It wins a quarter of the usual trust until the town is at 25 again.
+- The soldiers' doing: trust goes up 25 and two more people are ready to volunteer, once a day at most. Nobody there informs on you for ten days, and the Flag Pond resistance, if you have met them, gains a member. Up to three neighbors with guns come out and shoot at the soldiers, who shoot back.
+- The sights mark a neighbor in the line of fire. Your own people hold their fire when a neighbor is in the way; you can still take the shot.
+
 **Townspeople (Dec 23, 2026):** Brad asked for the people in towns to walk around, do random jobs, interact, and be people you can interact with. On foot only. Numbers and words are in `DAILY` and `TALK` in `data.js`; Brad has not confirmed them.
 
 - Each of the 29 people in the four towns has a name, a face and a home. By day they split wood, hang washing, work the garden, sweep, mend fences, fetch water from the creek, wait in the ration line, read the notices, stand at the graves, sit down, and go indoors now and then. They find their way round buildings, trees and water.
@@ -240,5 +248,5 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - E talks to someone. You can ask how they are, about soldiers, what the town needs and who can be trusted, give them a day's food, or search them. What they answer depends on the town's trust in you. Word about soldiers is roughly right, not exact.
 - The one who informs on you says there are no soldiers, asks how many of you there are, and may send word afterward. Neighbors who listen to you may name them, and are not always right.
 - Whoever is at camp and not with you sits by the fire, cooks, cleans a weapon, splits wood, keeps watch or mans the radio, and has a word for you.
-- Not in yet: people you meet between towns, townspeople hit by bullets, children and animals.
+- Not in yet: people you meet between towns, children and animals.
 - Tests: `node tests/neighbors.test.js` checks the rules, `node tests/neighbors-page.test.js <folder>` plays them in the real page.

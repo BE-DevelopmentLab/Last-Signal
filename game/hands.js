@@ -661,9 +661,7 @@ function explode(c, w) {
       if (p.kind === 'town' && dist(p, at) < 500)
         for (const q of outside(p))
           if (force(q) > 45) {
-            struck(q);
-            const o = G.towns.find(o => o.id === p.id);
-            o.trust = Math.max(0, o.trust - CHARGE.town);
+            folkHit(q, true, force(q) > 90);
             w.folk++;
           }
   for (const q of G.trucks.slice())

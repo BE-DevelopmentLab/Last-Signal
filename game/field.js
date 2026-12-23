@@ -119,7 +119,7 @@ function fieldTick(dt) {
     }
   }
 }
-// Where the middle of the view lands: on the ground, a wall, a trunk or a soldier. F.aim is that spot and F.pick the soldier
+// Where the middle of the view lands: on the ground, a wall, a trunk or a person. F.aim is that spot and F.pick the soldier
 function fieldAim() {
   const L = lead();
   if (!L) return;
@@ -172,6 +172,16 @@ function fieldAim() {
     }
   }
   if (F.pick) far = Math.min(far, F.pickT);
+  // and so does whoever lives here, when the cross is on them
+  for (const m of folkAbout(L)) {
+    const ex = m.x - o.x,
+      ey = m.y - o.z,
+      t = (ex * dx + ey * dy) / flat,
+      up_ = yAt(t) - footAt(m);
+    if (t < from || t > far || Math.abs(ex * dy - ey * dx) > 1.3 || up_ < 0 || up_ > (m.low ? 5.9 : 8.9)) continue;
+    far = t;
+    F.pick = null;
+  }
   F.aim = { x: o.x + d.x * far, y: o.z + d.z * far, z: yAt(far) };
 }
 const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),
@@ -732,7 +742,9 @@ function fieldHud() {
       ? ''
       : odds === 'good'
         ? F.hot()
-          ? 'Finish it, take what they have, and go.'
+          ? seen.every(f => f.folk)
+            ? 'These are townspeople. Better to leave.'
+            : 'Finish it, take what they have, and go.'
           : 'Worth an ambush. Fire first.'
         : F.hot()
           ? 'Break away (F).'
@@ -1014,7 +1026,13 @@ function drawField() {
     if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = !(room && b === room.shell);
   peopleN = 0;
   for (const b of F.bodies)
-    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
+    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, {
+      dead: true,
+      role: b.role,
+      who: b.who,
+      ruck: b.who ? false : undefined,
+      vest: b.vest && !(b.empty && b.kit && !b.kit.vest),
+    });
   if (!F.ride)
     for (const m of F.men) {
       const p = P(m.id);
@@ -1028,7 +1046,12 @@ function drawField() {
   for (const f of F.foes)
     if (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6))
       // a trunk that hides them for an instant does not make them blink
-      putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, { vest: true, role: f.role });
+      putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, {
+        vest: !f.folk,
+        role: f.role,
+        who: f.who,
+        ruck: f.folk ? false : undefined,
+      });
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && (seesFoe(t, p) || (revealed() && !p.out && dist(t, p) < WATCHED.foot)) && standing().length) {
       const R_ = rolesOf(p),
@@ -1384,7 +1407,15 @@ function fieldMarks(c, t, L, nt, whole) {
       }
     }
     const f0 = A.slice().sort((a, b) => dist(a, L) - dist(b, L))[0];
-    if (off === A.length) edge(c, f0, L, `${troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`, p.fight ? '#ff8b7d' : '#ffd27a', 13);
+    if (off === A.length)
+      edge(
+        c,
+        f0,
+        L,
+        `${p.town ? A.length + ' with guns from town' : troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`,
+        p.fight ? '#ff8b7d' : '#ffd27a',
+        13,
+      );
     if (n > 0.02 && !p.fight) {
       const q = at(f0.x, f0.y, 8.5);
       c.lineWidth = 4;
@@ -1523,7 +1554,7 @@ function sights(c, L, at) {
   }
   let under = Y + 34;
   const name = f => {
-    const n = far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
+    const n = f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
     return `${n[0].toUpperCase() + n.slice(1)}, ${Math.round(far / 5) * 5} m`;
   };
   if (!armed || V.glass) {
@@ -1536,7 +1567,8 @@ function sights(c, L, at) {
     // the gun is beside the view, not in it: something may stop the round that you can see past. Ground in front of a far spot is only the round dropping
     block = !shot.q && shot.what && shot.d < far - Math.max(4, far * 0.03) && (shot.what !== 'The ground' || on || shot.d < far * 0.6) ? shot.what : null,
     hit = now - F.hitT < 0.18,
-    col = hit || (on && !block) ? RED : '#ffffff';
+    folk = shot.q?.town ? shot.q : null, // someone who lives here would be hit
+    col = folk ? AMBER : hit || (on && !block) ? RED : '#ffffff';
   if (scope) {
     line(X - V.H * 0.46, Y, X + V.H * 0.46, Y, 'rgba(0,0,0,.85)', 1.3);
     line(X, Y - V.H * 0.46, X, Y + V.H * 0.46, 'rgba(0,0,0,.85)', 1.3);
@@ -1587,6 +1619,10 @@ function sights(c, L, at) {
   }
   if (on) {
     halo(c, name(on), X, under, '#ffffff', 13);
+    under += 16;
+  }
+  if (folk) {
+    halo(c, on ? 'A neighbor is in the way' : 'A neighbor, not a soldier', X, under, AMBER, 13);
     under += 16;
   }
   if (L.rel > 0) halo(c, 'reloading', X, under, AMBER, 12);

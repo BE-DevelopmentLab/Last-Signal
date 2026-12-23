@@ -357,7 +357,7 @@ const GOAL_TASK = {
     c.risk = 0;
     const o = G.towns.find(q => q.id === GOALS.town),
       l = G.contacts.find(q => q.liar);
-    o.trust = Math.min(100, o.trust + 15);
+    trustUp(o, 15);
     o.pool += 2;
     observe(t, {
       kind: 'fact',

@@ -29,7 +29,7 @@ function fitSupplies(g) {
 // ---- What a group has with it ----
 const hungry = t => t.people.reduce((s, i) => Math.max(s, P(i).hunger || 0), 0),
   toMorning = () => ((30 - hour()) % 24 || 24) / 24, // days until six o'clock, when people eat
-  fedByTown = t => G.towns.some(o => o.ally && dist(t, PLACE[o.id]) < 260),
+  fedByTown = t => G.towns.some(o => o.ally && !o.wronged && dist(t, PLACE[o.id]) < 260),
   cacheNear = (t, r = SUPPLY.reach) => G.caches.filter(q => dist(q, t) < r).sort((a, b) => dist(a, t) - dist(b, t))[0],
   ownFood = t => Math.min(t.carry.food, t.people.length); // a day each, kept back for the way home
 const foodDays = t => (fedByTown(t) ? SUPPLY.ample : toMorning() + Math.floor((t.carry.food + (cacheNear(t)?.food || 0)) / Math.max(1, t.people.length))),
