@@ -51,7 +51,7 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     n = L.teamOf('NORA');
   run(G, 1);
   L.order(t, { kind: 'move', x: 4000, y: 3000 });
-  Object.assign(t, { x: 4000, y: 3000, policy: 'silent' });
+  Object.assign(t, { x: 4000, y: 3000, policy: 'silent', path: [], tasks: [{ kind: 'overwatch', x: 4000, y: 3000, there: true }] }); // a post to stay at
   run(G, 1);
   const k3 = L.newKey('Three', 'keyword', 'PLMOKNI', true); // Ruth left without this one
   run(G, 1440);
