@@ -78,14 +78,14 @@ const PEEKH = 'uniform vec3 uCam, uWho2; uniform vec3 uPk[6]; varying vec3 vBase
 const PEEKF = `if (uWho2.z > 0.) { vec2 f = gl_FragCoord.xy; float front = dot(vBase.xz - uWho2.xy, normalize(uCam.xz - uWho2.xy)), k = 9., rn = vRnd > 1.5 ? vRnd - 2. : vRnd; for (int i = 0; i < 6; i++) if (uPk[i].z > 0. && (i > 0 || front > .5)) k = min(k, distance(f, uPk[i].xy) / uPk[i].z); float full = distance(uCam, vec3(uWho2.x, vBase.y, uWho2.y)); if (distance(uCam, vBase + vec3(0., clamp(uCam.y - vBase.y, 4., 34.), 0.)) < full * .42 + 16. || smoothstep(.6, 1.2, k) < .02 + rn * .96) discard; }\n`;
 const std = (o, key) => lit(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...o }), 'std' + key);
 // Plants are lit the same on both sides and use a cheap shadow. far: 0 stands inside the planted circle, 1 only outside it
-function plant(o, key, { far = 0, sway = '.012' } = {}) {
+function plant(o, key, { far = 0, sway = '.012', high = 1024, fill = 0.3, crisp = 0 } = {}) {
   const m = lit(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true, ...o }), 'plant' + key + far, {
     uniforms: RL.peek,
     head: 'attribute float rnd; varying float vRnd; varying vec3 vBase; uniform float uWind, uGrow; uniform vec3 uHole;\n',
     fhead: PEEKH,
     vert: `#include <begin_vertex>\nvRnd = rnd; vBase = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz; float inHole = step(distance(vBase.xz, uHole.xy), uHole.z); transformed *= ${far ? '(1. - inHole) * uGrow' : 'inHole'}; { float s = sin(uWind * 1.4 + vBase.x * .06 + vBase.z * .04 + position.y * .2) * ${sway} * max(position.y, 0.) * step(rnd, 1.5); transformed.x += s; transformed.z += s * .6; }`,
     frag:
-      (o.map ? 'vec2 tw = fwidth(vUv) * vec2(2048., 1024.); if (vRnd < 1.5) diffuseColor.a *= 1. + .3 * max(0., log2(max(tw.x, tw.y)));\n' : '') +
+      (o.map ? `vec2 tw = fwidth(vUv) * vec2(2048., ${high}.); if (vRnd < 1.5) diffuseColor.a *= 1. + ${fill} * max(0., log2(max(tw.x, tw.y)));\n` : '') +
       (far ? '' : PEEKF),
   });
   const f = m.onBeforeCompile;
@@ -96,6 +96,7 @@ function plant(o, key, { far = 0, sway = '.012' } = {}) {
       'vColor = color;\n#ifdef USE_INSTANCING_COLOR\nvColor *= mix(instanceColor, vec3(.82), step(1.5, rnd));\n#endif',
     );
     s.fragmentShader = '#undef SHADOWMAP_TYPE_PCF_SOFT\n' + s.fragmentShader.replaceAll('( gl_FrontFacing )', '( true )');
+    if (crisp) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `diffuseColor *= texture2D(map, vUv, -${crisp.toFixed(1)});`);
   };
   return m;
 }

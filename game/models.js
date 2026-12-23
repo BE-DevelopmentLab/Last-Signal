@@ -345,7 +345,7 @@ function lateModel(name, make, standIn) {
   else lateModels.push({ name, fill });
   return o;
 }
-function loadLate(files = ['models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
+function loadLate(files = ['models-trees.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
   if (!lateModels) return;
   const s = document.createElement('script'),
     rest = files.slice(1),
@@ -353,6 +353,7 @@ function loadLate(files = ['models-cars.js', 'models-buildings.js', 'models-flee
       const L = lateModels.filter(q => !rest.length || hasModel(q.name));
       lateModels = rest.length ? lateModels.filter(q => !L.includes(q)) : null;
       for (const q of L) q.fill();
+      if (MODEL_DATA.trees) madeWoods();
       ren.shadowMap.needsUpdate = true;
       warmModels();
       if (rest.length) loadLate(rest);
