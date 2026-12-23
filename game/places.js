@@ -790,14 +790,26 @@ const SITE = {
     e.wall(k * 4.6, dry(k * 4.6, 3), k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
     e.wall(-k * 4.6, dry(-k * 4.6, -3), -k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
     e.put(k * 4.4, dry(k * 4.4, -7), 0, THING.lamp);
-    for (const [u, v, a, f] of [
-      [11, -11, 0.3, THING.tent],
-      [6, -17, 0.2, THING.generator],
-      [8.4, -14, 1.1, THING.stores],
-      [9, -20, 0.1, THING.wire(9)],
-      [9, 14, 0.1, THING.wire(9)],
-    ])
-      if (!wet(k * u, v)) e.put(k * u, v, a, f);
+    // the soldiers' things stand together at whichever corner of the bridge has the most dry ground, clear of the shed
+    const kit = [
+        [11, -11, 0.3, THING.tent],
+        [6, -17, 0.2, THING.generator],
+        [8.4, -14, 1.1, THING.stores],
+        [9, -20, 0.1, THING.wire(9)],
+        [9, 14, 0.1, THING.wire(9)],
+      ],
+      free = (u, v) => {
+        const c = e.to(u, v);
+        return !wet(u, v) && dist(c, b) > Math.max(b.w, b.d) + 3 * M;
+      },
+      room = ([i, j]) => kit.filter(([u, v]) => free(i * u, j * v)).length,
+      [i, j] = [
+        [k, 1],
+        [-k, 1],
+        [k, -1],
+        [-k, -1],
+      ].reduce((a, c) => (room(c) > room(a) ? c : a));
+    for (const [u, v, a, f] of kit) if (free(i * u, j * v)) e.put(i * u, j * v, a, f);
     e.done();
   },
   GAP(q, p, r) {
