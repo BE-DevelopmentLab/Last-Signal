@@ -558,7 +558,7 @@ function reload(m, foe) {
     g = GUNS[p.weapon];
   if (g.mag && p.ammo <= 0 && F.t.carry.ammo > 0) {
     F.t.carry.ammo--;
-    p.ammo = WEAPONS[p.weapon].rounds;
+    p.ammo = WEAPONS[p.weapon].per;
   }
   if (p.ammo > m.mag && m.mag < g.mag) m.rel = g.reload;
 }
@@ -969,7 +969,8 @@ function fStep(dt) {
   // your own movement
   const gs = { fast: 1.5, careful: 1, hidden: 0.55 },
     flee = F.flee && hot,
-    spd = m => FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
+    heavy = burden(t),
+    spd = m => heavy * FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
   carryStep(flee);
   L.low = (v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
   const x0 = L.x,
@@ -989,7 +990,7 @@ function fStep(dt) {
     const q = wayOut(L),
       pal = !L.carry && F.men.filter(o => o.down && !o.held && dist(o, L) < 45 && !F.men.some(n => n !== L && up(n) && n.aid === o.id))[0];
     if (pal) goTo(L, pal, FIELD.ours * 1.5, dt, 3);
-    else walk(L, q.x, q.y, FIELD.ours * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
+    else walk(L, q.x, q.y, heavy * FIELD.ours * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
   } else if (t.tasks.length && t.path.length) goTo(L, t, FIELD.ours * 3, dt, 0.5);
   else if (pace > 0.08 && !F.strip && !t.tasks.length) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else L.v = 0;
@@ -1023,7 +1024,7 @@ function fStep(dt) {
     m.low = back || (v.gait === 'hidden' && !hot) || (F.rule === 'ambush' && !moving);
     const foe = seenFoes.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
     m.foe = foe;
-    const sp = flee ? FIELD.ours * 1.5 * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1.15) : spd(L) * 1.25;
+    const sp = flee ? heavy * FIELD.ours * 1.5 * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1.15) : spd(L) * 1.25;
     let to = null,
       stop = 2.5;
     const pal = hurtMen

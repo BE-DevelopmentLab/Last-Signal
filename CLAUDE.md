@@ -20,6 +20,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Written reports when a team comes home | `reports.js`, `tripList` in `ui.js` |
 | What a search found (popup and report) | `find` on what `observe` in `sim.js` records; `S.onFind` in `field.js` for the group led on foot, `drawLog` in `ui.js` for the map, `sumHaul` in `fight.js` for bodies |
 | Food, batteries, caches, foraging, camp upkeep | `supplies.js`, numbers in `SUPPLY` in `data.js` |
+| What each person carries: magazines, pockets, rucks, weight and pace, placing and picking up the decoy | `kit.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; the Kit screen in `kitview.js` |
 | Town needs and trust, volunteers, informers, morale, the UN, deputies, the resistance's favors | `folk.js`, numbers in `FOLK` in `data.js` |
 | The five objectives, finding the resistance, overwatch at the gap | `goals.js`, numbers in `GOALS` in `data.js` |
 | Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
@@ -39,8 +40,8 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
+- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/kit.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
 - `node tests/aim.test.js shots`: who the sights mark on foot, and what they say is in the way

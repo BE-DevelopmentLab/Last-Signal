@@ -127,7 +127,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     __ls.drawLeft(true);
   });
   await p.click('[data-kit-open]');
-  check('the panel says who is unarmed and known', /Unarmed/.test(await left()) && /soldiers know this face/.test(await left()));
+  check('the panel says who is unarmed and known', /Unarmed/.test(await p.textContent('#kit')) && /soldiers know this face/.test(await p.textContent('#kit')));
   await p.waitForTimeout(500);
   await shot('folk-unarmed');
   await ev(() => {

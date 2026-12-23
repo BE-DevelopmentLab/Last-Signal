@@ -136,42 +136,44 @@ function realPerson(kind, weapon, o = {}) {
   );
   belt.rotation.x = Math.PI / 2;
   belt.scale.set(1, 0.74, 1);
-  const pk = m(
-    K('pack', () => rbox(3.1, 4.4, 1.7, 0.5)),
-    pack,
-    0,
-    4.1,
-    -2.05,
-    top,
-  );
-  m(
-    K('pocket', () => rbox(2.2, 1.6, 0.7, 0.28)),
-    pack,
-    0,
-    3,
-    -3.1,
-    top,
-  );
-  const roll = m(
-    K('roll', () => cap(0.62, 0.62, 2.6)),
-    wear('#5a5a4a'),
-    -1.3,
-    6.9,
-    -2,
-    top,
-  );
-  roll.rotation.z = -Math.PI / 2;
-  for (const s of [-1, 1]) {
-    const q = m(
-      K('strap', () => new THREE.TorusGeometry(1.55, 0.17, 5, 14, Math.PI)),
-      strap,
-      s * 1.15,
-      5,
-      -0.1,
+  if (o.ruck !== false) {
+    m(
+      K('pack', () => rbox(3.1, 4.4, 1.7, 0.5)),
+      pack,
+      0,
+      4.1,
+      -2.05,
       top,
     );
-    q.rotation.set(0, Math.PI / 2, 0);
-    q.scale.y = 1.25;
+    m(
+      K('pocket', () => rbox(2.2, 1.6, 0.7, 0.28)),
+      pack,
+      0,
+      3,
+      -3.1,
+      top,
+    );
+    const roll = m(
+      K('roll', () => cap(0.62, 0.62, 2.6)),
+      wear('#5a5a4a'),
+      -1.3,
+      6.9,
+      -2,
+      top,
+    );
+    roll.rotation.z = -Math.PI / 2;
+    for (const s of [-1, 1]) {
+      const q = m(
+        K('strap', () => new THREE.TorusGeometry(1.55, 0.17, 5, 14, Math.PI)),
+        strap,
+        s * 1.15,
+        5,
+        -0.1,
+        top,
+      );
+      q.rotation.set(0, Math.PI / 2, 0);
+      q.scale.y = 1.25;
+    }
   }
   if (o.vest) {
     // a plate carrier: front and back plates, side straps, pouches
@@ -441,7 +443,7 @@ function realPerson(kind, weapon, o = {}) {
 }
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
-const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + roleLook(o.role);
+const lookKey = (kind, weapon, o) => kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role);
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
