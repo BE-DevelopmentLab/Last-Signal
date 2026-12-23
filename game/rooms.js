@@ -1,6 +1,6 @@
 // The insides of buildings, charges and explosions, close up. The rules are in hands.js; everything here is drawn in code.
-// The outside of a building is left out while whoever you lead is in it, and this is what shows instead: a floor, walls cut off low, and what stands inside
-const ROOM = { cut: 1.25, group: new Map() }; // cut: how high the walls are drawn, in metres
+// The outside of a building is left out while whoever you lead is in it, and this is what shows instead: a floor, walls, a ceiling, and what stands inside
+const ROOM = { cut: 2.6, group: new Map() }; // cut: how high the walls are, in metres
 const TIMBER = '#a08a6c';
 const FURNISH = {
   cupboard(g, w, d, h) {
@@ -139,6 +139,8 @@ function roomOf(h) {
   const mat = part(g, slab(h.plan.door[1] * 0.8 * X, 0.12, 3), flat('#5b4a3a'), h.plan.door[0] * X, 0.08, (d - 0.6) * X);
   mat.castShadow = false;
   weld(g);
+  // it lets the light in, or it would be pitch dark in there
+  part(g, slab(w * 2 * X, 0.5, d * 2 * X), surf('plank', '#b3a68c'), 0, ROOM.cut * X + 0.2, 0).castShadow = false;
   scene.add(g);
   ROOM.group.set(h, g);
   return g;

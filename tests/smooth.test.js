@@ -56,22 +56,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       let stops = 0;
       for (let i = 0; i < secs * 60; i++) {
         each(i);
-        window.clock += step(i) * 1000;
+        const dt = step(i);
+        window.clock += dt * 1000;
         __ls.frame(window.clock);
         F.men.forEach((m, k) => {
           const q = proj(m.x, m.y, 4),
             old = seen[k][seen[k].length - 1];
           if (old && old.go !== m.v > 0.5) stops++;
-          seen[k].push({ x: q.x, y: q.y, go: m.v > 0.5 });
+          seen[k].push({ x: q.x, y: q.y, dt: dt * 60, go: m.v > 0.5 });
         });
       }
       const L = seen[F.men.indexOf(lead())].slice(60),
-        jolt = L.slice(2).map((q, i) => Math.hypot(q.x - 2 * L[i + 1].x + L[i].x, q.y - 2 * L[i + 1].y + L[i].y));
+        // how much their speed over the screen changes from one frame to the next
+        go = L.slice(1).map((q, i) => [(q.x - L[i].x) / q.dt, (q.y - L[i].y) / q.dt]),
+        jolt = go.slice(1).map((q, i) => Math.hypot(q[0] - go[i][0], q[1] - go[i][1]));
       jolt.sort((a, b) => a - b);
       return { stops, jolt: +jolt[(jolt.length * 0.95) | 0].toFixed(2) };
     };
-    V.mx = 683;
-    V.my = 230;
   });
   let bad = 0;
   const check = (name, ok, more = '') => {
@@ -95,16 +96,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       4,
       () => 1 / 60,
       i => {
-        V.mx = 683 + 300 * Math.cos(i / 40);
-        V.my = 384 + 250 * Math.sin(i / 40);
+        V.fyaw += 0.025 * Math.cos(i / 40);
+        V.fpitch = 0.3 * Math.sin(i / 40);
       },
     ),
   );
   check('looking round does not send them running round you', r.stops === 0, r.stops + ' in 4 s');
   r = await p.evaluate(() => {
     bePerson(F.men[0].id);
-    V.mx = 683;
-    V.my = 230;
     // clear ground ahead: anyone who meets a trunk steps round it, and that is not a jump
     const s = Math.sin(V.fyaw),
       c = Math.cos(V.fyaw),
@@ -142,7 +141,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     // walking away from where they aim, then running
     keys.clear();
     keys.add('s');
-    V.my = 150;
+    V.ads = true;
     const go = () => {
       watch(2, () => 1 / 60);
       const L = lead();
@@ -150,6 +149,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     };
     const back = go();
     keys.add('shift');
+    V.ads = false;
     return { back, run: go() };
   });
   check('stepping back they keep facing where you aim', r.back.aim < 0.2 && r.back.feet > 2.5, JSON.stringify(r.back));

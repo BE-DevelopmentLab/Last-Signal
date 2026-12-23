@@ -122,8 +122,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     G.patrols[0].truck = true;
     V.fyaw = -1.3;
-    V.fpitch = 0.85;
-    V.fD = 130;
     setRule('ambush');
   });
   await run(1.5);
@@ -232,8 +230,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     setRule('ambush');
     G.t = Math.floor(G.t / 1440) * 1440 + 11 * 60;
     V.fyaw = -1.57;
-    V.fD = 150;
-    V.fpitch = 0.7;
   });
   await run(1);
   await shot('10-post');

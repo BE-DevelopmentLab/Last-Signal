@@ -14,4 +14,41 @@ const { chromium } = pick(['playwright', '/opt/node-tools/node_modules/playwrigh
 const file = [process.env.THREE_JS, path.join(__dirname, '../node_modules/three/build/three.min.js'), '/home/user/ls/lib/package/build/three.min.js'].find(
   f => f && fs.existsSync(f),
 );
-module.exports = { chromium, three: fs.readFileSync(file) };
+// For p.evaluate: looks at places on foot from above, as if from a crane. V.fpitch is how steeply and V.fD from how far
+const crane = () => {
+  window.fieldCam = L => {
+    const c = Math.cos(V.fpitch) * V.fD;
+    V.fx3 = L.x;
+    V.fy3 = L.y;
+    V.near = 99;
+    V.sF = 38;
+    cam3.fov = 38;
+    cam3.near = 4;
+    const h = hAt(L.x, L.y) + 6,
+      x = L.x - Math.sin(V.fyaw) * c,
+      z = L.y + Math.cos(V.fyaw) * c;
+    cam3.position.set(x, Math.max(h + Math.sin(V.fpitch) * V.fD, hAt(clamp(x, 0, W), clamp(z, 0, W)) + 5), z);
+    cam3.lookAt(L.x, h, L.y);
+    cam3.updateProjectionMatrix();
+    cam3.updateMatrixWorld();
+  };
+};
+// A browser without a screen floods itself with mouse messages while a page holds the mouse, until it runs out of memory.
+// So a page may only hold it where a test sets window.__lock. Everywhere else this is like a frame that forbids it
+const launch = chromium.launch.bind(chromium);
+chromium.launch = async o => {
+  const b = await launch(o),
+    page = b.newPage.bind(b);
+  b.newPage = async q => {
+    const p = await page(q);
+    await p.addInitScript(() => {
+      const f = Element.prototype.requestPointerLock;
+      Element.prototype.requestPointerLock = function () {
+        return window.__lock ? f.call(this) : Promise.reject(new Error('not in this test'));
+      };
+    });
+    return p;
+  };
+  return b;
+};
+module.exports = { crane, chromium, three: fs.readFileSync(file) };
