@@ -405,7 +405,7 @@ function coverNear(q, from, rad) {
 
 // ---- Shooting ----
 // Everything between the muzzle and the end of a bullet's reach that is not a person: [{ d, keep }], nearest first.
-// keep is the share of its speed left after going through; 0 stops it. top: how high it stands, in real metres, if a bullet can pass over it
+// keep is the share of its speed left after going through; 0 stops it. what: its name on the screen. top: how high it stands, in real metres, if a bullet can pass over it
 function inTheWay(x, y, dx, dy, id) {
   const kind = AMMO[id].cls > 4 ? 'heavy' : AMMO[id].cls > 2 ? 'rifle' : 'small',
     L = [];
@@ -416,15 +416,15 @@ function inTheWay(x, y, dx, dy, id) {
       // +x is the front, and the engine fills the first third
       const e = { x: b.x + Math.cos(b.r) * b.w * 0.68, y: b.y - Math.sin(b.r) * b.w * 0.68, w: b.w * 0.32, d: b.d * 0.8, r: b.r },
         k = wallHit(x, y, dx, dy, BODY.reach, e);
-      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind] });
+      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind], what: 'A vehicle' });
     }
-    L.push({ d, keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind] });
+    L.push({ d, keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind], what: b.m === 'car' ? 'A vehicle' : b.thing ? 'Furniture' : 'A wall' });
   }
   for (const s of F.stems) {
     const ex = s[0] - x,
       ey = s[1] - y,
       al = ex * dx + ey * dy;
-    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2]) L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind] });
+    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2]) L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind], what: 'A tree' });
   }
   for (const p of G.posts) {
     const ex = p.x - x,
@@ -439,6 +439,26 @@ function inTheWay(x, y, dx, dy, id) {
     }
   }
   return L.sort((a, b) => a.d - b.d);
+}
+// What a well-aimed shot along heading a meets first: a soldier your people can see, or whatever stops it. { d, q, what }
+function lineOfFire(who, a) {
+  const dx = Math.sin(a),
+    dy = Math.cos(a),
+    stop = inTheWay(who.x, who.y, dx, dy, gunOf(who).ammo).find(w => !w.keep && !w.top),
+    end = stop ? stop.d : BODY.reach;
+  let q = null,
+    d = end;
+  for (const f of F.foes) {
+    if (f.dead || !f.seen) continue;
+    const ex = f.x - who.x,
+      ey = f.y - who.y,
+      al = ex * dx + ey * dy;
+    if (al > 0 && al < d && Math.abs(ex * dy - ey * dx) < 1.8) {
+      d = al;
+      q = f;
+    }
+  }
+  return { d, q, what: q || !stop ? null : stop.what };
 }
 // One bullet, from the muzzle to whoever or whatever it hits. far: how far away the shooter thinks the target is, which sets how high they hold.
 // up: how far off the shot is up or down, in radians. The rules for a hit are in ballistics.js
@@ -1010,8 +1030,15 @@ function fStep(dt) {
   if (!moving) t.still = 1;
   else t.still = 0;
   // the sights settle on whoever is under them
-  F.on = F.foes.filter(f => !f.dead && f.seen && dist(f, F.aim) < 4).sort((a, b) => dist(a, F.aim) - dist(b, F.aim))[0];
-  if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, F.on || F.aim); // a pointer on top of them does not spin them round
+  // (pick: the one under the pointer on the screen, null for nobody. Without a screen, whoever stands at the spot aimed at)
+  F.on =
+    F.pick !== undefined
+      ? F.pick && !F.pick.dead && F.pick.seen && F.foes.includes(F.pick)
+        ? F.pick
+        : null
+      : F.foes.filter(f => !f.dead && f.seen && dist(f, F.aim) < 4).sort((a, b) => dist(a, F.aim) - dist(b, F.aim))[0];
+  const mark = F.on || F.aim;
+  if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, mark); // a pointer on top of them does not spin them round
   if ((!moving && !flee) || (fired && L.eyes == null)) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
   // the rest: help the fallen, then keep formation, hold, or take cover
   const seenFoes = F.foes.filter(f => !f.dead && f.seen),
@@ -1088,12 +1115,12 @@ function fStep(dt) {
   if (F.trigger && (GUNS[P(L.id).weapon].auto || !F.held)) {
     if (whole) {
       for (const m of F.men)
-        if (up(m) && dist(m, F.aim) < GUNS[P(m.id).weapon].range * 1.1) {
-          m.ah = headTo(m, F.aim);
+        if (up(m) && dist(m, mark) < GUNS[P(m.id).weapon].range * 1.1) {
+          m.ah = headTo(m, mark);
           if (m.v < 5) m.h = m.ah;
-          shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: F.aimAt, far: dist(m, F.aim) });
+          shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: F.aimAt, far: dist(m, mark) });
         }
-    } else shoot(L, L.ah, null, { spread: L.low || !moving ? 0.7 : 1, aim: F.aimAt, far: dist(L, F.aim) });
+    } else shoot(L, L.ah, null, { spread: L.low || !moving ? 0.7 : 1, aim: F.aimAt, far: dist(L, mark) });
     if (!GUNS[P(L.id).weapon].auto) F.held = true;
   }
   if (!F.trigger) F.held = false;
@@ -1212,7 +1239,7 @@ function tend(m, q, dt) {
 function volley() {
   F.volley = F.s + 6;
   const L = F.foes.filter(f => f.seen && !f.dead).sort((a, b) => dist(a, F.aim) - dist(b, F.aim));
-  F.mark = L[0] && dist(L[0], F.aim) < 40 ? L[0] : null;
+  F.mark = F.on || (L[0] && dist(L[0], F.aim) < 40 ? L[0] : null);
   return L.length > 0;
 }
 // ---- Taking what they had ----

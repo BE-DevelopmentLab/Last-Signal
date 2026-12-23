@@ -45,4 +45,5 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
+- `node tests/aim.test.js shots`: who the sights mark on foot, and what they say is in the way
 - `node tests/orders-page.test.js shots`: the order bar and picked paths, in the real page
