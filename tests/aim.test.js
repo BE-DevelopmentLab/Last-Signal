@@ -1,4 +1,4 @@
-// Aiming on foot in the real page: the one marked on the screen is the one who gets shot at. Saves screenshots to the folder given.
+// Aiming on foot in the real page: the gun shoots where the cross is, near and far, and the mouse does what it should. Saves screenshots to the folder given.
 const { chromium, three } = require('./env.js'),
   http = require('http'),
   fs = require('fs'),
@@ -87,31 +87,41 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       kick: 0,
       seen: true,
     }));
-    window.at_ = (i, up_) => proj(F.foes[i].x, F.foes[i].y, up_);
     window.words = [];
     const old = octx.fillText.bind(octx);
     octx.fillText = (s, ...r) => (words.push(s), old(s, ...r));
-    window.look = (x, y, n = 25) => {
-      V.mx = x;
-      V.my = y;
+    window.tick = (n = 8) => {
       for (let k = 0; k < n; k++) {
         fieldKeys(1 / 30);
         fieldTick(1 / 30);
+        fieldCam(lead(), 1 / 30);
+      }
+    };
+    // turns the view until the cross is on a place, as a player would
+    window.lookAt = (o, up_, ads = true) => {
+      V.ads = ads;
+      tick();
+      for (let k = 0; k < 6; k++) {
+        const c = cam3.position,
+          x = o.x - c.x,
+          y = o.y - c.z;
+        V.fyaw = Math.atan2(x, -y);
+        V.fpitch = Math.atan2(c.y - footAt(o) - up_, Math.hypot(x, y));
+        tick(2);
       }
       words.length = 0;
       __ls.draw();
-      return { on: F.foes.indexOf(F.on), words: words.join(' | ') };
+      return { on: F.foes.indexOf(F.pick), words: words.join(' | '), fov: V.sF };
     };
-    // the view moves with the pointer, so follow the soldier for a few frames
-    window.lookAt = (i, up_) => {
-      let r;
-      for (let k = 0; k < 6; k++) {
-        const q = at_(i, up_);
-        r = look(q.x, q.y, 6);
-      }
-      return r;
+    // fires n rounds with no luck in them and says which soldier each one hit
+    window.fire = n => {
+      const L = lead(),
+        g = GUNS[P(L.id).weapon];
+      return Array.from({ length: n }, () => {
+        for (const f of F.foes) Object.assign(f, { hp: 1e6, dead: false, ar: 100 });
+        return F.foes.indexOf(bullet(L, L.ah, 0, g.ammo, dist(L, F.aim), 'chest', F.foes, { z: F.aim.z }).q);
+      });
     };
-    look(683, 300);
   });
   const shot = async n => {
     await p.evaluate(() => {
@@ -121,63 +131,156 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     });
     await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 85 });
   };
+  await p.evaluate(() => tick(20));
   let r = [];
-  for (const h of [0.5, 4, 8]) r.push(await p.evaluate(h => lookAt(0, h), h));
+  for (const h of [0.8, 4, 8]) r.push(await p.evaluate(h => lookAt(F.foes[0], h), h));
   check(
     'feet, chest and head all pick the same soldier',
     r.every(q => q.on === 0),
     r.map(q => q.on).join(),
   );
-  check('the label says who, how far and that it is clear', /Radio operator, \d+ m, chest/.test(r[1].words) && /Clear shot/.test(r[1].words), r[1].words);
+  check('the words under the cross say who and how far', /Radio operator, \d+ m/.test(r[1].words), r[1].words);
+  check('holding the gun up brings the view closer', r[1].fov < 40, r[1].fov.toFixed(0) + ' degrees');
   await shot('1-clear');
-  r = await p.evaluate(() => lookAt(1, 4));
-  check('the one beside is picked when pointed at', r.on === 1, r.words);
+  for (const h of [1, 4, 8]) {
+    r = await p.evaluate(h => (lookAt(F.foes[0], h), fire(5)), h);
+    check(
+      `rounds land where the cross is, ${h} up`,
+      r.every(q => q === 0),
+      r.join(),
+    );
+  }
   r = await p.evaluate(() => {
-    lookAt(0, 4);
-    const L = lead(),
-      n = F.shots.length;
+    // the cross just over the head, and beside the arm
+    lookAt(F.foes[0], 10.5);
+    const over = fire(5);
+    lookAt({ ...F.foes[0], x: F.foes[0].x - 3.4 }, 5);
+    return [...over, ...fire(5)];
+  });
+  check(
+    'and miss when it is off them',
+    r.every(q => q !== 0),
+    r.join(),
+  );
+  r = await p.evaluate(() => {
+    lookAt(F.foes[0], 4.5);
+    const L = lead();
     let hits = 0;
     for (let i = 0; i < 20; i++) {
-      Object.assign(L, { cd: 0, rel: 0, mag: 20, shotT: -9 });
-      F.foes[0].hp = 1e6;
-      F.foes[0].ar = 100;
+      Object.assign(L, { cd: 0, rel: 0, mag: 20, shotT: -9, v: 0 });
+      Object.assign(F.foes[0], { hp: 1e6, ar: 100, dead: false });
       F.shots = [];
-      shoot(L, L.ah, null, { spread: 0.7, aim: 'chest', far: dist(L, F.on) });
-      if (F.shots.some(s => s.hit)) hits++;
+      F.trigger = true;
+      fStep(1 / 30);
+      F.trigger = false;
+      if (F.shots.some(s => s.hit && dist({ x: s.x1, y: s.y1 }, F.foes[0]) < 4)) hits++;
     }
     return hits;
   });
-  check('and most rounds hit the one who is marked', r >= 14, r + ' of 20');
-  r = await p.evaluate(() => {
-    // open ground well to the side of both
-    const L = lead();
-    F.word = null;
-    return look(V.W * 0.25, 330);
-  });
-  check('nobody is marked on open ground', r.on === -1 && !/Clear shot/.test(r.words), r.words);
-  // a wall between them
+  check('with the spread a real shot has, most hit at 40 m', r >= 14, r + ' of 20');
+  r = await p.evaluate(() => lookAt({ x: lead().x - 40, y: lead().y - 60 }, 1));
+  check('nobody is named on open ground', r.on === -1 && !/Radio operator/.test(r.words), r.words);
   r = await p.evaluate(() => {
     const L = lead();
-    SOLIDS.push({ o: { visible: true }, x: L.x + 3, y: L.y - 20, w: 14, d: 1, h: 6, r: 0, m: 'hard' });
+    SOLIDS.push({ o: { visible: true }, x: L.x + 3, y: L.y - 20, w: 14, d: 1, h: 7, r: 0, m: 'hard' });
+    const w = SOLIDS[SOLIDS.length - 1];
     F.word = null;
-    return lookAt(0, 4);
+    // the view is a little higher than the gun: low enough to see over, too high to shoot over
+    let a;
+    do {
+      w.h -= 0.15;
+      a = lookAt(F.foes[0], 4);
+    } while (a.on !== 0 && w.h > 4);
+    return { ...a, hit: fire(3) };
   });
-  check('it says when something solid is in the way', r.on === 0 && /A wall is in the way/.test(r.words) && !/Clear shot/.test(r.words), r.words);
+  check('a wall stops the round, and the page says so', /A wall is in the way/.test(r.words) && r.hit.every(q => q === -1), r.words + ' ' + r.hit.join());
   await shot('2-blocked');
+  // far off, through the scope of the hunting rifle
   r = await p.evaluate(() => {
     SOLIDS.pop();
-    F.foes[1].x = lead().x + 3.2;
-    F.foes[1].y = lead().y - 20;
-    return lookAt(0, 6);
+    bePerson('ruth');
+    F.foes.length = 1;
+    window.far_ = [];
+    const L = lead(),
+      f = F.foes[0];
+    for (const d of [100, 200, 300, 420]) {
+      // where nothing stands between them
+      let q = null;
+      for (let a = 0; a < 6.28 && !q; a += 0.05) {
+        const o = { x: L.x + Math.sin(a) * d, y: L.y - Math.cos(a) * d };
+        if (!inMap(o)) continue;
+        Object.assign(f, o);
+        if (canSee(L, f) && !wetAt(o.x, o.y) && lookAt(f, 4.5).on === 0) q = o;
+      }
+      if (!q) {
+        far_.push([d, 'no line']);
+        continue;
+      }
+      // hold over by what the round drops, as the marks in the scope show
+      const drop = -pathAt(GUNS[P('ruth').weapon].ammo, d) * LIFE;
+      const see = lookAt(f, 4.5).on;
+      far_.push([d, see, +drop.toFixed(1), (lookAt(f, 4.5 + Math.max(0, drop)), F.pick === f || (F.aim.z = footAt(f) + 4.5 + drop), fire(3).join())]);
+    }
+    return far_;
   });
-  check('and when someone else would be hit first', /Someone else is in the way/.test(r.words) || r.on === 1, r.words);
-  await shot('3-someone-else');
-  check('only one cross is on the screen', (await p.evaluate(() => ov.style.cursor)) === 'none');
+  check(
+    'a rifle hits as far as 420 m when you hold over for the drop',
+    r.filter(q => q[1] !== 'no line').length >= 3 && r.every(q => q[1] === 'no line' || q[3] === '0,0,0'),
+    JSON.stringify(r),
+  );
+  await p.evaluate(() => lookAt(F.foes[0], 4.5));
+  await shot('3-scope');
+  // the real mouse
   await p.evaluate(() => {
     F.foes = [];
-    leaveField('done');
+    V.ads = V.glass = false;
+    window.__still = false;
+    window.__lock = true; // see env.js: only for a moment
+    V.noLock = false;
   });
-  check('the ordinary pointer comes back on the map', (await p.evaluate(() => ov.style.cursor)) === '');
+  await p.mouse.move(600, 300);
+  await p.waitForTimeout(300);
+  // a slow computer may need a moment to pass the mouse on
+  const until = f =>
+    p.waitForFunction(f, null, { timeout: 8000 }).then(
+      () => true,
+      () => false,
+    );
+  const mouse = () =>
+    p.evaluate(() => ({ yaw: V.fyaw, pitch: V.fpitch, ads: V.ads, trig: F.trigger, held: document.pointerLockElement === ov, mag: lead().mag }));
+  await p.mouse.click(600, 300);
+  check('a click takes hold of the mouse', await until(() => document.pointerLockElement === ov));
+  await p.keyboard.press('Tab');
+  check('Tab opens the orders and frees the mouse', await until(() => V.panel && document.pointerLockElement !== ov && $('fhud').classList.contains('open')));
+  // from here like a frame that forbids holding the mouse
+  await p.evaluate(() => {
+    window.__lock = false;
+    V.noLock = true;
+    requestAnimationFrame(__ls.frame);
+  });
+  const mag = await p.evaluate(() => lead().mag);
+  await p.mouse.click(600, 300);
+  check('a click on the view closes them and does not shoot', (await until(() => !V.panel)) && (await mouse()).mag === mag);
+  await p.evaluate(() => (window.m0 = { yaw: V.fyaw, pitch: V.fpitch }));
+  await p.mouse.move(700, 330, { steps: 5 });
+  check(
+    'moving the mouse turns the view right and down',
+    await until(() => V.fyaw - m0.yaw > 0.1 && V.fpitch - m0.pitch > 0.03),
+    JSON.stringify(await mouse()),
+  );
+  await p.evaluate(() => Object.assign(lead(), { cd: 0, rel: 0, mag: 5 }));
+  await p.mouse.down({ button: 'right' });
+  check('the right button holds the gun up, and does not shoot', (await until(() => V.ads)) && (await mouse()).mag === 5, JSON.stringify(await mouse()));
+  await p.mouse.down();
+  check('the left button shoots while the right is held', await until(() => V.ads && lead().mag < 5), JSON.stringify(await mouse()));
+  await p.mouse.up();
+  await p.mouse.up({ button: 'right' });
+  check('letting go lowers it', await until(() => !V.ads && !V.lb));
+  await p.keyboard.press('b');
+  check('B looks through binoculars', await p.evaluate(() => V.glass));
+  await p.keyboard.press('b');
+  await p.evaluate(() => leaveField('done'));
+  check('the ordinary pointer comes back on the map', await p.evaluate(() => ov.style.cursor === '' && document.pointerLockElement !== ov));
   check('no errors', !errs.length, errs.join(' | '));
   await b.close();
   srv.close();

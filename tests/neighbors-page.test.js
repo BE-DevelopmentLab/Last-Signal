@@ -158,7 +158,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const camp = await ev(() => ({ x: G.camp.x + 14, y: G.camp.y + 30 }));
   await put(camp.x, camp.y);
   await ev(() => {
-    V.fD = 85;
+    V.fD = FIELD.distMax;
     V.fyaw = 0.4;
   });
   await run(3);
