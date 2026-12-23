@@ -127,7 +127,8 @@ const openGround = (x, y) =>
   (ROAD[pIdx(x, y)] && roadD(x, y) < 13) ||
   Math.hypot(x - G.camp.x, y - G.camp.y) < 72 ||
   PLACES.some(p => Math.hypot(x - p.x, y - p.y) < (p.kind === 'town' ? 70 : p.kind === 'hide' ? 14 : 55)) ||
-  onBuilt(x, y, 14);
+  onBuilt(x, y, 14) ||
+  kept(x, y);
 // Always the same trees for the same spot. [x, y, trunk radius, height, crown size, tint, conifer]
 const STEM = 100,
   stemCells = new Map();

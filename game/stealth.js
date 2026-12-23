@@ -18,7 +18,8 @@ const vn = (x, y) => {
 };
 // Stubble fields, 0 to 1. w: how wooded the spot is
 function cropAt(x, y, w, rd = riverD(x, y)) {
-  if (rd <= 60 || w >= 0.25 || roadD(x, y) <= 30) return 0;
+  if (w >= 0.25 || rd <= 60 || roadD(x, y) <= 30) return 0;
+  if ((roadD(x, y) <= 60 && ROADS.big.d(x, y) <= 14) || hAt(x, y) >= 960 || inLot(x, y, 12)) return 0;
   const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7,
     e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
   return ((q % 5) + 5) % 5 < 2 ? e * (1 - w * 3) : 0;
@@ -36,7 +37,7 @@ function plantsIn(i, j) {
     bush = [],
     rk = [[], []],
     r = mulberry((i * 7919) ^ (j * 104729)),
-    wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3),
+    wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3) || kept(x, y),
     town = PLACES.filter(p => Math.hypot(p.x - cx, p.y - cy) < 330),
     near = SOLIDS.filter(b => Math.hypot(b.x - cx, b.y - cy) < 120),
     inB = (x, y) => near.some(b => Math.hypot(x - b.x, y - b.y) < Math.max(b.w, b.d) + 3);

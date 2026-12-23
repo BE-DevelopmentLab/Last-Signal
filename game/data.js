@@ -401,7 +401,7 @@ const PLACE_DEFS = [
   { id: 'OVERLOOK', name: 'Sams Gap Overlook', kind: 'sight', x: 3650, y: 8170, n: 0 },
   { id: 'SCHOOL', name: 'Old School', kind: 'loot', x: 3690, y: 1720, n: 1, loot: { food: 7, batt: 1, parts: 1 } },
   { id: 'CLINIC', name: 'Valley Clinic', kind: 'loot', x: 4110, y: 5880, n: 1, loot: { meds: 5, batt: 1 } },
-  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3460, y: 2240, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
+  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3660, y: 2200, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
   { id: 'GARAGE', name: 'Tate Garage', kind: 'loot', x: 4210, y: 4760, n: 1, loot: { parts: 6, batt: 2 } },
   { id: 'HAMSHACK', name: 'Ham Shack', kind: 'loot', x: 2480, y: 4490, n: 1, loot: { parts: 4, batt: 2, ham: 1, scanner: 1 } },
   { id: 'FARM', name: 'Miller Farm', kind: 'loot', x: 1520, y: 6060, n: 2, loot: { food: 9, parts: 1, ammo: 1 } },
@@ -448,7 +448,7 @@ const STRUCT = {
   weigh: { w: 14, d: 7, h: 4.5, look: 'brick', m: 'hard' },
   shelter: { w: 6, d: 4, h: 3.2, look: 'shelter' },
 };
-// What stands at each place. The first building faces the nearest road, back from the spot on the map; the others are [name, metres to its right, metres behind]
+// What stands at each place. The first building faces the nearest road, back from the spot on the map (back: metres further); the others are [name, metres to its right, metres behind]
 // homes: how the houses of a town are mixed. They line its roads
 const LAYOUT = {
   FLAGPOND: { homes: ['church', 'post', 'tobacco', 'farmA', 'trailer', 'farmB', 'farmA', 'farmB', 'trailer', 'farmA', 'farmB', 'farmA', 'trailer', 'farmB'] },
@@ -456,10 +456,10 @@ const LAYOUT = {
   RICECREEK: { homes: ['church', 'farmA', 'farmB', 'tobacco', 'farmA', 'trailer', 'farmB'] },
   HIGGINS: { homes: ['trailer', 'farmA', 'trailer', 'shed'] },
   BRIDGE: { main: 'shed' },
-  TRUCKSTOP: { main: 'weigh' },
+  TRUCKSTOP: { main: 'weigh', back: 11 },
   SCHOOL: { main: 'school' },
   CLINIC: { main: 'clinic' },
-  STORE: { main: 'store', with: [['pumps', 0, -14]] },
+  STORE: { main: 'store', back: 4, with: [['pumps', 0, -13]] },
   GARAGE: { main: 'garage' },
   HAMSHACK: { main: 'hamshack', with: [['hammast', 6, 0]] },
   FARM: {

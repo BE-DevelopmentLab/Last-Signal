@@ -114,6 +114,60 @@ const errs = [];
         const q = PLACE.FLAGPOND;
         go(q.x - 30, q.y + 45);
       }),
+    truckstop: () =>
+      ev(() => {
+        go(LOTS[1].x - 20, LOTS[1].y + 30);
+        V.fpitch = 0.6;
+        V.fD = 230;
+      }),
+    gap: () =>
+      ev(() => {
+        go(PLACE.GAP.x - 30, PLACE.GAP.y + 40);
+        V.fpitch = 0.5;
+        V.fD = 190;
+      }),
+    overlook: () =>
+      ev(() => {
+        go(LOTS[0].x, LOTS[0].y + 25);
+        V.fpitch = 0.4;
+        V.fD = 190;
+      }),
+    ledge: () =>
+      ev(() => {
+        go(PLACE.LOOKOUT.x, PLACE.LOOKOUT.y + 6);
+        V.fpitch = 0.75;
+        V.fD = 110;
+      }),
+    store: () =>
+      ev(() => {
+        go(PLACE.STORE.x + 20, PLACE.STORE.y + 40);
+        V.fpitch = 0.55;
+        V.fD = 170;
+      }),
+    church: () =>
+      ev(() => {
+        go(PLACE.FLAGPOND.x + 10, PLACE.FLAGPOND.y + 45);
+        V.fpitch = 0.5;
+        V.fD = 190;
+      }),
+    interstate: () =>
+      ev(() => {
+        go(ROADS[1][20].x + 30, ROADS[1][20].y + 20);
+        V.fpitch = 0.45;
+        V.fD = 190;
+      }),
+    shelter: () =>
+      ev(() => {
+        go(BUILT[BUILT.length - 1].x + 30, BUILT[BUILT.length - 1].y + 40);
+        V.fpitch = 0.6;
+        V.fD = 130;
+      }),
+    ricebend: () =>
+      ev(() => {
+        go(PLACE.RICEBEND.x + 80, PLACE.RICEBEND.y + 40);
+        V.fpitch = 0.55;
+        V.fD = 200;
+      }),
     farm: () =>
       ev(() => {
         const q = PLACE.FARM;
