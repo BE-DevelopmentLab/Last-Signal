@@ -25,6 +25,7 @@ const F = {
   strip: false,
   haul: {},
   guards: [],
+  wary: {},
   burn: 0,
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
@@ -61,6 +62,7 @@ function fEnter(t) {
     guards: [],
     burn: 0,
     after: null,
+    wary: {},
     aim: { x: t.x, y: t.y - 30 },
   });
   t.drive = { x: 0, y: 0, gait: 'careful' };
@@ -69,7 +71,10 @@ function fEnter(t) {
 }
 function fLeave() {
   const t = F.t;
-  for (const p of G.patrols) delete p.fight;
+  for (const p of G.patrols) {
+    delete p.fight;
+    delete p.pause;
+  }
   if (t && /^LP/.test(t.hunt || '')) t.hunt = null;
   G.trucks = G.trucks.filter(q => !q.owner);
   F.guards = [];
@@ -802,7 +807,7 @@ function moreSoldiers(p) {
 function spotRange(p, m, f) {
   const w = woodAt(m.x, m.y),
     t = F.t;
-  let r = lerp(FIELD.see[0], FIELD.see[1], w);
+  let r = lerp(FIELD.see[0], FIELD.see[1], w) * brushHides(m, f);
   if (isNight()) r *= F.lamp ? 1.25 : 0.42;
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
   if (P(m.id).skill === 'scout') r *= 0.8;
@@ -812,8 +817,8 @@ function spotRange(p, m, f) {
   if (F.rule === 'ambush' && m.v < 1 && m.low) r *= 0.7;
   if (f && Math.abs(wrap(headTo(f, m) - f.h)) > 1.25) r *= 0.35;
   if (!p.fight && dressed(t) && F.s - (m.shotT ?? -9) > 4) r = Math.max(Math.min(r, 30), r * 0.5);
-  if (p.fight) r = Math.max(r * (F.flee ? lerp(...FIELD.slip, w) : 1.7), 45);
-  return r;
+  if (p.fight) r = Math.max(r * (F.flee ? lerp(...FIELD.slip, Math.max(w, brushAt(m.x, m.y) * 0.6)) : 1.7), m.low && brushAt(m.x, m.y) > 0.6 ? 28 : 45);
+  return Math.max(r, STEALTH.near);
 }
 const foeLit = f => {
   const d = Math.min(...standing().map(m => dist(m, f)));
@@ -1198,7 +1203,9 @@ function foesStep(dt) {
     ensureFoes(p);
     if (p.path[0]) p.fh = headTo(p, p.path[0]);
     const L = F.foes.filter(f => f.p === p.id && !f.dead);
-    let best = 0;
+    let best = 0,
+      at = null,
+      ear = null;
     for (const f of L) {
       f.cd = Math.max(0, f.cd - dt);
       if (f.bleed) {
@@ -1220,11 +1227,13 @@ function foesStep(dt) {
       if (f.chk <= 0) {
         f.chk = 0.15 + Math.random() * 0.1;
         f.tg = null;
+        f.ear = null;
         let bd = 1e9;
         f.seen = false;
         for (const m of standing()) {
           const q = dist(m, f);
           if (q > 400) continue;
+          if (!p.fight && q < hearRange(p, m, f)) f.ear = m;
           const c = clearLine(m, f);
           if (c && q < (p.mode === 'ambush' && !p.fight ? 60 : 390)) f.seen = true;
           if (c && q < bd && q < spotRange(p, m, f)) {
@@ -1240,7 +1249,8 @@ function foesStep(dt) {
         f.low = p.mode === 'ambush';
         f.set = 0;
         f.post = null;
-        if (p.lp) {
+        if (isWary(p)) waryMove(f, p, dt);
+        else if (p.lp) {
           // walk a little, stand and look out, walk again
           if (!f.beat || F.s > f.beatT) {
             f.beat = sentry(f.i);
@@ -1249,12 +1259,16 @@ function foesStep(dt) {
           }
           goTo(f, { x: p.x + f.beat.x, y: p.y + f.beat.y }, FIELD.walk * 0.45, dt, 1.5);
         } else {
-          const s = slot(f.i, p.fh || 0);
+          const s = (['search', 'tosearch'].includes(p.mode) ? inLine : slot)(f.i, p.fh || 0);
           goTo(f, { x: p.x + s.x, y: p.y + s.y }, FIELD.walk * 1.6, dt, 1.5);
         }
-        if (p.path.length === 0 && f.v < 1 && Math.random() < dt * 0.3) f.look = Math.random() * 6.28;
-        if (f.v < 1 && f.look != null) f.h += wrap(f.look - f.h) * dt * 3;
-        if (f.tg) best = Math.max(best, f.note);
+        if (!isWary(p) && p.path.length === 0 && f.v < 1 && Math.random() < dt * 0.3) f.look = Math.random() * 6.28;
+        if (!isWary(p) && f.v < 1 && f.look != null) f.h += wrap(f.look - f.h) * dt * 3;
+        if (f.tg && f.note >= best) {
+          best = f.note;
+          at = f.tg;
+        }
+        if (f.ear) ear = f.ear;
         continue;
       }
       // fighting
@@ -1318,8 +1332,14 @@ function foesStep(dt) {
       }
     }
     if (!p.fight) {
-      p.note = clamp((p.note || 0) + (best > 0 ? dt * (0.18 + best * 1.3) * (p.hunt === t.id ? 3 : 1) : -dt * 0.3), 0, 1);
-      if (p.mode === 'ambush' && best > 0) p.note = 1;
+      p.note = clamp(
+        (p.note || 0) +
+          (at ? dt * (STEALTH.slow + best * 1.3) * (p.hunt === t.id ? 3 : 1) : ear && p.note < STEALTH.heard ? dt * 0.35 : -dt * (isWary(p) ? 0.06 : 0.3)),
+        0,
+        1,
+      );
+      if (p.mode === 'ambush' && at) p.note = 1;
+      waryStep(p, L, at || ear);
       if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
     } else {
       const A = F.foes.filter(f => f.p === p.id && !f.dead),

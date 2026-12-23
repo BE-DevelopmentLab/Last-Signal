@@ -63,15 +63,9 @@ function groundMask(n) {
         k = (j * n + i) * 4,
         rd = riverD(x, y),
         w = wood(x, y);
-      let field = 0;
-      if (rd > 60 && roadD(x, y) > 30 && w < 0.25) {
-        const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7;
-        const e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
-        if (((q % 5) + 5) % 5 < 2) field = e * (1 - w * 3);
-      }
       out[k] = w * 255;
       out[k + 1] = Math.max(m[k], 235 * (1 - sstep(RIVER_W + 4, RIVER_W + 18, rd)));
-      out[k + 2] = field * 255;
+      out[k + 2] = cropAt(x, y, w, rd) * 255;
       out[k + 3] = m[k + 1];
     }
   LAND.mask = out;
@@ -630,55 +624,7 @@ function plantSquare(i, j) {
     );
     if (m) sq.trees.push([m, k]);
   });
-  const wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3),
-    tall = [],
-    low = [],
-    bush = [],
-    rk = [[], []],
-    r = mulberry((i * 7919) ^ (j * 104729)),
-    town = PLACES.filter(p => Math.hypot(p.x - cx, p.y - cy) < 330),
-    near = SOLIDS.filter(b => Math.hypot(b.x - cx, b.y - cy) < 120),
-    inB = (x, y) => near.some(b => Math.hypot(x - b.x, y - b.y) < Math.max(b.w, b.d) + 3);
-  for (let a = 0; a < 21; a++)
-    for (let b = 0; b < 21; b++) {
-      const x = x0 + ((a + r()) * CH) / 21,
-        y = y0 + ((b + r()) * CH) / 21,
-        p = r(),
-        z = r(),
-        t = r(),
-        d = Math.hypot(x - c.x, y - c.y),
-        w = woodAt(x, y),
-        crop = fieldAt(x, y) > 0.4,
-        yard = town.some(q => Math.hypot(x - q.x, y - q.y) < (q.kind === 'town' ? 60 : 55));
-      const f =
-        vn(x * 0.014, y * 0.014) * 0.6 +
-        vn(x * 0.06 + 9, y * 0.06) * 0.4 +
-        (0.6 - w) * 0.08 -
-        (d < 54 ? 1 : d < 84 ? 0.12 : 0) -
-        (yard ? 0.22 : 0) -
-        (crop ? 0.5 : 0);
-      if (wet(x, y) || inB(x, y)) continue;
-      if (f > 0.57 && p < 0.72) tall.push([x, y, 0.7 + z * 0.55, t]);
-      else if (p < (d < 40 ? 0.04 : d < 66 || yard ? 0.22 : crop ? 0.1 : 0.42)) low.push([x, y, 0.7 + z * 0.8, t]);
-    }
-  for (let a = 0; a < 5; a++)
-    for (let b = 0; b < 5; b++) {
-      const x = x0 + (a + r()) * 20,
-        y = y0 + (b + r()) * 20,
-        q = r(),
-        z = r(),
-        t = r(),
-        rd = riverD(x, y),
-        bank = rd < RIVER_W + 15;
-      if (Math.hypot(x - c.x, y - c.y) < 60 || inB(x, y)) continue;
-      if (bank) {
-        if (rd > RIVER_W - 7 && q < 0.7) rk[(i + j) & 1].push([x, y, 0.7 + z * z * 3, t]);
-        continue;
-      }
-      if (wet(x, y)) continue;
-      if (q < 0.28) bush.push([x, y, 0.7 + z * 0.8, t]);
-      else if (q < 0.4) rk[(i + j) & 1].push([x, y, 0.7 + z * z * 3.6, t]);
-    }
+  const { tall, low, bush, rk } = plantsIn(i, j);
   const at = s => {
       o.position.set(s[0], hAt(s[0], s[1]) - 0.15, s[1]);
       o.scale.setScalar(s[2]);

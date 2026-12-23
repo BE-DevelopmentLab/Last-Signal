@@ -247,7 +247,16 @@ function teamPanel(t) {
     f = fresh(t),
     many = t.people.length > 1;
   let h = travelRow([t]);
+  const chased =
+    t.hunt && f
+      ? `<h3 class="k-bad">They are being chased</h3><div class="row">${Object.entries(CHASE)
+          .map(([k, c]) => `<button data-chase="${k}" title="${c.tip}">${c.name}</button>`)
+          .join(
+            '',
+          )}${many ? '<button data-now="scatter" title="Every one for themselves. Harder to follow, and if they are caught only one is">Scatter</button>' : ''}</div>`
+      : '';
   h =
+    chased +
     `<div class="row"><button data-now="with" class="wide">Go with ${many ? 'them' : esc(first(t.people[0]))} on foot (V)</button></div>` +
     h +
     `<h3>${many ? 'People' : 'Kit'}</h3>` +
@@ -275,7 +284,11 @@ function teamPanel(t) {
     h += `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}${t.bag.rep ? ', repeater' : ''}${t.bag.decoy ? ', decoy' : ''}${t.bag.ham ? ', spare ham' : ''}${f ? gearCarried(t) : ''}${t.truck && f ? ', driving a truck' : ''}. ${teamPathMemo(t) ? '<span class="k-good">You can reach them now.</span>' : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`}</p>`;
   if (!home) h += supplyLine(t, f);
   h += `<div class="row small"><span style="flex:1">When searching, take first</span><select data-want aria-label="What to take first">${[['', 'Medicine, then batteries'], ...['food', 'batt', 'parts', 'ammo'].map(k => [k, { food: 'Food', batt: 'Batteries', parts: 'Parts', ammo: 'Ammunition' }[k]])].map(([k, v]) => `<option value="${k}" ${(t.want || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`;
-  h += `<h3>Standing orders</h3><div class="row"><select data-policy aria-label="Reporting"><option value="report" ${t.policy === 'report' ? 'selected' : ''}>Report what they see by radio</option><option value="silent" ${t.policy === 'silent' ? 'selected' : ''}>Radio silence until home</option></select><select data-stance aria-label="On contact"><option value="avoid" ${t.stance === 'avoid' ? 'selected' : ''}>Hold fire and hide from patrols</option><option value="push" ${t.stance === 'push' ? 'selected' : ''}>Hold fire and keep moving</option><option value="fight" ${t.stance === 'fight' ? 'selected' : ''}>Ambush patrols, if the odds are good</option></select></div>${home ? '' : `<div class="row"><button data-now="halt">Hold here</button><button data-now="hide">Hide</button><button data-now="return">Come home</button>${t.hunt && f && many ? '<button data-now="scatter">Scatter</button>' : ''}</div>`}`;
+  h += `<h3>Standing orders</h3><div class="row"><select data-policy aria-label="Reporting"><option value="report" ${t.policy === 'report' ? 'selected' : ''}>Report what they see by radio</option><option value="silent" ${t.policy === 'silent' ? 'selected' : ''}>Radio silence until home</option></select><select data-stance aria-label="On contact"><option value="avoid" ${t.stance === 'avoid' ? 'selected' : ''}>Hold fire and hide from patrols</option><option value="push" ${t.stance === 'push' ? 'selected' : ''}>Hold fire and keep moving</option><option value="fight" ${t.stance === 'fight' ? 'selected' : ''}>Ambush patrols, if the odds are good</option></select></div>${
+    home
+      ? ''
+      : `<div class="row"><button data-now="halt">Hold here</button><button data-now="hide">Hide</button><button data-now="return">Come home</button>${t.hunt && f ? '' : '<button data-now="cover" title="25 minutes. Brushes out the trail behind them, so patrols find it harder to follow">Cover our tracks</button>'}</div>`
+  }`;
   return h;
 }
 // What they take when they leave camp. It comes back with them if they don't use it
@@ -373,6 +386,7 @@ $('left').addEventListener('click', e => {
     reachOff();
   } else if (d.build) w = build(d.build) || `The workshop has started. ${BUILDS[d.build].time ? 'One hour' : 'Three hours'}.`;
   else if (d.how) for (const q of S_) q.how = d.how;
+  else if (d.chase) w = chaseOrder(t, d.chase) || `${t.id}: ${CHASE[d.chase].name.toLowerCase()}. Sent.`;
   else if (d.off) {
     w = split(t, [d.off]);
   } else if (d.now === 'group') {
@@ -1212,14 +1226,14 @@ function drawPane(force) {
     }
   } else {
     h =
-      '<p>Reports your people have filed. The letter grades the source, from A. The number falls toward 1 as other sources agree.</p>' +
+      '<p>Reports your people have filed. The letter says how well it was seen, from A. The number falls toward 1 as other sources agree, and climbs again as the report gets old.</p>' +
       (G.reports.length
         ? G.reports
             .slice()
             .reverse()
             .map(
               r =>
-                `<div class="con"><h3>${esc(r.name)} <span class="k-warn">${r.grade}</span></h3><div class="small dim">${esc(r.team)}, watched until day ${day(r.t)} ${clock(r.t)}, ${ago(r.t)}</div>${esc(r.text)}</div>`,
+                `<div class="con"><h3>${esc(r.name)} <span class="k-warn">${r.grade}</span></h3><div class="small dim">${esc(r.team)}, watched until day ${day(r.t)} ${clock(r.t)}, ${ago(r.t)}</div>${esc(r.text)}<div class="small dim">${esc(gradeWhy(r))}</div></div>`,
             )
             .join('')
         : '<p class="dim">None yet. Send someone to watch something from hiding.</p>');

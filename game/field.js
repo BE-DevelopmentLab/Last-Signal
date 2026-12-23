@@ -382,7 +382,7 @@ function fieldActs(t) {
       a.push(['stash', 'Hide a cache']);
     }
     if (!pl) a.push(['forage', 'Hunt and gather']);
-    a.push(['hide', 'Lie low 3 hours']);
+    a.push(['hide', 'Lie low 3 hours'], ['cover', 'Cover our tracks']);
     if (t.obs.length) a.push(['report', 'Report to camp']);
     a.push(['return', 'Head home']);
   }
@@ -470,6 +470,12 @@ $('fhud').addEventListener('click', e => {
     fieldHud();
   } else if (d.a) fieldAct(d.a);
 });
+// How well your people are hidden where they are now
+function hiddenText(L) {
+  const b = brushAt(L.x, L.y),
+    r = Math.max(10, Math.round(seenFrom() / 10) * 10);
+  return `${b > 0.6 ? 'Thick brush' : b > 0.2 ? 'Some brush' : woodAt(L.x, L.y) > 0.5 ? 'Under trees, no brush' : 'No brush'}. A soldier could see you from about ${r} m`;
+}
 function fieldHud() {
   const t = UI.field;
   if (!t || !G.teams.includes(t)) return;
@@ -480,7 +486,18 @@ function fieldHud() {
     k = t.tasks[0],
     need =
       k &&
-      { ...SUPPLY.work, scavenge: 75, observe: 240, meet: 30, recruit: 45, give: 45, repeater: 40, decoy: ONAIR.decoy.place, listen: ONAIR.listen }[k.kind],
+      {
+        ...SUPPLY.work,
+        scavenge: 75,
+        observe: 240,
+        cover: STEALTH.cover.mins,
+        meet: 30,
+        recruit: 45,
+        give: 45,
+        repeater: 40,
+        decoy: ONAIR.decoy.place,
+        listen: ONAIR.listen,
+      }[k.kind],
     down = F.men.find(m => m.down && !m.held),
     odds = F.flee ? null : oddsNow(),
     late = F.after ? F.after.at - F.s : Math.max(-1, ...squads().map(p => (p.fight && p.fight.help ? p.fight.help - F.s : -1)));
@@ -490,26 +507,26 @@ function fieldHud() {
       ? '<b class="k-warn">Breaking away. Get out of their sight and keep going.</b>'
       : F.hot()
         ? `<b class="k-bad">${seen.length ? `Contact. ${seen.length} in sight.` : 'They know you are here. Stay out of sight.'}</b>`
-        : note > 0.05
-          ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
-          : seen.length
-            ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
-            : t.hide > G.t
-              ? 'Lying low'
-              : k
-                ? TASK[k.kind]
-                : L && woodAt(L.x, L.y) > 0.5
-                  ? 'In the woods, hard to see'
+        : squads().some(isWary)
+          ? '<b class="k-warn">They stopped, and are coming to look. Slip away or lie still in thick brush.</b>'
+          : note > 0.05
+            ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
+            : seen.length
+              ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
+              : t.hide > G.t
+                ? 'Lying low'
+                : k
+                  ? TASK[k.kind]
                   : wetAt(t.x, t.y)
                     ? 'Wading'
-                    : 'In the open';
+                    : 'Nobody in sight';
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
     return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${WEAPONS[p.weapon].name}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
-    `<span>${st}</span><span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span>`,
+    `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${hiddenText(L)}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span>`,
     (F.men.length > 1 ? `<button data-who="" class="fman ${F.who ? '' : 'on'}"><b>0 Everyone</b><span>Whole team</span></button>` : '') +
       F.men.map(card).join(''),
     `<span class="grp">${Object.entries(RULES)
