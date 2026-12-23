@@ -59,6 +59,7 @@ function loadUp(t) {
   const c = G.camp,
     n = t.people.length,
     want = { food: t.kit.food * n, batt: t.kit.batt, meds: t.kit.meds, ammo: t.kit.ammo };
+  if (bare(t)) want.batt = want.ammo = 0; // nothing on them that a soldier would ask about
   t.took = {};
   t.low = null;
   for (const k in want) {
@@ -309,6 +310,11 @@ function campKeep(dt) {
   const h = hour();
   if (c.solar && !c.move && h >= 9 && h < 17) c.batt += d * 3 * SUPPLY.solar.day * c.sky;
   for (const p of G.patrols) {
+    const g = !p.out && G.gear.find(o => !o.camp && near(p, o, SUPPLY.found.near));
+    if (g && R() < dt * SUPPLY.found.rate) {
+      G.gear = G.gear.filter(o => o !== g);
+      truth(`${p.id} patrol found the weapons and gear hidden near ${locName(g)} and took them.`);
+    }
     if (!G.caches.length || p.out) break;
     const q = G.caches.find(o => near(p, o, SUPPLY.found.near));
     if (!q || R() > dt * SUPPLY.found.rate) continue;

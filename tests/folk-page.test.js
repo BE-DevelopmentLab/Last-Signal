@@ -99,9 +99,45 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     openMenu(500, 100, at);
   });
   let menu = await p.textContent('#menu');
-  check('the town offers the aid line and the deputy', /Line up for UN aid/.test(menu) && /Wait for Deputy Yates/.test(menu) && /driven on/.test(menu));
+  check(
+    'the town offers the aid line and the deputy',
+    /Hide gear nearby, then line up for UN aid/.test(menu) && /Wait for Deputy Yates/.test(menu) && /driven on/.test(menu),
+  );
   check('and says what the town asked for', /They asked for 3 medicine/.test(menu));
   await shot('folk-town');
+  await p.click('#menu [data-o="aid:near"]');
+  check(
+    'the aid order hides the gear, lines up and collects it',
+    await ev(() =>
+      teamOf('NORA')
+        .tasks.map(k => k.kind)
+        .join()
+        .startsWith('shed,aid,arm'),
+    ),
+  );
+  // unarmed on foot, then armed again
+  await ev(() => {
+    const t = teamOf('NORA');
+    t.tasks = [];
+    Object.assign(t, { x: PLACE.FLAGPOND.x + 400, y: PLACE.FLAGPOND.y });
+    FOLK_TASK.shed(Object.assign(t, { work: 99 }));
+    G.known.gear = G.gear.map(g => ({ id: g.id, x: g.x, y: g.y, t: G.t, who: g.own }));
+    Object.assign(__ls.V, { tx: t.x, ty: t.y, D: 700 });
+    P('nora').fame = 70;
+    __ls.drawLeft(true);
+  });
+  check('the panel says who is unarmed and known', /Unarmed/.test(await left()) && /soldiers know this face/.test(await left()));
+  await p.waitForTimeout(500);
+  await shot('folk-unarmed');
+  await ev(() => {
+    const t = teamOf('NORA');
+    armUp(t);
+    Object.assign(t, { x: G.camp.x, y: G.camp.y });
+    P('nora').fame = 0;
+    G.known.gear = [];
+    openMenu(500, 100, PLACE.FLAGPOND);
+  });
+  check('and they are armed again', await ev(() => P('nora').weapon === 'pistol'));
   await p.click('#menu [data-o="sound:CAR1"]');
   check('the order carries which deputy', await ev(() => teamOf('NORA').tasks.some(k => k.kind === 'sound' && k.who === 'CAR1')));
   await ev(() => {

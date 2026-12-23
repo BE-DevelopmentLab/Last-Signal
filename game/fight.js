@@ -462,7 +462,7 @@ function reload(m, foe) {
   }
   const p = P(m.id),
     g = GUNS[p.weapon];
-  if (p.ammo <= 0 && F.t.carry.ammo > 0) {
+  if (g.mag && p.ammo <= 0 && F.t.carry.ammo > 0) {
     F.t.carry.ammo--;
     p.ammo = WEAPONS[p.weapon].rounds;
   }
@@ -625,6 +625,7 @@ function endFight(p) {
     L = F.foes.filter(f => f.p === p.id && !f.dead),
     gone = p.lost || 0;
   delete p.lost;
+  if (gone) fameUp(alive(t), gone * (p.law ? FOLK.fame.law : FOLK.fame.kill));
   if (gone)
     observe(t, {
       kind: 'fact',
@@ -814,6 +815,7 @@ function spotRange(p, m, f) {
   if (F.rule === 'ambush' && m.v < 1 && m.low) r *= 0.7;
   if (f && Math.abs(wrap(headTo(f, m) - f.h)) > 1.25) r *= 0.35;
   if (!p.fight && dressed(t) && F.s - (m.shotT ?? -9) > 4) r = Math.max(Math.min(r, 30), r * 0.5);
+  if (!p.fight && looksPlain(t)) r *= FOLK.plain;
   if (p.fight) r = Math.max(r * (F.flee ? lerp(...FIELD.slip, w) : 1.7), 45);
   return r;
 }

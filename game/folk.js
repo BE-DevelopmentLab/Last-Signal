@@ -1,17 +1,26 @@
 // The people of the valley: what towns want, volunteers and the few who inform, how your people bear up, the UN, the deputies,
 // and what the resistance does once you have found it. Rules only, no screen. Numbers are in FOLK in data.js.
 // True: p.side, G.law, G.cell.turned, a town's trust. Believed: a town's seen, G.known.law, and whatever a report says.
-Object.assign(TASK, { aid: 'Lining up for UN aid', sound: 'Waiting for a deputy', friends: 'With the resistance' });
-Object.assign(VERB, { aid: 'GET AID AT', sound: 'TALK TO POLICE AT', friends: 'ASK FRIENDS AT' });
+Object.assign(TASK, {
+  aid: 'Lining up for UN aid',
+  shed: 'Hiding weapons and gear',
+  arm: 'Collecting weapons and gear',
+  sound: 'Waiting for a deputy',
+  friends: 'With the resistance',
+});
+Object.assign(VERB, { aid: 'GET AID AT', shed: 'HIDE GEAR AT', arm: 'COLLECT GEAR AT', sound: 'TALK TO POLICE AT', friends: 'ASK FRIENDS AT' });
 ASK.local = ['Ask what only a local knows', 'WHO RAN THE STORE HERE BEFORE THE WAR'];
 
 // Fills in what a new game, or one saved before this, lacks
 function fitFolk(g) {
   for (const p of g.people) {
     p.mood = p.mood ?? FOLK.mood.start;
+    p.fame = p.fame ?? 0;
     if (p.vol && !p.trade) Object.assign(p, { trade: 'neighbor', side: 'true' });
   }
   g.known.law = g.known.law || {};
+  g.gear = g.gear || [];
+  g.known.gear = g.known.gear || [];
   if (g.law) return;
   g.law = [
     { id: 'UN', kind: 'un', army: 'un', name: 'the UN aid truck', full: FOLK.un.men, next: g.t + 1440 * rr(...FOLK.un.first) },
@@ -320,6 +329,124 @@ function volunteerMorning() {
   }
 }
 
+// ---------- Being known, and going without weapons or gear ----------
+// p.fame: how well the soldiers know someone. p.hid: the part of it that your people have not heard about
+function fameUp(ps, v, hidden) {
+  for (const p of ps) {
+    p.fame = clamp((p.fame || 0) + v, 0, 100);
+    if (hidden) p.hid = (p.hid || 0) + v;
+  }
+}
+const notorious = p => (p.fame || 0) >= FOLK.fame.known,
+  wanted = p => (p.fame || 0) - (p.hid || 0) >= FOLK.fame.known, // as far as your people know
+  held_ = b => Object.values(b).some(v => v > 0);
+// Nobody in the group has anything a soldier would ask about. Food and medicine are no crime
+const bare = t =>
+  !t.radio && !t.truck && !held_(t.bag) && !t.carry.batt && !t.carry.ammo && !t.carry.parts && alive(t).every(p => p.weapon === 'none' && !(p.armor > 0));
+// By day they pass for people from the valley. After dark nobody has any business being out
+const looksPlain = t => !isNight() && bare(t) && !alive(t).some(notorious);
+const gearNear = (t, r = 200) => G.gear.filter(g => (g.camp ? atCamp(t) : dist(g, t) < r));
+// On foot, what the people on screen hold follows what they have
+function handsNow(t) {
+  if (typeof F === 'undefined' || !F || F.t !== t) return;
+  for (const m of F.men) {
+    const p = P(m.id);
+    if (p) Object.assign(m, { ar: p.armor || 0, lv: p.lv || LOOT.vestLv, mag: Math.min(p.ammo, GUNS[p.weapon].mag), rel: 0 });
+  }
+}
+function shedGear(t, id = G.nextId++) {
+  if (t.truck) parkTruck(t);
+  const c = t.carry,
+    g = {
+      id,
+      own: [...t.people],
+      x: t.x,
+      y: t.y,
+      t: G.t,
+      camp: atCamp(t),
+      who: {},
+      bag: { ...t.bag },
+      uni: dressed(t),
+      radio: t.radio,
+      charge: t.charge,
+      carry: { batt: c.batt, ammo: c.ammo, parts: c.parts },
+    };
+  for (const p of alive(t)) {
+    if (p.weapon !== 'none' || p.armor > 0) g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, armor: p.armor || 0, lv: p.lv };
+    p.weapon = 'none';
+    p.ammo = p.armor = 0;
+  }
+  for (const k in t.bag) t.bag[k] = 0;
+  t.uni = false;
+  t.radio = null;
+  t.relay = false;
+  stopListening(t);
+  for (const k in g.carry) use(t, k, c[k]);
+  G.gear.push(g);
+  handsNow(t);
+  return g;
+}
+// Everyone takes back what is theirs. The rest goes to the group, and what belonged to someone who is gone is shared out
+function armUp(t) {
+  let n = 0;
+  for (const g of gearNear(t)) {
+    if (!g.own.some(i => t.people.includes(i)) && g.own.some(i => P(i).st === 'ok')) continue; // they will come for it
+    const spare = [];
+    for (const id in g.who) {
+      const w = g.who[id],
+        p = P(id),
+        mine = t.people.includes(id);
+      if (!mine && p && p.st === 'ok') continue;
+      delete g.who[id];
+      n++;
+      if (mine && p.weapon === 'none') {
+        p.weapon = w.weapon;
+        p.ammo = w.ammo;
+      } else if (w.weapon !== 'none') spare.push(w.weapon);
+      if (w.armor > 0) {
+        if (mine && !(p.armor > 0)) Object.assign(p, { armor: w.armor, lv: w.lv });
+        else if (w.armor >= LOOT.vestMin) spare.push('vest');
+      }
+    }
+    for (const w of spare) {
+      const p = alive(t).find(q => q.weapon === 'none' && w !== 'vest');
+      if (p) p.weapon = w;
+      else t.bag[w] = (t.bag[w] || 0) + 1;
+    }
+    if (g.radio || held_(g.bag) || held_(g.carry)) n++;
+    for (const k in g.bag) t.bag[k] = (t.bag[k] || 0) + g.bag[k];
+    for (const k in g.carry) {
+      t.carry[k] += g.carry[k];
+      if (t.took) t.took[k] = (t.took[k] || 0) + g.carry[k];
+    }
+    if (g.uni && (t.bag.uni || 0) >= t.people.length) t.uni = true;
+    if (g.radio && !t.radio) Object.assign(t, { radio: g.radio, charge: g.charge });
+    else if (g.radio) t.bag[g.radio] = (t.bag[g.radio] || 0) + 1;
+    Object.assign(g, { radio: null, bag: {}, carry: {}, uni: false });
+    if (!Object.keys(g.who).length) G.gear = G.gear.filter(o => o !== g);
+  }
+  handsNow(t);
+  return n;
+}
+// A spot in the woods outside a town, on the way in, to leave things
+function shedPoint(from, town) {
+  const c = PLACE[town.id];
+  let best = null,
+    bs = -1e9;
+  for (let i = 0; i < 24; i++)
+    for (const r of [380, 520, 660]) {
+      const a = (i / 24) * 6.283,
+        q = { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r };
+      if (!inMap(q) || wetAt(q.x, q.y)) continue;
+      const s = woodAt(q.x, q.y) * 700 - dist(q, from) * 0.5 - (roadNear(q, 90) ? 300 : 0) - Math.abs(r - 520) * 0.3;
+      if (s > bs) {
+        bs = s;
+        best = q;
+      }
+    }
+  return best;
+}
+
 // ---------- The UN and the deputies ----------
 const lawOf = id => G.law.find(u => u.id === id),
   lawHere = u => u.x > -1000 && u.guards > 0;
@@ -403,7 +530,8 @@ function aidDay(u) {
   const o = townOf(u.to);
   if (!o) return;
   // people who eat UN bread have less reason to risk anything
-  trustUp(o, -FOLK.un.sway);
+  o.trust = Math.max(Math.min(o.trust, FOLK.un.distrust), o.trust - FOLK.un.sway);
+  u.fed = [];
   if (o.need && o.need.k !== 'batt') o.need = null;
 }
 function lawLost(u) {
@@ -451,6 +579,7 @@ function lawSees(u, t) {
       truth(`${u.name} reported ${t.id} to the occupation an hour later.`);
     }
   } else {
+    fameUp(alive(t), FOLK.fame.seen);
     alertUp(ENEMY.up.seen * 0.7);
     heat(t, 10);
     dispatch(t, 400, 'search', rr(30, 80));
@@ -506,21 +635,60 @@ function deputyTip(text, at) {
   const o = G.towns.find(townCall);
   if (o) townSays(o, `Word from ${u.name}: ${text}`, 'WORD FROM A FRIEND', 'warn', at);
 }
-// Chance that the UN picks someone out of the line
-function aidRisk(t) {
-  const U = FOLK.un,
-    ps = alive(t);
-  let v = U.risk + (G.en.alert / 100) * U.alert;
-  if (dressed(t) || ps.some(p => p.armor > 0)) v += U.armor;
-  if (ps.some(p => WEAPONS[p.weapon].noise > 1500)) v += U.gun; // anything longer than a pistol
-  if (ps.some(p => p.wound)) v += U.wound;
-  if (isLocal(t) || ps.some(p => p.vol)) v *= U.local;
-  if (G.law.some(u => u.sworn && u.friend && !u.back)) v *= U.friend;
-  return clamp(v, 0.02, 0.9);
+// Why the UN would not feed this group: what they carry, a face on the list, or a town that wants them gone. Null means they get their aid
+function aidRefusal(t, o) {
+  if (!bare(t)) return { why: 'gear', who: pick(alive(t)) };
+  const list = G.law.some(u => u.sworn && u.friend && !u.back) ? FOLK.fame.friend : 1,
+    p = alive(t)
+      .filter(q => q.fame * list >= FOLK.fame.known)
+      .sort((x, y) => y.fame - x.fame)[0];
+  if (p) return { why: 'known', who: p };
+  const met = G.towns.filter(q => q.ally),
+    low = met.filter(q => q.trust < FOLK.un.distrust);
+  return low.includes(o) || low.length > met.length / 2 ? { why: 'distrust' } : null;
 }
 
 // ---------- Orders. Each returns true when it is finished ----------
 const FOLK_TASK = {
+  shed(t) {
+    if (!atCamp(t) && t.work < FOLK.shed) return false;
+    if (bare(t)) return true;
+    const id = G.nextId++;
+    if (!atCamp(t)) {
+      // the last word before the radio is hidden too
+      observe(t, {
+        kind: 'fact',
+        x: t.x,
+        y: t.y,
+        say: 'HIDING GEAR AT',
+        folk: { k: 'shed', id, x: t.x, y: t.y, who: alive(t).map(p => p.id) },
+        text: `Hiding our weapons and gear at ${locName(t)}, the radio too. You will not hear from us until we are back here.`,
+      });
+      tryReport(t);
+    }
+    shedGear(t, id);
+    return true;
+  },
+  arm(t, k) {
+    if (!atCamp(t) && t.work < FOLK.shed) return false;
+    const n = armUp(t),
+      left = gearNear(t).map(g => g.id);
+    observe(t, {
+      kind: 'fact',
+      tone: n ? 'good' : 'bad',
+      x: t.x,
+      y: t.y,
+      say: n ? 'HAVE GEAR AGAIN AT' : left.length ? 'GEAR LEFT AT' : 'GEAR GONE AT',
+      folk: { k: 'armed', x: k.x, y: k.y, left },
+      text: n
+        ? 'We have our weapons and gear back.'
+        : left.length
+          ? 'What is hidden here belongs to others. We left it for them.'
+          : 'Somebody has been here. What we hid is gone.',
+    });
+    tryReport(t);
+    return true;
+  },
   aid(t, k) {
     const u = G.law[0],
       o = G.towns.find(q => dist(PLACE[q.id], k) < 260);
@@ -538,30 +706,56 @@ const FOLK_TASK = {
     }
     k.in = k.in || G.t;
     if (G.t - k.in < 45) return false;
-    if (R() < aidRisk(t)) {
-      const p = pick(alive(t));
-      truth(`The UN had ${p.name} on a list, and handed them to the soldiers.`);
+    const no = aidRefusal(t, o),
+      p = no && no.who;
+    if (no && no.why === 'known') p.hid = 0;
+    if (no && R() < (FOLK.un.taken[no.why] || 0)) {
+      truth(
+        no.why === 'gear' ? `The UN searched ${p.name} and handed them to the soldiers.` : `The UN had ${p.name} on a list, and handed them to the soldiers.`,
+      );
       drop(t, p, 'captured');
       dispatch(t, 300, 'search', rr(10, 30));
       if (endGroup(t)) {
         // nobody is left to say what happened, but the town saw it
         if (!townSays(o, `The UN took ${p.name} out of the line. They were put in a truck for the truck stop.`, 'FRIEND TAKEN', 'bad'))
-          log('bad', `${t.id} has not come back on the air.`, t.rep);
+          log('bad', `${t.id} has not come back.`, t.rep);
         return true;
+      }
+    }
+    if (no) {
+      const took = p && p.st === 'captured';
+      if (!took) {
+        alertUp(ENEMY.up.seen * 0.7);
+        dispatch(t, 400, 'search', rr(20, 50));
+        truth(`The UN reported ${t.id} to the occupation after turning them away.`);
       }
       observe(t, {
         kind: 'fact',
         tone: 'bad',
         x: t.x,
         y: t.y,
-        say: 'TAKEN BY UN AT',
-        text: 'They were pulled out of the aid line. The rest of us got out the back way.',
+        say: took ? 'TAKEN BY UN AT' : 'NO AID AT',
+        text: took
+          ? `The UN ${no.why === 'gear' ? 'searched' : 'had a picture of'} ${p.name} and pulled them out of the line. The rest of us got out the back way.`
+          : no.why === 'gear'
+            ? 'The UN searches everyone in the line. They saw what we carry and turned us away.'
+            : no.why === 'known'
+              ? `The UN has a picture of ${p.name}. We saw it in time and left with nothing.`
+              : 'Someone in the line pointed at us and spoke to the UN. We left with nothing. People here do not trust us.',
       });
-      t.tasks = [{ kind: 'aid' }, { kind: 'return' }];
+      t.tasks = [t.tasks[0], ...t.tasks.slice(1).filter(q => q.kind === 'arm'), { kind: 'return' }];
       tryReport(t);
       return true;
     }
-    const n = t.people.length,
+    u.fed = u.fed || [];
+    const fresh_ = t.people.filter(i => !u.fed.includes(i));
+    if (!fresh_.length) {
+      observe(t, { kind: 'fact', tone: 'warn', x: t.x, y: t.y, text: 'The UN has our names for today already. There is no more until they come again.' });
+      tryReport(t);
+      return true;
+    }
+    u.fed.push(...fresh_);
+    const n = fresh_.length,
       room_ = Math.max(0, capOf(t) - loadOf(t)),
       meds = Math.min(FOLK.un.meds, room_),
       food = Math.min(FOLK.un.food[0] + FOLK.un.food[1] * n, room_ - meds);
@@ -770,6 +964,8 @@ function cellEyes() {
 function folkHeard(o, t, when) {
   const K = G.known;
   if (o.k === 'due') K.due = { id: o.id, t: o.t };
+  else if (o.k === 'shed') K.gear.push({ id: o.id, x: o.x, y: o.y, t: when, who: o.who });
+  else if (o.k === 'armed') K.gear = K.gear.filter(g => dist(g, o) > 200 || o.left.includes(g.id));
   else if (o.k === 'cell') G.goal.cellSeen = { ...(G.goal.cellSeen || {}), ...o, t: when };
   else {
     const u = (K.law[o.id] = K.law[o.id] || { passed: 0, told: 0, words: [] });
@@ -794,6 +990,10 @@ function lawWords(id) {
 
 // ---------- The clock ----------
 function folkMorning() {
+  for (const p of G.people) {
+    p.fame = Math.max(0, (p.fame || 0) - FOLK.fame.fade);
+    p.hid = Math.min(p.hid || 0, p.fame);
+  }
   for (const o of G.towns) {
     townMorning(o);
     for (const t of stationed(o)) townTalk(o, t);
@@ -822,17 +1022,35 @@ function askLocal(c) {
 
 // ---------- What to offer the player ----------
 // Orders that make sense in a town, as [order, name, hint]
-function townOrders(o) {
+function townOrders(o, t) {
   const L = [],
     due = G.known.due,
     un = G.known.law.UN,
     there = un && un.stay && dist(un, PLACE[o.id]) < 260 && G.t - un.t < FOLK.un.stay;
-  if (there || (due && due.id === o.id && due.t > G.t - 1000))
-    L.push([
-      'aid',
-      'Line up for UN aid',
-      `${there ? 'They are there now' : 'The truck is due ' + (day(due.t) > day() ? 'tomorrow' : 'today') + ' after eight'}. Food and medicine, but they check faces. Leave long guns and armor behind`,
-    ]);
+  if (there || (due && due.id === o.id && due.t > G.t - 1000)) {
+    const when = there ? 'They are there now' : 'The truck is due ' + (day(due.t) > day() ? 'tomorrow' : 'today') + ' after eight',
+      face = t && alive(t).find(wanted),
+      warn = face
+        ? `. But the soldiers know ${first(face.id)}'s face`
+        : o.seen && o.ally && o.seen.trust < FOLK.un.distrust
+          ? '. But people here want us gone, and may point us out'
+          : '';
+    if (!t || bare(t) || (t.tasks || []).some(k => k.kind === 'shed'))
+      L.push(['aid', 'Line up for UN aid', when + '. Unarmed people with no gear are fed' + warn]);
+    else {
+      L.push([
+        'aid:near',
+        'Hide gear nearby, then line up for UN aid',
+        `${when}. They leave weapons, armor and radio in the woods outside town, and collect them after. A patrol could find them${warn}`,
+      ]);
+      if (atCamp(t))
+        L.push([
+          'aid:home',
+          'Leave gear at camp, then line up for UN aid',
+          `${when}. Nothing to hide and nothing to find, but no weapon and no radio, there or back${warn}`,
+        ]);
+    }
+  }
   if (FOLK.police.round.includes(o.id))
     for (const id in G.known.law) {
       const u = G.known.law[id];
@@ -852,6 +1070,14 @@ const friendOrders = () => {
       ]
     : [];
 };
+// The whole route for lining up without gear, or null for any other order
+function aidRoute(o, t, at) {
+  if (o !== 'aid:near' && o !== 'aid:home') return null;
+  const town = G.towns.reduce((a, b) => (dist(PLACE[b.id], at) < dist(PLACE[a.id], at) ? b : a)),
+    aid = { kind: 'aid', x: at.x, y: at.y, how: t.how },
+    q = o === 'aid:near' ? shedPoint(t.rep, town) : { x: G.camp.x, y: G.camp.y };
+  return [{ kind: 'shed', ...q, how: t.how }, aid, o === 'aid:near' ? { kind: 'arm', ...q, how: t.how } : { kind: 'return', how: t.how }];
+}
 // Turns 'friends:eyes' into the task it stands for
 function folkOrder(o) {
   const [kind, x] = o.split(':');

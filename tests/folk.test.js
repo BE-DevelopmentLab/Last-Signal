@@ -1,7 +1,7 @@
 // Towns, volunteers, the UN, the deputies and the resistance's favors, one situation at a time: node folk.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,teamOf,fitGame,volunteer,smallHours,tellStory,holdPerson,freePerson,sendHome,sitDown,gift,townMorning,townOf,moodMorning,volunteerMorning,cellMorning,aidRisk,lawSees,lawHurt,lawNear,strength,capOf,ask,drop,grieve,askLocal,townOrders,friendOrders,folkOrder,lawWords,tryReport,campTeams,isNight,PLACE,FOLK,GOALS,CON,P}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,teamOf,fitGame,volunteer,smallHours,tellStory,holdPerson,freePerson,sendHome,sitDown,gift,townMorning,townOf,moodMorning,volunteerMorning,cellMorning,aidRefusal,shedGear,armUp,bare,looksPlain,fameUp,visR,aidRoute,heard,lawSees,lawHurt,lawNear,strength,capOf,ask,drop,grieve,askLocal,townOrders,friendOrders,folkOrder,lawWords,tryReport,campTeams,isNight,PLACE,FOLK,GOALS,CON,P}})()`,
 );
 const { PLACE, FOLK } = L;
 let bad = 0;
@@ -170,24 +170,116 @@ const stay = (G, u, p, x = {}) => Object.assign(u, { x: p.x, y: p.y, mode: 'stay
   run(G, 700, () => un.mode === 'off');
   check('and goes home the same day', un.mode === 'off' && un.next > G.t + 1000);
 }
+// In line for UN aid at Rice Bend. ready changes the group first
+const line = (seed, ready = () => {}, who = 'NORA') => {
+  const G = start(seed),
+    t = L.teamOf(who);
+  ally(G, 'RICEBEND');
+  put(t, PLACE.RICEBEND);
+  L.shedGear(t);
+  ready(G, t);
+  stay(G, G.law[0], PLACE.RICEBEND);
+  give(t, { kind: 'aid' }, PLACE.RICEBEND);
+  at(G, 11);
+  run(G, 90, () => !t.tasks.some(k => k.kind === 'aid') || !t.people.length);
+  return { G, t, fed: t.carry.food > 0 && t.carry.meds > 0, taken: L.P(who.toLowerCase()).st === 'captured' };
+};
+const many = ready => {
+  const r = Array.from({ length: 20 }, (_, s) => line(200 + s, ready));
+  return { fed: r.filter(q => q.fed).length, taken: r.filter(q => q.taken).length };
+};
 {
-  let taken = 0,
-    fed = 0,
-    armed = 0;
-  for (let s = 0; s < 30; s++) {
-    const G = start(200 + s),
-      t = L.teamOf('NORA');
-    ally(G, 'RICEBEND');
-    put(t, PLACE.RICEBEND);
-    stay(G, G.law[0], PLACE.RICEBEND);
-    give(t, { kind: 'aid' }, PLACE.RICEBEND);
-    run(G, 90, () => !t.tasks.some(k => k.kind === 'aid'));
-    taken += L.P('nora').st === 'captured';
-    fed += t.carry.food > 0 && t.carry.meds > 0;
-    armed += L.aidRisk(L.teamOf('DEAN'));
-  }
-  check('the aid line feeds most people and catches a few', fed > 22 && fed + taken === 30, `${fed} fed, ${taken} taken`);
-  check('a rifle in the line is a bigger risk', armed / 30 > 0.15, (armed / 30).toFixed(2));
+  const a = many(),
+    note = q => `${q.fed} fed, ${q.taken} taken of 20`;
+  check('the UN always feeds unarmed people with no gear', a.fed === 20 && !a.taken, note(a));
+  const hurt = many((G, t) => (L.P('nora').wound = 2880));
+  check('wounded or not', hurt.fed === 20, note(hurt));
+  const alert = many(G => (G.en.alert = 100));
+  check('and however alert the valley is', alert.fed === 20, note(alert));
+  const gun = many((G, t) => L.armUp(t));
+  check('nobody with a weapon or gear is fed, and some are taken', !gun.fed && gun.taken > 2 && gun.taken < 15, note(gun));
+  const radio = many((G, t) => (t.radio = 'frs'));
+  check('a radio alone is enough to be refused', !radio.fed, note(radio));
+  const known = many((G, t) => (L.P('nora').fame = 60));
+  check('nor anyone notorious', !known.fed && known.taken > 4, note(known));
+  const friend = many((G, t) => {
+    L.P('nora').fame = 60;
+    Object.assign(G.law[1], { friend: true, sworn: true });
+  });
+  check('unless a friendly deputy keeps them off the list', friend.fed === 20, note(friend));
+  const hated = many(G => (L.townOf('RICEBEND').trust = 5));
+  check('a town that distrusts us has us turned away', !hated.fed && !hated.taken, note(hated));
+  const { G, t } = line(230);
+  const food = t.carry.food;
+  give(t, { kind: 'aid' }, PLACE.RICEBEND);
+  run(G, 90, () => !t.tasks.some(k => k.kind === 'aid'));
+  check('once per visit', t.carry.food === food && heardOf(t, /names for today/));
+}
+{
+  // the whole trip, hiding things on the way
+  const G = start(12),
+    t = L.teamOf('DEAN'),
+    p = L.P('dean'),
+    o = ally(G, 'RICEBEND'),
+    had = { weapon: p.weapon, ammo: p.ammo, radio: t.radio };
+  put(t, { x: PLACE.RICEBEND.x + 900, y: PLACE.RICEBEND.y });
+  t.radio = had.radio = 'frs';
+  t.carry.batt = 1;
+  L.heard(t, '');
+  at(G, 9);
+  stay(G, G.law[0], PLACE.RICEBEND);
+  G.known.due = { id: 'RICEBEND', t: G.t };
+  const menu = L.townOrders(o, t).map(q => q[0]);
+  check('an armed group is offered a place to hide its gear', menu.includes('aid:near') && !menu.includes('aid'), menu.join());
+  t.tasks = L.aidRoute('aid:near', t, PLACE.RICEBEND);
+  let far = 0;
+  run(G, 300, () => {
+    if (G.gear.length) far = Math.hypot(G.gear[0].x - PLACE.RICEBEND.x, G.gear[0].y - PLACE.RICEBEND.y);
+    return G.gear.length;
+  });
+  check('they hide it outside town', far > 300 && far < 750 && L.bare(t) && p.weapon === 'none' && !t.radio, Math.round(far) + ' m');
+  const r = L.visR({ mode: 'walk' }, t);
+  p.fame = 90;
+  check('by day they pass for locals, unless they are notorious', r < L.visR({ mode: 'walk' }, t));
+  p.fame = 0;
+  check('and cannot fight', L.strength([p]) === 0);
+  run(G, 900, () => !t.tasks.length);
+  check(
+    'then collect it, with the aid',
+    p.weapon === had.weapon && p.ammo === had.ammo && t.radio === had.radio && t.carry.batt === 1 && t.carry.meds >= 2 && !G.gear.length,
+    `${p.weapon}, ${t.carry.food} food, ${t.carry.meds} medicine`,
+  );
+}
+{
+  const G = start(13),
+    t = L.teamOf('DEAN');
+  put(t, PLACE.RICEBEND);
+  L.shedGear(t);
+  const g = G.gear[0];
+  Object.assign(G.patrols[0], { out: 0, x: g.x + 5, y: g.y, mode: 'rest', until: 1e9 });
+  Object.assign(t, { x: 1200, y: 1200 });
+  run(G, 3000, () => !G.gear.length);
+  check('a patrol can find what was hidden', !G.gear.length);
+  Object.assign(G.patrols[0], { out: 1e9, x: -9000, y: -9000 });
+  put(t, g);
+  give(t, { kind: 'arm' }, g);
+  run(G, 60, () => !t.tasks.length);
+  check('and then it is gone', heardOf(t, /What we hid is gone/) && L.P('dean').weapon === 'none');
+}
+{
+  // everything left at camp, and a different group coming home first
+  const G = start(14),
+    t = L.teamOf('DEAN'),
+    u = L.teamOf('NORA'),
+    w = L.P('dean').weapon;
+  at(G, 7);
+  t.tasks = [{ kind: 'shed', x: G.camp.x, y: G.camp.y }, { kind: 'move', x: G.camp.x + 300, y: G.camp.y }, { kind: 'return' }];
+  run(G, 60, () => t.away);
+  check('gear can stay at camp', t.away && L.bare(t) && G.gear.length === 1 && t.carry.food > 0 && !t.carry.ammo);
+  L.armUp(u);
+  check('nobody else takes it', G.gear.length === 1 && L.P('nora').weapon === 'pistol');
+  run(G, 300, () => !t.away);
+  check('and is waiting when they come home', !G.gear.length && L.P('dean').weapon === w);
 }
 {
   const G = start(10),

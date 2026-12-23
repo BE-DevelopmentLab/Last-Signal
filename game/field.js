@@ -364,7 +364,7 @@ function fieldActs(t) {
     }
   }
   if (pl && pl.id === GOALS.town) a.push(['signs', 'Look for signs of a resistance']);
-  if (town && town.known) a.push(...townOrders(town));
+  if (town && town.known) a.push(...townOrders(town, t).filter(q => !/^aid:/.test(q[0])));
   if (G.goal.cell && dist(G.goal.cell, t) < 100) a.push(...friendOrders());
   if (G.goal.cell && !G.goal.res && dist(G.goal.cell, t) < 100) a.push(['cell', 'Wait for whoever left the note']);
   if (dist(t, PLACE[GOALS.gap]) < GOALS.near) a.push(['overwatch', 'Keep overwatch from here']);
@@ -378,6 +378,12 @@ function fieldActs(t) {
   const q = cacheNear(t, 200),
     mate = G.teams.find(u => u !== t && !atCamp(u) && dist(u, t) < 200);
   if (q && t.obs.concat(G.known.caches).some(o => o.id === q.id)) a.push(['fetch', 'Empty the cache']);
+  if (
+    gearNear(t).length &&
+    t.obs.concat(G.known.gear.map(g => ({ folk: { ...g, k: 'shed' } }))).some(e => e.folk && e.folk.k === 'shed' && dist(e.folk, t) < 200)
+  )
+    a.push(['arm', 'Collect weapons and gear']);
+  if (!bare(t) && !atCamp(t)) a.push(['shed', 'Hide weapons and gear here']);
   if (!atCamp(t)) {
     if (carrying(t) > ownFood(t)) {
       if (mate) a.push(['resupply', 'Give supplies to ' + mate.id]);
@@ -431,7 +437,8 @@ function fieldAct(o) {
       at =
         o === 'observe' && post
           ? post
-          : /^friends/.test(o) || ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery', 'stash', 'fetch', 'forage', 'resupply'].includes(o)
+          : /^friends/.test(o) ||
+              ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery', 'stash', 'fetch', 'forage', 'resupply', 'shed', 'arm'].includes(o)
             ? t
             : pl || t;
     t.tasks = [
@@ -1011,7 +1018,7 @@ function fieldMarks(c, t, L, nt, whole) {
       if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `Truck, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
   // sights: a cross that opens as aim gets worse
-  if (UI.room || (stick && !thumb)) return;
+  if (UI.room || (stick && !thumb) || P(L.id).weapon === 'none') return;
   const w = P(L.id),
     g = GUNS[w.weapon],
     a = at(F.aim.x, F.aim.y, 4),

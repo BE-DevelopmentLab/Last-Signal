@@ -102,16 +102,23 @@ const FOLK = {
     sway: 4,
     food: [4, 2], // for the group, and for each person in it
     meds: 2,
-    // chance of being picked out of the line, and what adds to it
-    risk: 0.06,
-    alert: 0.2, // when the whole valley is on alert
-    armor: 0.4, // body armor or a captured uniform
-    gun: 0.12, // anyone with more than a pistol
-    wound: 0.15,
-    local: 0.6, // multiplied by this with someone who belongs here
-    friend: 0.5, // and by this once a deputy is on your side
+    // Anyone unarmed and without gear is fed, unless one of these is so (Brad)
+    distrust: 10, // a town that knows you and trusts you less than this points you out
+    taken: { gear: 0.35, known: 0.5 }, // chance that someone is taken out of the line for carrying gear, or for being notorious. Otherwise they are turned away
     killed: 18, // trust lost in every town
   },
+  // How well the soldiers know each of your people, from 0 to 100
+  fame: {
+    known: 50, // from here someone is notorious
+    seen: 8, // each time a patrol, the UN or a deputy reports them
+    kill: 4, // for each soldier put down by the group they were in
+    law: 25, // for each deputy or UN soldier
+    named: 20, // for all of the six when someone is made to talk
+    fade: 3, // a day
+    friend: 0.5, // how much of it is on the UN's list once a deputy is on your side
+  },
+  shed: 10, // minutes to hide weapons and gear, or to collect them
+  plain: 0.6, // how far off people with no weapons or gear are picked out by day, unless they are notorious
   police: {
     friend: 0.35, // chance that each pair of deputies is on your side. Most work with the UN (Brad)
     day: [7, 19],
@@ -261,6 +268,7 @@ const GUNS = {
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
   m110: { ammo: 'r308', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
   svd: { ammo: 'r54', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };
 // The same guns in soldiers' hands: how fast and how well they shoot with them. slow: walking speed with it. tripod: comes on a truck and is fired from beside it. Nobody can carry it off. pins: rounds passing close spoil the other side's aim
 const FOE_GUNS = {
@@ -407,6 +415,7 @@ const WEAPONS = {
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 24, use: 6 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12 },
+  none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0 },
 };
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {

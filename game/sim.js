@@ -1383,6 +1383,7 @@ function visR(p, t) {
   if (!t.still) r *= TRAVEL[t.gait || 'careful'].seen;
   if (t.station && t.still) r *= 0.3;
   if (dressed(t) && p.mode !== 'hunt') r *= 0.55;
+  if (looksPlain(t) && p.mode !== 'hunt') r *= FOLK.plain;
   if (p.mode === 'ambush') r *= 0.8;
   return r;
 }
@@ -1783,11 +1784,12 @@ function takeKit(t, kit, p, haul = {}) {
     kit.vest = 0;
     got('vest');
   }
-  const w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun'].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
-  if (w && p.weapon === 'pistol') {
+  const bare_ = p.weapon === 'none',
+    w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
+  if (w && (bare_ || p.weapon === 'pistol')) {
     p.weapon = w;
     p.ammo = WEAPONS[w].rounds;
-    t.bag.pistol = (t.bag.pistol || 0) + 1;
+    if (!bare_) t.bag.pistol = (t.bag.pistol || 0) + 1;
     kit[w] = 0;
     got(w);
   }
@@ -1821,7 +1823,7 @@ function giveWeapon(t, p, w) {
   const s = G.camp.gear;
   if (!atCamp(t) || w === p.weapon || !(s[w] > 0)) return;
   s[w]--;
-  s[p.weapon]++;
+  if (p.weapon !== 'none') s[p.weapon]++;
   p.weapon = w;
   p.ammo = 0;
   if (G.camp.ammo > 0) {
@@ -1980,6 +1982,7 @@ function teamStep(t, dt) {
       }
     if (t.away) {
       t.away = false;
+      armUp(t);
       unload(t);
       tryReport(t);
     }
@@ -1987,6 +1990,7 @@ function teamStep(t, dt) {
       G.camp.batt -= (100 - t.charge) / 100;
       t.charge = 100;
     }
+    if (!t.tasks.length && G.gear.some(g => g.camp)) armUp(t);
     if (!t.tasks.length && !t.hunt) heard(t, 'At camp');
   } else {
     if (!t.away) loadUp(t);
@@ -2628,6 +2632,7 @@ function startHunt(p, t) {
   t.hide = 0;
   t.relay = false;
   heat(t, 18);
+  fameUp(alive(t), FOLK.fame.seen);
   t.saved = t.tasks.map(k => ({ ...k, there: false }));
   observe(t, {
     kind: 'enemy',
@@ -2716,6 +2721,7 @@ function clash(p, t, ours) {
   const down = Math.min(p.n, Math.round((us / foe) * p.n * (ours ? 0.5 : 0.25) * (0.4 + R())));
   const dead = rolesOf(p).splice(p.n - down);
   p.n -= down;
+  fameUp(alive(t), down * FOLK.fame.kill);
   if (down && t.people.length) {
     // time to search the dead only after an ambush
     const h = {};
@@ -3356,6 +3362,11 @@ function campStep(dt) {
         continue;
       }
       p.talked = true;
+      fameUp(
+        G.people.filter(q => core(q) && q.st === 'ok'),
+        FOLK.fame.named,
+        true,
+      );
       // whoever carried the key list gives away every key on it
       const ks = [...new Set(p.keys)].map(keyOf).filter(Boolean);
       truth(`${p.name} was made to talk. The enemy learned ${ks.map(k => `"${k.name}"`).join(', ')} and roughly where the camp was.`);

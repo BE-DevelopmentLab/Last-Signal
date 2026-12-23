@@ -670,6 +670,10 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(r, '#d9b45a', 'dia', 6);
     if (q) label('Cache: ' + loadWords(r.has), q.x, q.y + 20, ink, 12);
   }
+  for (const r of G.known.gear) {
+    const q = mark(r, '#c9c2ae', 'dia', 6);
+    if (q) label('Weapons and gear of ' + r.who.map(first).join(', '), q.x, q.y + 20, ink, 12);
+  }
   // where bearings on the same transmission cross: that is where it came from
   for (const x of crossings()) {
     if (G.t - x.t > 4320) continue;

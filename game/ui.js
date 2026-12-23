@@ -255,7 +255,7 @@ function teamPanel(t) {
       .map(P)
       .map(
         p =>
-          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.vol ? p.trade + ' from ' + PLACE[p.home].name : p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}${f ? ` <span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
+          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.vol ? p.trade + ' from ' + PLACE[p.home].name : p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f && p.weapon !== 'none' ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}${wanted(p) ? ' <span class="k-bad">The soldiers know this face.</span>' : ''}${f ? ` <span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
       )
       .join('');
   if (home) {
@@ -587,7 +587,7 @@ function command(sx, sy, e) {
     s.rep ||
     s.cell ||
     e.touch ||
-    G.known.caches.some(q => dist(q, p) < 200) ||
+    G.known.caches.concat(G.known.gear).some(q => dist(q, p) < 200) ||
     G.teams.some(q => !ts.includes(q) && !isIdle(q) && dist(showPos(q), p) < 120)
   ) {
     openMenu(sx, sy, p);
@@ -635,12 +635,15 @@ function openMenu(sx, sy, p) {
           'Give them what we carry',
           s.need ? `They asked for ${needWords(s.need)}, and will not forget who brought it` : 'Food, medicine, batteries and ammunition build trust',
         ],
-        ...townOrders(town),
+        ...townOrders(town, t),
       );
     }
     if (near && !post && G.stock[near.id])
       its.push(['scavenge', 'Search it', G.known.places[near.id] ? `Last seen: ${G.known.places[near.id]}` : 'About an hour and a quarter']);
     if (mate) its.push(['resupply', `Take supplies to ${mate.id}`, 'Hands over all but a day of food each, and brings their news home']);
+    if (G.known.gear.some(g => dist(g, p) < 200)) its.push(['arm', 'Collect weapons and gear', 'What was hidden here']);
+    if (!bare(t))
+      its.push(['shed', 'Hide weapons and gear here', 'Radio, armor and packs too. They can go among people unarmed, but cannot call you or fight']);
     if (cache) its.push(['fetch', 'Collect the cache', loadWords(cache.has)]);
     its.push(['stash', cache ? 'Add to the cache' : 'Hide a cache here', 'Leaves all but a day of food each. People close by can live off it']);
     if (!town && !post)
@@ -669,6 +672,7 @@ function openMenu(sx, sy, p) {
   const air = UI.camp ? '' : airWords(ts, at);
   if (air) m.innerHTML += `<p class="small dim">Said by radio: about ${esc(air)}.</p>`;
   UI.hover = null;
+  toast(''); // it would cover the end of a long menu
   m.hidden = false;
   m.style.left = clamp(sx, 8, innerWidth - 275) + 'px';
   m.style.top = clamp(sy, 60, Math.max(60, innerHeight - m.offsetHeight - 10)) + 'px';
@@ -702,12 +706,14 @@ function openMenu(sx, sy, p) {
             ? truck
             : o === 'resupply'
               ? { ...showPos(mate) }
-              : cache && ['fetch', 'stash'].includes(o)
-                ? cache
-                : ['forage', 'stash', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
-                    !(near && ['peak', 'hide'].includes(near.kind))
-                  ? p
-                  : at;
+              : o === 'arm'
+                ? G.known.gear.filter(g => dist(g, p) < 200).sort((a, b) => dist(a, p) - dist(b, p))[0]
+                : cache && ['fetch', 'stash'].includes(o)
+                  ? cache
+                  : ['forage', 'stash', 'shed', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
+                      !(near && ['peak', 'hide'].includes(near.kind))
+                    ? p
+                    : at;
       // A long watch needs more than a day's food, so they pack it unless the player chose more
       if (o === 'overwatch')
         for (const t of ts.filter(atCamp)) {
@@ -718,14 +724,16 @@ function openMenu(sx, sy, p) {
         ts,
         (t, i) => [
           ...legs(t),
-          {
-            ...job,
-            ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }),
-            ...(o === 'truck' ? { id: truck.id } : {}),
-            ...(o === 'resupply' ? { to: mate.id } : {}),
-            how: t.how,
-          },
-          ...(back ? [{ kind: 'return', how: t.how }] : []),
+          ...(aidRoute(o, t, to) || [
+            {
+              ...job,
+              ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }),
+              ...(o === 'truck' ? { id: truck.id } : {}),
+              ...(o === 'resupply' ? { to: mate.id } : {}),
+              how: t.how,
+            },
+          ]),
+          ...(back && o !== 'aid:home' ? [{ kind: 'return', how: t.how }] : []),
         ],
         q,
       );
@@ -1508,7 +1516,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN hands out food and medicine, and hands over the resistance. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;
