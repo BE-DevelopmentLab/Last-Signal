@@ -85,6 +85,10 @@ The campaign crosses several regions: first the valley at Flag Pond, then toward
 
 Overwatch needs one of your people on location to watch; the repeater only passes their reports on. They must bring enough supplies or be resupplied, and they risk capture.
 
+Completing the five objectives wins the map and opens the road to Asheville. There is no ten-day limit.
+
+Flag Pond has a resistance, small and frightened. The enemy operator on the radio also claims to belong to it.
+
 ### What the carrier can do depends on you
 
 | What you learned            | What it makes possible             |
@@ -389,7 +393,7 @@ The remaining US forces won’t risk their last ships on a rumor. The player bui
 
 The first version is one valley over 10 days, built to answer one question: is it fun to fight with radios and information instead of firepower?
 
-**Goal:** survive 10 days and link two settlements.
+**Goal:** survive 10 days and link two settlements. The Flag Pond objectives above replace this.
 
 **Included**
 
@@ -487,7 +491,9 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - The first valley is at Flag Pond, Tennessee, near Sams Gap, on a slightly bigger map
 
-- The five objectives for the Flag Pond map
+- The five objectives for the Flag Pond map, which replace linking two settlements within 10 days
+
+- A small, frightened resistance in Flag Pond, which the enemy operator on the radio claims to belong to
 
 - The campaign has several regions: the valley, toward Asheville, then near the coast
 
@@ -544,8 +550,6 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 ### Open questions
 
 - [ ] How long should a game day last in real minutes?
-
-- [ ] Do the Flag Pond objectives replace the first playable’s goal of linking two settlements within 10 days?
 
 - [ ] Is losing the camp the end of the game, or can survivors start again?
 
