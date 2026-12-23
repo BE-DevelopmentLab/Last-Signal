@@ -290,20 +290,29 @@ const FIELD = {
   fightPerSec: 0.05, // game minutes a second on foot and in a fight. Searching and watching run at map speed
   scale: 0.5,
   steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
-  dist: 92,
-  distMin: 50,
-  distMax: 460,
-  reconMax: 420,
-  recon: { dist: 300, pitch: 0.62 },
-  pitch: 1.03,
-  pitchMin: 0.3,
-  pitchMax: 1.35,
-  fov: 40,
+  // the view from behind: how far back, how high above the eyes and how far to the right, in map metres. aim: the same with the gun up
+  dist: 14.5,
+  distMin: 9,
+  distMax: 42,
+  over: { up: 0.9, side: 3.7 },
+  gunUp: { dist: 9.5, up: 0.6, side: 4 },
+  car: { dist: 62, up: 15 },
+  eyes: [7.9, 4.6], // how high the eyes are, standing and low
+  pitch: 0.06, // how far down they look at the start, in radians
+  pitchMax: 1.05, // up and down
+  turn: 0.0022, // radians for each dot the mouse moves
+  fov: 58,
+  fovAim: 32,
+  scope: [6, 2.6, 12], // the angle seen through a rifle scope: at first, and the least and most the wheel gives
+  glass: [7, 2.4, 16], // and through binoculars
+  sway: 0.0011, // how much the sights drift when standing still, in radians
+  kick: 0.00016, // how much the gun climbs with each shot, for each square root of a joule
+  held: 0.45, // how wide shots go with the gun up, and fired from the hip
+  hip: 1.6,
+  meet: 560, // how close soldiers must be to be people you can hit, instead of a patrol on the map
   walk: 13.5, // soldiers
   ours: 15.5, // your own people. Running and sneaking go up and down with it
   backward: 0.7, // share of that speed when stepping straight back with your eyes on the target
-  lead: 0.36, // how far the view leans toward where you aim, so that you see more of what is ahead
-  leadMax: 0.3, // and the most it leans, as a share of how far off the view is. recon: how far the view can leave the person, and the far view on B
   shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
   shockGuns: [0.52, 0.13], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
   spring: 65, // an ambush opens fire by itself when they are this close
@@ -330,15 +339,15 @@ const FIELD = {
 const GUNS = {
   ar15: { ammo: 'r556', range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
   ak: { ammo: 'r762', range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
-  rifle: { ammo: 'r3006', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
+  rifle: { ammo: 'r3006', scope: true, range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
   shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
   pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 15, reload: 1.6, spread: 0.028 },
   m4: { ammo: 'r556', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
   rpk: { ammo: 'r762', range: 160, cd: 0.12, mag: 75, reload: 4, spread: 0.03, auto: true, slow: 0.9, pins: true },
   pkm: { ammo: 'r54', range: 170, cd: 0.1, mag: 100, reload: 7, spread: 0.04, auto: true, slow: 0.8, pins: true },
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
-  m110: { ammo: 'r308', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
-  svd: { ammo: 'r54', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  m110: { ammo: 'r308', scope: true, range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
+  svd: { ammo: 'r54', scope: true, range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
   none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };
 // The same guns in soldiers' hands: how fast and how well they shoot with them. slow: walking speed with it. tripod: comes on a truck and is fired from beside it. Nobody can carry it off. pins: rounds passing close spoil the other side's aim
@@ -1134,7 +1143,7 @@ const SHIRT = {
   foe: '#7e2f28',
 };
 // ---- Ballistics ----
-const BODY = { scale: 7.2, reach: 450, dress: 5, spill: 25 }; // scale: people and vehicles are drawn this much larger than life. reach: metres a bullet is followed for.
+const BODY = { scale: 7.2, reach: 600, dress: 5, spill: 25 }; // scale: people and vehicles are drawn this much larger than life. reach: metres a bullet is followed for.
 // dress: seconds to dress a wound oneself, standing still. spill: soldiers who would bleed out within this many seconds are lost to a patrol that pulls back
 // One entry for each round. gr: bullet weight in grains. fps: speed at the muzzle. bc: G1 ballistic coefficient. zero: metres at which the sights
 // are true: 100 for rifles and 25 for pistols (Brad). sight: metres from bore to sights. cls: the armor level needed to stop it (2 handgun and shot, 3 rifle, 4 .30-06, 5 nothing stops it). crack: how hard it is on a ceramic plate

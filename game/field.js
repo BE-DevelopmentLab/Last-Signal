@@ -1,12 +1,14 @@
-// Third person: a high, tilted view close over a small team. Movement and shooting are in fight.js; this draws them and reads the controls.
+// Third person: the view from behind the shoulder of whoever you lead, with free aim. Movement and shooting are in fight.js; this draws them and reads the controls.
 let FG = null,
   people = [],
   fT = 0,
   stick = null,
   thumb = null,
   hudKey = '';
-// sD, sP and sH follow the distance, the tilt and the ground under the view smoothly
-Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sP: FIELD.pitch, sH: 0, fx3: 0, fy3: 0, mx: 0, my: 0, ox: 0, oy: 0 });
+// fyaw and fpitch: where you look. fD: how far back the view is. ads: the gun is up. glass: binoculars. panel: the orders are open and the mouse is free.
+// sD, sU, sS, sF: how far back, up and to the side the view is and how wide it sees, following those smoothly
+Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sU: 0, sS: 0, sF: FIELD.fov, sH: 0, fx3: 0, fy3: 0 });
+Object.assign(V, { ads: false, glass: false, panel: false, zs: FIELD.scope[0], zg: FIELD.glass[0], rise: 0 });
 
 function goWith(t) {
   if (t.people.length > FIELD.maxPeople) {
@@ -35,10 +37,9 @@ function goWith(t) {
   V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
   V.fD = FIELD.dist;
-  V.ox = V.oy = 0;
   V.fyaw = V.yaw;
-  V.mx = V.W / 2;
-  V.my = V.H * 0.3;
+  V.ads = V.glass = V.panel = false;
+  V.rise = 0;
   keys.clear();
   hudKey = '';
   UI.sneak = RULES[F.rule].gait === 'hidden';
@@ -48,9 +49,10 @@ function goWith(t) {
   pacer = 1;
   if (UI.speed !== 1) setSpeed(1); // walking starts at walking pace, however fast the map was running
   toast(
-    `W A S D to move, Shift to run, Z to sneak. Aim with the mouse, click to shoot. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
   );
+  holdMouse();
   fieldHud();
 }
 function leaveField(why) {
@@ -61,6 +63,7 @@ function leaveField(why) {
     return;
   }
   fLeave();
+  freeMouse();
   UI.field = null;
   FG.visible = false;
   LU.uN.value = 0;
@@ -81,7 +84,6 @@ function leaveField(why) {
   V.D = 2000;
   V.yaw = V.fyaw;
   cam3.fov = 38;
-  cam3.clearViewOffset();
   for (const b of SOLIDS) if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = true;
   if (G.teams.includes(t)) heard(t, atCamp(t) ? 'At camp' : 'Last seen');
   if (why) toast(esc(why), 7000);
@@ -109,6 +111,7 @@ function fieldTick(dt) {
     const s = Math.min(0.034, left);
     fieldAim();
     fStep(s);
+    if (V.let) F.trigger = V.let = false; // a quick click still fires once
     left -= s;
     if (!G.teams.includes(UI.field) || !F.men.length) {
       leaveField('You have lost them.');
@@ -116,114 +119,135 @@ function fieldTick(dt) {
     }
   }
 }
-// The soldier under the pointer, going by the body on the screen and not the ground behind it. Whoever is picked is kept until the pointer clearly leaves
-function underPointer() {
-  let best = null,
-    bd = 1;
+// Where the middle of the view lands: on the ground, a wall, a trunk or a person. F.aim is that spot and F.pick the soldier
+function fieldAim() {
+  const L = lead();
+  if (!L) return;
+  const o = cam3.position,
+    d = cam3.getWorldDirection(V.v).clone(),
+    flat = Math.hypot(d.x, d.z) || 1e-6,
+    // only what is beyond the person counts, not what stands between them and the view
+    from = Math.max(0, (L.x - o.x) * d.x + (hAt(L.x, L.y) + 7 - o.y) * d.y + (L.y - o.z) * d.z) + (V.sD > 3 ? 2 : 0),
+    yAt = t => o.y + d.y * t;
+  let far = 1400;
+  for (let t = from, st = 0; t < far; t += st) {
+    st = Math.max(2, t * 0.02);
+    const under = q => inMap({ x: o.x + d.x * q, y: o.z + d.z * q }) && yAt(q) < hAt(o.x + d.x * q, o.z + d.z * q);
+    if (!under(t + st)) continue;
+    let a = t,
+      b = t + st;
+    for (let i = 0; i < 9; i++) under((a + b) / 2) ? (b = (a + b) / 2) : (a = (a + b) / 2);
+    far = b;
+  }
+  const dx = d.x / flat,
+    dy = d.z / flat;
+  for (const b of SOLIDS) {
+    const t = wallHit(o.x, o.z, dx, dy, far * flat, b) / flat,
+      g = hAt(b.x, b.y);
+    if (t > from && t < far && yAt(t) < g + b.h) far = t;
+  }
+  for (const q of farStems()) {
+    const ex = q[0] - o.x,
+      ey = q[1] - o.z,
+      t = (ex * dx + ey * dy) / flat;
+    if (t > from && t < far && Math.abs(ex * dy - ey * dx) < q[2] && yAt(t) < hAt(q[0], q[1]) + q[3]) far = t;
+  }
+  // a soldier counts as pointed at a little outside the body too, or the word under the sights would flicker
+  F.pick = null;
+  let near = 1;
+  const room = 9 / pxPerRad();
   for (const f of F.foes) {
     if (f.dead || !f.seen) continue;
-    const b = bodyBox(f),
-      far = Math.hypot(Math.max(0, Math.abs(V.mx - b.x) - b.w), Math.max(0, Math.abs(V.my - b.y) - b.h)) / (F.pick === f ? 22 : 12);
-    if (b.ok && far < bd) {
-      bd = far;
-      best = f;
+    const ex = f.x - o.x,
+      ey = f.y - o.z,
+      t = (ex * dx + ey * dy) / flat;
+    if (t < from || t > far + 1.5) continue;
+    const pad = room * t,
+      up_ = yAt(t) - footAt(f),
+      off = Math.max((Math.abs(ex * dy - ey * dx) - 1.3) / pad, (up_ - (f.low ? 5.9 : 8.9)) / pad, -up_ / pad, 0);
+    if (off < near || (off === 0 && near === 0 && t < far)) {
+      near = off;
+      F.pick = f;
+      F.pickT = t;
     }
   }
-  return best;
-}
-// Where a person is on the screen: middle, half width, half height, and the spots for head and chest
-function bodyBox(f) {
-  const tall = f.low ? 5.5 : 8.5,
-    a = proj(f.x, f.y, 0),
-    b = proj(f.x, f.y, tall),
-    chest = proj(f.x, f.y, tall * 0.68),
-    head = proj(f.x, f.y, tall * 0.93),
-    w = Math.max(9, (V.H / V.sD) * 2.1);
-  return {
-    ok: a.ok && b.ok,
-    x: (a.x + b.x) / 2,
-    y: (a.y + b.y) / 2,
-    w: Math.max(w, Math.abs(a.x - b.x) / 2 + w * 0.6),
-    h: Math.max(w, Math.abs(a.y - b.y) / 2 + 5),
-    chest,
-    head,
-  };
-}
-function fieldAim() {
-  // where the pointer meets the ground
-  if (thumb && thumb.d) {
-    const L = lead();
-    if (!L) return;
-    F.aim = { x: L.x + thumb.x * 70, y: L.y + thumb.y * 70 };
-    // a thumb points only roughly, so it takes the soldier nearest to that line
-    const way = headTo(L, F.aim),
-      off = f => Math.abs(wrap(headTo(L, f) - way));
-    F.pick = F.foes.filter(f => f.seen && !f.dead && off(f) < 0.14).sort((a, b) => off(a) - off(b))[0] || null;
-    return;
+  if (F.pick) far = Math.min(far, F.pickT);
+  // and so does whoever lives here, when the cross is on them
+  for (const m of folkAbout(L)) {
+    const ex = m.x - o.x,
+      ey = m.y - o.z,
+      t = (ex * dx + ey * dy) / flat,
+      up_ = yAt(t) - footAt(m);
+    if (t < from || t > far || Math.abs(ex * dy - ey * dx) > 1.3 || up_ < 0 || up_ > (m.low ? 5.9 : 8.9)) continue;
+    far = t;
+    F.pick = null;
   }
-  F.pick = V.touch ? null : underPointer();
-  const o = cam3.position,
-    d = V.v
-      .set((V.mx / V.W) * 2 - 1, 1 - (V.my / V.H) * 2, 0.5)
-      .unproject(cam3)
-      .sub(o)
-      .normalize();
-  if (d.y > -0.05) return;
-  let h = hAt(V.fx3, V.fy3),
-    x = 0,
-    z = 0;
-  for (let i = 0; i < 4; i++) {
-    const k = (h + 4 - o.y) / d.y;
-    x = o.x + d.x * k;
-    z = o.z + d.z * k;
-    h = hAt(clamp(x, 0, W), clamp(z, 0, W));
-  }
-  F.aim = { x, y: z };
+  F.aim = { x: o.x + d.x * far, y: o.z + d.z * far, z: yAt(far) };
 }
+const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),
+  // how many dots on the screen one map metre is at that place
+  pxAt = p => pxPerRad() / Math.max(3, Math.hypot(p.x - cam3.position.x, p.y - cam3.position.z));
 
 // ---- Controls ----
-// Scouting: the view can leave the person you control and go up to FIELD.reconMax metres off
-function slide(dx, dy) {
-  const k = (V.fD / V.H) * 0.75,
-    s = Math.sin(V.fyaw),
-    c = Math.cos(V.fyaw),
-    y = dy / Math.sin(V.fpitch);
-  V.ox -= (dx * c - y * s) * k;
-  V.oy -= (dx * s + y * c) * k;
-  const d = Math.hypot(V.ox, V.oy);
-  if (d > FIELD.reconMax) {
-    V.ox *= FIELD.reconMax / d;
-    V.oy *= FIELD.reconMax / d;
+// The mouse turns the view, so the page holds on to it. Where a page may not (some frames forbid it), the view also turns while the pointer is at the edge
+const heldMouse = () => document.pointerLockElement === ov,
+  busy = () => UI.kit || UI.room || V.panel;
+function holdMouse() {
+  V.panel = false;
+  if (!ov.requestPointerLock) V.noLock = true;
+  if (V.touch || heldMouse() || V.noLock) return;
+  const no = () => (V.noLock = !V.hadLock);
+  try {
+    const q = ov.requestPointerLock();
+    if (q && q.catch) q.catch(no);
+  } catch (e) {
+    no();
   }
 }
-const recon = () => V.fD > 160 || Math.hypot(V.ox, V.oy) > 25;
-function lookFar() {
-  if (recon()) lookBack();
-  else {
-    V.fD = FIELD.recon.dist;
-    V.fpitch = FIELD.recon.pitch;
-    toast('Arrow keys or middle-drag slide the view. W A S D still moves your person. X brings the view back.', 5000);
-  }
+function freeMouse() {
+  V.ads = false;
+  F.trigger = V.let = false;
+  if (heldMouse()) document.exitPointerLock();
+}
+document.addEventListener('pointerlockchange', () => {
+  if (heldMouse()) V.hadLock = true;
+  else if (UI.field && F.talk) talkKey('escape');
+  else if (UI.field && !busy()) openPanel(true); // Esc gives the mouse back
+});
+document.addEventListener('pointerlockerror', () => (V.noLock = !V.hadLock));
+function openPanel(on = !V.panel) {
+  V.panel = on;
+  if (on) freeMouse();
+  else holdMouse();
   fieldHud();
 }
-function lookBack() {
-  V.ox = V.oy = 0;
-  V.fD = FIELD.dist;
-  V.fpitch = FIELD.pitch;
+const scoped = () => V.ads && !V.glass && lead() && GUNS[P(lead().id).weapon].scope;
+function turnView(dx, dy) {
+  const k = FIELD.turn * Math.min(1, V.sF / FIELD.fov);
+  V.fyaw += dx * k;
+  V.fpitch = clamp(V.fpitch + dy * k, -FIELD.pitchMax, FIELD.pitchMax);
+  if (dx) V.turnT = performance.now() + 4000; // at the wheel the view waits this long before it swings back
+}
+function fieldZoom(f) {
+  if (V.glass) V.zg = clamp(V.zg * f, FIELD.glass[1], FIELD.glass[2]);
+  else if (scoped()) V.zs = clamp(V.zs * f, FIELD.scope[1], FIELD.scope[2]);
+  else V.fD = clamp(V.fD * f, FIELD.distMin, FIELD.distMax);
+}
+function lookFar(on = !V.glass) {
+  V.glass = on && !F.ride;
+  if (V.glass) V.ads = false;
+  fieldHud();
 }
 function fieldKeys(dt) {
-  if (V.seat !== F.ride) seatView(); // getting a car going takes a while
   const t = UI.field,
     k = c => (keys.has(c) ? 1 : 0);
-  if (k('+') || k('=')) zoom(1 - dt);
-  if (k('-')) zoom(1 + dt);
-  if (k(',')) V.fyaw += dt * 1.6;
-  if (k('.')) V.fyaw -= dt * 1.6;
+  if (busy() && heldMouse()) freeMouse();
+  if (F.ride) V.ads = V.glass = false;
+  if (k('+') || k('=')) fieldZoom(1 - dt);
+  if (k('-')) fieldZoom(1 + dt);
   const px = 620 * dt;
-  if (k('arrowup')) slide(0, px);
-  if (k('arrowdown')) slide(0, -px);
-  if (k('arrowleft')) slide(px, 0);
-  if (k('arrowright')) slide(-px, 0);
+  turnView((k('arrowright') + k('.') - k('arrowleft') - k(',')) * px, (k('arrowdown') - k('arrowup')) * px * 0.6);
+  if (!heldMouse() && V.edge && !busy()) turnView(V.edge.x * px, V.edge.y * px * 0.6);
   let f = k('w') - k('s'),
     r = k('d') - k('a');
   if (stick) {
@@ -243,15 +267,18 @@ function fieldKeys(dt) {
     t.drive.y = Math.abs(v) > 1 || t.drive.gas ? Math.cos(h) : 0;
     t.drive.gait = 'fast';
     // the view swings round behind the car, unless you are turning it yourself
-    if (v > 8 && !(k(',') || k('.')) && performance.now() > (V.turnT || 0)) V.fyaw += wrap(Math.PI - h - V.fyaw) * (1 - Math.exp(-dt * 1.6));
+    if (v > 8 && performance.now() > (V.turnT || 0)) V.fyaw += wrap(Math.PI - h - V.fyaw) * (1 - Math.exp(-dt * 1.6));
     F.sights = false;
     F.tend = false;
     return;
   }
   t.drive.x = f * s + r * c;
   t.drive.y = -f * c + r * s;
-  t.drive.gait = k('shift') || (stick && stick.far) ? 'fast' : UI.sneak ? 'hidden' : 'careful';
-  F.sights = !V.touch || !!(thumb && thumb.d);
+  // nobody runs with the gun up or with binoculars
+  t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (stick && stick.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
+  // like Ghost Recon Wildlands: they run whichever way you steer while the view turns freely, and face where you look only to aim or shoot
+  F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
+  F.ads = V.ads;
   F.tend = k('e');
   if ((t.drive.x || t.drive.y) && t.gait !== t.drive.gait) t.gait = t.drive.gait;
 }
@@ -276,8 +303,11 @@ const bePerson = id => {
 };
 function fieldKey(k, e) {
   if (talkKey(k)) return true;
-  if (k === 'k') openKit();
-  else if (k === 'escape' && UI.kit) openKit(false);
+  if (k === 'k' || (k === 'escape' && UI.kit)) {
+    openKit(k === 'k' ? undefined : false);
+    UI.kit ? freeMouse() : holdMouse();
+  } else if (k === 'escape' && V.panel) openPanel(false);
+  else if (k === 'escape' && V.glass) lookFar(false);
   else if (k === 'v' || k === 'escape') leaveField();
   else if (k === 'f') runNow();
   else if (k === 'q') fireTogether();
@@ -285,10 +315,8 @@ function fieldKey(k, e) {
     const L = lead();
     for (const m of F.who ? [L] : F.men) if (m && up(m)) reload(m);
   } else if (k === 'b') lookFar();
-  else if (k === 'x') {
-    lookBack();
-    fieldHud();
-  } else if (k === 'z') {
+  else if (k === 'x') lookFar(false);
+  else if (k === 'z') {
     UI.sneak = !UI.sneak;
     fieldHud();
   } else if (k === 'c') {
@@ -297,8 +325,6 @@ function fieldKey(k, e) {
   } else if (k === 'h') {
     F.stay = !F.stay;
     fieldHud();
-  } else if (k === 'n') {
-    aimHigh();
   } else if (k === 'l') {
     F.lamp = !F.lamp;
     fieldHud();
@@ -311,10 +337,8 @@ function fieldKey(k, e) {
   else if (k === 't') {
     if (!e || !e.repeat) fieldAct('blow');
   } else if (k === '0' || k === '`') bePerson(null);
-  else if (k === 'tab') {
-    const L = standing();
-    if (L.length > 1) bePerson(L[(L.findIndex(m => m.id === F.who) + 1) % L.length].id);
-  } else if (k >= '1' && k <= '6') {
+  else if (k === 'tab') openPanel();
+  else if (k >= '1' && k <= '6') {
     const m = F.men[k - 1];
     if (m) bePerson(m.id);
   } else if (k === 'm') return true;
@@ -339,86 +363,83 @@ function runNow() {
   }
   fieldHud();
 }
-function aimHigh() {
-  F.aimAt = F.aimAt === 'head' ? 'chest' : 'head';
-  toast(F.aimAt === 'head' ? 'Aiming at the head. Hard to hit, and no plate covers it.' : 'Aiming at the chest.', 2200);
-  fieldHud();
-}
 function fireTogether() {
   if (!volley()) toast('Nobody in sight to shoot at.', 2000);
   fieldHud();
 }
 addEventListener('keydown', e => {
-  if (UI.field && !UI.room && e.key === 'Tab') {
-    e.preventDefault();
-    fieldKey('tab');
-  }
+  if (UI.field && !UI.room && e.key === 'Tab') e.preventDefault(); // it opens the orders and must not step through the buttons
 });
+// Mouse: it turns the view, right holds the gun up, left shoots. Both can be down at once, and then only pointermove tells.
+// Fingers: left half walks, right half turns the view. The buttons on the screen aim and shoot
+function mouseButtons(e) {
+  const on = !!(e.buttons & 1);
+  if (on && !V.lb) {
+    F.trigger = true;
+    V.let = false;
+  } else if (!on && V.lb) V.let = true;
+  V.lb = on;
+  V.ads = !!(e.buttons & 2) && !V.glass && !F.ride;
+}
 function fieldDown(e) {
-  // mouse: left shoots, right turns the view. Fingers: left half walks, right half aims and shoots
   V.touch = e.pointerType === 'touch';
+  document.body.classList.toggle('touch', V.touch);
+  if (V.panel) {
+    // back to looking round: this click does not shoot
+    openPanel(false);
+    return true;
+  }
+  if (UI.kit) return true;
   if (V.touch) {
-    const c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0, d: 0 };
+    const c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 };
     if (e.clientX < V.W * 0.45) stick = c;
     else thumb = c;
     ov.setPointerCapture(e.pointerId);
     return true;
   }
-  V.mx = e.clientX;
-  V.my = e.clientY;
-  if (e.button === 0) {
-    F.trigger = true;
-    ov.setPointerCapture(e.pointerId);
-    return true;
+  if (!heldMouse() && !V.noLock) {
+    holdMouse();
+    if (V.hadLock) return true;
   }
-  return false;
+  if (V.noLock) ov.setPointerCapture(e.pointerId);
+  mouseButtons(e);
+  return true;
 }
 function fieldMove(e) {
-  for (const c of [stick, thumb])
-    if (c && c.id === e.pointerId) {
-      const dx = e.clientX - c.x0,
-        dy = e.clientY - c.y0,
-        d = Math.hypot(dx, dy) || 1;
-      if (c === stick) {
-        c.x = d > 12 ? dx / d : 0;
-        c.y = d > 12 ? dy / d : 0;
-        c.far = d > 90;
-      } else {
-        const s = Math.sin(V.fyaw),
-          k = Math.cos(V.fyaw),
-          f = -dy / d,
-          r = dx / d;
-        c.d = d > 18 ? 1 : 0;
-        c.x = f * s + r * k;
-        c.y = -f * k + r * s;
-        F.trigger = d > 48;
-      }
-      return true;
-    }
-  if (e.pointerType !== 'touch') {
-    V.mx = e.clientX;
-    V.my = e.clientY;
+  if (thumb && thumb.id === e.pointerId) {
+    turnView((e.clientX - thumb.x0) * 2.2, (e.clientY - thumb.y0) * 2.2);
+    thumb.x0 = e.clientX;
+    thumb.y0 = e.clientY;
+    return true;
   }
-  return !(e.buttons & 6);
+  if (stick && stick.id === e.pointerId) {
+    const dx = e.clientX - stick.x0,
+      dy = e.clientY - stick.y0,
+      d = Math.hypot(dx, dy) || 1;
+    stick.x = d > 12 ? dx / d : 0;
+    stick.y = d > 12 ? dy / d : 0;
+    stick.far = d > 90;
+    return true;
+  }
+  if (e.pointerType === 'touch' || busy()) return true;
+  turnView(clamp(e.movementX || 0, -300, 300), clamp(e.movementY || 0, -300, 300));
+  const at = (v, n) => (v < 40 ? v / 40 - 1 : v > n - 40 ? 1 - (n - v) / 40 : 0);
+  V.edge = V.noLock ? { x: at(e.clientX, V.W), y: at(e.clientY, V.H) } : null;
+  if (e.button !== -1 || !e.buttons) mouseButtons(e);
+  return true;
 }
 function fieldUp(e) {
-  if (stick && stick.id === e.pointerId) {
-    stick = null;
-    return true;
-  }
-  if (thumb && thumb.id === e.pointerId) {
-    F.trigger = false;
-    thumb = null;
-    return true;
-  }
-  if (e.button === 0) {
-    F.trigger = false;
-    return true;
-  }
-  return false;
+  if (stick && stick.id === e.pointerId) stick = null;
+  else if (thumb && thumb.id === e.pointerId) thumb = null;
+  else if (e.pointerType !== 'touch') mouseButtons(e);
+  return true;
 }
+$('faim').addEventListener('pointerdown', () => (V.ads = !V.ads));
+$('ffire').addEventListener('pointerdown', () => ((F.trigger = true), (V.let = false)));
+for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('ffire').addEventListener(k, () => (V.let = true));
 addEventListener('blur', () => {
-  F.trigger = false;
+  F.trigger = V.lb = V.ads = false;
+  V.edge = null;
 });
 
 // What E does: the closest thing, with the dead first when a body is closer than anything else
@@ -427,12 +448,6 @@ function firstHand() {
     L = lead(),
     b = !F.ride && !F.hot() && lootNear().sort((x, y) => dist(x, L) - dist(y, L))[0];
   return b && (F.strip || !q || dist(b, L) < q.d + 2) ? { do: 'loot', x: b.x, y: b.y } : q;
-}
-// At the wheel the view is further off, to see what is coming
-function seatView() {
-  if (F.ride) V.fD = Math.max(V.fD, FIELD.dist * 1.7);
-  else if (V.fD < FIELD.dist * 1.8) V.fD = FIELD.dist;
-  V.seat = F.ride;
 }
 // The buttons for doors, drawers, cars and charges
 function handActs(t) {
@@ -529,9 +544,7 @@ function fieldAct(o) {
         t.path = [];
         t.work = 0;
       }
-      const was = F.ride;
       handsDo(o.slice(3));
-      if (was !== F.ride) seatView();
     }
     if (w) toast(esc(w), 5000);
     fieldHud();
@@ -625,7 +638,7 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'far') lookFar();
   else if (d.a === 'volley') fireTogether();
   else if (d.a === 'kit') openKit();
-  else if (d.a === 'aim') aimHigh();
+  else if (d.a === 'panel') openPanel();
   else if (d.a === 'run') runNow();
   else if (d.a === 'stay') {
     F.stay = !F.stay;
@@ -698,18 +711,21 @@ function fieldHud() {
     return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${WEAPONS[p.weapon].name}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
-    `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${hiddenText(L)}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span>`,
-    (F.men.length > 1 ? `<button data-who="" class="fman ${F.who ? '' : 'on'}"><b>0 Everyone</b><span>Whole team</span></button>` : '') +
+    `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${hiddenText(L)}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (Tab)</button>`,
+    (F.men.length > 1 && (V.panel || !F.who) ? `<button data-who="" class="fman ${F.who ? '' : 'on'}"><b>0 Everyone</b><span>Whole team</span></button>` : '') +
       F.men.map(card).join(''),
     `<span class="grp">${Object.entries(RULES)
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="aim" class="${F.aimAt === 'head' ? 'on' : ''}">Aim: ${F.aimAt} (N)</button><button data-a="far" class="${recon() ? 'on' : ''}">${recon() ? 'View back (X)' : 'Look further (B)'}</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
   ];
+  $('fhud').classList.toggle('open', V.panel || !!F.talk);
+  document.body.classList.toggle('orders', V.panel);
+  document.body.classList.toggle('narrow', V.glass || !!scoped());
   const j = h.join('|');
   if (j !== hudKey) {
     hudKey = j;
@@ -864,7 +880,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.R.rotation.x = lerp(-S_ * sw, -0.35 - S_ * sw * 0.4, lo);
   g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
-  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0));
+  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0)) + (lie ? 0 : m.tilt || 0);
   g.top.position.y = 7.6;
   const tw = m.ah != null && (m.v || 0) > 1 && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
   g.top.rotation.y = soft('stw', tw, 12) - hip;
@@ -962,69 +978,22 @@ function drawField() {
   LU.uDark.value = lerp(0.2, 1, day_);
   amb.intensity *= lerp(1, 0.86, day_);
   sun.intensity *= lerp(1, 1.35, day_);
-  scene.fog.near = 260 + V.sD * 5;
-  scene.fog.far = 900 + V.sD * 14;
+  const now_ = scene.background;
+  scene.fog.near = 260;
+  scene.fog.far = lerp(1200, 4200, day_);
   if (nt) {
-    scene.background.set('#070b16');
+    now_.set('#070b16');
     scene.fog.color.set('#070b16');
-    scene.fog.near = 110 + V.sD;
-    scene.fog.far = 330 + V.sD * 2;
+    scene.fog.near = 90;
+    scene.fog.far = 620;
   }
-  // the view leans toward where you aim, and turns with the right mouse button
-  // How far it leans comes from the pointer's place on the screen. The spot it points at jumps about on rough ground
-  const reach = V.fD * FIELD.leadMax,
-    k_ = (V.fD / V.H) * FIELD.lead,
-    px = (V.mx - V.W / 2) * k_,
-    py = ((V.my - V.H / 2) * k_) / Math.sin(V.fpitch),
-    ys = Math.sin(V.fyaw),
-    yc = Math.cos(V.fyaw),
-    touch = V.touch && !(thumb && thumb.d) ? { x: 0, y: 0 } : thumb;
-  let ax = touch ? touch.x * reach : px * yc - py * ys,
-    ay = touch ? touch.y * reach : px * ys + py * yc;
-  const lean = Math.min(1, reach / (Math.hypot(ax, ay) || 1)),
-    whole = !F.who && F.men.length > 1,
-    mean = whole ? standing().reduce((s, m, i, A) => ({ x: s.x + m.x / A.length, y: s.y + m.y / A.length }), { x: 0, y: 0 }) : L,
-    // toward the middle of the group, but slowly, so that someone catching up or falling does not tug the view off the one in front
-    drift = window.__still ? 1 : 1 - Math.exp(-rdt * 2),
-    mid = { x: L.x + (V.wx = lerp(V.wx ?? 0, mean.x - L.x, drift)), y: L.y + (V.wy = lerp(V.wy ?? 0, mean.y - L.y, drift)) },
-    off = Math.hypot(V.ox, V.oy) > 1,
-    gx = clamp(mid.x + V.ox + (off ? 0 : ax * lean), 20, W - 20),
-    gy = clamp(mid.y + V.oy + (off ? 0 : ay * lean), 20, W - 20),
-    snap = window.__still || Math.hypot(gx - V.fx3, gy - V.fy3) > 520,
-    // The place being followed moved during this frame too. Counting that keeps people still on the screen when frames take uneven time
-    chase = (x, from, to, rate) => {
-      const u = rdt > 1e-4 ? (to - from) / (rdt * rate) : 0;
-      return to - u + (x - from + u) * Math.exp(-rdt * rate);
-    },
-    e = snap ? 1 : 1 - Math.exp(-rdt * 12);
-  if (Math.hypot(gx - V.fx3, gy - V.fy3) > 520) {
-    V.fx3 = gx;
-    V.fy3 = gy;
-  } else {
-    V.fx3 = chase(V.fx3, V.gx ?? gx, gx, 7);
-    V.fy3 = chase(V.fy3, V.gy ?? gy, gy, 7);
-  }
-  V.gx = gx;
-  V.gy = gy;
-  V.sD += (V.fD - V.sD) * e;
-  V.sP += (V.fpitch - V.sP) * e;
-  // it rides at the height of the person, not of the ground out ahead, so they stay still on the screen while they walk over rises
-  const gh = (off ? hAt(V.fx3, V.fy3) : hAt(mid.x, mid.y)) + 3,
-    h = (V.sH = snap || V.gh == null ? gh : chase(V.sH, V.gh, gh, 12)),
-    D = V.sD,
-    cp = Math.cos(V.sP),
-    cx = V.fx3 - D * cp * Math.sin(V.fyaw),
-    cz = V.fy3 + D * cp * Math.cos(V.fyaw),
-    cy = Math.max(h + D * Math.sin(V.sP), hAt(clamp(cx, 0, W), clamp(cz, 0, W)) + 28);
-  V.gh = gh;
-  cam3.fov = FIELD.fov;
-  cam3.near = 4;
-  cam3.setViewOffset(V.W, V.H, 0, V.H * 0.085, V.W, V.H);
-  cam3.position.set(cx, cy, cz);
-  cam3.lookAt(V.fx3, h, V.fy3);
-  cam3.updateProjectionMatrix();
-  cam3.updateMatrixWorld();
-  const sr = clamp(D * 1.2, 115, 330),
+  const whole = !F.who && F.men.length > 1;
+  fieldCam(L, rdt);
+  // shadows fall where you look: close by, or round the spot in the scope
+  const ahead = clamp(V.sF < 20 ? dist(L, F.aim) : 90, 60, 420),
+    cx = V.fx3 + Math.sin(V.fyaw) * ahead,
+    cz = V.fy3 - Math.cos(V.fyaw) * ahead,
+    sr = 165,
     sc = sun.shadow.camera;
   if (Math.abs(sc.right - sr) > 12 || sc.far !== 1100) {
     sc.near = 10;
@@ -1041,7 +1010,7 @@ function drawField() {
   const dot = (sr * 2) / gfx().shadow,
     S1 = new THREE.Vector3(0, 1, 0).cross(sunDir).normalize(),
     S2 = sunDir.clone().cross(S1),
-    at = new THREE.Vector3(V.fx3, h, V.fy3);
+    at = new THREE.Vector3(cx, hAt(clamp(cx, 0, W), clamp(cz, 0, W)), cz);
   for (const s of [S1, S2]) {
     const q = at.dot(s);
     at.addScaledVector(s, Math.round(q / dot) * dot - q);
@@ -1051,21 +1020,10 @@ function drawField() {
   sun.target.updateMatrixWorld();
   sun.castShadow = true;
   lamps(L, nt);
-  const shells = OPEN.map(q => q.shell).filter(Boolean),
-    room = houseAt(L);
-  for (const b of SOLIDS.concat(shells)) {
-    if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = window.__still || now - (b.hidT ?? -1e9) > 400;
-    if (room && b === room.shell) b.o.visible = false;
-    if (dist(b, L) > 200 || b === room?.shell || (b.tr && b.tr === F.ride?.id)) continue;
-    const dx = cx - L.x,
-      dz = cz - L.y,
-      d = Math.hypot(dx, dz),
-      hit = wallHit(L.x, L.y, dx / d, dz / d, d, b);
-    if (hit < d && (hit * (cy - hAt(L.x, L.y))) / d < b.h) {
-      b.o.visible = false;
-      b.hidT = now;
-    }
-  } // a building between you and the camera is left out, and comes back once it has been clear a moment
+  // the outside of a building is left out while you are in it. Otherwise nothing is: the view itself keeps out of walls
+  const room = houseAt(L);
+  for (const b of SOLIDS.concat(OPEN.map(q => q.shell).filter(Boolean)))
+    if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = !(room && b === room.shell);
   peopleN = 0;
   for (const b of F.bodies)
     putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, {
@@ -1078,6 +1036,9 @@ function drawField() {
   if (!F.ride)
     for (const m of F.men) {
       const p = P(m.id);
+      m.tilt = lerp(m.tilt || 0, m === L && F.sights ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
+      if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
+      if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
       putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck });
     }
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
@@ -1106,13 +1067,132 @@ function drawField() {
   drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
 }
+// Puts the view behind the right shoulder of whoever you lead, or at their eyes with binoculars or a scope. Walls, vehicles and rises push it closer
+function fieldCam(L, rdt) {
+  const car = F.ride,
+    eye1 = V.glass || scoped(),
+    gun = car ? FIELD.car : V.ads ? FIELD.gunUp : { dist: V.fD, ...FIELD.over },
+    snap = window.__still || Math.hypot(L.x - V.fx3, L.y - V.fy3) > 60,
+    // the person moved during this frame too. Counting that keeps them still on the screen when frames take uneven time
+    chase = (x, from, to, rate) => {
+      const u = rdt > 1e-4 ? (to - from) / (rdt * rate) : 0;
+      return to - u + (x - from + u) * Math.exp(-rdt * rate);
+    },
+    e = snap ? 1 : 1 - Math.exp(-rdt * 13),
+    foot = hAt(L.x, L.y) + (car ? 0 : L.sw || 0) + (car ? 8 : FIELD.eyes[L.low ? 1 : 0]);
+  for (const [k, to] of [
+    ['sD', eye1 ? 0 : gun.dist],
+    ['sU', eye1 ? 0 : gun.up],
+    ['sS', eye1 || car ? 0 : gun.side],
+    ['sF', V.glass ? V.zg : scoped() ? V.zs : V.ads ? FIELD.fovAim : FIELD.fov + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0)],
+  ])
+    V[k] += (to - V[k]) * e;
+  V.fx3 = snap ? L.x : chase(V.fx3, V.gx, L.x, 14);
+  V.fy3 = snap ? L.y : chase(V.fy3, V.gy, L.y, 14);
+  V.sH = snap || V.gh == null ? foot : chase(V.sH, V.gh, foot, 14);
+  V.gx = L.x;
+  V.gy = L.y;
+  V.gh = foot;
+  // each shot lifts the gun, and a part of that comes back by itself
+  if (L.shotT !== V.kickT) {
+    if (V.kickT != null && L.shotT > F.s - 0.2) {
+      const g = GUNS[P(L.id).weapon],
+        k = FIELD.kick * Math.sqrt(joules(g.ammo, flown(g.ammo, 0).v) * (g.pellets || 1)) * (L.low ? 0.7 : 1);
+      V.fpitch -= k;
+      V.fyaw += (Math.random() - 0.5) * k * 0.7;
+      V.rise += k * 0.6;
+    }
+    V.kickT = L.shotT;
+  }
+  const back = V.rise * (1 - Math.exp(-rdt * 7));
+  V.rise -= back;
+  V.fpitch = clamp(V.fpitch + back, -FIELD.pitchMax, FIELD.pitchMax);
+  // nobody holds a gun quite still. Lying low helps, and walking, wounds and running do not
+  V.tired = lerp(V.tired || 0, L.v > FIELD.ours * 1.2 ? 1 : 0, 1 - Math.exp(-rdt * 0.5));
+  const sway =
+      window.__still || !(V.ads || V.glass) ? 0 : FIELD.sway * (L.low ? 0.45 : 1) * (L.v > 1 ? 3 : 1) * (P(L.id).wound || L.arm ? 2 : 1) * (1 + 2.5 * V.tired),
+    yaw = V.fyaw + sway * (Math.sin(F.s * 0.83) + 0.5 * Math.sin(F.s * 2.1 + 1)),
+    pitch = V.fpitch + sway * (Math.sin(F.s * 1.27 + 2) + 0.4 * Math.sin(F.s * 2.9)),
+    cp = Math.cos(pitch),
+    d = { x: cp * Math.sin(yaw), y: -Math.sin(pitch), z: -cp * Math.cos(yaw) },
+    H = { x: V.fx3, y: V.sH, z: V.fy3 },
+    // from the head first to the side, then back
+    P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: H.y + V.sU, z: H.z + Math.sin(yaw) * V.sS }),
+    B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
+    open = clearTo(P1, B),
+    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), thingsBehind(P1, d, V.sD, yaw));
+  // it comes closer at once, and goes back out gently
+  V.back = snap || eye1 || far < V.back ? far : Math.min(far, V.back + rdt * 14);
+  const P2 = { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back };
+  // looking up or going downhill, it slides along the ground, gently over bumps
+  const low = hAt(clamp(P2.x, 0, W), clamp(P2.z, 0, W)),
+    lift = eye1 ? 0 : Math.max(0, low + 2.6 - P2.y);
+  V.lift = snap || eye1 ? lift : (V.lift || 0) + (lift - (V.lift || 0)) * (1 - Math.exp(-rdt * 5));
+  P2.y = eye1 ? P2.y : Math.max(P2.y + V.lift, low + 1.2);
+  V.near = Math.hypot(P2.x - H.x, P2.y - H.y, P2.z - H.z);
+  cam3.fov = V.sF;
+  cam3.near = 1;
+  cam3.position.set(P2.x, P2.y, P2.z);
+  cam3.lookAt(P2.x + d.x * 100, P2.y + d.y * 100, P2.z + d.z * 100);
+  cam3.updateProjectionMatrix();
+  cam3.updateMatrixWorld();
+}
+// How far behind a point the view can go before crates, porches and the like fill it. Posts and rails are too thin to matter
+const PEEK = { ray: new THREE.Raycaster(), list: [], at: null, s: -9 };
+function thingsBehind(a, d, far, yaw) {
+  if (far < 1 || houseAt({ x: V.fx3, y: V.fy3 })) return far;
+  if (!PEEK.at || Math.hypot(a.x - PEEK.at.x, a.z - PEEK.at.z) > 20 || Math.abs(F.s - PEEK.s) > 2) {
+    PEEK.at = { x: a.x, z: a.z };
+    PEEK.s = F.s;
+    PEEK.list = [];
+    const c = new THREE.Vector3(),
+      skip = [LAND.grp, LAND.farGrp, FG, ground, RL.sky],
+      add = o => {
+        if (skip.includes(o) || !o.visible) return;
+        if (o.isMesh && !o.isInstancedMesh && !o.material.transparent) {
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+          const q = o.geometry.boundingSphere;
+          c.copy(q.center).applyMatrix4(o.matrixWorld);
+          if (Math.hypot(c.x - a.x, c.z - a.z) < q.radius * o.matrixWorld.getMaxScaleOnAxis() + 45) PEEK.list.push(o);
+        }
+        o.children.forEach(add);
+      };
+    add(scene);
+  }
+  if (!PEEK.list.length) return far;
+  let k = 0;
+  for (const side of [0, -1, 1]) {
+    PEEK.ray.ray.origin.set(a.x + Math.cos(yaw) * side, a.y, a.z + Math.sin(yaw) * side);
+    PEEK.ray.ray.direction.set(-d.x, -d.y, -d.z);
+    PEEK.ray.far = far + 1;
+    const q = PEEK.ray.intersectObjects(PEEK.list, false)[0];
+    if (!q) return far;
+    k = Math.max(k, q.distance - 1);
+  }
+  return Math.max(0, k);
+}
+// As far from a toward b as nothing solid is in between
+function clearTo(a, b) {
+  const h = Math.hypot(b.x - a.x, b.z - a.z);
+  let k = 1;
+  if (h > 0.2)
+    for (const q of SOLIDS) {
+      if (q.low || (q.tr && F.ride && q.tr === F.ride.id) || Math.abs(q.x - a.x) > h + 90 || Math.abs(q.y - a.z) > h + 90) continue;
+      const t = wallHit(a.x, a.z, (b.x - a.x) / h, (b.z - a.z) / h, h + 1.2, q, true);
+      if (t < h + 1.2 && lerp(a.y, b.y, t / h) < hAt(q.x, q.y) + q.h + 1) k = Math.min(k, Math.max(0, t - 1.2) / h);
+    }
+  const q = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) },
+    room = houseAt({ x: q.x, y: q.z });
+  if (room && room.floor != null && houseAt({ x: V.fx3, y: V.fy3 })) q.y = Math.min(q.y, room.floor + ROOM.cut * LIFE - 1.2);
+  return q;
+}
 // How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
 const SHOT = { speed: 650, streak: 16, flash: 0.05 };
 function muzzleFlash(c, p, q, s) {
   // a ragged star, longest the way the round went, and different each time
   if (!p.ok || !q.ok) return;
   const a = Math.atan2(q.y - p.y, q.x - p.x),
-    size = (V.H / V.sD) * 1.5,
+    size = clamp(s.px * 1.5, 3, V.H * 0.12),
     r = mulberry((s.t * 1e4) | 0);
   c.save();
   c.translate(p.x, p.y);
@@ -1216,13 +1296,16 @@ function fieldMarks(c, t, L, nt, whole) {
   c.textAlign = 'center';
   c.lineCap = 'round';
   const now = F.s,
-    at = (x, y, u) => proj(x, y, u);
+    at = (x, y, u) => {
+      const q = proj(x, y, u);
+      return q.ok ? q : { x: -9999, y: -9999, ok: false }; // behind you
+    };
   for (const s of F.shots) {
     const a = now - s.t;
     // the round is a short streak that flies from the muzzle to where it hits, and the dust or blood waits for it
     const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
-      h0 = hAt(s.x0, s.y0) + 4.4,
-      h1 = hAt(s.x1, s.y1) + 3.5,
+      h0 = s.z0,
+      h1 = s.z1 ?? hAt(s.x1, s.y1) + 5.5,
       along = d => {
         const k = clamp(d / far, 0, 1),
           v = V.v.set(lerp(s.x0, s.x1, k), lerp(h0, h1, k), lerp(s.y0, s.y1, k)).project(cam3);
@@ -1244,38 +1327,34 @@ function fieldMarks(c, t, L, nt, whole) {
         c.stroke();
       }
     }
-    if (a < SHOT.flash && s.first) muzzleFlash(c, along(0), along(Math.min(far, 3)), s);
+    if (a < SHOT.flash && s.first) {
+      s.px = pxAt({ x: s.x0, y: s.y0 });
+      muzzleFlash(c, along(0), along(Math.min(far, 3)), s);
+    }
     const late = a - far / SHOT.speed;
     if (late >= 0 && late < 0.35) {
-      const q = at(s.x1, s.y1, 2),
+      const q = along(far),
         k = late / 0.35;
+      if (!q.ok) continue;
       c.fillStyle = s.hit ? `rgba(200,70,50,${0.7 - k * 0.7})` : `rgba(205,190,160,${0.6 - k * 0.6})`;
       c.beginPath();
       c.arc(q.x, q.y, 3 + k * 9, 0, 7);
       c.fill();
     }
   }
-  for (const p of [...PLACES, { ...G.camp, name: 'Camp' }]) {
+  // the nearest name wins where two would overlap, and nobody sees the valley through a wall
+  const named = [];
+  for (const p of houseAt(L) ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
     const m = dist(p, L);
-    if (m > 70 && m < 1300) {
+    if (m > 70 && m < 1500) {
       const q = at(p.x, p.y, 24);
-      if (q.ok && q.x > 0 && q.x < V.W && q.y > 60 && q.y < V.H - 150) halo(c, `${p.name}, ${Math.round(m / 10) * 10} m`, q.x, q.y, '#f4f6ee', 13);
-      else if (m < 700) edge(c, p, L, p.name + ', ' + Math.round(m / 10) * 10 + ' m', '#f4f6ee', 12);
+      if (!q.ok || q.x < 0 || q.x > V.W || q.y < 60 || q.y > V.H - 150 || named.some(o => Math.abs(o.x - q.x) < 170 && Math.abs(o.y - q.y) < 18)) continue;
+      named.push(q);
+      halo(c, `${p.name}, ${Math.round(m / 10) * 10} m`, q.x, q.y, '#f4f6ee', 13);
     }
   }
-  const ring = (m, col, w, r) => {
-    const q = at(m.x, m.y, 0.5),
-      k = (V.H / V.sD) * 0.72;
-    c.strokeStyle = col;
-    c.lineWidth = w;
-    c.beginPath();
-    c.ellipse(q.x, q.y, r * k, r * k * Math.sin(V.sP), 0, 0, 7);
-    c.stroke();
-    return q;
-  };
   if (!F.ride)
     F.men.forEach((m, i) => {
-      const mine = whole || m === L;
       if (m.down) {
         const q = at(m.x, m.y, 8),
           k = m.patch > 0 ? m.patch : m.down / FIELD.downTime;
@@ -1287,13 +1366,13 @@ function fieldMarks(c, t, L, nt, whole) {
         halo(c, first(m.id) + ' is down', q.x, q.y - 34, '#ffb3a8', 13);
         return;
       }
-      const q = ring(m, mine ? 'rgba(255,122,61,.95)' : 'rgba(255,255,255,.45)', mine ? 2 : 1.2, 3);
-      if (F.men.length > 1) halo(c, first(m.id), q.x, q.y + 26, mine ? '#ffc7a6' : '#eef2ea', 11.5);
+      const q = at(m.x, m.y, m.low ? 6.4 : 10);
+      if (m !== L) halo(c, first(m.id), q.x, q.y, whole ? '#ffc7a6' : '#eef2ea', 11.5);
       if (now - (m.hurtT ?? -9) < 1.2) {
         c.fillStyle = '#0b110f';
-        c.fillRect(q.x - 18, q.y - 46, 36, 5);
+        c.fillRect(q.x - 18, q.y - 24, 36, 5);
         c.fillStyle = m.hp < 60 ? '#ff8b7d' : '#a5dd9a';
-        c.fillRect(q.x - 18, q.y - 46, (36 * m.hp) / 100, 5);
+        c.fillRect(q.x - 18, q.y - 24, (36 * m.hp) / 100, 5);
       }
     });
   for (const p of squads()) {
@@ -1308,7 +1387,7 @@ function fieldMarks(c, t, L, nt, whole) {
         continue;
       }
       if (f !== F.on) {
-        // the one aimed at has corners and a label of their own
+        // the one aimed at is named under the sights
         c.strokeStyle = p.fight ? '#ff5b47' : '#ffd27a';
         c.lineWidth = 1.6;
         c.beginPath();
@@ -1318,7 +1397,7 @@ function fieldMarks(c, t, L, nt, whole) {
         c.stroke();
       }
       if (f !== F.on && ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
-      if (F.volley > now && F.mark === f) ring(f, '#ff5b47', 2, 3.4);
+      if (F.volley > now && F.mark === f) halo(c, 'target', q.x, q.y - 16, '#ff5b47', 12);
       if (now - (f.hurtT ?? -9) < 1) {
         c.fillStyle = '#0b110f';
         c.fillRect(q.x - 14, q.y - 20, 28, 4);
@@ -1359,15 +1438,11 @@ function fieldMarks(c, t, L, nt, whole) {
     c.fillRect(0, 0, V.W, V.H);
     c.globalCompositeOperation = 'source-over';
   }
-  {
-    const q = at(L.x, L.y, 4);
-    if (q.x < 0 || q.x > V.W || q.y < 40 || q.y > V.H - 20) edge(c, L, { x: V.fx3, y: V.fy3 }, first(L.id), '#ff9a68', 13);
-  }
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p)) {
       const q = at(p.x, p.y, 12);
       if (q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `${troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, q.x, q.y - 14, '#ffd27a', 13);
-      else edge(c, p, { x: V.fx3, y: V.fy3 }, `${troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, '#ffd27a', 13);
+      else edge(c, p, L, `${troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, '#ffd27a', 13);
     }
   for (const p of G.posts)
     if (t.seen[p.id] && dist(p, L) < 1100) {
@@ -1399,9 +1474,10 @@ function fieldMarks(c, t, L, nt, whole) {
     }
   handMarks(c, L, at);
   neighborMarks(c, L, at);
+  compassStrip(c);
   // how much is left in the gun, beside the one who fires, for a moment after each shot
   if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
-    const q = at(L.x, L.y, 1),
+    const q = { x: V.W / 2 + 26, y: V.H / 2 + 30 },
       text = L.mag + ' left';
     c.font = '700 12px Overpass,sans-serif';
     const w = c.measureText(text).width + 14;
@@ -1412,144 +1488,159 @@ function fieldMarks(c, t, L, nt, whole) {
     c.fillStyle = L.mag <= GUNS[P(L.id).weapon].mag * 0.25 ? '#ffb28c' : '#f4f6ee';
     c.fillText(text, q.x + 24 + w / 2, q.y + 8);
   }
-  // sights: a cross that opens as aim gets worse
-  const armed = !UI.room && !F.ride && !(stick && !thumb) && P(L.id).weapon !== 'none';
-  ov.style.cursor = armed ? 'none' : ''; // one cross, not the computer's as well
-  if (!armed) return;
-  const g = GUNS[P(L.id).weapon],
-    a = V.touch ? at(F.aim.x, F.aim.y, 4) : { x: V.mx, y: V.my }, // under the pointer itself, so that it never trails or shakes
+  sights(c, L, at);
+}
+// Which way you look, along the top of the screen
+function compassStrip(c) {
+  if (UI.room || V.panel || scoped()) return;
+  const X = V.W / 2,
+    wide = 210,
+    now_ = (((V.fyaw * 180) / Math.PI) % 360) + 360;
+  for (let a = Math.ceil((now_ - 60) / 15) * 15; a <= now_ + 60; a += 15) {
+    const k = (a - now_) / 60,
+      name = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' }[a % 360];
+    c.globalAlpha = 1 - Math.abs(k) ** 3;
+    halo(c, name || String(a % 360), X + k * wide, 24, '#f4f6ee', name ? 14 : 10);
+    c.fillStyle = '#f4f6ee';
+    c.fillRect(X + k * wide - 0.5, 29, 1, name ? 6 : 4);
+  }
+  c.globalAlpha = 1;
+  c.beginPath();
+  c.moveTo(X, 38);
+  c.lineTo(X - 4, 44);
+  c.lineTo(X + 4, 44);
+  c.fill();
+}
+// The cross in the middle shows how wide the shots go. With a scope or binoculars the rest of the screen goes dark
+function sights(c, L, at) {
+  const now = F.s,
+    X = V.W / 2,
+    Y = V.H / 2,
+    p = P(L.id),
+    g = GUNS[p.weapon],
+    armed = !UI.room && !F.ride && p.weapon !== 'none' && up(L),
+    scope = scoped() && V.near < 5,
+    rad = pxPerRad(),
     on = F.on && !F.on.dead ? F.on : null,
     far = dist(L, on || F.aim),
-    over = far > g.range * 1.1,
-    line = lineOfFire(L, on ? headTo(L, on) : (L.ah ?? 0)),
-    // a tree a step short of someone still counts as in the way. Beyond the spot aimed at, nothing is
-    block = line.what && line.d < far - 1 ? line.what : null,
-    other = line.q && line.q !== on && (!on || line.d < far) ? line.q : null, // someone else who would be hit first, or behind the spot aimed at
-    m = at(L.x + Math.sin(L.ah || 0) * (L.mz || 4), L.y + Math.cos(L.ah || 0) * (L.mz || 4), 4.4),
-    hit = now - F.hitT < 0.18,
     RED = '#ff5b47',
     AMBER = '#ffd27a',
-    GREY = '#b4bdb6';
-  const corners = (f, col, w) => {
-    const b = bodyBox(f),
-      k = Math.min(b.w, b.h) * 0.6;
-    c.strokeStyle = 'rgba(8,12,10,.75)';
-    c.lineWidth = w + 2.5;
-    for (let i = 0; i < 2; i++) {
-      c.beginPath();
-      for (const [x, y] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        c.moveTo(b.x + x * b.w, b.y + y * (b.h - k));
-        c.lineTo(b.x + x * b.w, b.y + y * b.h);
-        c.lineTo(b.x + x * (b.w - k), b.y + y * b.h);
-      }
-      c.stroke();
+    line = (x0, y0, x1, y1, col, w) => {
       c.strokeStyle = col;
       c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+    };
+  ov.style.cursor = busy() ? 'default' : 'none';
+  if (scope || V.glass) {
+    const r = V.H * 0.46;
+    c.fillStyle = '#050706';
+    c.beginPath();
+    c.rect(0, 0, V.W, V.H);
+    if (scope) c.arc(X, Y, r, 0, 6.2832, true);
+    else {
+      // two round pictures that overlap
+      const a = Math.acos(0.55);
+      c.moveTo(X, Y - r * Math.sin(a));
+      c.arc(X - r * 0.55, Y, r, -a, a, true);
+      c.arc(X + r * 0.55, Y, r, Math.PI - a, Math.PI + a, true);
+      c.closePath();
     }
-    return b;
+    c.fill('evenodd');
+    halo(c, `${(Math.tan((FIELD.fov * Math.PI) / 360) / Math.tan((V.sF * Math.PI) / 360)).toFixed(0)}x`, X, Y + r - 14, '#cfd6cf', 12);
+  }
+  let under = Y + 34;
+  const name = f => {
+    const n = f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
+    return `${n[0].toUpperCase() + n.slice(1)}, ${Math.round(far / 5) * 5} m`;
   };
-  let under = a.y + 30;
-  if (on) {
-    // the one you will shoot at: corners round them, a dot on the part aimed at, who they are and whether the shot is clear
-    const col = over ? GREY : block || other ? AMBER : RED,
-      b = corners(on, col, 2.5),
-      dot = b[F.aimAt] || b.chest,
-      drop = -pathAt(g.ammo, far) * 39.37,
-      left = joules(g.ammo, flown(g.ammo, far).v) / joules(g.ammo, flown(g.ammo, 0).v),
-      top = b.y - b.h - 24 > 66 ? b.y - b.h - 24 : b.y + b.h + 18, // below them when the bar at the top would cover it
-      who = (far < 260 || on.folk) && ROLES[on.role] ? ROLES[on.role].name : 'soldier';
+  if (!armed || V.glass) {
+    under = Y + V.H * 0.33;
+    if (V.glass) halo(c, on ? name(on) : far < 1300 ? `${Math.round(far / 10) * 10} m` : '', X, under, '#f4f6ee', 13);
+    return;
+  }
+  if (L.carry || (F.flee && F.hot() && L.v > 3)) return;
+  const shot = lineOfFire(L, L.ah ?? L.h, F.aim),
+    // the gun is beside the view, not in it: something may stop the round that you can see past. Ground in front of a far spot is only the round dropping
+    block = !shot.q && shot.what && shot.d < far - Math.max(4, far * 0.03) && (shot.what !== 'The ground' || on || shot.d < far * 0.6) ? shot.what : null,
+    hit = now - F.hitT < 0.18,
+    folk = shot.q?.town ? shot.q : null, // someone who lives here would be hit
+    col = folk ? AMBER : hit || (on && !block) ? RED : '#ffffff';
+  if (scope) {
+    line(X - V.H * 0.46, Y, X + V.H * 0.46, Y, 'rgba(0,0,0,.85)', 1.3);
+    line(X, Y - V.H * 0.46, X, Y + V.H * 0.46, 'rgba(0,0,0,.85)', 1.3);
+    c.textAlign = 'left';
+    for (const d of [200, 300, 400, 500]) {
+      // where to hold at each distance: the sights are true at 100 m, and the round drops from there
+      const y = Y - ((pathAt(g.ammo, d) * LIFE) / d) * rad;
+      if (y - Y < 7 || y > Y + V.H * 0.42) continue;
+      line(X - 5, y, X + 34, y, 'rgba(0,0,0,.85)', 1.2);
+      halo(c, String(d), X + 38, y + 3, '#e8ece6', 9);
+    }
+    c.textAlign = 'center';
+    under = Y + V.H * 0.33;
+    c.fillStyle = hit ? RED : '#111';
+    c.beginPath();
+    c.arc(X, Y, 2, 0, 7);
+    c.fill();
+  } else {
+    const px = Math.min(V.H * 0.2, F.wide * rad) + 3 + (L.kick || 0) * 4;
+    for (const [k, w] of [
+      ['rgba(8,12,10,.7)', 4],
+      [col, 2],
+    ])
+      for (const [x, y] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        line(X + x * px, Y + y * px, X + x * (px + 8), Y + y * (px + 8), k, w);
     c.fillStyle = col;
     c.beginPath();
-    c.arc(dot.x, dot.y, 3.5, 0, 7);
+    c.arc(X, Y, 1.6, 0, 7);
     c.fill();
-    c.strokeStyle = 'rgba(8,12,10,.8)';
-    c.lineWidth = 1.2;
-    c.stroke();
-    halo(c, `${who[0].toUpperCase() + who.slice(1)}, ${Math.round(far / 5) * 5} m, ${F.aimAt}`, b.x, top, '#ffffff', 13);
-    halo(
-      c,
-      over
-        ? 'A long shot for this gun'
-        : other
-          ? (other.town ? 'A neighbor' : 'Someone else') + ' is in the way'
-          : block
-            ? block + ' is in the way'
-            : drop >= 6 || left < 0.5
-              ? `Clear shot, but the round drops ${Math.max(0, Math.round(drop))} in and keeps ${Math.round(left * 100)}% of its force`
-              : 'Clear shot',
-      b.x,
-      top + 15,
-      col === RED ? '#ffb3a8' : col,
-      12,
-    );
-    under = Math.max(b.y + b.h + 18, top > b.y ? top + 32 : 0);
+    under = Math.max(under, Y + px + 26);
   }
-  if (other) {
-    const b = corners(other, on ? RED : AMBER, 1.5);
-    if (other.town && !on) halo(c, 'A neighbor, not a soldier', b.x, b.y - b.h - 9, AMBER, 12);
-  }
-  if (block && !over) {
-    // where the round would really stop
-    const s = at(L.x + Math.sin(L.ah || 0) * line.d, L.y + Math.cos(L.ah || 0) * line.d, 4.4);
-    for (const [col, w] of [
+  if (block) {
+    const s = V.v.set(L.x + Math.sin(L.ah) * shot.d, shot.z, L.y + Math.cos(L.ah) * shot.d).project(cam3),
+      x = ((s.x + 1) / 2) * V.W,
+      y = ((1 - s.y) / 2) * V.H;
+    for (const [k, w] of [
       ['rgba(8,12,10,.8)', 5],
       [AMBER, 2.5],
     ]) {
-      c.strokeStyle = col;
-      c.lineWidth = w;
-      c.beginPath();
-      c.moveTo(s.x - 6, s.y - 6);
-      c.lineTo(s.x + 6, s.y + 6);
-      c.moveTo(s.x + 6, s.y - 6);
-      c.lineTo(s.x - 6, s.y + 6);
-      c.stroke();
+      line(x - 6, y - 6, x + 6, y + 6, k, w);
+      line(x + 6, y - 6, x - 6, y + 6, k, w);
     }
-    if (!on) halo(c, block + ' is in the way', s.x, s.y - 14, AMBER, 12);
   }
-  // the cross opens as aim gets worse. On someone it closes to a point, because the corners say the rest
-  const px = Math.hypot(a.x - m.x, a.y - m.y) * g.spread * (L.v > 3 ? 2.2 : 0.8) + 5 + (L.kick || 0) * 7,
-    arm = on ? 5 : 9;
-  for (const [col, w] of [
-    ['rgba(8,12,10,.7)', 4],
-    [hit ? RED : over || block ? GREY : '#ffffff', 2],
-  ]) {
-    c.strokeStyle = col;
-    c.lineWidth = w;
-    c.beginPath();
-    for (const [x, y] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      c.moveTo(a.x + x * px, a.y + y * px);
-      c.lineTo(a.x + x * (px + arm), a.y + y * (px + arm));
-    }
-    c.stroke();
+  if (on) {
+    halo(c, name(on), X, under, '#ffffff', 13);
+    under += 16;
   }
-  if (!on) under = a.y + px + 26;
-  if (L.rel > 0) halo(c, 'reloading', a.x, under, AMBER, 12);
+  if (folk) {
+    halo(c, on ? 'A neighbor is in the way' : 'A neighbor, not a soldier', X, under, AMBER, 13);
+    under += 16;
+  }
+  if (L.rel > 0) halo(c, 'reloading', X, under, AMBER, 12);
   else if (F.word && F.s - F.word.t < 1.6) {
     const r = F.word.r,
       dead = r.fatal || F.word.q.dead;
     halo(
       c,
       r.stopped ? (r.broke ? 'armor broken' : 'armor stopped it') : `${WOUND[r.zone].name}${dead ? ', down' : r.bleed ? ', bleeding' : ''}`,
-      a.x,
+      X,
       under,
       r.stopped ? AMBER : '#ff8b7d',
       13,
     );
-  } else if (!L.mag) halo(c, P(L.id).ammo ? 'press R to reload' : 'out of ammunition', a.x, under, '#ff8b7d', 12);
-  else if (over && !on) halo(c, 'out of range', a.x, under, GREY, 11.5);
+  } else if (!L.mag) halo(c, p.ammo ? 'press R to reload' : 'out of ammunition', X, under, '#ff8b7d', 12);
+  else if (block) halo(c, block + ' is in the way', X, under, AMBER, 12);
 }
 function edge(c, p, L, text, col, size) {
-  const a = Math.atan2(p.x - L.x, -(p.y - L.y)) - V.fyaw,
+  const a = Math.atan2(p.x - L.x, -(p.y - L.y)) - V.fyaw, // the way to turn: up is straight ahead
     dx = Math.sin(a),
     dy = -Math.cos(a),
     hw = V.W / 2 - 120,

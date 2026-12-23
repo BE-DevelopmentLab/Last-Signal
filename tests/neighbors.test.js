@@ -1,7 +1,7 @@
 // The people of the towns and at camp on foot: their day, their talk with each other, and talking with you. Rules only, no screen.
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,PLACE,F,BUILT,SOLIDS,LIFE,STRUCT,SUN,TALK,DAILY,fEnter,fStep,fLeave,peopleSet,campFolk,LIVES,use(g){G=g},townsfolk,outside,inWall,wetAt,dist,handsNear,handsDo,talkSay,talkChoices,talkerIn,startTalk,explode,scareAll,group,shoot,folkInLine,lineOfFire,townOf,alarm,squads,FOLK,FIELD,P,gift,trustUp,step,lead,helpersNear,folkHit}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,PLACE,F,BUILT,SOLIDS,LIFE,STRUCT,SUN,TALK,DAILY,fEnter,fStep,fLeave,peopleSet,campFolk,LIVES,use(g){G=g},townsfolk,outside,inWall,wetAt,dist,handsNear,handsDo,talkSay,talkChoices,talkerIn,startTalk,explode,scareAll,group,shoot,folkInLine,lineOfFire,townOf,alarm,squads,FOLK,FIELD,P,gift,trustUp,step,lead,helpersNear,folkHit,hAt}})()`,
 );
 let bad = 0;
 const check = (name, ok, more = '') => {
@@ -201,7 +201,7 @@ const scene = (seed, away = 30) => {
       if (L.inWall(p.x, p.y, 3) || L.inWall(p.x, p.y + away, 3)) continue;
       const l = L.lead();
       Object.assign(m, { x: l.x, y: l.y + away, path: [], low: false, h: Math.PI });
-      if (L.lineOfFire(l, 0).q === m) spot = p;
+      if (L.lineOfFire(l, 0, { ...m, z: L.hAt(m.x, m.y) + 6 }).q === m) spot = p;
     }
   Object.assign(m, { in: false, until: 1e9, job: 'stand' });
   s.o.ally = s.o.known = s.o.radio = true;
@@ -218,7 +218,7 @@ const fire = (who, foe, n = 40, done) => {
 };
 {
   const { G, t, o, A, m, l } = scene(21);
-  check('the sights name a neighbor in the line of fire', L.lineOfFire(l, 0).q === m);
+  check('the sights name a neighbor in the line of fire', L.lineOfFire(l, 0, { ...m, z: L.hAt(m.x, m.y) + 6 }).q === m);
   check('the others hold their fire when a neighbor is in the way', L.folkInLine(l, 0, 25) && !L.folkInLine(l, Math.PI, 25));
   const v = L.P(G.people.find(p => p.id !== l.id).id);
   Object.assign(v, { vol: true, home: 'RICEBEND', trade: 'neighbor', side: 'true', mood: 65 });

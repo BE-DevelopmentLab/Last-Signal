@@ -158,7 +158,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const camp = await ev(() => ({ x: G.camp.x + 14, y: G.camp.y + 30 }));
   await put(camp.x, camp.y);
   await ev(() => {
-    V.fD = 85;
+    V.fD = FIELD.distMax;
     V.fyaw = 0.4;
   });
   await run(3);
@@ -189,21 +189,31 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     for (; a < 6.2 && !clearLine(L, { x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15 }); a += 0.2);
     Object.assign(m, { in: false, path: [], until: 1e9, x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15, chat: null, job: 'stand' });
     window.__m = m;
-    V.fD = 70;
-    V.fyaw = a + Math.PI;
-    F.aim = { x: m.x, y: m.y };
-    F.on = null;
-    L.ah = L.h = headTo(L, m);
+    V.fyaw = Math.PI - a;
+    V.fpitch = -0.04;
   });
+  // the view swings round to them, and is put on their chest
+  for (let i = 0; i < 6; i++) {
+    await run(0.2);
+    await ev(() => {
+      __ls.draw();
+      const c = cam3.position,
+        x = __m.x - c.x,
+        y = __m.y - c.z;
+      V.fyaw = Math.atan2(x, -y);
+      V.fpitch = Math.atan2(c.y - footAt(__m) - 6, Math.hypot(x, y));
+    });
+  }
+  await run(0.1);
   await shot('4-in-the-line');
-  check('the sights see a neighbor there', await ev(() => lineOfFire(lead(), headTo(lead(), __m)).q === __m));
+  check('the sights see a neighbor there', await ev(() => lineOfFire(lead(), lead().ah, F.aim).q === __m));
   await ev(() => {
     const L = lead();
     for (let i = 0; i < 40 && !__m.down; i++) {
       Object.assign(L, { cd: 0, rel: 0, mag: 5 });
       P(L.id).weapon = 'rifle';
       P(L.id).ammo = 5;
-      shoot(L, headTo(L, __m), null, { far: 15, spread: 0.3 });
+      shoot(L, L.ah, null, { far: dist(L, F.aim), z: F.aim.z, spread: 0.3 }); // where the cross is, as a click would
     }
   });
   check('a bullet of yours puts them down', await ev(() => __m.down && townOf('RICEBEND').wronged > 0 && townOf('RICEBEND').trust === 0));

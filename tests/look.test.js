@@ -1,5 +1,5 @@
 // Saves views of the valley from the map and on foot, with what each costs to draw. node look.test.js <folder> <scene,scene>
-const { chromium, three } = require('./env.js'),
+const { chromium, three, crane } = require('./env.js'),
   http = require('http'),
   fs = require('fs'),
   path = require('path');
@@ -82,6 +82,25 @@ const errs = [];
         V.ty += 800;
         V.tx += 900;
       }),
+    // as the player sees it, from behind the shoulder
+    'view-camp': () =>
+      ev(() => {
+        go(G.camp.x + 60, G.camp.y + 60);
+        V.fyaw = -0.8;
+      }),
+    'view-town': () =>
+      ev(() => {
+        go(PLACE.FLAGPOND.x + 100, PLACE.FLAGPOND.y + 60);
+        V.fyaw = -1;
+      }),
+    'view-far': () =>
+      ev(() => {
+        go(PLACE.LOOKOUT.x + 20, PLACE.LOOKOUT.y);
+        V.fyaw = 0;
+        V.glass = true;
+        V.zg = 12;
+      }),
+    // the rest from above
     'foot-camp': () =>
       ev(() => {
         go(G.camp.x + 2, G.camp.y + 20);
@@ -255,7 +274,7 @@ const errs = [];
         V.fD = 150;
       }),
   };
-  const want = (process.argv[3] || 'map,map-far,foot-camp,foot-woods,foot-tilt,flagpond,farm,road,night').split(',');
+  const want = (process.argv[3] || 'map,map-far,foot-camp,foot-woods,foot-tilt,view-camp,view-town,view-far,flagpond,farm,road,night').split(',');
   await p.click('#tn');
   await ev(() => {
     G.t = 10 * 60;
@@ -283,13 +302,21 @@ const errs = [];
       F.who = 'dean';
       V.fx3 = x;
       V.fy3 = y;
-      V.ox = V.oy = 0;
-      V.mx = 760;
-      V.my = 250;
     };
   });
   for (const n of want) {
+    await ev(() => {
+      window.cam0 = window.cam0 || fieldCam;
+      window.fieldCam = cam0;
+      Object.assign(V, { fpitch: FIELD.pitch, fD: FIELD.dist, glass: false });
+    });
     await SC[n]();
+    if (!/^(map|view)/.test(n)) {
+      await p.evaluate(crane);
+      await ev(() => {
+        if (V.fD === FIELD.dist) Object.assign(V, { fD: 95, fpitch: 0.62 });
+      });
+    }
     if (!n.startsWith('map')) await p2();
     const t = Date.now();
     await shot(n);

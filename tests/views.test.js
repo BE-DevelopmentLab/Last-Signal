@@ -116,8 +116,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     const f = F.foes.filter(f => !f.dead)[0];
     const q = proj(f.x, f.y, 4);
-    V.mx = q.x;
-    V.my = q.y;
+    turnView((q.x - V.W / 2) / FIELD.turn / pxPerRad(), (q.y - V.H / 2) / FIELD.turn / pxPerRad());
+    V.ads = true;
   });
   await p.keyboard.press('q');
   await ev(() => {
@@ -127,7 +127,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('4-fight');
   await run(1.5);
   await ev(() => {
-    F.trigger = false;
+    F.trigger = V.ads = false;
   });
   await shot('5-fight');
   console.log('foes', await ev(() => JSON.stringify([F.foes.length, F.bodies.length, F.hot(), F.men.map(m => [m.id, Math.round(m.hp), m.mag])])));
@@ -176,12 +176,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.down('ArrowUp');
   await run(0.8);
   await p.keyboard.up('ArrowUp');
-  console.log('recon', await ev(() => JSON.stringify([V.fD, Math.round(Math.hypot(V.ox, V.oy))])));
+  console.log('recon', await ev(() => JSON.stringify([V.glass, Math.round(V.sF)])));
   await run(0.4);
   await shot('7-recon');
   await p.mouse.wheel(0, 600);
   await ev(() => {
-    V.fpitch = 0.38;
+    V.fpitch = 0;
   });
   console.log(
     'patrol',
@@ -277,7 +277,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       F.foes = [];
       V.fyaw = 1.57;
       lookFar();
-      V.ox = 200;
       for (let i = 0; i < 30; i++) fieldTick(1 / 30);
       return [F.foes.filter(f => f.seen).length, e.fight, F.hot()].join();
     }),
