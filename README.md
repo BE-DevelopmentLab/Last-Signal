@@ -61,6 +61,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - You can join a team at camp or in radio contact, not one that is out of reach.
 - Tests: `node tests/fight.test.js 12` runs firefights without a screen, `node tests/views.test.js <folder>` plays both new views in a browser.
 
+**Smoother on foot (Dec 23, 2026):** Brad found this view very jumpy. The view, the crosshair and poses now move evenly even when frames do not. Teammates keep their places behind the way you walk (`F.face`), not where you look, and stand still once there (`keepUp` in `fight.js`). Shadows are drawn every frame, with simpler trees in them, so frames no longer take turns being quick and slow. Going on foot sets the speed to 1x. `tests/smooth.test.js` checks this.
+
 **Combat on foot (Dec 22, 2026):** Brad's rule is hit and run: fight only with good odds and something to gain, otherwise shoot and leave. Soldiers are favored in a fair fight. Numbers are in `FIELD`, `TROOPS`, `ODDS`, `LOOT` and `TRUCK` in `data.js`.
 
 - Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).

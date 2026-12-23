@@ -5,7 +5,8 @@ let FG = null,
   stick = null,
   thumb = null,
   hudKey = '';
-Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, fx3: 0, fy3: 0, mx: 0, my: 0, ox: 0, oy: 0 });
+// sD, sP and sH follow the distance, the tilt and the ground under the view smoothly
+Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sP: FIELD.pitch, sH: 0, fx3: 0, fy3: 0, mx: 0, my: 0, ox: 0, oy: 0 });
 
 function goWith(t) {
   if (t.truck && !atCamp(t)) parkTruck(t);
@@ -30,8 +31,7 @@ function goWith(t) {
   UI.camp = false;
   UI.field = t;
   fEnter(t);
-  V.fx3 = t.x;
-  V.fy3 = t.y;
+  V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
   V.fD = FIELD.dist;
   V.ox = V.oy = 0;
@@ -44,7 +44,8 @@ function goWith(t) {
   document.body.classList.add('onfoot');
   $('fhud').hidden = $('fmap').hidden = false;
   LU.uFoot.value = 1;
-  if (!UI.speed) setSpeed(1);
+  pacer = 1;
+  if (UI.speed !== 1) setSpeed(1); // walking starts at walking pace, however fast the map was running
   toast(
     `W A S D to move, Shift to run, Z to sneak. Aim with the mouse, click to shoot. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
@@ -93,8 +94,14 @@ const fieldRate = () => {
   if (inSight()) return u * FIELD.minPerSec;
   return working(t) ? UI.speed * TUNE.minPerSec : UI.speed * FIELD.minPerSec;
 };
+let pacer = 1,
+  slowT = 0;
 function fieldTick(dt) {
-  const n = F.hot() || inSight() ? 1 : clamp(UI.speed, 1, 3);
+  // time slows at once when soldiers come into sight. It speeds up again gently, and only when they have been gone a while
+  if (F.hot() || inSight()) slowT = F.s + 2;
+  const want = F.s < slowT ? 1 : clamp(UI.speed, 1, 3);
+  pacer = want < pacer ? want : Math.min(want, pacer + dt * 1.5);
+  const n = pacer;
   let left = dt * n;
   while (left > 0 && UI.field) {
     const s = Math.min(0.034, left);
@@ -276,7 +283,8 @@ addEventListener('keydown', e => {
 });
 function fieldDown(e) {
   // mouse: left shoots, right turns the view. Fingers: left half walks, right half aims and shoots
-  if (e.pointerType === 'touch') {
+  V.touch = e.pointerType === 'touch';
+  if (V.touch) {
     const c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0, d: 0 };
     if (e.clientX < V.W * 0.45) stick = c;
     else thumb = c;
@@ -577,7 +585,6 @@ function fieldHud() {
       (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : '');
   od.hidden = !o2;
   if (od.innerHTML !== o2) od.innerHTML = o2;
-  drawMini(t);
 }
 function drawMini(t) {
   topo = topo || paperMap(1400);
@@ -674,32 +681,30 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   people[j] = people[i];
   people[i] = p;
   peopleN++;
-  m.ph = (m.ph || 0) + (m.v || 0) * dt * 0.55;
-  const sw = clamp((m.v || 0) / 13, 0, 1.2) * 0.7,
+  const lie = o.dead || m.down,
+    low = m.low && !lie,
+    // poses change over a moment, not from one frame to the next
+    soft = (key, want, rate) => (m[key] = m[key] == null ? want : m[key] + (want - m[key]) * (1 - Math.exp(-dt * rate))),
+    v = soft('sv', m.v || 0, 12),
+    lo = soft('slo', low ? 1 : 0, 10);
+  m.ph = (m.ph || 0) + v * dt * 0.55;
+  const sw = clamp(v / 13, 0, 1.2) * 0.7,
     S_ = Math.sin(m.ph),
     k = FIELD.scale,
     g = p.g;
-  g.L.rotation.x = S_ * sw;
-  g.R.rotation.x = -S_ * sw;
-  const lie = o.dead || m.down,
-    low = m.low && !lie;
-  {
-    g.L.k.rotation.x = Math.max(0, -S_) * sw * 1.5 + 0.06;
-    g.R.k.rotation.x = Math.max(0, S_) * sw * 1.5 + 0.06;
-    if (low) {
-      g.L.rotation.x = -1.25 + S_ * sw * 0.4;
-      g.L.k.rotation.x = 1.75;
-      g.R.rotation.x = -0.35 - S_ * sw * 0.4;
-      g.R.k.rotation.x = 1.75;
-    }
-  }
-  g.top.rotation.x = low ? 0.3 : (m.v || 0) > 16 ? 0.2 : -0.12 * (m.kick || 0);
+  g.L.rotation.x = lerp(S_ * sw, -1.25 + S_ * sw * 0.4, lo);
+  g.R.rotation.x = lerp(-S_ * sw, -0.35 - S_ * sw * 0.4, lo);
+  g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
+  g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
+  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > 16 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0));
   g.top.position.y = 7.6;
   const tw = m.ah != null && (m.v || 0) > 1 && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
-  g.top.rotation.y = tw;
+  g.top.rotation.y = soft('stw', tw, 12);
   g.rotation.set(lie ? -1.5 : 0, m.h || 0, 0, 'YXZ');
   g.scale.set(k, k * 1, k);
-  g.position.set(m.x, hAt(m.x, m.y) - (low ? 3.4 * k : 0) + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + (onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0)), m.y);
+  // up on the planks of a footbridge, or down in the water
+  const lift = onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
+  g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
   m.mz = g.muz * k;
 }
@@ -743,14 +748,40 @@ function lamps(t, nt) {
     }
   if (n < STEMS) LU.uT.value[n].z = 0;
 }
+// A patrol too far off to meet is one spot on the map. Its soldiers walk after their places round it, and turn corners instead of jumping round them
+const marchers = new WeakMap();
+function farOff(p, dt) {
+  const h = p.path[0] ? headTo(p, p.path[0]) : (p.fh ?? 0),
+    A = marchers.get(p) || [];
+  marchers.set(p, A);
+  A.h = A.h == null ? h : A.h + wrap(h - A.h) * (1 - Math.exp(-dt * 3));
+  for (let i = 0; i < Math.min(8, p.n); i++) {
+    const s = slot(i, A.h),
+      x = p.x + s.x,
+      y = p.y + s.y,
+      m = (A[i] = A[i] || { x, y, h, v: 0 });
+    if (Math.hypot(x - m.x, y - m.y) > 40) Object.assign(m, { x, y, h });
+    const e = 1 - Math.exp(-dt * 6),
+      dx = (x - m.x) * e,
+      dy = (y - m.y) * e;
+    if (!dt) continue;
+    m.x += dx;
+    m.y += dy;
+    m.v = Math.hypot(dx, dy) / dt;
+    if (m.v > 1) m.h += wrap(Math.atan2(dx, dy) - m.h) * (1 - Math.exp(-dt * 8));
+  }
+  return A;
+}
+let sunDir = null;
 function drawField() {
   const t = UI.field,
     L = lead() || F.men[0];
   if (!L || !G.teams.includes(t)) return;
   const now = performance.now(),
-    dt = clamp((now - fT) / 1000, 0, 0.1) * (UI.speed ? 1 : 0),
-    rdt = clamp((now - fT) / 1000, 0, 0.1);
+    rdt = V.dt ?? clamp((now - fT) / 1000, 0, 0.1),
+    dt = rdt * (UI.speed ? 1 : 0);
   fT = now;
+  V.dt = null;
   sync3D();
   dyn.visible = false;
   FG.visible = true;
@@ -762,37 +793,60 @@ function drawField() {
   LU.uDark.value = lerp(0.2, 1, day_);
   amb.intensity *= lerp(1, 0.86, day_);
   sun.intensity *= lerp(1, 1.35, day_);
-  scene.fog.near = 260 + V.fD * 5;
-  scene.fog.far = 900 + V.fD * 14;
+  scene.fog.near = 260 + V.sD * 5;
+  scene.fog.far = 900 + V.sD * 14;
   if (nt) {
     scene.background.set('#070b16');
     scene.fog.color.set('#070b16');
-    scene.fog.near = 110 + V.fD;
-    scene.fog.far = 330 + V.fD * 2;
+    scene.fog.near = 110 + V.sD;
+    scene.fog.far = 330 + V.sD * 2;
   }
   // the view leans toward where you aim, and turns with the right mouse button
-  let ax = F.aim.x - L.x,
-    ay = F.aim.y - L.y;
-  const al = Math.hypot(ax, ay) || 1,
-    lean = Math.min(al * FIELD.lead, V.fD * 0.2) / al,
+  // How far it leans comes from the pointer's place on the screen. The spot it points at jumps about on rough ground
+  const reach = V.fD * 0.2,
+    k_ = (V.fD / V.H) * 0.25,
+    px = (V.mx - V.W / 2) * k_,
+    py = ((V.my - V.H / 2) * k_) / Math.sin(V.fpitch),
+    ys = Math.sin(V.fyaw),
+    yc = Math.cos(V.fyaw),
+    touch = V.touch && !(thumb && thumb.d) ? { x: 0, y: 0 } : thumb;
+  let ax = touch ? touch.x * reach : px * yc - py * ys,
+    ay = touch ? touch.y * reach : px * ys + py * yc;
+  const lean = Math.min(1, reach / (Math.hypot(ax, ay) || 1)),
     whole = !F.who && F.men.length > 1,
-    mid = whole ? standing().reduce((s, m, i, A) => ({ x: s.x + m.x / A.length, y: s.y + m.y / A.length }), { x: 0, y: 0 }) : L,
+    mean = whole ? standing().reduce((s, m, i, A) => ({ x: s.x + m.x / A.length, y: s.y + m.y / A.length }), { x: 0, y: 0 }) : L,
+    // toward the middle of the group, but slowly, so that someone catching up or falling does not tug the view off the one in front
+    drift = window.__still ? 1 : 1 - Math.exp(-rdt * 2),
+    mid = { x: L.x + (V.wx = lerp(V.wx ?? 0, mean.x - L.x, drift)), y: L.y + (V.wy = lerp(V.wy ?? 0, mean.y - L.y, drift)) },
     off = Math.hypot(V.ox, V.oy) > 1,
     gx = clamp(mid.x + V.ox + (off ? 0 : ax * lean), 20, W - 20),
     gy = clamp(mid.y + V.oy + (off ? 0 : ay * lean), 20, W - 20),
-    e = 1 - Math.exp(-rdt * 7);
+    snap = window.__still || Math.hypot(gx - V.fx3, gy - V.fy3) > 520,
+    // The place being followed moved during this frame too. Counting that keeps people still on the screen when frames take uneven time
+    chase = (x, from, to, rate) => {
+      const u = rdt > 1e-4 ? (to - from) / (rdt * rate) : 0;
+      return to - u + (x - from + u) * Math.exp(-rdt * rate);
+    },
+    e = snap ? 1 : 1 - Math.exp(-rdt * 12);
   if (Math.hypot(gx - V.fx3, gy - V.fy3) > 520) {
     V.fx3 = gx;
     V.fy3 = gy;
+  } else {
+    V.fx3 = chase(V.fx3, V.gx ?? gx, gx, 7);
+    V.fy3 = chase(V.fy3, V.gy ?? gy, gy, 7);
   }
-  V.fx3 += (gx - V.fx3) * e;
-  V.fy3 += (gy - V.fy3) * e;
-  const h = hAt(V.fx3, V.fy3) + 3,
-    D = V.fD,
-    cp = Math.cos(V.fpitch),
+  V.gx = gx;
+  V.gy = gy;
+  V.sD += (V.fD - V.sD) * e;
+  V.sP += (V.fpitch - V.sP) * e;
+  const gh = hAt(V.fx3, V.fy3) + 3,
+    h = (V.sH = snap || V.gh == null ? gh : chase(V.sH, V.gh, gh, 12)),
+    D = V.sD,
+    cp = Math.cos(V.sP),
     cx = V.fx3 - D * cp * Math.sin(V.fyaw),
     cz = V.fy3 + D * cp * Math.cos(V.fyaw),
-    cy = Math.max(h + D * Math.sin(V.fpitch), hAt(clamp(cx, 0, W), clamp(cz, 0, W)) + 28);
+    cy = Math.max(h + D * Math.sin(V.sP), hAt(clamp(cx, 0, W), clamp(cz, 0, W)) + 28);
+  V.gh = gh;
   cam3.fov = FIELD.fov;
   cam3.near = 4;
   cam3.setViewOffset(V.W, V.H, 0, V.H * 0.085, V.W, V.H);
@@ -812,20 +866,33 @@ function drawField() {
   const dir = V.v.copy(sun.position).normalize();
   dir.y *= 0.62;
   dir.normalize();
-  sun.target.position.set(V.fx3, h, V.fy3);
-  sun.position.set(V.fx3 + dir.x * 500, h + dir.y * 500, V.fy3 + dir.z * 500);
+  // The shadow picture moves in whole dots, and the sun in small steps, or every shadow's edge crawls while you walk
+  if (!sunDir || sunDir.angleTo(dir) > 0.004) sunDir = dir.clone();
+  const dot = (sr * 2) / gfx().shadow,
+    S1 = new THREE.Vector3(0, 1, 0).cross(sunDir).normalize(),
+    S2 = sunDir.clone().cross(S1),
+    at = new THREE.Vector3(V.fx3, h, V.fy3);
+  for (const s of [S1, S2]) {
+    const q = at.dot(s);
+    at.addScaledVector(s, Math.round(q / dot) * dot - q);
+  }
+  sun.target.position.copy(at);
+  sun.position.copy(at).addScaledVector(sunDir, 500);
   sun.target.updateMatrixWorld();
   sun.castShadow = true;
   lamps(L, nt);
   for (const b of SOLIDS) {
-    if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = true;
+    if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = window.__still || now - (b.hidT ?? -1e9) > 400;
     if (dist(b, L) > 200) continue;
     const dx = cx - L.x,
       dz = cz - L.y,
       d = Math.hypot(dx, dz),
       hit = wallHit(L.x, L.y, dx / d, dz / d, d, b);
-    if (hit < d && (hit * (cy - hAt(L.x, L.y))) / d < b.h) b.o.visible = false;
-  } // a building between you and the camera is left out
+    if (hit < d && (hit * (cy - hAt(L.x, L.y))) / d < b.h) {
+      b.o.visible = false;
+      b.hidT = now;
+    }
+  } // a building between you and the camera is left out, and comes back once it has been clear a moment
   peopleN = 0;
   for (const b of F.bodies)
     putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
@@ -834,19 +901,15 @@ function drawField() {
     putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t) });
   }
   for (const f of F.foes)
-    if (f.seen && !f.dead)
+    if (!f.dead && (f.seen || F.s - (f.seenT ?? -9) < 0.6))
+      // a trunk that hides them for an instant does not make them blink
       putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, { vest: true, role: f.role });
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length) {
-      const R_ = rolesOf(p);
-      for (let i = 0; i < Math.min(8, p.n); i++) {
-        const h = p.path[0] ? headTo(p, p.path[0]) : 0,
-          s = slot(i, h);
-        putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), { x: p.x + s.x, y: p.y + s.y, h, v: 0 }, 0, {
-          vest: true,
-          role: R_[i],
-        });
-      }
+      const R_ = rolesOf(p),
+        A = farOff(p, dt);
+      for (let i = 0; i < Math.min(8, p.n); i++)
+        putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), A[i], dt, { vest: true, role: R_[i] });
     }
   drawDog(t, dt);
   for (const p of PLACES)
@@ -872,6 +935,7 @@ function drawField() {
   }
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   renderScene(cam3, L);
+  drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
 }
 function fieldMarks(c, t, L, nt, whole) {
@@ -915,11 +979,11 @@ function fieldMarks(c, t, L, nt, whole) {
   }
   const ring = (m, col, w, r) => {
     const q = at(m.x, m.y, 0.5),
-      k = (V.H / V.fD) * 0.72;
+      k = (V.H / V.sD) * 0.72;
     c.strokeStyle = col;
     c.lineWidth = w;
     c.beginPath();
-    c.ellipse(q.x, q.y, r * k, r * k * Math.sin(V.fpitch), 0, 0, 7);
+    c.ellipse(q.x, q.y, r * k, r * k * Math.sin(V.sP), 0, 0, 7);
     c.stroke();
     return q;
   };
@@ -1038,7 +1102,7 @@ function fieldMarks(c, t, L, nt, whole) {
   if (UI.room || (stick && !thumb) || P(L.id).weapon === 'none') return;
   const w = P(L.id),
     g = GUNS[w.weapon],
-    a = at(F.aim.x, F.aim.y, 4),
+    a = V.touch ? at(F.aim.x, F.aim.y, 4) : { x: V.mx, y: V.my }, // under the pointer itself, so that it never trails or shakes
     d = dist(L, F.aim),
     far = F.on ? dist(L, F.on) : d,
     over = far > BODY.reach,
