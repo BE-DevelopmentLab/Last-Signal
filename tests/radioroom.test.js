@@ -116,6 +116,47 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => crossings().length > 0),
     await ev(() => JSON.stringify(crossings().map(c => [c.label, Math.round(c.r), c.n]))),
   );
+  // leaning in to the wall map: the wheel zooms round the pointer, dragging moves it, and the sheet in the tent stays whole
+  const inRoom = await ev(() => UI.room);
+  await ev(() => {
+    if (UI.room) showRoom(false);
+    UI.all = false;
+    showRoom(true);
+    focusTent('map');
+  });
+  await shot('r3-map');
+  const box = await p.locator('#wall').boundingBox(),
+    view = () => ev(() => ({ ...WV })),
+    sheet = await ev(() => wallSheet.toDataURL().length);
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const v0 = await view();
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -120);
+  await p.waitForFunction(() => WV.z > 3 && nearIs(WV));
+  const v1 = await view();
+  check('the wheel zooms in on the wall map', v1.z > 3 && Math.hypot(v1.x - v0.x, v1.y - v0.y) < 60, JSON.stringify(v1));
+  await p.mouse.down();
+  await p.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 60, { steps: 4 });
+  await p.mouse.up();
+  const v2 = await view();
+  check('dragging moves it', v2.x < v1.x - 100 && v2.y < v1.y - 50 && v2.z === v1.z, JSON.stringify(v2));
+  await ev(() => {
+    WV.z = 4;
+    WV.x = G.camp.x + 300;
+    WV.y = G.camp.y;
+    wallMove(0, 0);
+  });
+  await p.waitForFunction(() => nearIs(WV));
+  await shot('r3-map-near');
+  await p.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.1);
+  for (let i = 0; i < 30; i++) await p.mouse.wheel(0, 120);
+  const v3 = await view();
+  check('it stops at the whole valley', v3.z === 1 && Math.abs(v3.x - v0.x) < 1 && Math.abs(v3.y - v0.y) < 1, JSON.stringify(v3));
+  await p.click('#wIn');
+  check('the buttons work too', (await view()).z > 1.5 && !(await p.isDisabled('#wAll')));
+  await p.click('#wAll');
+  check('and back out', (await view()).z === 1 && (await p.isDisabled('#wOut')));
+  check('the sheet on the tent wall is not zoomed', (await ev(() => wallSheet.toDataURL().length)) === sheet);
+  if (!inRoom) await p.click('#bLeave');
   // Ruth calls
   await ev(() => {
     const r = P('ruth');
