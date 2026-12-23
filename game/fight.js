@@ -24,6 +24,8 @@ const F = {
   flee: false,
   strip: false,
   haul: {},
+  left: {},
+  searched: 0,
   guards: [],
   wary: {},
   burn: 0,
@@ -59,6 +61,8 @@ function fEnter(t) {
     flee: false,
     strip: false,
     haul: {},
+    left: {},
+    searched: 0,
     guards: [],
     burn: 0,
     after: null,
@@ -73,6 +77,7 @@ function fEnter(t) {
 }
 function fLeave() {
   const t = F.t;
+  if (t) sumHaul();
   for (const p of G.patrols) {
     delete p.fight;
     delete p.pause;
@@ -939,7 +944,7 @@ function fStep(dt) {
   // your own movement
   const gs = { fast: 1.5, careful: 1, hidden: 0.55 },
     flee = F.flee && hot,
-    spd = m => FIELD.walk * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
+    spd = m => FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
   carryStep(flee);
   L.low = (v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
   const x0 = L.x,
@@ -953,9 +958,9 @@ function fStep(dt) {
   else if (flee) {
     const q = wayOut(L),
       pal = !L.carry && F.men.filter(o => o.down && !o.held && dist(o, L) < 45 && !F.men.some(n => n !== L && up(n) && n.aid === o.id))[0];
-    if (pal) goTo(L, pal, FIELD.walk * 1.5, dt, 3);
-    else walk(L, q.x, q.y, FIELD.walk * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
-  } else if (t.tasks.length && t.path.length) goTo(L, t, FIELD.walk * 3, dt, 0.5);
+    if (pal) goTo(L, pal, FIELD.ours * 1.5, dt, 3);
+    else walk(L, q.x, q.y, FIELD.ours * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
+  } else if (t.tasks.length && t.path.length) goTo(L, t, FIELD.ours * 3, dt, 0.5);
   else if (pace > 0.08 && !F.strip && !t.tasks.length) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else L.v = 0;
   if (L.v > 2) F.face += wrap(headTo({ x: x0, y: y0 }, L) - F.face) * (1 - Math.exp(-dt * 4));
@@ -981,7 +986,7 @@ function fStep(dt) {
     m.low = back || (v.gait === 'hidden' && !hot) || (F.rule === 'ambush' && !moving);
     const foe = seenFoes.slice().sort((a, b) => dist(a, m) - dist(b, m))[0];
     m.foe = foe;
-    const sp = flee ? FIELD.walk * 1.5 * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1.15) : spd(L) * 1.25;
+    const sp = flee ? FIELD.ours * 1.5 * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1.15) : spd(L) * 1.25;
     let to = null,
       stop = 2.5;
     const pal = hurtMen
@@ -1000,7 +1005,7 @@ function fStep(dt) {
     const b = F.strip && !hot ? bodyFor(m, L) : null;
     m.strip = !!b;
     if (b) {
-      if (goTo(m, b, FIELD.walk * 1.3, dt, 4)) search(m, b, dt);
+      if (goTo(m, b, FIELD.ours * 1.3, dt, 4)) search(m, b, dt);
       continue;
     }
     if (F.stay && !flee && dist(m, L) < 170) {
@@ -1033,7 +1038,7 @@ function fStep(dt) {
   }
   if (F.strip && !hot) {
     const b = !moving && bodyFor(L, L);
-    if (b && goTo(L, b, FIELD.walk * 1.3, dt, 4)) search(L, b, dt);
+    if (b && goTo(L, b, FIELD.ours * 1.3, dt, 4)) search(L, b, dt);
     if (!F.men.some(m => up(m) && bodyFor(m, L))) stripDone();
   }
   burnStep(L, moving, dt);
@@ -1053,7 +1058,8 @@ function fStep(dt) {
   const near1 = Math.min(1e9, ...seenFoes.map(f => Math.min(...standing().map(m => dist(m, f)))));
   if (F.rule === 'ambush' && (near1 < FIELD.spring || hot)) F.sprung = true;
   const under = hot && squads().some(p => p.fight && F.s - (p.shotT ?? -9) < 6),
-    free = flee || F.volley > F.s || F.rule === 'attack' || (F.rule === 'ambush' && F.sprung) || (F.rule === 'stealth' && under);
+    free =
+      flee || F.volley > F.s || F.rule === 'attack' || (F.rule === 'ambush' && F.sprung) || (F.rule === 'stealth' && under) || (F.rule === 'patrol' && hot);
   if (free)
     for (const m of F.men) {
       if (m.down || m.aid || m.carry || m.v > 4 || m.strip || (flee && !m.cover) || (m === L && (!whole || F.trigger || moving))) continue;
@@ -1117,7 +1123,7 @@ function wayOut(L) {
 }
 function breakAway() {
   F.flee = !F.flee;
-  F.strip = false;
+  if (F.strip) stripDone();
   F.out = null;
   if (F.flee) F.volley = 0;
 }
@@ -1180,6 +1186,9 @@ function search(m, b, dt) {
   if (b.look < 1) return;
   b.empty = true;
   takeKit(F.t, b.kit, P(m.id), F.haul);
+  F.searched++;
+  for (const k in b.kit) if (b.kit[k] > 0 && (GEAR[k] || HAULS.includes(k))) F.left[k] = (F.left[k] || 0) + b.kit[k];
+  if (haulText(F.haul)) tell(`Taken so far: ${haulText(F.haul)}.`);
   const p = P(m.id);
   m.ar = p.armor || 0;
   m.lv = p.lv || LOOT.vestLv;
@@ -1188,9 +1197,20 @@ function search(m, b, dt) {
 function stripDone() {
   F.strip = false;
   for (const m of F.men) m.strip = false;
-  const w = haulText(F.haul);
-  F.haul = {};
-  tell(w ? `Took ${w}.` : 'Nothing more you can carry.');
+  sumHaul();
+}
+// Says what the bodies had, and keeps it in the messages. You were there, so no radio is needed
+function sumHaul() {
+  if (!F.searched) return;
+  const w = haulText(F.haul),
+    left = haulText(F.left),
+    s =
+      `Searched ${F.searched > 1 ? F.searched + ' bodies' : 'a body'}. ` +
+      (w ? `Took ${w}.` : left ? 'Our packs are full, so we took nothing.' : 'Nothing worth taking.') +
+      (left ? ` Left behind: ${left}.` : '');
+  Object.assign(F, { haul: {}, left: {}, searched: 0 });
+  tell(s);
+  log(w ? 'good' : 'info', `${F.t.id}: ${s}`, F.t);
 }
 const truckNear = () => {
   const L = lead();

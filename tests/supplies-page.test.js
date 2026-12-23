@@ -134,7 +134,44 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await runTo(30, '()=>!G.caches.length');
   check('and it is emptied', await ev(() => !G.caches.length));
+  const popup = () => ev(() => document.getElementById('toast').textContent);
+  check('and you see at once what was in it', /^Took .*from the cache/.test(await popup()), await popup());
   await shot('s5-foot');
+  // searching a place on foot
+  const search = () =>
+    ev(() => {
+      const t = teamOf('ELI');
+      Object.assign(t, { x: PLACE.STORE.x + 30, y: PLACE.STORE.y + 30, radio: null, obs: [], tasks: [] });
+      for (const k in t.carry) t.carry[k] = 0;
+      G.stock.STORE = { food: 6, batt: 3, meds: 2 };
+      toast('');
+      __ls.drawLog();
+    });
+  await search();
+  await ev(() => {
+    for (const m of F.men) Object.assign(m, { x: teamOf('ELI').x, y: teamOf('ELI').y });
+    fieldAct('scavenge');
+  });
+  await runTo(120, "()=>!teamOf('ELI').tasks.length");
+  check('a search on foot says what was taken', /^Searched Country Store\. Took .*Still here/.test(await popup()), await popup());
+  await shot('s6-search-foot');
+  await ev(() => (__ls.drawLog(), leaveField(), toast('')));
+  // on the map the camp hears of it only with the report, and not a second time as a popup if you were there
+  await ev(() => (deliver(teamOf('ELI')), __ls.drawLog()));
+  check('what you saw yourself does not pop up again', (await popup()) === '' && (await ev(() => G.log.some(l => /ELI: Searched Country Store/.test(l.text)))));
+  await search();
+  await ev(() => (teamOf('ELI').tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }]));
+  await runTo(120, "()=>!teamOf('ELI').tasks.length");
+  await ev(() => __ls.drawLog());
+  check('out of contact, the map says nothing', (await popup()) === '' && (await ev(() => teamOf('ELI').obs.some(e => e.find))));
+  await ev(() => {
+    Object.assign(__ls.UI, { sel: [] });
+    Object.assign(__ls.V, { flat: false, tx: PLACE.STORE.x, ty: PLACE.STORE.y, D: 1500 });
+    deliver(teamOf('ELI'));
+    __ls.drawLog();
+  });
+  check('the report brings it', /^ELI: Searched Country Store\. Took/.test(await popup()), await popup());
+  await shot('s7-search-map');
   // a saved game comes back with all of it
   check(
     'it saves',

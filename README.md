@@ -195,3 +195,9 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Reports list the patrols that were really seen, with times. The letter says how well the place was seen. The number starts at 3, falls as other sources agree, and climbs after two days and again after four. The Reports page says why.
 - Not in yet: drones, weather, and camouflage people can make.
 - Tests: `node tests/stealth.test.js` checks the rules, `node tests/stealth-page.test.js <folder>` plays them in the real page.
+
+**Patrol and quicker walking (Dec 23, 2026):** Brad asked for a patrol mode, "just normal alert movement", and for people to walk a little quicker.
+
+- On foot, Patrol is a fourth order beside Stealth, Attack and Ambush. People walk upright, hold fire until a fight starts, and then shoot back. C steps through the four.
+- On the map, Patrol is the new name of the Careful travel style, which was already the normal walk. Orders and saved games still call it `careful` inside.
+- Your people move 15% quicker everywhere: 77 metres a minute on a road instead of 67, and 15.5 metres a second on foot instead of 13.5. Hidden, fast and running go up with it. Soldiers and vehicles are as before. The numbers are `ours` in `TUNE` and `FIELD` in `data.js`.

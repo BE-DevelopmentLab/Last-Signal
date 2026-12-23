@@ -53,6 +53,40 @@ const runs = +process.argv[2] || 12,
   for (const k in L.FOE_GUNS) ok(k + ' can be looted and used', L.FOE_GUNS[k].tripod || (L.GUNS[k] && L.WEAPONS[k] && L.GEAR[k]));
   if (bad.length) throw new Error('troops: ' + bad.join('; '));
 }
+// Patrol: upright, at a walk quicker than a soldier's, with weapons quiet until a fight starts
+{
+  const G = L.newGame(5),
+    t = L.teamOf('RUTH'),
+    p = G.patrols[0],
+    bad = [],
+    q = L.ROADS.flat().find(o => L.woodAt(o.x, o.y) < 0.1 && L.woodAt(o.x + 60, o.y) < 0.1 && L.riverD(o.x, o.y) > 200);
+  L.group([t, L.teamOf('DEAN')]);
+  G.t = 14 * 60;
+  for (const o of G.patrols) Object.assign(o, { x: 100, y: 100, path: [], mode: 'rest', until: 1e9, truck: false });
+  Object.assign(t, { x: q.x, y: q.y });
+  L.fEnter(t);
+  L.F.rule = 'patrol';
+  t.drive = { x: 1, y: 0, gait: 'careful' };
+  let v = 0;
+  for (let i = 0; i < 60; i++) {
+    L.fStep(1 / 30);
+    v = Math.max(v, L.F.men[0].v);
+  }
+  if (L.F.men.some(m => m.low)) bad.push('people on patrol crouch');
+  if (v <= L.FIELD.walk) bad.push(`people walk no quicker than soldiers: ${v}`);
+  t.drive.x = 0;
+  Object.assign(p, { x: t.x + 60, y: t.y, n: 3 });
+  const shots = () => L.F.men.some(m => m.shotT > 0);
+  for (let i = 0; i < 300 && !L.F.hot(); i++) {
+    L.fStep(1 / 30);
+    if (shots() && !L.F.hot()) bad.push('people on patrol shoot first');
+  }
+  if (!L.F.hot()) bad.push('the soldiers never noticed them');
+  for (let i = 0; i < 300 && !shots() && L.F.t; i++) L.fStep(1 / 30);
+  if (!shots()) bad.push('people on patrol do not shoot back');
+  L.fLeave();
+  if (bad.length) throw new Error('patrol: ' + [...new Set(bad)].join('; '));
+}
 const out = {};
 for (const c of cases.filter(c => (c.name + '@').includes(only))) {
   const s = { clean: 0, won: 0, gone: 0, quiet: 0, lost: 0, hurt: 0, kills: 0, help: 0, sec: 0, ms: 0, loot: 0, odds: {} };
