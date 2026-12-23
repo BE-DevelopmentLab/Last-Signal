@@ -4,10 +4,10 @@ const m = (a, b, ha, hb, f, tx, rx) => (tx - pathLoss(a, ha, b, hb, f) - rx).toF
 console.log('h', Math.min(...w.HGT) | 0, Math.max(...w.HGT) | 0, 'wood', (w.WOOD.reduce((a, b) => a + b) / w.WOOD.length).toFixed(2));
 const pts = { CAMP: CAMP0, ...P };
 LP_POS.forEach((p, i) => (pts['LP' + i] = p));
-const A = { CAMP: 4, MAST: 10, HARLOW: 4, PINEFORK: 4, QUARRY: 4 };
+const A = { CAMP: 4, MAST: 10, FLAGPOND: 4, PINEFORK: 4, QUARRY: 4 };
 pts.MAST = CAMP0;
 const an = s => (s.startsWith('LP') ? 9 : A[s] || 1.6);
-const show = ['CAMP', 'MAST', 'HARLOW', 'PINEFORK', 'QUARRY', 'TOWER', 'EASTTOP', 'LP0', 'LP1', 'LP2', 'LP3', 'BRIDGE', 'STORE'];
+const show = ['CAMP', 'MAST', 'FLAGPOND', 'PINEFORK', 'QUARRY', 'TOWER', 'EASTTOP', 'LP0', 'LP1', 'LP2', 'LP3', 'BRIDGE', 'STORE'];
 for (const f of [146.5, 462.6]) {
   console.log('\nmargin dB at', f);
   console.log(''.padEnd(9), show.map(s => s.slice(0, 6).padStart(7)).join(''));

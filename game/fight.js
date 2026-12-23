@@ -116,25 +116,13 @@ const slot = (i, h) => {
 };
 
 // ---- Tree trunks and walls stop people and bullets ----
-const roadD = (x, y) => {
-  let m = 1e9;
-  for (const r of ROADS)
-    for (let i = 1; i < r.length; i++) {
-      const a = r[i - 1],
-        b = r[i];
-      if (Math.abs(a.x - x) > 400 && Math.abs(b.x - x) > 400) continue;
-      const dx = b.x - a.x,
-        dy = b.y - a.y,
-        t = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-      m = Math.min(m, Math.hypot(x - a.x - dx * t, y - a.y - dy * t));
-    }
-  return m;
-};
 const openGround = (x, y) =>
   riverD(x, y) < RIVER_W + 12 ||
+  (roadD(x, y) < 34 && ROADS.big.d(x, y) < 4) ||
   (ROAD[pIdx(x, y)] && roadD(x, y) < 13) ||
   Math.hypot(x - G.camp.x, y - G.camp.y) < 72 ||
-  PLACES.some(p => Math.hypot(x - p.x, y - p.y) < (p.kind === 'town' ? 40 + p.n * 11 : 55));
+  PLACES.some(p => Math.hypot(x - p.x, y - p.y) < (p.kind === 'town' ? 70 : p.kind === 'hide' ? 14 : 55)) ||
+  onBuilt(x, y, 14);
 // Always the same trees for the same spot. [x, y, trunk radius, height, crown size, tint, conifer]
 const STEM = 100,
   stemCells = new Map();
@@ -191,7 +179,7 @@ const inWall = (x, y, pad) =>
   SOLIDS.find(b => {
     const dx = x - b.x,
       dy = y - b.y;
-    if (Math.abs(dx) > 60 || Math.abs(dy) > 60) return false;
+    if (Math.abs(dx) > 90 || Math.abs(dy) > 90) return false;
     const c = Math.cos(b.r),
       s = Math.sin(b.r);
     return Math.abs(dx * c - dy * s) < b.w + pad && Math.abs(dx * s + dy * c) < b.d + pad;
@@ -199,7 +187,7 @@ const inWall = (x, y, pad) =>
 function wallHit(x, y, dx, dy, range, only) {
   let best = range;
   for (const b of only ? [only] : SOLIDS) {
-    if (Math.abs(b.x - x) > range + 60 || Math.abs(b.y - y) > range + 60) continue;
+    if (Math.abs(b.x - x) > range + 90 || Math.abs(b.y - y) > range + 90) continue;
     const c = Math.cos(b.r),
       s = Math.sin(b.r),
       ox = (x - b.x) * c - (y - b.y) * s,

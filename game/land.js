@@ -19,7 +19,7 @@ function groundMask(n) {
       c.fillStyle = '#000';
       c.fillRect(0, 0, n, n);
       c.lineJoin = c.lineCap = 'round';
-      const paved = [ROADS[0], ROADS[6]].filter(Boolean);
+      const paved = ROADS.filter(r => r.paved);
       for (const [w, a] of [
         [40, 0.3],
         [27, 0.55],
@@ -27,7 +27,7 @@ function groundMask(n) {
       ])
         for (const r of ROADS) {
           c.strokeStyle = paved.includes(r) && w === 18 ? 'rgb(120,255,0)' : `rgba(255,0,0,${a})`;
-          c.lineWidth = w / s;
+          c.lineWidth = (w * r.w) / 9 / s;
           c.beginPath();
           r.forEach((p, i) => (i ? c.lineTo(p.x / s, p.y / s) : c.moveTo(p.x / s, p.y / s)));
           c.stroke();
@@ -41,7 +41,7 @@ function groundMask(n) {
         c.fillRect((x - r) / s, (y - r) / s, (2 * r) / s, (2 * r) / s);
       };
       for (const b of SOLIDS) spot(b.x, b.y, Math.max(b.w, b.d) + 22, 0.75);
-      for (const p of PLACES) if (p.kind !== 'town') spot(p.x, p.y, p.id === 'QUARRY' ? 150 : 75, p.id === 'QUARRY' ? 1 : 0.7);
+      for (const p of PLACES) if (p.kind !== 'town' && p.kind !== 'hide') spot(p.x, p.y, p.id === 'QUARRY' ? 150 : 75, p.id === 'QUARRY' ? 1 : 0.7);
       for (const p of LP_POS) spot(p.x, p.y, 60, 0.6);
     });
   const m = cv.getContext('2d').getImageData(0, 0, n, n).data,
@@ -64,13 +64,13 @@ function groundMask(n) {
         rd = riverD(x, y),
         w = wood(x, y);
       let field = 0;
-      if (rd > 90 && rd < 700 && w < 0.3) {
+      if (rd > 60 && roadD(x, y) > 30 && w < 0.25) {
         const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7;
         const e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
         if (((q % 5) + 5) % 5 < 2) field = e * (1 - w * 3);
       }
       out[k] = w * 255;
-      out[k + 1] = Math.max(m[k], 235 * (1 - sstep(RIVER_W + 8, RIVER_W + 34, rd)));
+      out[k + 1] = Math.max(m[k], 235 * (1 - sstep(RIVER_W + 4, RIVER_W + 18, rd)));
       out[k + 2] = field * 255;
       out[k + 3] = m[k + 1];
     }
@@ -110,13 +110,13 @@ function riverMat() {
   const m = new THREE.MeshPhongMaterial({ color: '#2f3a32', specular: '#7d8a8c', shininess: 60, transparent: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { rN: GR.rN, uClock: GR.uClock });
-    s.vertexShader = 'varying vec3 vFW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = position;');
+    s.vertexShader = 'attribute vec2 side; varying vec2 vSide; varying vec3 vFW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = position; vSide = side;');
     s.fragmentShader =
-      'varying vec3 vFW; uniform sampler2D rN; uniform float uClock;\n' +
+      'varying vec2 vSide; varying vec3 vFW; uniform sampler2D rN; uniform float uClock;\n' +
       s.fragmentShader
         .replace(
           '#include <normal_fragment_begin>',
-          `vec2 q = vFW.xz + vec2(0., -uClock * 5.); vec4 a = texture2D(rN, q / 1400.), b = texture2D(rN, (vFW.xz + vec2(uClock * 1.5, -uClock * 8.)) / 520.); vec4 e = texture2D(rN, (vFW.xz + vec2(-uClock * 2., -uClock * 11.)) / 190.); float near = 1. - smoothstep(.4, 3., fwidth(vFW.x)); vec2 rip = (a.xy + b.xy - 1.) * .5 + (e.xy - .5) * .7 * near; vec3 nw = normalize(vec3(rip.x, 1., rip.y)); vec3 normal = normalize((viewMatrix * vec4(nw, 0.)).xyz); vec3 geometryNormal = normal; vec3 eye = normalize(cameraPosition - vFW); float fr = pow(1. - max(dot(eye, nw), 0.), 3.); float bend = abs(vFW.x - (3950. + 620. * sin(vFW.z / 8000. * 5.4 + .5) + 170. * sin(vFW.z / 760.))), shore = bend + (a.w - .5) * 9. + (e.w - .5) * 3.; diffuseColor.rgb = mix(diffuseColor.rgb * (.7 + a.z * .6), vec3(.5, .55, .56), .04 + fr * .5 + rip.x * .12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .38, .28), smoothstep(26., 40., shore) * .5); diffuseColor.a = 1. - smoothstep(37., 42., shore);`,
+          `vec2 q = vFW.xz + vec2(0., -uClock * 5.); vec4 a = texture2D(rN, q / 1400.), b = texture2D(rN, (vFW.xz + vec2(uClock * 1.5, -uClock * 8.)) / 520.); vec4 e = texture2D(rN, (vFW.xz + vec2(-uClock * 2., -uClock * 11.)) / 190.); float near = 1. - smoothstep(.4, 3., fwidth(vFW.x)); vec2 rip = (a.xy + b.xy - 1.) * .5 + (e.xy - .5) * .7 * near; vec3 nw = normalize(vec3(rip.x, 1., rip.y)); vec3 normal = normalize((viewMatrix * vec4(nw, 0.)).xyz); vec3 geometryNormal = normal; vec3 eye = normalize(cameraPosition - vFW); float fr = pow(1. - max(dot(eye, nw), 0.), 3.); float bend = abs(vSide.x) - vSide.y, shore = bend + (a.w - .5) * 9. + (e.w - .5) * 3.; diffuseColor.rgb = mix(diffuseColor.rgb * (.7 + a.z * .6), vec3(.5, .55, .56), .04 + fr * .5 + rip.x * .12); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .38, .28), smoothstep(-8., 4., shore) * .5); diffuseColor.a = 1. - smoothstep(2., 7., shore);`,
         )
         .replace('#include <normal_fragment_maps>', '');
   };
@@ -494,7 +494,7 @@ function initLand() {
   GR.rA.value = groundTex('leaves');
   GR.rB.value = groundTex('dirt');
   GR.rC.value = groundTex('grasses');
-  GR.rM.value = groundMask(1600);
+  GR.rM.value = groundMask(2000);
   const pic = plantPicture(),
     leaf = { map: pic, alphaTest: 0.42 };
   Object.assign(RL.mat, {
@@ -532,9 +532,9 @@ function initLand() {
   farWoods();
 }
 function farWoods() {
-  // every big tree in the valley as a simple shape, in blocks of 800 m
+  // every big tree in the valley as a simple shape, in blocks of a kilometre
   const T = trees(),
-    S = 800,
+    S = 1000,
     by = new Map(),
     o = new THREE.Object3D(),
     col = new THREE.Color();
@@ -628,7 +628,7 @@ function plantSquare(i, j) {
     );
     if (m) sq.trees.push([m, k]);
   });
-  const wet = (x, y) => riverD(x, y) < RIVER_W + 8 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12),
+  const wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3),
     tall = [],
     low = [],
     bush = [],
@@ -647,7 +647,7 @@ function plantSquare(i, j) {
         d = Math.hypot(x - c.x, y - c.y),
         w = woodAt(x, y),
         crop = fieldAt(x, y) > 0.4,
-        yard = town.some(q => Math.hypot(x - q.x, y - q.y) < (q.kind === 'town' ? 40 + q.n * 11 : 55));
+        yard = town.some(q => Math.hypot(x - q.x, y - q.y) < (q.kind === 'town' ? 60 : 55));
       const f =
         vn(x * 0.014, y * 0.014) * 0.6 +
         vn(x * 0.06 + 9, y * 0.06) * 0.4 +
@@ -667,10 +667,10 @@ function plantSquare(i, j) {
         z = r(),
         t = r(),
         rd = riverD(x, y),
-        bank = rd < RIVER_W + 26;
+        bank = rd < RIVER_W + 15;
       if (Math.hypot(x - c.x, y - c.y) < 60 || inB(x, y)) continue;
       if (bank) {
-        if (rd > RIVER_W - 12 && q < 0.7) rk[(i + j) & 1].push([x, y, 0.7 + z * z * 3, t]);
+        if (rd > RIVER_W - 7 && q < 0.7) rk[(i + j) & 1].push([x, y, 0.7 + z * z * 3, t]);
         continue;
       }
       if (wet(x, y)) continue;
@@ -757,7 +757,7 @@ function landUpdate(cam, L) {
   const reach = L ? scene.fog.far + 400 : 1e9;
   for (const m of LAND.farGrp.children) {
     const d = Math.hypot(m.userData.at[0] - c.x, m.userData.at[1] - c.y);
-    m.visible = d < reach && d + 566 > want;
+    m.visible = d < reach && d + 707 > want;
     m.castShadow = !L;
   }
   const gap = (i, j) => Math.hypot(Math.max(0, Math.abs((i + 0.5) * CH - c.x) - CH / 2), Math.max(0, Math.abs((j + 0.5) * CH - c.y) - CH / 2)),
