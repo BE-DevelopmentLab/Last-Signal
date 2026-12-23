@@ -2,7 +2,7 @@
 // The team fights by its orders alone, so a player who aims well does better than this.
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,PLACE,F,TUNE,FIELD,fEnter,volley,fStep,fLeave,breakAway,oddsNow,oddsOf,foeStrength,loadOf,capOf,woodAt,ROADS,riverD,rolesOf,newKit,ROLES,TROOPS,GUNS,FOE_GUNS,WEAPONS,GEAR,G:()=>G,P,dist}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,PLACE,F,TUNE,FIELD,fEnter,volley,fStep,fLeave,breakAway,oddsNow,oddsOf,foeStrength,loadOf,capOf,woodAt,roadD,ROADS,riverD,rolesOf,newKit,ROLES,TROOPS,GUNS,FOE_GUNS,WEAPONS,GEAR,G:()=>G,P,dist}})()`,
 );
 const runs = +process.argv[2] || 12,
   only = process.argv[3] || '',
@@ -64,10 +64,11 @@ for (const c of cases.filter(c => (c.name + '@').includes(only))) {
     const t = ts[0],
       n = c.n || 6;
     if (c.gear) for (const i of t.people) Object.assign(L.P(i), { weapon: 'ak', ammo: 60, armor: 70 });
+    // where a player would set an ambush: clear of roads and creeks, with woods all the way to the soldiers
     let q;
     do {
       q = { x: 2500 + Math.random() * 3000, y: 1500 + Math.random() * 5000 };
-    } while (L.woodAt(q.x, q.y) < 0.3 || L.woodAt(q.x, q.y) > 0.9);
+    } while (L.riverD(q.x, q.y) < 110 || L.roadD(q.x, q.y) < 90 || L.woodAt(q.x, q.y) > 0.9 || [0, 80, 160].some(d => L.woodAt(q.x + d, q.y) < 0.3));
     if (c.truck) {
       // beside a road, so that they have their truck
       const L_ = L.ROADS.flat().filter(o => L.riverD(o.x, o.y) > 200 && L.woodAt(o.x + 100, o.y) > 0.3),

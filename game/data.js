@@ -95,6 +95,7 @@ const FIELD = {
   minPerSec: 0.2,
   fightPerSec: 0.05, // game minutes a second on foot and in a fight. Searching and watching run at map speed
   scale: 0.5,
+  steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
   dist: 92,
   distMin: 50,
   distMax: 460,
