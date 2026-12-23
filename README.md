@@ -125,7 +125,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - *Overwatch.* One of the six must be there (Brad), somewhere that sees both the gap and the truck stop, with a ham handheld and a working repeater within 1.6 km of the gap. They call every six hours, and 72 hours must be reported in all; it need not be one person or one stretch. Sent from camp, they pack at least four days of food and two batteries. A hungry watcher counts for half.
 - *Capture.* A patrol may walk the ridge: 20% a day more likely for each day in the same hide, up to 60%, and more when the enemy is alert. Changing places resets it.
 - *The repeater* runs five days on a battery, then someone has to go and change it.
-- *Automatic games.* The careful player won 12 of 32, about the same as under the old goal (38 to 40%), mostly on day 6 to 8.
+- *Automatic games.* On the finished map the careful player won 10 of 54. Before the map's last changes (a fourth patrol at the truck stop, a moved listening post, smoother ground) it won 19 of 48, as it did under the old goal. The balance still needs work.
 - *Old saves* open and carry on with the same people, stores and camp. If Flag Pond was already an ally, contact is done. Hours of linked radio are dropped, and there is no last day any more.
 
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
