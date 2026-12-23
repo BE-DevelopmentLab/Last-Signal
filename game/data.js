@@ -283,7 +283,9 @@ const FIELD = {
   fov: 40,
   walk: 13.5, // soldiers
   ours: 15.5, // your own people. Running and sneaking go up and down with it
-  lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
+  backward: 0.7, // share of that speed when stepping straight back with your eyes on the target
+  lead: 0.36, // how far the view leans toward where you aim, so that you see more of what is ahead
+  leadMax: 0.3, // and the most it leans, as a share of how far off the view is. recon: how far the view can leave the person, and the far view on B
   shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
   shockGuns: [0.52, 0.13], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
   spring: 65, // an ambush opens fire by itself when they are this close
