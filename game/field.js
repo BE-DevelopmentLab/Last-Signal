@@ -726,7 +726,9 @@ function fieldHud() {
       ? ''
       : odds === 'good'
         ? F.hot()
-          ? 'Finish it, take what they have, and go.'
+          ? seen.every(f => f.folk)
+            ? 'These are townspeople. Better to leave.'
+            : 'Finish it, take what they have, and go.'
           : 'Worth an ambush. Fire first.'
         : F.hot()
           ? 'Break away (F).'
@@ -1066,7 +1068,13 @@ function drawField() {
   } // a building between you and the camera is left out, and comes back once it has been clear a moment
   peopleN = 0;
   for (const b of F.bodies)
-    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
+    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, {
+      dead: true,
+      role: b.role,
+      who: b.who,
+      ruck: b.who ? false : undefined,
+      vest: b.vest && !(b.empty && b.kit && !b.kit.vest),
+    });
   if (!F.ride)
     for (const m of F.men) {
       const p = P(m.id);
@@ -1077,7 +1085,12 @@ function drawField() {
   for (const f of F.foes)
     if (!f.dead && (f.seen || F.s - (f.seenT ?? -9) < 0.6))
       // a trunk that hides them for an instant does not make them blink
-      putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, { vest: true, role: f.role });
+      putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, {
+        vest: !f.folk,
+        role: f.role,
+        who: f.who,
+        ruck: f.folk ? false : undefined,
+      });
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p) && standing().length) {
       const R_ = rolesOf(p),
@@ -1314,7 +1327,15 @@ function fieldMarks(c, t, L, nt, whole) {
       }
     }
     const f0 = A.slice().sort((a, b) => dist(a, L) - dist(b, L))[0];
-    if (off === A.length) edge(c, f0, L, `${troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`, p.fight ? '#ff8b7d' : '#ffd27a', 13);
+    if (off === A.length)
+      edge(
+        c,
+        f0,
+        L,
+        `${p.town ? A.length + ' with guns from town' : troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`,
+        p.fight ? '#ff8b7d' : '#ffd27a',
+        13,
+      );
     if (n > 0.02 && !p.fight) {
       const q = at(f0.x, f0.y, 8.5);
       c.lineWidth = 4;
@@ -1441,7 +1462,7 @@ function fieldMarks(c, t, L, nt, whole) {
       drop = -pathAt(g.ammo, far) * 39.37,
       left = joules(g.ammo, flown(g.ammo, far).v) / joules(g.ammo, flown(g.ammo, 0).v),
       top = b.y - b.h - 24 > 66 ? b.y - b.h - 24 : b.y + b.h + 18, // below them when the bar at the top would cover it
-      who = far < 260 && ROLES[on.role] ? ROLES[on.role].name : 'soldier';
+      who = (far < 260 || on.folk) && ROLES[on.role] ? ROLES[on.role].name : 'soldier';
     c.fillStyle = col;
     c.beginPath();
     c.arc(dot.x, dot.y, 3.5, 0, 7);
@@ -1455,7 +1476,7 @@ function fieldMarks(c, t, L, nt, whole) {
       over
         ? 'A long shot for this gun'
         : other
-          ? 'Someone else is in the way'
+          ? (other.town ? 'A neighbor' : 'Someone else') + ' is in the way'
           : block
             ? block + ' is in the way'
             : drop >= 6 || left < 0.5
@@ -1468,7 +1489,10 @@ function fieldMarks(c, t, L, nt, whole) {
     );
     under = Math.max(b.y + b.h + 18, top > b.y ? top + 32 : 0);
   }
-  if (other) corners(other, on ? RED : AMBER, 1.5);
+  if (other) {
+    const b = corners(other, on ? RED : AMBER, 1.5);
+    if (other.town && !on) halo(c, 'A neighbor, not a soldier', b.x, b.y - b.h - 9, AMBER, 12);
+  }
   if (block && !over) {
     // where the round would really stop
     const s = at(L.x + Math.sin(L.ah || 0) * line.d, L.y + Math.cos(L.ah || 0) * line.d, 4.4);

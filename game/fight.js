@@ -99,7 +99,7 @@ function fLeave() {
     delete p.fight;
     delete p.pause;
   }
-  if (t && /^LP/.test(t.hunt || '')) t.hunt = null;
+  if (t && /^(LP|TOWN)/.test(t.hunt || '')) t.hunt = null;
   G.trucks = G.trucks.filter(q => !q.owner);
   F.guards = [];
   if (t) delete t.drive;
@@ -441,7 +441,7 @@ function inTheWay(x, y, dx, dy, id) {
   }
   return L.sort((a, b) => a.d - b.d);
 }
-// What a well-aimed shot along heading a meets first: a soldier your people can see, or whatever stops it. { d, q, what }
+// What a well-aimed shot along heading a meets first: a soldier your people can see, a neighbor, or whatever stops it. { d, q, what }
 function lineOfFire(who, a) {
   const dx = Math.sin(a),
     dy = Math.cos(a),
@@ -449,8 +449,8 @@ function lineOfFire(who, a) {
     end = stop ? stop.d : BODY.reach;
   let q = null,
     d = end;
-  for (const f of F.foes) {
-    if (f.dead || !f.seen) continue;
+  for (const f of F.foes.concat(folkAbout(who))) {
+    if (f.dead || !(f.seen || f.town)) continue;
     const ex = f.x - who.x,
       ey = f.y - who.y,
       al = ex * dx + ey * dy;
@@ -531,11 +531,14 @@ function shoot(who, a, foe, opt = {}) {
     wide = () => (Math.random() + Math.random() - 1) * sp * (g.pellets ? 0.35 : 1),
     b = a + wide(),
     lift = wide(),
-    hits = new Map();
+    hits = new Map(),
+    folk = folkAbout(who).filter(m => m !== who),
+    // neighbors with guns do not hit their own, and those on your side only soldiers
+    reach = !foe ? F.foes.concat(folk) : who.help ? F.foes.filter(f => !isTown(f)) : isTown(who) ? F.men : F.men.concat(folk);
   for (let k = 0; k < (g.pellets || 1); k++) {
     const pat = () => (g.pellets ? (Math.random() + Math.random() - 1) * g.spread : 0),
       h = b + pat(),
-      o = bullet(who, h, lift + pat(), g.ammo, far, aim, foe ? F.men : F.foes);
+      o = bullet(who, h, lift + pat(), g.ammo, far, aim, reach);
     F.shots.push({
       x0: who.x + Math.sin(h) * 4,
       y0: who.y + Math.cos(h) * 4,
@@ -549,7 +552,7 @@ function shoot(who, a, foe, opt = {}) {
       gun: foe ? who.gun : p.weapon,
     });
     if (!o.q) continue;
-    wounded(o.q, o.r);
+    if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
   }
   if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who));
@@ -560,8 +563,9 @@ function shoot(who, a, foe, opt = {}) {
     noise(who, p.weapon);
     if (F.rule === 'ambush') F.sprung = true;
   }
-  for (const [q] of hits) {
-    if (foe) {
+  for (const [q, r] of hits) {
+    if (q.town) folkHit(q, !foe, r.fatal || r.dmg >= FOLK.shot.dies);
+    else if (q.id) {
       P(q.id).armor = q.ar;
       hitMan(q);
       if (!F.t || !G.teams.includes(F.t)) return true;
@@ -660,14 +664,16 @@ function killFoe(f, bled) {
   f.dead = true;
   f.hp = 0;
   const p = squadOf(f);
+  if (f.folk) noted(f.folk).dead = G.t;
   F.bodies.push({
     x: f.x,
     y: f.y,
     h: f.h,
     kind: TROOPS[(p && p.army) || 'coalition'].look,
+    who: f.who,
     w: FOE_GUNS[f.gun].tripod ? 'none' : f.gun,
     role: f.role,
-    vest: true,
+    vest: !f.folk,
     foe: true,
     kit: newKit(f.role, p && p.army, f.ar, f.lv, f.gun),
     look: 0,
@@ -731,12 +737,13 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.town ? 'armed people from ' + PLACE[p.town].name : p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
 function endFight(p) {
   // dead, driven off, or shaken off
+  if (p.town) return posseEnds(p);
   // a medic who is still standing saves the ones who would bleed out
   const saved = F.foes.some(f => f.p === p.id && !f.dead && f.role === 'medic');
   for (const f of F.foes) if (!saved && f.p === p.id && !f.dead && f.bleed && f.hp / f.bleed < BODY.spill) killFoe(f, true);
@@ -1120,6 +1127,7 @@ function fStep(dt) {
         if (up(m) && dist(m, mark) < GUNS[P(m.id).weapon].range * 1.1) {
           m.ah = headTo(m, mark);
           if (m.v < 5) m.h = m.ah;
+          if (m !== L && folkInLine(m, m.ah, dist(m, mark))) continue; // the others look before they shoot
           shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: F.aimAt, far: dist(m, mark) });
         }
     } else shoot(L, L.ah, null, { spread: L.low || !moving ? 0.7 : 1, aim: F.aimAt, far: dist(L, mark) });
@@ -1139,7 +1147,7 @@ function fStep(dt) {
       const pn = P(m.id),
         g = GUNS[pn.weapon];
       if (dist(f, m) > g.range * 0.85) continue;
-      if (!clearLine(m, f)) continue;
+      if (!clearLine(m, f) || folkInLine(m, headTo(m, f), dist(m, f))) continue;
       if (m.tgt !== f) {
         m.tgt = f;
         m.cd = Math.max(m.cd, F.rule === 'ambush' && offGuard(f) ? Math.random() * 0.15 : 0.25 + Math.random() * 0.4);
@@ -1411,7 +1419,16 @@ function foesStep(dt) {
           f.spot = true;
           f.seenT = F.s;
         }
-        if (f.tg) f.note = 1 - bd / spotRange(p, f.tg, f);
+        // those from the towns who have come out against them
+        if (p.fight && !p.town)
+          for (const m of helpersNear(f)) {
+            const q = dist(m, f);
+            if (q < bd && q < 260 && clearLine(m, f)) {
+              bd = q;
+              f.tg = m;
+            }
+          }
+        if (f.tg && f.tg.id) f.note = 1 - bd / spotRange(p, f.tg, f);
       }
       if (!p.fight) {
         f.low = p.mode === 'ambush';

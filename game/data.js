@@ -111,6 +111,24 @@ const FOLK = {
   trades: ['hunter', 'mechanic', 'nurse', 'veteran', 'farmhand', 'farmhand', 'neighbor', 'neighbor'],
   nurse: 1.4,
   farmhand: 3,
+  // Someone from a town hit by a bullet or a charge. What it does is what Brad asked for; how much is not from Brad
+  shot: {
+    dies: 60, // damage from which a hit kills them. Head and heart always do
+    forgiven: 25, // a town your people shot at stays against you until its trust is back up to this
+    amends: 0.25, // the share of the usual trust that gifts win from it until then
+    grief: 25, // mood lost by its volunteers
+    tell: 240, // minutes between one word to the soldiers and the next, when your people are about
+    word: [15, 50], // minutes before soldiers set out
+    eyes: 320, // how close to the town a group is seen on the map
+    knows: 90, // and on foot, by anyone outdoors
+    theirs: 25, // trust won when soldiers do it, at most once a day
+    join: 2, // and people ready to volunteer
+    hush: 14400, // and minutes in which nobody there informs on you
+    guns: 3, // how many come out with guns, on either side
+    come: [7, 13], // seconds before they do
+    rest: 240, // seconds before they come at you again
+    join_: 260, // how far off soldiers may be for those on your side to go after them
+  },
   informer: {
     sent: [0.2, 0.1, 0.04], // chance that a volunteer was sent by the enemy, from a town that is listening, friendly, or with you. Never two at once
     night: 0.5, // chance each night at camp that they leave word
@@ -335,6 +353,7 @@ const FOE_GUNS = {
   dshk: { ammo: 'bmg', range: 260, cd: 0.45, mag: 50, reload: 8, spread: 0.06, pins: true, tripod: true },
   m2: { ammo: 'bmg', range: 260, cd: 0.4, mag: 100, reload: 8, spread: 0.055, pins: true, tripod: true },
   shotgun: { cd: 1.5, spread: 0.09 },
+  rifle: { cd: 2, spread: 0.045 },
   pistol: { cd: 0.9, spread: 0.07 },
 };
 for (const k in FOE_GUNS) FOE_GUNS[k] = { ...GUNS[k], ...FOE_GUNS[k] };
@@ -350,6 +369,7 @@ const ROLES = {
   marksman: { name: 'marksman', gun: 'svd', power: 1.4, want: 20, stand: 150, mark: 'marksman' },
   medic: { name: 'medic', gun: 'ak', power: 1, want: 10, mark: 'medic' },
   riot: { name: 'officer with a shotgun', gun: 'shotgun', power: 1, want: 0 }, // police
+  neighbor: { name: 'neighbor with a gun', gun: 'rifle', power: 1, want: 0, mark: 'neighbor' }, // from a town that is against you
 };
 // leaderless: seconds a squad hesitates when its leader falls. quit: the share left when a squad pulls back, with a leader and without. dress: seconds a medic needs for a wound
 const SQUAD = { leaderless: [0.8, 1.8], quit: [0.34, 0.4], dress: 4, eyes: 1.2, setUp: 4 }; // eyes: how much further a marksman sees. setUp: seconds to get a tripod gun ready
@@ -381,6 +401,7 @@ const TROOPS = {
     squad: ['radio', 'riot', 'leader', 'rifle', 'riot', 'rifle'],
     special: ['riot'],
   }, // none in the valley yet either
+  town: { name: 'armed neighbors', lv: 2, power: 0.7, look: 'volunteer', squad: ['neighbor'], special: ['neighbor'] }, // no armor. See crossfire.js
 };
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
@@ -433,7 +454,6 @@ const CHARGE = {
   hurt: 95, // and nobody further off is hurt
   wreck: 34, // for vehicles
   hear: 700,
-  town: 15, // trust lost for each neighbor hurt
 };
 // The people you meet on foot in the towns and at camp: neighbors.js. Distances are on foot (5 to the metre), times in real seconds unless it says otherwise
 const DAILY = {
@@ -530,6 +550,7 @@ const TALK = {
     warm: ['Morning.', 'Mind how you go.', 'You are the ones from up the ridge.', 'Quiet today, so far.'],
     friend: ['Good to see you.', 'Bless you for coming.', 'We were just talking about you.', 'Come in off the road when you can.'],
     scared: ['Get down!', 'Inside, inside!', 'Not here!'],
+    wronged: ['That is them! That is them!', 'Murderers! Get out!', 'They are back! Get the guns!'],
     hush: ['Not now. They are close.', 'Soldiers. Keep walking.', 'Do not look at me. Go.'],
   },
   life: [

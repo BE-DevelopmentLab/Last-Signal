@@ -313,7 +313,10 @@ const goIn = m =>
     until: Math.max(m.fear || 0, LIVES.s + span(DAILY.jobs.home.secs)),
   });
 const townsfolk = p => peopleSet(p.id).people,
-  gone = m => !!m.town && (((G.said[m.town] || {})[m.k] || {}).hurt || -1e9) > G.t - 14400,
+  gone = m => {
+    const n = m.town && (G.said[m.town] || {})[m.k];
+    return !!n && (!!n.dead || (n.hurt || -1e9) > G.t - 14400);
+  },
   outside = p => townsfolk(p).filter(m => !m.in && !m.down && !gone(m));
 const doingNow = m =>
   m.fear > LIVES.s
@@ -449,6 +452,7 @@ function scareAll(at) {
   for (const S_ of LIVES.sets.values())
     if (!S_.camp && dist(S_, at) < DAILY.hear + DAILY.area)
       for (const m of S_.people) {
+        if (m.help) continue;
         if (m.in || m.down || m.fear > LIVES.s || dist(m, at) > DAILY.hear) {
           if (m.in) m.until = Math.max(m.until, LIVES.s + span(DAILY.scared));
           continue;
@@ -472,14 +476,16 @@ function meetYou(m, L, hush) {
   m.greeted = true;
   if (LIVES.s < (LIVES.hailed || 0)) return; // not all at once
   LIVES.hailed = LIVES.s + 5;
+  if (m.town && townOf(m.town).wronged) return; // crossfire.js has the words for that
   const w = warmth(m),
     G_ = TALK.greet;
   speak(m, oneOf(hush ? G_.hush : w > 1 ? G_.friend : armedNow(F.t) && Math.random() < 0.5 ? G_.armed : w ? G_.warm : G_.cold));
 }
 function personStep(S_, m, L, dt, hush) {
   if (m.down || gone(m)) return;
+  if (m.help) return helpStep(S_, m, dt);
   if (m.in) {
-    if (LIVES.s < m.until || abed(m) || hush) return;
+    if (m.posse || LIVES.s < m.until || abed(m) || hush) return;
     m.fear = 0;
     m.in = false;
     m.x = m.door.x;
@@ -590,7 +596,10 @@ function neighborsStep(L, dt) {
   if (LIVES.men !== F.t || LIVES.game !== G || G.t < LIVES.at) {
     freshLives();
     LIVES.men = F.t;
-    for (const S_ of LIVES.sets.values()) for (const m of S_.people) m.greeted = false;
+    for (const S_ of LIVES.sets.values()) {
+      S_.posse = S_.help = S_.rest = 0;
+      for (const m of S_.people) m.greeted = m.posse = m.help = false;
+    }
   }
   LIVES.at = G.t;
   LIVES.s += dt;
@@ -600,12 +609,13 @@ function neighborsStep(L, dt) {
     const hush = !S_.camp && soldiersIn(S_);
     for (const c of S_.chats.slice()) chatStep(S_, c, L, hush);
     for (const m of S_.people) personStep(S_, m, L, dt, hush);
+    crossfireStep(S_, L);
   }
   const T = F.talk;
   if (T && (F.hot() || F.ride || T.m.in || T.m.down || T.m.fear > LIVES.s || dist(T.m, L) > DAILY.reach * 1.7)) endTalk();
 }
 const soldiersIn = S_ => squads().some(p => !p.out && !p.law && dist(p, S_) < DAILY.soldiers);
-const peopleNear = L => (F.hot() ? [] : setsNear(L).flatMap(S_ => S_.people.filter(m => !m.in && !m.down && !gone(m) && !(m.fear > LIVES.s)))),
+const peopleNear = L => (F.hot() ? [] : setsNear(L).flatMap(S_ => S_.people.filter(m => !m.in && !m.down && !gone(m) && !m.help && !(m.fear > LIVES.s)))),
   folkNear = L => peopleNear(L).filter(m => m.town && !(G.frisked[m.town] || []).includes(m.k));
 
 // ---- Talking with you ----
@@ -623,6 +633,7 @@ const noted = m => {
 function startTalk(m) {
   const w = m.id ? 1 : warmth(m);
   if (m.town && soldiersIn(peopleSet(m.town))) return void speak(m, oneOf(TALK.greet.hush));
+  if (m.town && townOf(m.town).wronged) return void speak(m, oneOf(TALK.greet.wronged));
   if (m.chat) endChat(peopleSet(m.town || 'CAMP'), m.chat);
   F.talk = { m, text: '' };
   m.greeted = true;
