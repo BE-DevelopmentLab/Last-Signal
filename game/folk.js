@@ -105,7 +105,7 @@ function townMorning(o) {
     }
   }
   // where nobody trusts you, somebody talks
-  if (here && o.trust < T.wary && R() < T.talk) {
+  if (here && o.trust < T.wary && !(o.hush > G.t) && R() < T.talk) {
     dispatch(PLACE[o.id], 250, 'search', rr(60, 240));
     truth(`Someone in ${name} told the soldiers your people were there.`);
   }

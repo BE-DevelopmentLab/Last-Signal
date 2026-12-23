@@ -12,6 +12,7 @@ const KIT_NAME = {
     scanner: ['scanner', 'scanner', 'Hears enemy traffic, and never gives you away'],
     found: ['captured radio', 'captured radios', 'Worth parts, or a radio'],
     uni: ['uniform', 'uniforms', 'A soldier’s'],
+    charge: ['explosive charge', 'explosive charges', 'Placed on foot with G, set off with T'],
     vest: ['plate vest', 'plate vests', 'Not worn, only carried'],
   },
   // simple line pictures, 24 by 24
@@ -28,6 +29,7 @@ const KIT_NAME = {
     scanner: 'M4 9h16v10H4zM7 9l9-6M7 13h6M7 16h6M17 14.5v.1',
     vest: 'M7 4l2 3h6l2-3 2 5-1 11H6L5 9zM9 12h6v5H9z',
     uni: 'M8 4L3 8l3 4 1-1v9h10v-9l1 1 3-4-5-4-4 2z',
+    charge: 'M4 10h14v10H4zM4 13h14M4 17h14M11 10V7a3 3 0 0 1 6 0M18.5 3v2M21 5l-1.5 1M21 8.5l-1.7-.6',
     gun: 'M2 9h14l5 1v2h-9l-2 6H7l1-6H2z',
     ruck: 'M7 8a5 5 0 0 1 10 0v12H7zM9 13h6v5H9zM10 4V2h4v2M7 11H4v7h3M17 11h3v7h-3',
   };
@@ -131,6 +133,15 @@ function kitPerson(t, p, home, sure) {
     )}.</p>`;
   return h;
 }
+// Charges are packed one click at a time. When no more can go in, the next click puts them all back
+const moreCharge = t => G.camp.gear.charge > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR.charge.load);
+function kitCharges(t) {
+  const n = t.bag.charge || 0,
+    left = G.camp.gear.charge;
+  return n || left
+    ? `<button class="kadd ${n ? 'on' : ''}" data-gear="charge" ${n || moreCharge(t) ? '' : 'disabled'} title="${KIT_NAME.charge[2]}. ${moreCharge(t) ? 'Click to pack one' : n ? 'Click to put them back' : 'No room for one'}">${kitIcon('charge')}<span>Explosive charges</span><b>${n ? `${n} packed` : left}</b></button>`
+    : '';
+}
 function kitStores(t, p) {
   const c = G.camp,
     full = layout(t).on[p.id].room,
@@ -147,7 +158,8 @@ function kitStores(t, p) {
     gear('decoy', 'Decoy repeater', c.decoys) +
     gear('rep', 'Repeater', c.reps) +
     gear('ham', 'Spare ham radio', c.radios.ham) +
-    gear('scanner', 'Scanner', c.scanner);
+    gear('scanner', 'Scanner', c.scanner) +
+    kitCharges(t);
   h += '</div>';
   if (!c.decoys && !t.bag.decoy)
     h += `<div class="row small"><span class="dim" style="flex:1">${c.job && c.job.id === 'decoy' ? 'The workshop is building a decoy repeater.' : `No decoy repeater yet: ${BUILDS.decoy.parts} parts, ${BUILDS.decoy.batt} battery.`}</span>${c.job ? '' : '<button data-build="decoy">Build one</button>'}</div>`;
@@ -211,7 +223,7 @@ function kitClick(e) {
   if (d.person) KIT.who = d.person;
   else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = packOne(t, p, d.less, -1);
-  else if (d.gear) w = pack(t, d.gear, !t.bag[d.gear]);
+  else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
   else if (d.ruck) w = wearRuck(t, p, d.ruck === '1');
   else return panelClick(e);
   if (w) toast(esc(w));

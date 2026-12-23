@@ -347,15 +347,23 @@ function drawnVehicle(kind, color) {
   return tk;
 }
 const RUSTY = ['#a3b0a8', '#a89a80', '#8a5a4c', '#7d8a94', '#b0aca0', '#5f6b5c'];
+// Tells hands.js about a vehicle that has just been stood somewhere, so that people can drive it, wreck it or blow it up
+function addCar(o, kind, color, state) {
+  const wall = SOLIDS[SOLIDS.length - 1],
+    { x, y, r } = wall;
+  CARS.push({ key: Math.round(x) + ',' + Math.round(y), kind, color, state, x, y, r, o, wall });
+}
 function wreck(g, x, y, ry, kind = 'sedan', color, state) {
   // left where it stopped, tilted with the ground
   if (riverD(x, y) < RIVER_W + 12) return;
   const n = Math.abs(Math.round(x * 7 + y * 13)) % 10;
   state ??= kind === 'truck' ? 'hit' : n < 4 ? 'kept' : n < 9 ? '' : 'junk'; // the war ended eight months ago: few have rusted through
-  const o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6], state);
+  color = color || RUSTY[Math.abs(Math.round(x + y)) % 6];
+  const o = vehicle(kind, color, state);
   sit(o, x, y, ry);
   g.add(o);
   solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry, 'car');
+  addCar(o, kind, color, state);
   return o;
 }
 // is there room for all of one of the less common vehicles?
@@ -373,6 +381,7 @@ function stand(g, x, y, ry, kind) {
   sit(o, x, y, ry);
   g.add(o);
   solid(o, x, y, l, w, h, ry, 'car');
+  addCar(o, kind, undefined, FLEET[kind][3]);
   return o;
 }
 function sit(o, x, y, ry, lift = 0) {

@@ -127,6 +127,21 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('a heavy load slows them down', /% slower/.test(await text()), (await text()).match(/\d+ pounds[^]*?(slower|pace)/)?.[0].replace(/\n/g, ' '));
   await shot('kit-loaded');
 
+  // explosive charges: one more with each click, and all back when no more can go in
+  await pick('NORA');
+  await ev(() => (G.camp.gear.charge = 2));
+  await look();
+  const bangs = () => ev(() => [kitTeam().bag.charge || 0, G.camp.gear.charge]);
+  await p.click('[data-gear="charge"]');
+  await p.click('[data-gear="charge"]');
+  check('each click packs one more charge', String(await bangs()) === '2,0', String(await bangs()));
+  check('they show in the ruck', /Explosive charges/i.test(await ev(() => document.querySelector('.kman').innerText)));
+  await shot('kit-charges');
+  await p.click('[data-gear="charge"]');
+  check('and the next puts them back', String(await bangs()) === '0,2', String(await bangs()));
+  await ev(() => (G.camp.gear.charge = 0));
+  await pick('DEAN');
+
   // the decoy repeater, from the workshop to any spot on the map
   check('there is no decoy to place yet', !(await p.$('[data-aim="decoy"]')) && !!(await p.$('[data-build="decoy"]')));
   await ev(() => (G.camp.decoys = 1));

@@ -9,7 +9,6 @@ let FG = null,
 Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sP: FIELD.pitch, sH: 0, fx3: 0, fy3: 0, mx: 0, my: 0, ox: 0, oy: 0 });
 
 function goWith(t) {
-  if (t.truck && !atCamp(t)) parkTruck(t);
   if (t.people.length > FIELD.maxPeople) {
     toast(`Groups of up to ${FIELD.maxPeople} can be led on foot. Split this one first.`);
     return;
@@ -213,6 +212,7 @@ function lookBack() {
   V.fpitch = FIELD.pitch;
 }
 function fieldKeys(dt) {
+  if (V.seat !== F.ride) seatView(); // getting a car going takes a while
   const t = UI.field,
     k = c => (keys.has(c) ? 1 : 0);
   if (k('+') || k('=')) zoom(1 - dt);
@@ -232,6 +232,22 @@ function fieldKeys(dt) {
   }
   const s = Math.sin(V.fyaw),
     c = Math.cos(V.fyaw); // forward on the ground is (sin, -cos)
+  if (F.ride) {
+    // at the wheel: W and S are the pedals. With a finger, the car heads the way it points
+    const h = F.ride.h,
+      off = stick ? wrap(Math.atan2(f * s + r * c, -f * c + r * s) - h) : 0;
+    t.drive.gas = stick ? (Math.hypot(f, r) > 0.1 ? 1 : 0) : f;
+    t.drive.steer = stick ? clamp(-off * 1.5, -1, 1) : r;
+    const v = F.ride.v || 0;
+    t.drive.x = Math.abs(v) > 1 || t.drive.gas ? Math.sin(h) : 0;
+    t.drive.y = Math.abs(v) > 1 || t.drive.gas ? Math.cos(h) : 0;
+    t.drive.gait = 'fast';
+    // the view swings round behind the car, unless you are turning it yourself
+    if (v > 8 && !(k(',') || k('.')) && performance.now() > (V.turnT || 0)) V.fyaw += wrap(Math.PI - h - V.fyaw) * (1 - Math.exp(-dt * 1.6));
+    F.sights = false;
+    F.tend = false;
+    return;
+  }
   t.drive.x = f * s + r * c;
   t.drive.y = -f * c + r * s;
   t.drive.gait = k('shift') || (stick && stick.far) ? 'fast' : UI.sneak ? 'hidden' : 'careful';
@@ -258,7 +274,7 @@ const bePerson = id => {
   F.who = id;
   fieldHud();
 };
-function fieldKey(k) {
+function fieldKey(k, e) {
   if (k === 'k') openKit();
   else if (k === 'escape' && UI.kit) openKit(false);
   else if (k === 'v' || k === 'escape') leaveField();
@@ -286,8 +302,13 @@ function fieldKey(k) {
     F.lamp = !F.lamp;
     fieldHud();
   } else if (k === 'e') {
-    if (!F.men.some(m => m.down) && !F.hot() && lootNear().length) fieldAct('loot');
+    if (e && e.repeat) return false;
+    const q = F.men.some(m => m.down) ? null : firstHand();
+    if (q) fieldAct(q.do === 'loot' ? 'loot' : 'do:' + q.do);
     return false;
+  } else if (k === 'g') fieldAct('do:charge');
+  else if (k === 't') {
+    if (!e || !e.repeat) fieldAct('blow');
   } else if (k === '0' || k === '`') bePerson(null);
   else if (k === 'tab') {
     const L = standing();
@@ -295,7 +316,7 @@ function fieldKey(k) {
   } else if (k >= '1' && k <= '6') {
     const m = F.men[k - 1];
     if (m) bePerson(m.id);
-  } else if ('gtm'.includes(k)) return true;
+  } else if (k === 'm') return true;
   else return false;
   return true;
 }
@@ -399,6 +420,39 @@ addEventListener('blur', () => {
   F.trigger = false;
 });
 
+// What E does: the closest thing, with the dead first when a body is closer than anything else
+function firstHand() {
+  const q = handsNear()[0],
+    L = lead(),
+    b = !F.ride && !F.hot() && lootNear().sort((x, y) => dist(x, L) - dist(y, L))[0];
+  return b && (F.strip || !q || dist(b, L) < q.d + 2) ? { do: 'loot', x: b.x, y: b.y } : q;
+}
+// At the wheel the view is further off, to see what is coming
+function seatView() {
+  if (F.ride) V.fD = Math.max(V.fD, FIELD.dist * 1.7);
+  else if (V.fD < FIELD.dist * 1.8) V.fD = FIELD.dist;
+  V.seat = F.ride;
+}
+// The buttons for doors, drawers, cars and charges
+function handActs(t) {
+  const a = [],
+    hot = F.hot(),
+    one = firstHand(),
+    seen = new Set();
+  for (const q of handsNear()) {
+    if (seen.has(q.do)) continue;
+    seen.add(q.do);
+    a.push(['do:' + q.do, q.label + (one === q || (one && one.do === q.do) ? ' (E)' : '')]);
+  }
+  const h = !F.ride && !hot && lead() && houseAt(lead());
+  if (h && spotsLeft(h).length)
+    a.push(['do:ransack', F.ransack ? 'Stop searching' : F.men.length > 1 ? `Everyone search the ${houseName(h)}` : `Search the whole ${houseName(h)}`]);
+  if (!F.ride && !hot && t.bag.charge) a.push(['do:charge', `Place a charge (G), ${t.bag.charge} left`]);
+  if (!F.ride && atCamp(t) && G.camp.gear.charge && hasRoom(t, 'charge')) a.push(['take', `Take an explosive charge, ${G.camp.gear.charge} here`]);
+  const n = lead() ? chargesOn(lead()).length : 0;
+  if (n) a.push(['blow', `Set off ${n > 1 ? n + ' charges' : 'the charge'} (T)`]);
+  return a;
+}
 function fieldActs(t) {
   // what can be done from where they stand
   const a = [],
@@ -406,14 +460,16 @@ function fieldActs(t) {
     town = pl && G.towns.find(o => o.id === pl.id),
     post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]);
   const tr = truckNear(),
-    bodies = lootNear().length;
+    bodies = F.ride ? 0 : lootNear().length;
+  a.push(...handActs(t));
+  if (F.ride) return [...a, ['drive', 'Drive it home']];
   if (tr) a.push(['drive', F.hot() ? 'Drive off' : 'Drive it home']);
   if (F.hot()) return a;
   if (bodies) a.push(['loot', F.strip ? 'Leave the bodies' : `Search ${bodies > 1 ? bodies + ' bodies' : 'the body'} (E)`]);
   if (tr && Object.values(tr.cargo).some(v => v > 0)) a.push(['cargo', 'Unload the truck']);
   if ((t.bag.uni || 0) >= t.people.length) a.push(['uni', dressed(t) ? 'Take off the uniforms' : 'Put on their uniforms']);
   if (working(t)) return [['stop', 'Stop']];
-  if (pl && G.stock[pl.id]) a.push(['scavenge', 'Search ' + pl.name]);
+  if (pl && G.stock[pl.id] && !houseAt(t)) a.push(['scavenge', `Search all of ${pl.name} (75 min)`]);
   if (pl && (town || G.contacts.some(c => CON[c.id].place === pl.id))) {
     if (!town || !town.known) a.push(['meet', 'Meet the people here']);
     else {
@@ -459,6 +515,27 @@ function fieldActs(t) {
 function fieldAct(o) {
   const t = UI.field;
   let w = null;
+  if (o.startsWith('do:') || o === 'blow' || o === 'take') {
+    if (o === 'blow') {
+      w = blow();
+      if (!UI.field || !F.t) return;
+    } else if (o === 'take') {
+      G.camp.gear.charge--;
+      t.bag.charge = (t.bag.charge || 0) + 1;
+    } else {
+      if (t.tasks.length && o !== 'do:out') {
+        t.tasks = [];
+        t.path = [];
+        t.work = 0;
+      }
+      const was = F.ride;
+      handsDo(o.slice(3));
+      if (was !== F.ride) seatView();
+    }
+    if (w) toast(esc(w), 5000);
+    fieldHud();
+    return;
+  }
   if (o === 'loot') {
     F.strip = !F.strip;
     if (!F.strip) stripDone();
@@ -468,11 +545,11 @@ function fieldAct(o) {
       left = loadWords(tr.cargo);
     w = `${h ? `Took ${h}.` : 'You cannot carry any more.'}${left ? ` Still in the truck: ${left}.` : ''}`;
   } else if (o === 'drive') {
-    w = driveOff();
+    w = F.ride ? null : driveOff();
     if (!w) {
       t.tasks = [{ kind: 'return' }];
       t.path = [];
-      leaveField('You are away in the truck, heading for camp. Give an order on the map to go somewhere else.');
+      leaveField(`You are away in the ${rideName(truckOf(t))}, heading for camp. Give an order on the map to go somewhere else.`);
       return;
     }
   } else if (o === 'uni') {
@@ -559,6 +636,8 @@ $('fhud').addEventListener('click', e => {
 });
 // How well your people are hidden where they are now
 function hiddenText(L) {
+  if (F.ride) return 'An engine can be heard from far off, and everyone looks at a car';
+  if (houseAt(L)) return 'Indoors. Only someone in line with the door can see you';
   const b = brushAt(L.x, L.y),
     r = Math.max(10, Math.round(seenFrom() / 10) * 10);
   return `${b > 0.6 ? 'Thick brush' : b > 0.2 ? 'Some brush' : woodAt(L.x, L.y) > 0.5 ? 'Under trees, no brush' : 'No brush'}. A soldier could see you from about ${r} m`;
@@ -603,11 +682,15 @@ function fieldHud() {
               ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
               : t.hide > G.t
                 ? 'Lying low'
-                : k
-                  ? TASK[k.kind]
-                  : wetAt(t.x, t.y)
-                    ? 'Wading'
-                    : 'Nobody in sight';
+                : F.ride
+                  ? `At the wheel, ${Math.round(Math.abs(F.ride.v || 0) * 0.72)} km/h, ${Math.max(0, F.ride.fuel / 1000).toFixed(1)} km of fuel`
+                  : F.deed
+                    ? esc(F.deed.label)
+                    : k
+                      ? TASK[k.kind]
+                      : wetAt(t.x, t.y)
+                        ? 'Wading'
+                        : 'Nobody in sight';
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
@@ -633,7 +716,7 @@ function fieldHud() {
       if ($(id).innerHTML !== h[i]) $(id).innerHTML = h[i];
     });
   }
-  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.burn;
+  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.deed ? F.deed.at : F.burn;
   $('fbar').hidden = !(b || (need && k.there));
   $('fbar').firstChild.style.width = b ? b * 100 + '%' : need ? clamp((t.work / need) * 100, 0, 100) + '%' : 0;
   // the odds, from the soldiers your people have seen
@@ -785,7 +868,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.rotation.set(lie ? -1.5 : 0, (m.h || 0) + hip, 0, 'YXZ');
   g.scale.set(k, k * 1, k);
   // up on the planks of a footbridge, or down in the water
-  const lift = onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
+  const lift = floorAt(m) || onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
   g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
   m.mz = g.muz * k;
@@ -964,9 +1047,12 @@ function drawField() {
   sun.target.updateMatrixWorld();
   sun.castShadow = true;
   lamps(L, nt);
-  for (const b of SOLIDS) {
+  const shells = OPEN.map(q => q.shell).filter(Boolean),
+    room = houseAt(L);
+  for (const b of SOLIDS.concat(shells)) {
     if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = window.__still || now - (b.hidT ?? -1e9) > 400;
-    if (dist(b, L) > 200) continue;
+    if (room && b === room.shell) b.o.visible = false;
+    if (dist(b, L) > 200 || b === room?.shell || (b.tr && b.tr === F.ride?.id)) continue;
     const dx = cx - L.x,
       dz = cz - L.y,
       d = Math.hypot(dx, dz),
@@ -979,10 +1065,13 @@ function drawField() {
   peopleN = 0;
   for (const b of F.bodies)
     putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
-  for (const m of F.men) {
-    const p = P(m.id);
-    putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck });
-  }
+  if (!F.ride)
+    for (const m of F.men) {
+      const p = P(m.id);
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck });
+    }
+  for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
+  drawHands(room, dt);
   for (const f of F.foes)
     if (!f.dead && (f.seen || F.s - (f.seenT ?? -9) < 0.6))
       // a trunk that hides them for an instant does not make them blink
@@ -995,13 +1084,7 @@ function drawField() {
         putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), A[i], dt, { vest: true, role: R_[i] });
     }
   drawDog(t, dt);
-  for (const p of PLACES)
-    if (p.kind === 'town' && dist(p, L) < 520 && !nt)
-      for (let i = 0; i < p.n; i++) {
-        const a = i * 2.4 + 0.9,
-          r = 22 + i * 12;
-        putPerson('volunteer', 'none', { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, h: i * 1.7, v: 0 }, 0);
-      }
+  for (const p of PLACES) if (p.kind === 'town' && dist(p, L) < 520 && !nt) for (const m of townsfolk(p)) putPerson('volunteer', 'none', m, 0);
   for (const q of G.teams) {
     if (q === t) continue;
     const idle = isIdle(q),
@@ -1189,28 +1272,29 @@ function fieldMarks(c, t, L, nt, whole) {
     c.stroke();
     return q;
   };
-  F.men.forEach((m, i) => {
-    const mine = whole || m === L;
-    if (m.down) {
-      const q = at(m.x, m.y, 8),
-        k = m.patch > 0 ? m.patch : m.down / FIELD.downTime;
-      c.lineWidth = 4;
-      c.strokeStyle = m.patch > 0 ? '#a5dd9a' : '#ff8b7d';
-      c.beginPath();
-      c.arc(q.x, q.y - 14, 12, -1.57, -1.57 + k * 6.28);
-      c.stroke();
-      halo(c, first(m.id) + ' is down', q.x, q.y - 34, '#ffb3a8', 13);
-      return;
-    }
-    const q = ring(m, mine ? 'rgba(255,122,61,.95)' : 'rgba(255,255,255,.45)', mine ? 2 : 1.2, 3);
-    if (F.men.length > 1) halo(c, first(m.id), q.x, q.y + 26, mine ? '#ffc7a6' : '#eef2ea', 11.5);
-    if (now - (m.hurtT ?? -9) < 1.2) {
-      c.fillStyle = '#0b110f';
-      c.fillRect(q.x - 18, q.y - 46, 36, 5);
-      c.fillStyle = m.hp < 60 ? '#ff8b7d' : '#a5dd9a';
-      c.fillRect(q.x - 18, q.y - 46, (36 * m.hp) / 100, 5);
-    }
-  });
+  if (!F.ride)
+    F.men.forEach((m, i) => {
+      const mine = whole || m === L;
+      if (m.down) {
+        const q = at(m.x, m.y, 8),
+          k = m.patch > 0 ? m.patch : m.down / FIELD.downTime;
+        c.lineWidth = 4;
+        c.strokeStyle = m.patch > 0 ? '#a5dd9a' : '#ff8b7d';
+        c.beginPath();
+        c.arc(q.x, q.y - 14, 12, -1.57, -1.57 + k * 6.28);
+        c.stroke();
+        halo(c, first(m.id) + ' is down', q.x, q.y - 34, '#ffb3a8', 13);
+        return;
+      }
+      const q = ring(m, mine ? 'rgba(255,122,61,.95)' : 'rgba(255,255,255,.45)', mine ? 2 : 1.2, 3);
+      if (F.men.length > 1) halo(c, first(m.id), q.x, q.y + 26, mine ? '#ffc7a6' : '#eef2ea', 11.5);
+      if (now - (m.hurtT ?? -9) < 1.2) {
+        c.fillStyle = '#0b110f';
+        c.fillRect(q.x - 18, q.y - 46, 36, 5);
+        c.fillStyle = m.hp < 60 ? '#ff8b7d' : '#a5dd9a';
+        c.fillRect(q.x - 18, q.y - 46, (36 * m.hp) / 100, 5);
+      }
+    });
   for (const p of squads()) {
     const A = F.foes.filter(f => f.p === p.id && f.seen && !f.dead);
     if (!A.length) continue;
@@ -1299,10 +1383,12 @@ function fieldMarks(c, t, L, nt, whole) {
       c.stroke();
     }
   for (const p of G.trucks)
-    if (p.known && dist(p, L) < 600) {
+    if (p.known && p !== F.ride && dist(p, L) < 600) {
       const q = at(p.x, p.y, 14);
-      if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `Truck, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
+      if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
+        halo(c, `${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
+  handMarks(c, L, at);
   // how much is left in the gun, beside the one who fires, for a moment after each shot
   if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
     const q = at(L.x, L.y, 1),
@@ -1317,7 +1403,7 @@ function fieldMarks(c, t, L, nt, whole) {
     c.fillText(text, q.x + 24 + w / 2, q.y + 8);
   }
   // sights: a cross that opens as aim gets worse
-  const armed = !UI.room && !(stick && !thumb) && P(L.id).weapon !== 'none';
+  const armed = !UI.room && !F.ride && !(stick && !thumb) && P(L.id).weapon !== 'none';
   ov.style.cursor = armed ? 'none' : ''; // one cross, not the computer's as well
   if (!armed) return;
   const g = GUNS[P(L.id).weapon],

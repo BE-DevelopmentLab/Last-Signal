@@ -233,8 +233,8 @@ const BUILT = [];
 {
   const add = (kind, x, y, r, at) => BUILT.push({ kind, x, y, r, w: (STRUCT[kind].w * LIFE) / 2, d: (STRUCT[kind].d * LIFE) / 2, at });
   const corners = (b, pad) =>
-    [-1, 0, 1].flatMap(i =>
-      [-1, 0, 1].map(j => ({
+    [-1, -0.5, 0, 0.5, 1].flatMap(i =>
+      [-1, -0.5, 0, 0.5, 1].map(j => ({
         x: b.x + i * (b.w + pad) * Math.cos(b.r) + j * (b.d + pad) * Math.sin(b.r),
         y: b.y - i * (b.w + pad) * Math.sin(b.r) + j * (b.d + pad) * Math.cos(b.r),
       })),
@@ -281,7 +281,7 @@ const BUILT = [];
     const L = LAYOUT[p.id];
     if (!L || !L.homes) continue;
     const spots = [],
-      R_ = 130 + p.n * 14;
+      R_ = 170 + p.n * 14;
     for (const r of ROADS)
       if (!(r.w > 12))
         for (let i = 1; i < r.length; i++) {
@@ -440,6 +440,8 @@ const inLot = (x, y, pad = 0) =>
 // Nothing big grows on a footpath, a ramp or a lot
 const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })], false),
   kept = (x, y) => PATHS.d(x, y) < 0 || inLot(x, y, 6);
+// Homes whose people have left, with boards over the windows. i: its number in BUILT
+const boardedUp = (b, i) => /^(farmA|farmB|trailer)$/.test(b.kind) && (b.at === 'ORCHARD' || (i * 7919 + 13) % 10 < 3);
 const onBuilt = (x, y, pad) =>
   BUILT.some(b => {
     const dx = x - b.x,
