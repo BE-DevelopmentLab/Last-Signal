@@ -91,7 +91,7 @@ ok(
 );
 // Cover, through the real shooting code: a soldier 60 m off, with something 30 m away in between
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js', 'ballistics.js', 'fight.js'],
   '({F,SOLIDS,bullet,newGame,G:()=>G})',
 );
 L.newGame(1);

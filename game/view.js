@@ -649,7 +649,11 @@ function drawMarks(c, pr, sel, paper) {
   if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
   for (const r of G.known.reps || []) {
     const q = mark(r, '#e8e4d6', 'tri', 6);
-    if (q) label(r.decoy ? 'Decoy' : 'Repeater', q.x, q.y + 20, ink, 12);
+    if (q) label(r.decoy ? 'Decoy' : `Repeater, ${r.low === 2 ? 'flat' : 'battery to day ' + day(r.t + GOALS.repLife)}`, q.x, q.y + 20, ink, 12);
+  }
+  if (G.goal.cell && !G.goal.res) {
+    const q = mark(G.goal.cell, '#6fd08c', '', 5);
+    if (q) label('Come after dark', q.x, q.y + 19, ink, 12);
   }
   // where bearings on the same transmission cross: that is where it came from
   for (const x of crossings()) {
@@ -717,11 +721,11 @@ function drawMarks(c, pr, sel, paper) {
     if (q) label(p.pid + ' patrol ordered here, ' + ago(p.t), q.x, q.y + 20, flat ? '#9a5200' : '#ffcf96', 12);
   }
   for (const k of G.claims) {
-    if (k.verdict || G.t - k.t > (k.kind === 'patrol' ? 360 : 2880)) continue;
+    if (k.verdict || G.t - k.t > (k.kind === 'patrol' ? 360 : k.kind === 'cell' ? 14400 : 2880)) continue;
     const q = mark(k, COL.claim, '', 6);
     if (q)
       label(
-        `${CON[k.con].voice} says: ${{ post: 'listening post', cache: 'supplies', patrol: 'patrol' }[k.kind]}`,
+        `${CON[k.con].voice} says: ${{ post: 'listening post', cache: 'supplies', patrol: 'patrol', cell: 'the resistance meets here' }[k.kind]}`,
         q.x,
         q.y + 19,
         flat ? '#7a5b00' : '#ffe48a',

@@ -10,8 +10,6 @@ const FACTION = {
 const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
 const SUN = { first: 7.4, last: 19.15, noon: 13.27, lat: 36, decl: -12.3 }; // first and last light and noon, in hours. decl: how far south the sun stands
 const TUNE = {
-  days: 10,
-  linkHours: 96,
   minPerSec: 2.4, // one game day lasts 10 real minutes at 1x
   walk: 67, // metres a minute on a road (4 km/h)
   voiceRate: 60,
@@ -30,6 +28,32 @@ const TUNE = {
   breakDelay: [90, 300], // analyst backlog before a solved code is put to use
   solveEvery: 120, // how often the enemy works on its pile
   claimRadius: 420,
+};
+// The five objectives of this map. Places are ids from PLACE_DEFS. Times in minutes, distances in metres
+const GOALS = {
+  town: 'FLAGPOND',
+  stop: 'TRUCKSTOP',
+  gap: 'GAP',
+  hours: 72, // of overwatch that must be reported to camp, in all
+  check: 360, // between calls from whoever is watching
+  near: 1600, // how close to the gap a repeater counts
+  repLife: 7200, // how long a repeater runs on one battery
+  smash: 0.012, // chance a minute that soldiers standing by a hidden repeater notice it
+  hungry: 0.5, // how much of the time someone unfed really watches
+  ridge: { day: 0.2, most: 0.6 }, // chance a day that a patrol is sent to walk the ridge: this much more for each day in the same hide, up to most
+  caught: { within: 140, chance: 0.6 }, // a patrol this close when it sees a watcher takes each person there, this often
+  notice: 0.012, // chance a minute that a sentry spots someone close by
+  search: 180, // how long looking for signs takes
+  find: 0.65, // chance that it turns one up
+  locals: { who: ['ruth', 'eli'], find: 0.25, trust: 10, talk: 0.3 }, // they know people here (Brad). More signs, more trust at the first meeting, and talk is multiplied by this
+  enough: 2, // signs, or trust, before someone in town says where the resistance meets
+  trust: 40,
+  talk: 0.15, // chance, by day, that someone tells the soldiers who was asking
+  signs: [
+    'A chalk mark on the tobacco barn, low down and fresh. Someone redraws it.',
+    'A cache under the floor of a dead trailer: tins, bandages and a box of rifle rounds, all dusted off.',
+    'A wire antenna strung under the eaves and painted to match. Somebody here is listening.',
+  ],
 };
 // Channels, listening and tricks on the air. Times in minutes unless it says otherwise
 const ONAIR = {
@@ -383,7 +407,14 @@ const LAYOUT = {
   STORE: { main: 'store', with: [['pumps', 0, -14]] },
   GARAGE: { main: 'garage' },
   HAMSHACK: { main: 'hamshack', with: [['hammast', 6, 0]] },
-  FARM: { main: 'farmB', with: [['redbarn', 19, 8], ['silo', 29, 2], ['tobacco', -20, 9]] },
+  FARM: {
+    main: 'farmB',
+    with: [
+      ['redbarn', 19, 8],
+      ['silo', 29, 2],
+      ['tobacco', -20, 9],
+    ],
+  },
   ORCHARD: { main: 'farmA', with: [['tobacco', 19, 6]] },
   SAWMILL: { main: 'sawmill', with: [['shed', 14, 4]] },
   QUARRY: { main: 'shed' },

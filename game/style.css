@@ -164,6 +164,33 @@ textarea {
   padding-bottom: 9px;
   margin-bottom: 9px;
 }
+.obj {
+  display: flex;
+  gap: 8px;
+  margin: 5px 0;
+  line-height: 1.25;
+}
+.obj i {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  border: 1.5px solid var(--dim);
+  border-radius: 3px;
+  font: 700 12px/12px sans-serif;
+  text-align: center;
+}
+.obj small {
+  display: block;
+  color: var(--dim);
+}
+.obj.done {
+  color: var(--dim);
+}
+.obj.done i {
+  color: var(--good);
+  border-color: var(--good);
+}
 #left,
 #right {
   position: fixed;

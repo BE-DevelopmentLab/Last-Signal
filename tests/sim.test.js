@@ -1,15 +1,15 @@
 // Plays whole games without a screen. Three players: careful, chatty (lazy code, high power) and idle.
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,clock,linkPath,campRadio,dist,dbg:()=>G}})()`,
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js'],
+  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
 );
 const { order, PLACE, atCamp, teamOf } = L;
 const runs = +process.argv[2] || 12,
   verbose = process.argv[3];
 const go = (t, ...ks) => {
   t.policy = 'silent';
-  ks.forEach((k, i) => order(t, { kind: k[0], x: k[1].x, y: k[1].y }, { queue: i > 0 }));
-  order(t, { kind: 'return' }, { queue: true });
+  ks.forEach((k, i) => order(t, { kind: k[0], x: k[1].x, y: k[1].y, how: 'hidden' }, { queue: i > 0 }));
+  order(t, { kind: 'return', how: 'hidden' }, { queue: true });
 };
 const bots = {
   careful(G, m) {
@@ -42,8 +42,8 @@ const bots = {
       }
     }
     if (!c.job) {
-      if (G.towns[0].ally && !c.reps && !G.repeaters.some(r => r.life > 1800) && !(B && B.bag.rep)) L.build('repeater');
-      else if (c.radios.ham < 1 && G.contacts.some(q => q.liar && q.id !== 'WREN')) L.build('ham');
+      if (!c.reps && !G.teams.some(t => t.bag.rep)) L.build('repeater');
+      else if (c.radios.ham < 1 && !G.teams.some(t => t.radio === 'ham')) L.build('ham');
     }
     if (m.talk && L.campRadio() && G.t > (m.nx || 0)) {
       m.nx = G.t + rnd(200, 400);
@@ -54,45 +54,45 @@ const bots = {
     }
     const free = t => t && atCamp(t) && !t.tasks.length && !c.move;
     const st = id => G.stock[id] && Object.values(G.stock[id]).some(v => v > 0);
+    // a repeater that went quiet is replaced by the other two
+    const g_ = G.goal,
+      wait = A && A.tasks.some(k => k.kind === 'overwatch');
+    if (free(B) && wait && c.reps && (g_.watch.missed || G.t - Math.max(g_.watch.last, m.rp || 0) > 700)) {
+      m.rp = G.t;
+      L.pack(B, 'rep', true);
+      go(B, ['repeater', PLACE.GAPHILL]);
+      return;
+    }
     if (free(B) && !L.isNight()) {
-      if (c.reps) {
-        L.pack(B, 'rep', true);
-        go(B, ['repeater', HIGH]);
-        return;
-      }
       const w =
-        c.food < 10
-          ? ['STORE', 'FARM', 'ORCHARD', 'SCHOOL', 'GARAGE']
-          : ['HAMSHACK', 'GARAGE', 'STORE', 'SAWMILL', 'FARM', 'CONVOY', 'STATION', 'ORCHARD', 'SCHOOL'];
+        c.batt < 3
+          ? ['GARAGE', 'STORE', 'HAMSHACK', 'QUARRY', 'CONVOY', 'STATION', 'CLINIC', 'TOWER']
+          : c.food < 10
+            ? ['STORE', 'FARM', 'ORCHARD', 'SCHOOL', 'GARAGE']
+            : ['HAMSHACK', 'GARAGE', 'STORE', 'SAWMILL', 'FARM', 'CONVOY', 'STATION', 'ORCHARD', 'SCHOOL'];
       const id = w.find(i => st(i) && i !== m.la);
       if (id) go(B, ['scavenge', PLACE[id]]);
     }
-    if (
-      free(A) &&
-      (A.radio === 'ham' || c.radios.ham) &&
-      m.r !== L.day() &&
-      G.towns.slice(0, 2).every(t => t.ally && t.radio) &&
-      !c.reps &&
-      !c.job &&
-      !G.repeaters.length &&
-      L.day() >= 8
-    ) {
-      m.r = L.day();
-      if (A.radio !== 'ham') L.giveRadio(A, 'ham');
-      A.policy = 'silent';
-      order(A, { kind: 'relay', ...{ x: HIGH.x, y: HIGH.y } });
-      return;
-    }
-    if (free(A) && !L.isNight()) {
-      if (c.radios.ham && !A.bag.ham) L.pack(A, 'ham', true);
-      const o = G.towns.slice(0, 2).find(t => !t.ally || (!t.radio && A.bag.ham));
-      if (o) go(A, ['meet', PLACE[o.id]]);
-      else {
-        const id = ['STORE', 'ORCHARD', 'FARM', 'STATION', 'CLINIC', 'SCHOOL'].find(st);
-        if (id) {
-          m.la = id;
-          go(A, ['scavenge', PLACE[id]]);
-        }
+    // Ruth and Dean work through the objectives: one trip for each, then the repeater and the watch
+    if (free(A)) {
+      const g = G.goal,
+        look = i => g.look[i] || {},
+        night = L.isNight(),
+        T = PLACE.FLAGPOND,
+        S = PLACE.TRUCKSTOP;
+      if (!g.contact) {
+        if (!night) go(A, ['meet', T], ['signs', T]);
+      } else if (!look('FLAGPOND').day && !night) go(A, ['observe', T], ['signs', T]);
+      else if (g.cell && !g.res) go(A, ['cell', g.cell], ...(look('FLAGPOND').night ? [] : [['observe', T]]));
+      else if (!g.res && !night) go(A, ['signs', T]);
+      else if (!look('FLAGPOND').night && L.hour() > 15) go(A, ['observe', T]);
+      else if ((!look('TRUCKSTOP').day || !look('TRUCKSTOP').night) && L.hour() > 7.5 && L.hour() < 15) go(A, ['observe', S], ['observe', S], ['observe', S]);
+      else if (g.res && (c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night) {
+        if (A.radio !== 'ham') L.giveRadio(A, 'ham');
+        A.policy = 'report';
+        if (c.reps) L.pack(A, 'rep', true);
+        if (A.bag.rep) order(A, { kind: 'repeater', x: PLACE.GAPHILL.x, y: PLACE.GAPHILL.y, how: 'hidden' });
+        order(A, { kind: 'overwatch', x: PLACE.LOOKOUT.x, y: PLACE.LOOKOUT.y, how: 'hidden' }, { queue: true });
       }
     }
   },
@@ -139,23 +139,23 @@ const xy = i => ({ x: PLACE[i].x, y: PLACE[i].y });
 const HIGH = PLACE.GAPHILL;
 const rnd = (a, b) => a + Math.random() * (b - a);
 for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
-  const T = { win: 0, part: 0, camp: 0, people: 0 };
+  const T = { win: 0, open: 0, camp: 0, people: 0 };
   let big = 0,
     fx = 0,
     br = 0,
     lost = 0,
-    ever = 0,
+    ever = [0, 0, 0, 0, 0],
     ms = 0,
     days = 0,
     am = 0,
     sent = 0,
     det = 0;
-  for (let s = 1; s <= runs; s++) {
+  for (let s = 1 + +(process.env.FROM || 0); s <= runs + +(process.env.FROM || 0); s++) {
     const t0 = Date.now(),
       G = L.newGame(s * 7919),
       m = {};
     let n = 0;
-    while (!G.over) {
+    while (!G.over && L.day() <= 21) {
       L.step(0.5);
       if (n++ % 20 === 0) bots[b](G, m);
     }
@@ -166,14 +166,14 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
         s,
         'lps',
         G.posts.map(p => p.spot) + '',
-        G.over.why || '',
-        (G.over.t / 1440).toFixed(1),
+        (G.over && G.over.why) || '',
+        (G.t / 1440).toFixed(1),
         'towns',
         G.towns.map(t => +t.ally + '' + +t.radio) + '',
         'reps',
         G.repeaters.map(r => r.life | 0) + '',
-        'ever',
-        G.link.ever,
+        'goals',
+        L.goalList().map(o => +o.done) + '',
         'camp',
         G.camp.food | 0,
         G.camp.parts,
@@ -185,17 +185,17 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
         'teams',
         G.teams.map(t => t.id + t.people.length + (t.tasks[0] || {}).kind) + '',
         'hours',
-        ((G.link.mins || 0) / 60) | 0,
+        (G.goal.watch.mins / 60) | 0,
         'smashed',
         G.truth.filter(l => /smashed/.test(l.text)).length,
       );
-    T[G.over.win ? 'win' : G.over.part ? 'part' : G.over.why]++;
+    T[!G.over ? 'open' : G.over.win ? 'win' : G.over.why]++;
     fx += G.nfix || 0;
     br += Object.values(G.en.piles).filter(p => p.broken).length;
     lost += G.people.filter(p => !p.vol && p.st !== 'ok').length;
-    ever += G.link.ever;
+    L.goalList().forEach((o, i) => (ever[i] += o.done));
     big = Math.max(big, G.maxg || 0);
-    days += G.over.t / 1440;
+    days += G.t / 1440;
     sent += G.sent;
     am += G.log.filter(l => /already waiting/.test(l.text)).length;
     det += G.log.filter(l => /seen us/.test(l.text)).length;
@@ -221,8 +221,8 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
     a(det),
     'people lost',
     a(lost),
-    'link ever',
-    ever,
+    'objectives',
+    ever + '',
     'biggest group',
     big,
     'sent',

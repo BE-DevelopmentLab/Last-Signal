@@ -363,6 +363,10 @@ function fieldActs(t) {
       if (!town.radio && t.bag.ham) a.push(['meet', 'Leave the ham handheld']);
     }
   }
+  if (pl && pl.id === GOALS.town) a.push(['signs', 'Look for signs of a resistance']);
+  if (G.goal.cell && !G.goal.res && dist(G.goal.cell, t) < 100) a.push(['cell', 'Wait for whoever left the note']);
+  if (dist(t, PLACE[GOALS.gap]) < GOALS.near) a.push(['overwatch', 'Keep overwatch from here']);
+  if (t.carry.batt && G.known.reps.some(r => !r.decoy && dist(r, t) < 100)) a.push(['battery', "Change the repeater's battery"]);
   if (postNear()) a.push(['burn', 'Burn the generator']);
   if (post) a.push(['observe', 'Watch the post']);
   else if (pl && !atCamp(t)) a.push(['observe', 'Watch from hiding']);
@@ -414,7 +418,7 @@ function fieldAct(o) {
   } else {
     const pl = placeNear(t, 170),
       post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]),
-      at = o === 'observe' && post ? post : ['relay', 'repeater', 'decoy', 'return'].includes(o) ? t : pl || t;
+      at = o === 'observe' && post ? post : ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery'].includes(o) ? t : pl || t;
     t.tasks = [{ kind: o, x: at.x, y: at.y, how: RULES[F.rule].gait, ...(o === 'observe' && dist(t, at) > 150 ? { spot: { x: t.x, y: t.y } } : {}) }];
     t.path = [];
     t.work = 0;

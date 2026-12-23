@@ -1,6 +1,6 @@
 // Channels, key list, bearings, decoys and calls, one situation at a time and without a screen: node radio.test.js
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js'],
   `(()=>{S.solve=(m,c,cb)=>cb({text:m.map(q=>q.map(()=>-1))});return {newGame,step,order,teamOf,newKey,transmit,node,keyOf,drop,answerCall,crossings,risk,applyBook,fitGame,enemyTalk,enemyKey,addIntercept,patrolLost,sendFree,inMap,wetAt,hAt,P,dist,PLACE,ONAIR,CON,get G(){return G}}})()`,
 );
 const { dist, PLACE, ONAIR } = L;
