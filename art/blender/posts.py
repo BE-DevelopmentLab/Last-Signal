@@ -15,6 +15,7 @@ OLIVE = simple('olive', '#565b40', '#626748', 0.75, 6, 0.1, 0.4)
 STEEL = simple('steel', '#4b4e48', '#5c5f57', 0.6, 8, 0.12, 0.35)
 BLACK = simple('black', '#1f201e', '#2c2d2a', 0.8, 8, 0.1, 0.3)
 SACK = simple('sack', '#8f8262', '#a39673', 0.97, 5, 0.5, 0.45)
+GAPS = simple('gaps', '#5f5641', '#6b614a', 0.97, 5, 0.2, 0.4)
 CRATE = simple('crate', '#59563c', '#6a6647', 0.9, 9, 0.3, 0.4)
 LAMP = simple('lamp', '#c9ccc4', '#aeb3ab', 0.3, 5, 0.0, 0.1)
 MAST = simple('mast', '#767a72', '#8a8d83', 0.6, 8, 0.12, 0.3)
@@ -69,18 +70,18 @@ def bagwall(path, rows=4, loose=3):
     STEP, ROW = 0.56, 0.148
     for r in range(rows):
         inset = 0.12 * r
-        for s in np.arange(0.28 + inset + (r % 2) * STEP / 2, d[-1] - 0.2 - inset, STEP):
+        n = max(2, int(round((d[-1] - 0.56 - 2 * inset) / STEP)) + 1 - r % 2)  # both ends full, the joints staggered between them
+        for s in np.linspace(0.28 + inset, d[-1] - 0.28 - inset, n):
             t = way(s)
             H.append(sack((*at(s), 0.075 + r * ROW), math.atan2(t[1], t[0])))
-    k = max(2, int(round(d[-1] / 0.9)))
+    k = max(2, int(round(d[-1] / 0.5)))  # just outside the bags all the way round, or they poke through and leave holes in the picture
     pts, faces, top = [], [], rows * ROW
     for i in range(k + 1):
-        s = d[-1] * i / k
-        c, t = at(s), way(s)
-        n = np.array([-t[1], t[0]])
-        lean = 0.12 * rows if i == 0 else -0.12 * rows if i == k else 0
-        for off, z in ((-0.18, 0.0), (-0.16, top - 0.05), (0, top + 0.0), (0.16, top - 0.05), (0.18, 0.0)):
-            q = c + n * off + t * lean * (z / top)
+        for off, z in ((-0.215, 0.0), (-0.2, top - 0.03), (0, top + 0.035), (0.2, top - 0.03), (0.215, 0.0)):
+            lo = 0.12 * rows * z / top - 0.06  # the ends lean in, and the whole wall shares it
+            s = lo + (d[-1] - 2 * lo) * i / k
+            t = way(min(max(s, 0), d[-1]))
+            q = at(s) + t * (s - min(max(s, 0), d[-1])) + np.array([-t[1], t[0]]) * off
             pts.append((*q, z))
         if i:
             a, b = (i - 1) * 5, i * 5
@@ -95,11 +96,19 @@ def bagwall(path, rows=4, loose=3):
     b.free()
     me.materials.append(SACK)
     L.append(link(bpy.data.objects.new('bagwall', me)))
+    core = me.copy()  # behind the bags, so that no gap between them is painted black
+    core.vertices.foreach_set('co', (np.array(pts, np.float32) * (1, 1, 0.97)).astype(np.float32).ravel())
+    core.materials.clear()
+    core.materials.append(GAPS)
+    core.update()
+    for v in core.vertices:
+        v.co -= v.normal * 0.12
+    H.append(link(bpy.data.objects.new('core', core)))
     for i in range(loose):  # a few on top break the straight edge
         e = 0.12 * rows + 0.3  # clear of the sloping ends
         s = e + (d[-1] - 2 * e) * (i + 0.5 + SEED.uniform(-0.2, 0.2)) / loose
         t = way(s)
-        c, a = (*at(s), top + 0.07), math.atan2(t[1], t[0])
+        c, a = (*at(s), top + 0.055), math.atan2(t[1], t[0])
         H.append(sack(c, a))
         L.append(prim('cylinder', SACK, c, (Q, 0, a + Q), scale=(0.17, 0.08, 1), vertices=6, radius=1, depth=0.56))
 
@@ -206,7 +215,7 @@ if WHICH == 'listenpost':
     R = 9.4
     arc = lambda a0, a1, n: [(R * math.cos(a), -R * math.sin(a)) for a in np.linspace(a0, a1, n)]
     bagwall(arc(1.02, 3.35, 48), 4, 9)
-    finish('listenpost', 34, 3.6, single=True)
+    finish('listenpost', 34, 3.6, single=True, ext=0.07, reach=0.32)
 
 elif WHICH == 'mast':  # 12.5 high
     aerials()
@@ -240,7 +249,7 @@ elif WHICH == 'guardtower':  # 2.6 square, 6.9 high, floor at 3.9
     part(LAMP, (-0.6, -P - 0.29, Z + 1.35), (0.16, 0.012, 0.16), bevel=0)
     LIT.append(((-0.6, -P - 0.33, Z + 1.35), 0.32, 0.32, 0.0))
     moved(bagwall, (0, 0), path=[(-P - 0.45, 1.0), (-P - 0.45, -P - 0.45), (P - 0.2, -P - 0.45)], rows=5, loose=2)
-    finish('guardtower', 18, 3.2, single=True)
+    finish('guardtower', 18, 3.2, single=True, ext=0.07, reach=0.32)
 
 elif WHICH == 'barrier':  # 3 x 0.6 x 0.95: a concrete road divider
     m = Mat('jersey')
@@ -261,11 +270,11 @@ elif WHICH == 'barrier':  # 3 x 0.6 x 0.95: a concrete road divider
 
 elif WHICH == 'bags':  # 3 x 0.36 x 0.75
     bagwall([(-1.5, 0), (1.5, 0)], 5, 2)
-    finish('bags', 7, 0.4, single=True, game=512)
+    finish('bags', 7, 0.4, single=True, game=512, ext=0.07, reach=0.32)
 
 elif WHICH == 'nest':  # a curved wall, 6 along the curve and 1.05 high, its middle at 0, 0
     bagwall([(2.8 * math.cos(a), 2.8 + 2.8 * math.sin(a)) for a in np.linspace(-Q - 1.07, -Q + 1.07, 24)], 7, 0)
-    finish('nest', 10, 0.5, single=True, game=512)
+    finish('nest', 10, 0.5, single=True, game=512, ext=0.07, reach=0.32)
 
 elif WHICH == 'wire':  # 5 x 0.9 x 0.95: a coil of razor wire on pickets
     WIRE = simple('razor', '#8b8d88', '#a3a59f', 0.45, 12, 0.1, 0.25, 0.4)
@@ -315,7 +324,7 @@ elif WHICH == 'booth':  # 2.2 square, 2.7 high
     fix(STEEL, 'right', X, -0.55, 1.12, 0.03, (0.38, 0.025, 0.98))
     moved(bagwall, (0, 0), path=[(-X - 0.5, 0.9), (-X - 0.5, -X - 0.5), (X + 0.3, -X - 0.5)], rows=6, loose=3)
     pole(BLACK, (0.8, 0.8, Z), (0.8, 0.8, Z + 1.9), 0.014, 4)
-    finish('booth', 10, 1.2, single=True, game=512)
+    finish('booth', 10, 1.2, single=True, game=512, ext=0.07, reach=0.32)
 
 elif WHICH == 'tent':
     tent()

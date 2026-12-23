@@ -710,7 +710,7 @@ const SITE = {
     put(9.5, 24, 0, THING.lamp);
     put(9.5, -20, Math.PI, THING.lamp);
     put(21, 27, side * -1.2, THING.floodlight);
-    put(9, 32, 0, THING.tower, 9);
+    put(15.5, 31, 0, THING.tower, 9);
     put(23, -17, side * 1.5, THING.tent, 14);
     put(24, 20, side * 1.5, THING.tent, 14);
     put(16.5, -21, 0.4, THING.generator);
@@ -734,7 +734,17 @@ const SITE = {
   BRIDGE(q, p, r, b) {
     const n = roadNear(p),
       e = placer(n.h, n.x, n.y),
-      k = Math.sign((b.x - n.x) * Math.cos(n.h) - (b.y - n.y) * Math.sin(n.h)) || 1;
+      k = Math.sign((b.x - n.x) * Math.cos(n.h) - (b.y - n.y) * Math.sin(n.h)) || 1,
+      wet = (u, v) => {
+        const c = e.to(u, v);
+        return riverD(c.x, c.y) < RIVER_W + 12;
+      },
+      dry = (u, v) => {
+        // along the road from v, away from the middle, to where the bank starts
+        const way = Math.sign(v);
+        for (let i = 0; i < 30 && wet(u, v); i++) v += way;
+        return v;
+      };
     e.turn = n.h;
     e.put(-k * 2.4, 0, k > 0 ? 0 : Math.PI, THING.gate(4.8));
     for (const [u, v, a] of [
@@ -743,13 +753,17 @@ const SITE = {
       [1.2, -9, 0.2],
     ])
       e.wall(u, v, a, THING.block, 3, 0.7, 0.95);
-    e.wall(k * 4.6, 3, k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
-    e.wall(-k * 4.6, -3, -k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
-    e.put(k * 4.4, -7, 0, THING.lamp);
-    e.put(k * 11, -11, 0.3, THING.tent);
-    e.put(k * 6, -17, 0.2, THING.generator);
-    e.put(k * 8.4, -14, 1.1, THING.stores);
-    for (const v of [-20, 14]) e.put(k * 9, v, 0.1, THING.wire(9));
+    e.wall(k * 4.6, dry(k * 4.6, 3), k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
+    e.wall(-k * 4.6, dry(-k * 4.6, -3), -k * 1.2, THING.sandbags(5, 13), 5, 0.8, 1.05);
+    e.put(k * 4.4, dry(k * 4.4, -7), 0, THING.lamp);
+    for (const [u, v, a, f] of [
+      [11, -11, 0.3, THING.tent],
+      [6, -17, 0.2, THING.generator],
+      [8.4, -14, 1.1, THING.stores],
+      [9, -20, 0.1, THING.wire(9)],
+      [9, 14, 0.1, THING.wire(9)],
+    ])
+      if (!wet(k * u, v)) e.put(k * u, v, a, f);
     e.done();
   },
   GAP(q, p, r) {

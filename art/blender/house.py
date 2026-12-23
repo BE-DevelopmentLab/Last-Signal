@@ -319,8 +319,8 @@ def steps(x, y, top, w=1.3, n=None, mat=None):
         part(mat or CONCRETE, (x, y - 0.14 - i * 0.28, z / 2 - 0.1), (w / 2, 0.14, z / 2 + 0.1))
 
 
-def finish(name, dist, z=2.2, size=2048, single=False, game=1024):
-    """single: there is only one version of it, so its state is not part of the name."""
+def finish(name, dist, z=2.2, size=2048, single=False, game=1024, ext=0.04, reach=0.12):
+    """single: there is only one version of it, so its state is not part of the name. ext, reach: how far outside and inside the light one to look for the detailed one."""
     name += '' if STATE == 'lived' or single else 'boarded'
     high, low = join(H, name + 'high'), join(L, name)
     print('TRIS light', tris(low), 'dense', tris(high))
@@ -339,7 +339,7 @@ def finish(name, dist, z=2.2, size=2048, single=False, game=1024):
         shots()
         sys.exit()
     unwrap(low, 0.002, 66)
-    bake(high, low, size, 0.04, 0.12, 0.8, 0.7)
+    bake(high, low, size, ext, reach, 0.8, 0.7)
     high.hide_render = True
     shots()
     high.hide_set(True)
