@@ -34,7 +34,10 @@ function folkHit(m, ours, dies) {
   if (m.chat) endChat(S_, m.chat);
   m.help = null;
   struck(m);
-  if (dies) noted(m).dead = G.t;
+  if (dies) {
+    noted(m).dead = G.t;
+    m.dead = true;
+  }
   if (ours) {
     const again = o.wronged;
     turnTown(o);
