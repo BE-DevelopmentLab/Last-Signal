@@ -3,3 +3,4 @@ node_modules
 *.md
 game/models-data.js
 game/models-cars.js
+game/models-buildings.js
