@@ -383,6 +383,32 @@ function footing(p, b, drop) {
 }
 
 // ---- Small things ----
+// A thing with a model from Blender, or `drawn` when there is none. n of them side by side, `step` metres apart, each `wide` times its own width
+const made =
+  (name, drawn, { turn = 0, n = 1, step = 0, wide = 1 } = {}) =>
+  o =>
+    o.add(
+      lateModel(
+        name,
+        () => {
+          const g = new THREE.Group();
+          for (let i = 0; i < n; i++) {
+            const q = building(name, { lights: 1 });
+            q.position.x = (i - (n - 1) / 2) * step * M;
+            q.rotation.y = turn;
+            q.scale.x = wide;
+            g.add(q);
+          }
+          return g;
+        },
+        () => {
+          const g = new THREE.Group();
+          drawn(g);
+          weld(g);
+          return g;
+        },
+      ),
+    );
 const THING = {
   woodpile: o => {
     const m = surf('bark', '#c9b79c');
@@ -545,6 +571,27 @@ const THING = {
     part(o, slab(1.1, 1.9, 0.7), flat('#efece2'), 0, 5.2, 0);
   },
 };
+{
+  const { block, lamp, generator, mast, tent, tower, gate, sandbags, wire } = THING;
+  Object.assign(THING, {
+    block: made('barrier', block),
+    lamp: made('lightpole', lamp),
+    generator: made('genset', generator),
+    mast: made('mast', mast),
+    tent: made('tent', tent, { turn: Math.PI / 2 }),
+    tower: made('guardtower', tower),
+    gate: len => made('gate', gate(len), { wide: len / 4.6 }),
+    sandbags: (len, bend) => (bend ? made('nest', sandbags(len, bend), { wide: len / 6 }) : made('bags', sandbags(len), { wide: len / 3 })),
+    wire: len => {
+      const n = Math.max(1, Math.round(len / 5));
+      return made('wire', wire(len), { n, step: len / n, wide: len / n / 5 });
+    },
+    // these have no drawn version
+    floodlight: made('floodlight', () => {}),
+    booth: made('booth', () => {}),
+    stores: made('drums', () => {}),
+  });
+}
 function runs(L, step, f) {
   // walks along a line of points, calling f every so many units
   let left = step / 2;
@@ -662,13 +709,13 @@ const SITE = {
     wall(7.6, -14, side * 2.6, THING.sandbags(6, 14), 6, 0.8, 1.05);
     put(9.5, 24, 0, THING.lamp);
     put(9.5, -20, Math.PI, THING.lamp);
-    put(21, 27, side * -1.2, THING.lamp);
+    put(21, 27, side * -1.2, THING.floodlight);
     put(9, 32, 0, THING.tower, 9);
     put(23, -17, side * 1.5, THING.tent, 14);
     put(24, 20, side * 1.5, THING.tent, 14);
     put(16.5, -21, 0.4, THING.generator);
     put(19, 33, 0, THING.mast, 6);
-    for (let i = 0; i < 4; i++) put(13 + i * 1.1, -25, i, i % 2 ? THING.barrel : THING.crate(5));
+    for (let i = 0; i < 3; i++) put(13 + i * 2.6, -25 + (i % 2), i * 0.8, THING.stores);
     for (const v of [-32, -14, 14, 30]) put(29, v, Math.PI / 2, THING.wire(16), 2);
     put(17, 40, 0, THING.wire(18), 2);
     for (const [u, v] of [
@@ -701,6 +748,7 @@ const SITE = {
     e.put(k * 4.4, -7, 0, THING.lamp);
     e.put(k * 11, -11, 0.3, THING.tent);
     e.put(k * 6, -17, 0.2, THING.generator);
+    e.put(k * 8.4, -14, 1.1, THING.stores);
     for (const v of [-20, 14]) e.put(k * 9, v, 0.1, THING.wire(9));
     e.done();
   },
