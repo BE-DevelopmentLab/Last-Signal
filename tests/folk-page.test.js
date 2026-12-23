@@ -140,7 +140,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('folk-foot');
   const saw = await ev(() => {
     const t = F.t;
-    for (let i = 0; i < 1200 && !(t.lawT > G.t); i++) fStep(0.05);
+    G.t = 12 * 60;
+    // stand right in front of one of them, wherever they stroll between the houses
+    for (let i = 0; i < 1200 && !(t.lawT > G.t); i++) {
+      const f = F.foes.find(q => q.p === 'UN');
+      if (i % 40 === 0) {
+        const q = { x: f.x + Math.sin(f.h) * 14, y: f.y + Math.cos(f.h) * 14 };
+        F.men.forEach((m, j) => Object.assign(m, { x: q.x + j * 3, y: q.y }));
+        Object.assign(t, q);
+      }
+      fStep(0.05);
+    }
     return { told: t.lawT > G.t, hot: F.hot() };
   });
   check('seen by them, they report instead of shooting', saw.told && !saw.hot, JSON.stringify(saw));
