@@ -109,7 +109,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await menu('ELI', 'PLACE.GAPHILL', 'repeater');
   await menu('RUTH', 'PLACE.LOOKOUT', 'overwatch');
-  check('the watcher packs for a long stay', await ev(() => teamOf('RUTH').kit.food >= GOALS.pack.food));
+  check('the watcher packs for a long stay', await ev(() => P('ruth').pack.food >= GOALS.pack.food));
   await ev(() => __ls.advance(1100));
   check('check-ins count', await ev(() => G.goal.watch.mins > 300), await ev(() => goalList()[4].note));
   await ev(() => Object.assign(__ls.V, { tx: PLACE.LOOKOUT.x + 250, ty: PLACE.LOOKOUT.y, D: 1500 }));

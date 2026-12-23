@@ -106,6 +106,15 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Not in yet: drones and artillery.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
 
+**Kit and rucks (Dec 23, 2026):** what each person has on them. Rules are in `game/kit.js`, the screen in `game/kitview.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; Brad has not confirmed the numbers yet.
+
+- Clicking a name shows that person's specialty under it.
+- Ammo is counted in what the gun takes: a pistol magazine is 15 rounds, an AR-15 magazine 30, a box of rifle rounds or shells 20. One unit of ammo in the stores becomes one of these for whoever takes it. A box used to fill any gun, so there is now twice as much to find.
+- Kit (K) shows the person, their clothes, weapon, armor, belt, pockets, armor pouches and ruck. Click something in the stores to pack it, or on the person to put it back.
+- Pockets hold 2 spaces, plate armor 2 more and a ruck 6. The ruck can stay at camp. Up to 30 pounds costs nothing; after that each pound slows them by 0.7%, up to 40%. A group shares its load.
+- Place decoy and Place repeater are on the order bar when someone has one or there is one at camp. Click a spot: one person takes it there. Right-click it later to pick it up, and it keeps what is left in its battery.
+- Tests: `node tests/kit.test.js` checks the rules, `node tests/kit-page.test.js <folder>` plays them in the real page.
+
 **Camp and supplies (Dec 22, 2026):** food, power and repairs that need looking after. Numbers are in `SUPPLY` in `data.js`; Brad has not confirmed them. The rules are in `supplies.js`.
 
 - Whoever is away from camp eats from what their group carries, at six each morning. One food is one person for one day and takes one of the seven loads a person can carry. Pick someone at camp to choose what they take. What they don't use goes back.

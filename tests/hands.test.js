@@ -109,7 +109,8 @@ const run = (s, each) => {
   G.stock.STORE = { food: 9, batt: 3, ammo: 2 };
   const total = Object.values(G.stock.STORE).reduce((a, b) => a + b);
   t.carry.food = 0;
-  const had = L.loadOf(t),
+  const things = () => Object.values(t.carry).reduce((a, b) => a + b),
+    had = things(),
     m = L.F.men[0],
     q = L.handsNear()[0];
   check('E opens the door', q && q.do === 'door', q && q.label);
@@ -123,7 +124,7 @@ const run = (s, each) => {
   L.handsDo('ransack');
   run(60, () => !L.F.ransack);
   const left = Object.values(G.stock.STORE).reduce((a, b) => a + b);
-  check('searching takes from what the place has', total - left === L.loadOf(t) - had && L.loadOf(t) > had, `${total - left} of ${total}, room ${L.capOf(t)}`);
+  check('searching takes from what the place has', total - left === things() - had && things() > had, `${total - left} of ${total}, room ${L.capOf(t)}`);
   check('they never carry more than they can', L.loadOf(t) <= L.capOf(t));
   walkTo(L.spotIn(h.b, 0, h.d - 1), 15);
   walkTo(L.spotIn(h.b, 0, h.d + 3), 6);

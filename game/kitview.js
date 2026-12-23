@@ -1,0 +1,307 @@
+// The Kit screen: one person at a time, how they look, what is on them, and what is in the stores. The rules are in kit.js.
+const KIT_NAME = {
+    food: ['food', 'food', 'A day of food for one person'],
+    batt: ['battery', 'batteries', 'A spare battery for the radio'],
+    meds: ['medicine', 'medicine', 'Treats one wound'],
+    parts: ['part', 'parts', 'For the workshop'],
+    ammo: ['ammo', 'ammo', 'One magazine or box for any gun'],
+    rep: ['repeater', 'repeaters', 'Passes radio calls on. Place it on high ground'],
+    decoy: ['decoy repeater', 'decoy repeaters', 'Sends noise that sounds like us, and draws patrols to it'],
+    ham: ['spare ham radio', 'spare ham radios', 'To leave with a town'],
+    frs: ['walkie-talkie', 'walkie-talkies', 'A spare one'],
+    scanner: ['scanner', 'scanner', 'Hears enemy traffic, and never gives you away'],
+    found: ['captured radio', 'captured radios', 'Worth parts, or a radio'],
+    uni: ['uniform', 'uniforms', 'A soldier’s'],
+    charge: ['explosive charge', 'explosive charges', 'Placed on foot with G, set off with T'],
+    vest: ['plate vest', 'plate vests', 'Not worn, only carried'],
+  },
+  // simple line pictures, 24 by 24
+  KIT_ICON = {
+    food: 'M7 5h10v15H7zM7 8h10M7 17h10M10 5V3h4v2',
+    batt: 'M5 8h13v9H5zM18 11h2v3h-2M8 12.5h3M14 11v3M12.5 12.5h3',
+    meds: 'M4 8h16v12H4zM9 8V5h6v3M12 11v6M9 14h6',
+    parts: 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+    mag: 'M8 3h7l1 9-2 9H8l1.5-9zM9 6h6M10 9h5',
+    box: 'M4 11h16v9H4zM6 11V6.5a1.5 1.5 0 0 1 3 0V11M10.5 11V6.5a1.5 1.5 0 0 1 3 0V11M15 11V6.5a1.5 1.5 0 0 1 3 0V11',
+    rep: 'M5 13h14v7H5zM12 13V3M8 5a5 5 0 0 0 0 5M16 5a5 5 0 0 1 0 5M8 17h3',
+    decoy: 'M5 14h14v6H5zM12 14V8M12 6.5v.1M7 3a8 8 0 0 0 0 7M17 3a8 8 0 0 1 0 7M9 16l6 2',
+    ham: 'M8 8h8v13H8zM10 8V2M10 11h4M10 14h4',
+    scanner: 'M4 9h16v10H4zM7 9l9-6M7 13h6M7 16h6M17 14.5v.1',
+    vest: 'M7 4l2 3h6l2-3 2 5-1 11H6L5 9zM9 12h6v5H9z',
+    uni: 'M8 4L3 8l3 4 1-1v9h10v-9l1 1 3-4-5-4-4 2z',
+    charge: 'M4 10h14v10H4zM4 13h14M4 17h14M11 10V7a3 3 0 0 1 6 0M18.5 3v2M21 5l-1.5 1M21 8.5l-1.7-.6',
+    gun: 'M2 9h14l5 1v2h-9l-2 6H7l1-6H2z',
+    ruck: 'M7 8a5 5 0 0 1 10 0v12H7zM9 13h6v5H9zM10 4V2h4v2M7 11H4v7h3M17 11h3v7h-3',
+  };
+const kitIcon = (k, p) => {
+    const i =
+      k === 'ammo' || k === 'mags'
+        ? p && WEAPONS[p.weapon].pack && WEAPONS[p.weapon].pack[0] !== 'box'
+          ? 'mag'
+          : 'box'
+        : KIT_ICON[k]
+          ? k
+          : k === 'frs' || k === 'found'
+            ? 'ham'
+            : WEAPONS[k]
+              ? 'gun'
+              : 'parts';
+    return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIT_ICON[i]}"/></svg>`;
+  },
+  kitWord = (k, n, p) => {
+    if (k === 'mags') return WEAPONS[p.weapon].pack[+(n !== 1)];
+    const q = KIT_NAME[k];
+    return q ? q[+(n !== 1)] : GEAR[k] ? (n > 1 ? GEAR[k].many : GEAR[k].name) : k;
+  },
+  cap1 = s => s[0].toUpperCase() + s.slice(1),
+  wears = (t, p) => (dressed(t) ? 'A captured uniform' : p.wears || 'Their own work clothes'),
+  // "30 rounds each", said once so that nobody has to guess what a magazine or a box holds
+  magLine = p => (gunPer(p) ? `${WEAPONS[p.weapon].pack[0]} of ${gunPer(p)} ${p.weapon === 'shotgun' ? 'shells' : 'rounds'}` : '');
+
+const KIT = { key: '', turn: 0.45, who: null, at: 0, shown: '' };
+const kitTeam = () => (UI.field ? UI.field : sels().length === 1 ? sels()[0] : null);
+function openKit(on = !UI.kit) {
+  UI.kit = on;
+  KIT.key = '';
+  drawKit(true);
+}
+// One row of spaces, with what is in them. Things that can be put back at camp are buttons
+function kitRow(p, name, list, size, home, note = '') {
+  const used = list.reduce((s, q) => s + q.s, 0),
+    item = q => {
+      const word = cap1(kitWord(q.k, q.n, p)),
+        text = `${kitIcon(q.k, p)}<b>${q.n}</b><span>${esc(word)}</span>`,
+        css = `style="flex:${Math.max(1, q.s)} 1 0"`;
+      const key = q.k === 'mags' ? 'ammo' : q.k;
+      return home && !GEAR[key]
+        ? `<button class="kitem" ${css} data-less="${key}" title="Put one back in the stores">${text}</button>`
+        : `<div class="kitem" ${css} title="${esc(KIT_NAME[key] ? KIT_NAME[key][2] : word)}">${text}</div>`;
+    },
+    left = Math.max(0, size - used);
+  return `<div class="krow"><h4>${name}<span class="dim">${size ? `${+used.toFixed(1)} of ${size}` : note}</span></h4><div class="kslots ${used > size && size ? 'over' : ''}">${list.map(item).join('')}${Array.from({ length: Math.ceil(left) }, (_, i) => (left - i < 1 ? `<i style="flex-grow:${left - i}"></i>` : '<i></i>')).join('')}</div></div>`;
+}
+// The belt, one magazine or box at a time, so that a half-used one shows
+function kitBelt(p, n, home) {
+  const per = gunPer(p),
+    unit = p.weapon === 'shotgun' ? 'shells' : 'rounds',
+    one = i => {
+      const left = home ? per : Math.min(per, p.ammo - i * per),
+        text = `${kitIcon('mags', p)}<b>${left}</b><span>${unit}</span>`,
+        name = `One ${WEAPONS[p.weapon].pack[0]}`;
+      return home
+        ? `<button class="kitem" data-less="ammo" title="${name}. Click to put one back in the stores">${text}</button>`
+        : `<div class="kitem" title="${name}">${text}</div>`;
+    };
+  return `<div class="krow"><h4>Belt<span class="dim">${n} ${kitWord('mags', n, p)}</span></h4><div class="kslots belt">${Array.from({ length: n }, (_, i) => one(i)).join('') || '<i></i>'}</div></div>`;
+}
+function kitPerson(t, p, home, sure) {
+  const w = WEAPONS[p.weapon],
+    g = G.camp.gear,
+    guns = home ? Object.keys(WEAPONS).filter(k => k === p.weapon || g[k] > 0) : [],
+    lv = p.armor > 0 ? `Level ${NIJ[p.lv || LOOT.vestLv].short} armor, ${Math.round(p.armor)}%` : 'No armor',
+    mags = home ? p.pack.ammo : Math.ceil(p.ammo / (gunPer(p) || 1)),
+    belt = Math.min(mags, usualAmmo(p.weapon)),
+    L = layout(t),
+    has = { ...L.on[p.id].has, mags: Math.max(0, mags - usualAmmo(p.weapon)) },
+    s = stowed(p, has),
+    room = pouches(p),
+    lb = Math.round(
+      wornPounds(p) +
+        Object.keys(L.on[p.id].has).reduce((n, k) => n + L.on[p.id].has[k] * poundsOf(k), 0) +
+        (t.radio && t.people[0] === p.id ? poundsOf(t.radio) : 0),
+    ),
+    slow = Math.round((1 - burden(t)) * 100);
+  let h = `<div class="kgun">${kitIcon(p.weapon === 'none' ? 'parts' : p.weapon)}<div>${
+    guns.length > 1
+      ? `<select data-gun="${p.id}" aria-label="Weapon for ${esc(p.name)}">${guns.map(k => `<option value="${k}" ${k === p.weapon ? 'selected' : ''}>${WEAPONS[k].name}${k === p.weapon ? '' : ` (${g[k]})`}</option>`).join('')}</select>`
+      : `<b>${w.name}</b>`
+  }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${p.weapon === 'shotgun' ? 'shells' : 'rounds'} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span></div></div>`;
+  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? 'Its pouches hold a little more' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
+  if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
+  if (gunPer(p)) h += kitBelt(p, belt, home);
+  h += kitRow(p, 'Pockets', s.pockets, room.pockets, home);
+  if (room.vest) h += kitRow(p, 'Armor pouches', s.vest, room.vest, home);
+  h += p.ruck
+    ? kitRow(p, `Ruck${home ? `<button data-ruck="0">Leave it at camp</button>` : ''}`, s.ruck, room.ruck, home)
+    : `<div class="krow"><h4>No ruck${home && G.camp.rucks > 0 ? '<button data-ruck="1">Take a ruck</button>' : ''}</h4><p class="small dim">Pockets and belt only. Lighter, but little room for what they find.</p></div>`;
+  h += `<div class="kload"><b>${lb} pounds</b><span class="${slow ? 'k-warn' : 'k-good'}">${t.truck ? 'The truck carries it' : slow ? `${t.people.length > 1 ? 'The group walks' : 'Walks'} ${slow}% slower` : 'Walks at full pace'}</span><i><u style="width:${clamp((lb / 80) * 100, 2, 100)}%;background:var(--${slow > 15 ? 'bad' : slow ? 'warn' : 'good'})"></u></i></div>`;
+  if (held_(L.over))
+    h += `<p class="small">In the truck: ${esc(
+      Object.keys(L.over)
+        .map(k => `${L.over[k]} ${kitWord(k, L.over[k], p)}`)
+        .join(', '),
+    )}.</p>`;
+  return h;
+}
+// Charges are packed one click at a time. When no more can go in, the next click puts them all back
+const moreCharge = t => G.camp.gear.charge > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR.charge.load);
+function kitCharges(t) {
+  const n = t.bag.charge || 0,
+    left = G.camp.gear.charge;
+  return n || left
+    ? `<button class="kadd ${n ? 'on' : ''}" data-gear="charge" ${n || moreCharge(t) ? '' : 'disabled'} title="${KIT_NAME.charge[2]}. ${moreCharge(t) ? 'Click to pack one' : n ? 'Click to put them back' : 'No room for one'}">${kitIcon('charge')}<span>Explosive charges</span><b>${n ? `${n} packed` : left}</b></button>`
+    : '';
+}
+function kitStores(t, p) {
+  const c = G.camp,
+    full = layout(t).on[p.id].room,
+    add = (k, name, n) =>
+      `<button class="kadd" data-more="${k}" ${n < 1 || (full < spaceOf(k) && !(k === 'ammo' && p.pack.ammo < usualAmmo(p.weapon))) || (k === 'ammo' && !gunPer(p)) ? 'disabled' : ''} title="${esc(KIT_NAME[k][2])}">${kitIcon(k, p)}<span>${name}</span><b>${Math.max(0, n)}</b></button>`,
+    gear = (k, name, have) =>
+      have || t.bag[k]
+        ? `<button class="kadd ${t.bag[k] ? 'on' : ''}" data-gear="${k}" title="${esc(KIT_NAME[k][2])}">${kitIcon(k)}<span>${name}</span><b>${t.bag[k] ? 'packed' : +have}</b></button>`
+        : '';
+  let h = '<h4>In the stores <span class="dim">click to pack</span></h4><div class="kstore">';
+  for (const k of ['food', 'batt', 'meds']) h += add(k, cap1(KIT_NAME[k][1]), spare(k));
+  h += add('ammo', gunPer(p) ? cap1(WEAPONS[p.weapon].pack[1]) + (p.weapon === 'shotgun' ? ' of shells' : '') : 'Ammo', spare('ammo'));
+  h +=
+    gear('decoy', 'Decoy repeater', c.decoys) +
+    gear('rep', 'Repeater', c.reps) +
+    gear('ham', 'Spare ham radio', c.radios.ham) +
+    gear('scanner', 'Scanner', c.scanner) +
+    kitCharges(t);
+  h += '</div>';
+  if (!c.decoys && !t.bag.decoy)
+    h += `<div class="row small"><span class="dim" style="flex:1">${c.job && c.job.id === 'decoy' ? 'The workshop is building a decoy repeater.' : `No decoy repeater yet: ${BUILDS.decoy.parts} parts, ${BUILDS.decoy.batt} battery.`}</span>${c.job ? '' : '<button data-build="decoy">Build one</button>'}</div>`;
+  if (dressed(t) || c.gear.uni + (t.bag.uni || 0) >= t.people.length)
+    h += `<div class="row small"><label><input type="checkbox" data-uni ${dressed(t) ? 'checked' : ''}> Wear captured uniforms. Harder to pick out from a distance</label></div>`;
+  return h;
+}
+function kitOrders(t, home) {
+  const r = G.camp.radios,
+    opt = (v, now, text) => `<option value="${v}" ${v === now ? 'selected' : ''}>${text}</option>`;
+  let h = `<h4>Radio</h4>${
+    home
+      ? `<select data-radio aria-label="Radio">${opt('', t.radio || '', 'No radio')}${['ham', 'frs'].map(k => (t.radio === k || r[k] ? opt(k, t.radio, k === 'frs' ? 'Walkie-talkie (FRS)' : RADIO[k].name) : '')).join('')}</select>`
+      : `<p class="small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : RADIO[t.radio].name) : 'No radio'}</p>`
+  }`;
+  if (UI.field) return h;
+  h += `<h4>Standing orders</h4><select data-policy aria-label="Reporting">${opt('report', t.policy, 'Report by radio')}${opt('silent', t.policy, 'Radio silence until home')}</select><select data-stance aria-label="On contact">${opt('avoid', t.stance, 'Hide from patrols')}${opt('push', t.stance, 'Avoid them, keep moving')}${opt('fight', t.stance, 'Ambush at good odds')}</select>`;
+  return (
+    h +
+    `<h4>When searching, take first</h4><select data-want aria-label="What to take first">${[['', 'Medicine, then batteries'], ...['food', 'batt', 'parts', 'ammo'].map(k => [k, cap1(KIT_NAME[k][1])])].map(([k, v]) => opt(k, t.want || '', v)).join('')}</select>`
+  );
+}
+function drawKit(force) {
+  const el = $('kit'),
+    t = kitTeam();
+  if (!UI.kit || !t || UI.room || UI.title || !t.people.length) {
+    if (!el.hidden) el.hidden = true;
+    KIT.key = '';
+    return;
+  }
+  const ae = document.activeElement;
+  if (!force && ae && el.contains(ae) && ae.tagName === 'SELECT') return;
+  if (!t.people.includes(KIT.who)) KIT.who = t.people[0];
+  const p = P(KIT.who),
+    home = atCamp(t) && !t.away,
+    sure = !!UI.field || fresh(t),
+    many = t.people.length > 1;
+  const trade = p.vol ? `${cap1(p.trade || 'volunteer')} from ${PLACE[p.home].name}` : cap1(p.skill);
+  const h = `<header>${many ? t.people.map(i => `<button data-person="${i}" class="${i === p.id ? 'on' : ''}">${esc(first(i))}</button>`).join('') : `<b>${esc(p.name)}</b>`}<button data-kit-close aria-label="Close" title="Esc">×</button></header>
+    <div class="kbody"><div class="klook"><canvas id="kitpic" width="420" height="600" aria-label="${esc(p.name)}, seen from the front. Drag to turn"></canvas><h3>${esc(p.name)}</h3><p class="small"><b>${esc(trade)}.</b> ${core(p) ? SKILL[p.skill] + '.' : ''}</p><p class="small dim">Wears: ${esc(wears(t, p).replace(/^./, c => c.toLowerCase()))}.${p.kit ? ` Always has: ${esc(p.kit.toLowerCase().replace('morse', 'Morse'))}.` : ''}</p><p class="small">${sure && p.wound ? '<span class="k-bad">Wounded.</span> ' : ''}${wanted(p) ? '<span class="k-bad">The soldiers know this face.</span> ' : ''}${sure ? `<span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}${sure && hungry(t) ? ' <span class="k-bad">Hungry.</span>' : ''}</p>${many && core(p) && leads(t).length > 1 && !UI.field ? `<button data-off="${p.id}">Split off from the group</button>` : ''}</div>
+    <div class="kman">${kitPerson(t, p, home, sure)}</div><div class="kside">${home ? kitStores(t, p) : `<h4>Supplies</h4>${supplyLine(t, sure)}`}${kitOrders(t, home)}</div></div>`;
+  el.hidden = false;
+  if (h !== KIT.key) {
+    const y = el.querySelector('.kbody') ? el.querySelector('.kbody').scrollTop : 0;
+    KIT.key = h;
+    el.innerHTML = h;
+    el.querySelector('.kbody').scrollTop = y;
+    KIT.shown = '';
+  }
+}
+// Clicks that only this screen has. The rest are the same as in the panels
+function kitClick(e) {
+  const b = e.target.closest('button'),
+    t = kitTeam();
+  if (!b || !t) return;
+  const d = b.dataset,
+    p = P(KIT.who);
+  let w = null;
+  b.blur();
+  if ('kitClose' in d) return openKit(false);
+  if (d.person) KIT.who = d.person;
+  else if (d.more) w = packOne(t, p, d.more, 1);
+  else if (d.less) w = packOne(t, p, d.less, -1);
+  else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
+  else if (d.ruck) w = wearRuck(t, p, d.ruck === '1');
+  else return panelClick(e);
+  if (w) toast(esc(w));
+  KIT.key = '';
+  drawKit(true);
+  drawTop();
+}
+
+// ---- The person, standing in their own light. Drawn on the game's canvas just before the next picture of the map, and copied over ----
+let kitS = null,
+  kitCam = null;
+function kitScene() {
+  kitS = new THREE.Scene();
+  kitS.background = new THREE.Color('#26332f');
+  kitCam = new THREE.PerspectiveCamera(23, 0.7, 1, 200);
+  const key = new THREE.DirectionalLight('#ffe9cf', 1.5),
+    rim = new THREE.DirectionalLight('#a9c6e8', 0.8);
+  key.position.set(6, 14, 16);
+  rim.position.set(-10, 12, -12);
+  kitS.add(new THREE.HemisphereLight('#dfe7ea', '#5a5044', 0.75), key, rim);
+  KIT.stand = new THREE.Group();
+  kitS.add(KIT.stand);
+}
+function kitPicture(now) {
+  const el = $('kitpic'),
+    t = kitTeam(),
+    p = P(KIT.who);
+  if (!UI.kit || $('kit').hidden || !el || !t || !p || !RL.skins) return false;
+  if (!kitS) kitScene();
+  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck },
+    look = lookKey(p.skill, p.weapon, o) + p.id;
+  if (look !== KIT.look) {
+    KIT.look = look;
+    if (KIT.g) KIT.stand.remove(KIT.g);
+    KIT.stand.add((KIT.g = realPerson(p.skill, p.weapon, o)));
+    KIT.at = now;
+  }
+  // its pictures arrive a moment after the shape, so keep drawing for a little while
+  const shown = look + KIT.turn.toFixed(2);
+  if (shown === KIT.shown && now - KIT.at > 2500) return false;
+  if (shown !== KIT.shown) KIT.at = Math.max(KIT.at, now - 2200);
+  KIT.shown = shown;
+  KIT.stand.rotation.y = KIT.turn;
+  kitCam.position.set(0, 12, 48);
+  kitCam.lookAt(0, 9.3, 0);
+  const pr = ren.getPixelRatio(),
+    was = ren.getViewport(new THREE.Vector4()),
+    big = ren.domElement,
+    k = Math.min(1, big.width / el.width, big.height / el.height),
+    w = el.width * k,
+    h = el.height * k,
+    shade = ren.shadowMap.needsUpdate;
+  ren.shadowMap.needsUpdate = false;
+  ren.setRenderTarget(null);
+  ren.setViewport(0, 0, w / pr, h / pr);
+  ren.render(kitS, kitCam);
+  el.getContext('2d').drawImage(big, 0, big.height - h, w, h, 0, 0, el.width, el.height);
+  ren.setViewport(was);
+  ren.shadowMap.needsUpdate = shade;
+  return true;
+}
+{
+  let x = null;
+  $('kit').addEventListener('pointerdown', e => {
+    if (e.target.id !== 'kitpic') return;
+    x = e.clientX;
+    e.target.setPointerCapture(e.pointerId);
+  });
+  $('kit').addEventListener('pointermove', e => {
+    if (x == null) return;
+    KIT.turn += (e.clientX - x) * 0.012;
+    x = e.clientX;
+  });
+  for (const k of ['pointerup', 'pointercancel']) $('kit').addEventListener(k, () => (x = null));
+  $('kit').addEventListener('click', kitClick);
+  $('kit').addEventListener('change', e => {
+    KIT.key = '';
+    panelChange(e);
+    drawKit(true);
+  });
+}

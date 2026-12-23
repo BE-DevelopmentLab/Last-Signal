@@ -1,7 +1,7 @@
 // Plays whole games without a screen. Three players: careful, chatty (lazy code, high power) and idle.
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
+  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,setKit,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
 );
 const { order, PLACE, atCamp, teamOf } = L;
 const runs = +process.argv[2] || 12,
@@ -58,7 +58,7 @@ const bots = {
     // Nora lives off the woods close to camp
     const N = mine('nora');
     if (N && N !== A && N !== B && free(N) && !L.isNight() && L.hour() < 14) {
-      N.kit = { food: 0, batt: 0, meds: 0, ammo: 0 };
+      L.setKit(N, { food: 0, batt: 0, meds: 0, ammo: 0 });
       m.f = (m.f || 0) + 1;
       go(N, ['forage', { x: c.x + Math.cos(m.f * 1.7) * 700, y: c.y + Math.sin(m.f * 1.7) * 700 }]);
     }
@@ -72,7 +72,7 @@ const bots = {
     }
     if (free(B) && wait && c.reps && (g_.watch.missed || G.t - Math.max(g_.watch.last, m.rp || 0) > 700)) {
       m.rp = G.t;
-      B.kit = { food: 1, batt: 1, meds: 0, ammo: 0 };
+      L.setKit(B, { food: 1, batt: 1, meds: 0, ammo: 0 });
       L.pack(B, 'rep', true);
       go(B, ['repeater', PLACE.GAPHILL]);
       return;
@@ -96,7 +96,7 @@ const bots = {
         S = PLACE.TRUCKSTOP;
       if (!g.contact || !look('FLAGPOND').day || !look('FLAGPOND').night) {
         if (L.hour() < 13 && !night) {
-          A.kit = { food: 2, batt: 0, meds: 0, ammo: 0 };
+          L.setKit(A, { food: 2, batt: 0, meds: 0, ammo: 0 });
           go(A, ...(g.contact ? [] : [['meet', T]]), ['signs', T], ['observe', T], ['signs', T], ['observe', T]);
         }
       } else if (g.cell && !g.res) {
@@ -106,7 +106,7 @@ const bots = {
       } else if ((c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night && c.food >= 8) {
         if (A.radio !== 'ham') L.giveRadio(A, 'ham');
         A.policy = 'silent'; // check-ins go out all the same
-        A.kit = { food: 5, batt: 2, meds: 0, ammo: 0 };
+        L.setKit(A, { food: 5, batt: 2, meds: 0, ammo: 0 });
         if (c.reps) L.pack(A, 'rep', true);
         const plan = [
           ...(A.bag.rep ? [['repeater', PLACE.GAPHILL]] : []),

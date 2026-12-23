@@ -220,7 +220,7 @@ const spotsLeft = h => h.spots.filter(s => !G.rooms[h.i].done.includes(s.k)),
 function takeSome(t, from, haul) {
   const got = (k, n = 1) => (haul[k] = (haul[k] || 0) + n);
   for (const k of ['charge', ...takeOrder(t)])
-    while (from[k] > 0 && loadOf(t) + (GEAR[k] ? GEAR[k].load : 1) <= capOf(t)) {
+    while (from[k] > 0 && hasRoom(t, k)) {
       from[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
       else t.carry[k]++;
@@ -267,8 +267,10 @@ function searchSpot(m, s, dt) {
     stock = G.stock[s.h.b.at];
     const left = placeSpots(s.h.b.at);
     for (const k in stock) here[k] = left < 2 ? stock[k] : Math.min(stock[k], Math.floor((stock[k] / left) * 2 * R() + R() * 0.8));
-  } else if (lot(s.h.i, s.k) < (who === 'lived' ? HANDS.lived : HANDS.found))
-    here[drawLot(who, lot(s.h.i, s.k + 50))] = 1 + (lot(s.h.i, s.k + 90) < 0.35 ? 1 : 0);
+  } else if (lot(s.h.i, s.k) < (who === 'lived' ? HANDS.lived : HANDS.found)) {
+    const k = drawLot(who, lot(s.h.i, s.k + 50));
+    here[k] = (1 + (lot(s.h.i, s.k + 90) < 0.35 ? 1 : 0)) * (k === 'ammo' ? 2 : 1); // magazines are small
+  }
   const total = Object.values(here).reduce((a, b) => a + b, 0),
     haul = takeSome(t, stock ? { ...here } : here, {}),
     took = Object.values(haul).reduce((a, b) => a + b, 0);

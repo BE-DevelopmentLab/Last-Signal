@@ -5,7 +5,7 @@ const HAULS = ['food', 'batt', 'meds', 'ammo', 'parts'],
     food: ['food', 'food'],
     batt: ['battery', 'batteries'],
     meds: ['medicine', 'medicine'],
-    ammo: ['box of ammunition', 'boxes of ammunition'],
+    ammo: ['ammo', 'ammo'],
     parts: ['part', 'parts'],
   };
 const loadWords = q =>
@@ -23,7 +23,7 @@ function fitSupplies(g) {
   g.caches = g.caches || [];
   g.picked = g.picked || [];
   g.known.caches = g.known.caches || [];
-  for (const t of g.teams) t.kit = t.kit || { ...SUPPLY.kit };
+  fitKit(g);
 }
 
 // ---- What a group has with it ----
@@ -57,13 +57,13 @@ const feed = (t, h = 0) => t.people.forEach(i => (P(i).hunger = h));
 // Packs what the player asked for, as far as the stores and their backs allow
 function loadUp(t) {
   const c = G.camp,
-    n = t.people.length,
-    want = { food: t.kit.food * n, batt: t.kit.batt, meds: t.kit.meds, ammo: t.kit.ammo };
-  if (bare(t)) want.batt = want.ammo = 0; // nothing on them that a soldier would ask about
+    want = { food: 0, batt: 0, meds: 0 };
+  for (const p of t.people.map(P)) for (const k in want) want[k] += p.pack[k];
+  if (bare(t)) want.batt = 0; // nothing on them that a soldier would ask about
   t.took = {};
   t.low = null;
   for (const k in want) {
-    const v = Math.max(0, Math.min(want[k] - t.carry[k], Math.floor(c[k]), capOf(t) - loadOf(t)));
+    const v = Math.max(0, Math.min(want[k] - t.carry[k], Math.floor(c[k]), roomFor(t, k)));
     c[k] -= v;
     t.carry[k] += v;
     t.took[k] = t.carry[k];
@@ -77,7 +77,6 @@ function shareFood(t, ns) {
   for (const n of ns) {
     use(t, 'food', each);
     n.carry.food = each;
-    n.kit = { ...t.kit };
   }
 }
 
@@ -198,12 +197,12 @@ function supplyTask(t, k) {
   const say = e => {
       observe(t, { kind: 'fact', x: t.x, y: t.y, ...e });
     },
-    room = () => capOf(t) - loadOf(t);
+    room = k => roomFor(t, k);
   if (k.kind === 'forage') {
     const f = SUPPLY.forage,
       fresh = G.picked.reduce((m, q) => (dist(q, t) < f.area ? m * (f.left + (1 - f.left) * Math.min(1, (G.t - q.t) / f.back)) : m), 1),
       each = alive(t).reduce((s, p) => s + (p.wound ? 0 : p.skill === 'scout' ? f.scout : f.other), 0),
-      n = Math.min(Math.max(0, room()), Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * rr(0.7, 1.3)));
+      n = Math.min(room('food'), Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * rr(0.7, 1.3)));
     G.picked.push({ x: t.x, y: t.y, t: G.t });
     t.carry.food += n;
     say({
@@ -235,7 +234,7 @@ function supplyTask(t, k) {
       observe(t, { kind: 'cache', x: k.x, y: k.y, gone: 1, find: 1, tone: 'warn', say: 'CACHE EMPTY AT', text: 'The cache is empty.' });
     } else {
       for (const i of takeOrder(t)) {
-        got[i] = Math.max(0, Math.min(q[i], room()));
+        got[i] = Math.max(0, Math.min(q[i], room(i)));
         q[i] -= got[i];
         t.carry[i] += got[i];
       }
@@ -257,7 +256,7 @@ function supplyTask(t, k) {
       const gave = {},
         keep = { food: ownFood(t), parts: t.carry.parts };
       for (const i of ['food', 'batt', 'meds', 'ammo']) {
-        gave[i] = Math.max(0, Math.min(t.carry[i] - (keep[i] || 0), capOf(u) - loadOf(u)));
+        gave[i] = Math.max(0, Math.min(t.carry[i] - (keep[i] || 0), roomFor(u, i)));
         use(t, i, gave[i]);
         u.carry[i] += gave[i];
       }

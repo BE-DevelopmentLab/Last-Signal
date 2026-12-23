@@ -483,6 +483,7 @@ function estimate(t) {
             recruit: 45,
             give: 45,
             decoy: ONAIR.decoy.place,
+            takeup: CARRY.takeUp,
             listen: ONAIR.listen,
             wait: ONAIR.wait,
           }[k.kind] || 0,
