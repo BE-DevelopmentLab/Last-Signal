@@ -1,0 +1,148 @@
+// Plays packing, a cache, a resupply trip, foraging and the camp panel in the real page. node supplies-page.test.js <folder>
+const { chromium, three } = require('./env.js'),
+  http = require('http'),
+  fs = require('fs'),
+  path = require('path');
+const root = path.join(__dirname, '../game'),
+  out = process.argv[2] || '/tmp/shots';
+fs.mkdirSync(out, { recursive: true });
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+(async () => {
+  const srv = http
+    .createServer((q, r) => {
+      const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+      if (!fs.existsSync(f)) {
+        r.writeHead(404);
+        return r.end();
+      }
+      r.writeHead(200, { 'content-type': T[path.extname(f)] });
+      r.end(fs.readFileSync(f));
+    })
+    .listen(0);
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }),
+    p = await b.newPage({ viewport: { width: 1366, height: 900 } }),
+    errs = [];
+  const check = (name, ok, note = '') => {
+    if (!ok) errs.push(name);
+    console.log(ok ? 'ok  ' : 'FAIL', name, note);
+  };
+  p.on('pageerror', e => errs.push(e.message));
+  await p.route('**/*', r => {
+    const u = r.request().url();
+    if (u.includes('three.min.js')) return r.fulfill({ body: three, contentType: 'text/javascript' });
+    if (u.startsWith('http://localhost') || u.startsWith('blob:')) return r.continue();
+    return r.abort();
+  });
+  await p.addInitScript(() => {
+    window.__still = true;
+  });
+  await p.goto('http://localhost:' + srv.address().port + '/');
+  await p.waitForFunction(() => window.__ls);
+  await p.click('#tn');
+  const ev = f => p.evaluate(f);
+  const shot = async n => {
+    await ev(() => {
+      __ls.draw();
+      __ls.drawTop();
+      __ls.drawLog();
+      __ls.drawLeft(true);
+      if (__ls.UI.room) __ls.drawRoom(true);
+    });
+    await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 80 });
+  };
+  await ev(() => {
+    for (const x of G.patrols) Object.assign(x, { out: 1e9, x: -9000, y: -9000 });
+    Object.assign(G.camp, { food: 60, batt: 20, parts: 12 });
+    __ls.UI.sel = ['ELI'];
+  });
+  const change = (sel, v) => p.selectOption(sel, v);
+  await ev(() => __ls.drawLeft(true));
+  await change('[data-kit=food]', '3');
+  await change('[data-kit=batt]', '2');
+  await change('[data-want]', 'food');
+  check('packing is chosen in the panel', await ev(() => teamOf('ELI').kit.food === 3 && teamOf('ELI').kit.batt === 2 && teamOf('ELI').want === 'food'));
+  await ev(() => (__ls.drawLeft(true), (document.getElementById('left').scrollTop = 560)));
+  await shot('s1-pack');
+  // the camp panel
+  await p.click('[data-camp]');
+  await p.click('[data-fire]');
+  await change('[data-ration]', 'half');
+  check('fire and meals', await ev(() => G.camp.fire && G.camp.ration === 'half'));
+  await change('[data-ration]', 'full');
+  await ev(() => (__ls.drawLeft(true), (document.getElementById('left').scrollTop = 560)));
+  await shot('s2-camp');
+  await p.click('[data-build=service]');
+  await ev(() => {
+    for (let i = 0; i < 140; i++) step(0.5);
+  });
+  check('the workshop services the set', await ev(() => G.camp.cond > 90 && !G.camp.job));
+  // orders from the map menu, on the flat map
+  const menu = async (id, q, item) => {
+    await ev(
+      `(()=>{__ls.UI.camp=false;__ls.UI.sel=['${id}'];__ls.V.flat=true;__ls.V.fz=3;__ls.V.fx=${q.x};__ls.V.fy=${q.y};__ls.draw();__ls.drawLeft(true)})()`,
+    );
+    const s = await ev(`(()=>{const s=proj(${q.x},${q.y},0);return {x:s.x,y:s.y}})()`);
+    await p.evaluate(({ s, q }) => openMenu(s.x, s.y, q), { s, q });
+    await shot('s3-' + item);
+    await p.uncheck('#mback');
+    await p.click(`#menu [data-o=${item}]`);
+  };
+  const spot = await ev(() => {
+    for (let i = 0; i < 400; i++) {
+      const q = { x: G.camp.x + Math.cos(i) * (700 + i), y: G.camp.y + Math.sin(i) * (700 + i) };
+      if (inMap(q) && !wetAt(q.x, q.y) && woodAt(q.x, q.y) > 0.6 && !placeNear(q, 700)) return q;
+    }
+  });
+  const runTo = (min, f) => p.evaluate(`(()=>{for(let i=0;i<${min}*2;i++){step(0.5);if((${f})())return true}return false})()`);
+  await menu('ELI', spot, 'forage');
+  check('foraging', await runTo(900, "()=>!teamOf('ELI').tasks.length"), await ev(() => JSON.stringify(teamOf('ELI').carry)));
+  await ev(() => {
+    const t = teamOf('ELI');
+    t.radio = 'ham';
+    t.charge = 100;
+    G.camp.operator = 'sam';
+    G.camp.set = true;
+    G.camp.power = 'top';
+  });
+  // a cache, reported face to face in case the hills are in the way
+  await ev(() => {
+    const t = teamOf('ELI');
+    t.tasks = [{ kind: 'stash', x: t.x, y: t.y, there: true }];
+  });
+  await runTo(30, "()=>!teamOf('ELI').tasks.length");
+  await ev(() => deliver(teamOf('ELI')));
+  check('the cache is on the map', await ev(() => G.known.caches.length === 1 && G.known.caches[0].has.food > 0));
+  await ev(() => (teamOf('NORA').kit = { food: 4, batt: 1, meds: 1, ammo: 0 }));
+  const at = await ev(() => ({ x: teamOf('ELI').rep.x, y: teamOf('ELI').rep.y }));
+  await menu('NORA', at, 'resupply');
+  check('a resupply trip from the menu', await runTo(900, "()=>teamOf('ELI').carry.meds===1"), await ev(() => JSON.stringify(teamOf('ELI').carry)));
+  await ev(() => {
+    deliver(teamOf('NORA'));
+    __ls.UI.sel = ['ELI'];
+  });
+  await shot('s4-supplied');
+  // on foot beside the cache
+  await ev(() => goWith(teamOf('ELI')));
+  const acts = await ev(() => fieldActs(teamOf('ELI')).map(a => a[0]));
+  check('on foot you can empty the cache and forage', acts.includes('fetch') && acts.includes('forage') && acts.includes('stash'), acts.join(' '));
+  await ev(() => {
+    teamOf('ELI').carry.food = teamOf('ELI').carry.batt = 0; // room for all of it
+    fieldAct('fetch');
+  });
+  await runTo(30, '()=>!G.caches.length');
+  check('and it is emptied', await ev(() => !G.caches.length));
+  await shot('s5-foot');
+  // a saved game comes back with all of it
+  check(
+    'it saves',
+    await ev(() => {
+      const s = JSON.parse(JSON.stringify(G));
+      fitGame(s);
+      return s.camp.fire && s.teams.every(t => t.kit);
+    }),
+  );
+  console.log('errors', errs);
+  await b.close();
+  srv.close();
+  process.exit(errs.length ? 1 : 0);
+})();

@@ -425,6 +425,28 @@ const CONTACT_DEFS = [
   { id: 'WREN', voice: 'Wren', who: 'young, talks fast', place: 'QUARRY', freq: 147.09 },
 ];
 // Costs in parts and batteries
+// Living in the woods. One food feeds one person for one day, and weighs as much as one battery, medicine or part
+const SUPPLY = {
+  kit: { food: 1, batt: 0, meds: 0, ammo: 0 }, // what a group packs unless told otherwise. food is days for each person
+  ample: 99,
+  reach: 150, // metres; how close a cache has to be for people to live off it
+  swap: 3, // percent left when a flat radio battery is changed
+  warn: 0.5, // days left when they call for more
+  weak: 0.12, // speed lost for each day without food, up to four
+  collapse: 4, // days without food before someone is as good as wounded
+  looted: 0.12, // chance a day that someone else goes through a place and takes half
+  work: { forage: 300, stash: 20, fetch: 15, resupply: 15 }, // minutes
+  look: 90, // minutes spent looking for someone who is not where they were
+  // food for each person in five hours; left: what the same ground gives next time, area: how far that goes, back: minutes to recover
+  forage: { scout: 4, other: 1.6, open: 0.4, night: 0.4, left: 0.4, area: 600, back: 5760 },
+  found: { near: 70, rate: 0.004 }, // how close a patrol must pass a cache, and the chance a minute that it is found
+  // without a fire people eat more and heal slower at night; with one, patrols notice the camp from further away
+  cold: { eat: 1.25, heal: 0.5, glow: 1.6 },
+  solar: { day: 1, sky: [0.25, 1] }, // batteries on a clear day, and what the weather leaves of it
+  cells: 2, // batteries rebuilt at a time
+  // the beat-up military set, in percent. wear a day by power setting; below low it loses loss decibels
+  set: { start: 70, low: 30, loss: 6, fixed: 80, wear: { lo: 7, hi: 10, top: 16 } },
+};
 const BUILDS = {
   set: { name: 'Repair the military set', parts: 4, batt: 0, text: 'Brings back its 20 W setting. Reaches much further, and so does the risk.' },
   mast: { name: 'Raised antenna', parts: 4, batt: 0, text: 'Lifts the camp antenna to 10 m. Reaches further both ways.' },
@@ -437,6 +459,10 @@ const BUILDS = {
     text: 'Leave it far from camp. For two days it sends noise that sounds like us, and draws patrols to it.',
   },
   ham: { name: 'Repair a ham handheld', parts: 5, batt: 1, text: 'One more radio for a team or a settlement.' },
+  service: { name: 'Service the military set', parts: 1, batt: 0, time: 60, text: 'It wears out as it is used. Neglect it and it reaches less, then dies.' },
+  cells: { name: 'Rebuild batteries', parts: 3, batt: 0, text: 'Two good batteries out of dead ones.' },
+  stove: { name: 'Hidden stove', parts: 3, batt: 0, text: 'Warm nights with no light and little smoke. Has to be left behind if the camp moves.' },
+  solar: { name: 'Solar panel', parts: 5, batt: 0, text: 'Up to one battery a day, less under cloud.' },
 };
 // The colour beside each name in the lists
 const SHIRT = {

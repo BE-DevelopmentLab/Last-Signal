@@ -395,6 +395,7 @@ function estimate(t) {
       t._p.push({
         wait:
           {
+            ...SUPPLY.work,
             scavenge: 75,
             observe: 240,
             meet: 30,
@@ -651,6 +652,10 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(r, '#e8e4d6', 'tri', 6);
     if (q) label(r.decoy ? 'Decoy' : 'Repeater', q.x, q.y + 20, ink, 12);
   }
+  for (const r of G.known.caches) {
+    const q = mark(r, '#d9b45a', 'dia', 6);
+    if (q) label('Cache: ' + loadWords(r.has), q.x, q.y + 20, ink, 12);
+  }
   // where bearings on the same transmission cross: that is where it came from
   for (const x of crossings()) {
     if (G.t - x.t > 4320) continue;
@@ -734,7 +739,7 @@ function drawMarks(c, pr, sel, paper) {
     if (!flat && V.D > 6500 && p.kind === 'loot') continue;
     const s = G.known.places[p.id];
     label(
-      p.name + (s === 'empty' ? ', empty' : ''),
+      p.name + (!s ? '' : s === 'empty' ? ', empty' : flat && V.fz > 2.2 ? ': ' + s : ''),
       q.x,
       q.y - (flat ? 9 : 2),
       s === 'empty' ? (flat ? '#777' : '#b7bcb2') : ink,
