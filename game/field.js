@@ -71,6 +71,7 @@ function leaveField(why) {
   sun.target.position.set(0, 0, 0);
   sun.target.updateMatrixWorld();
   document.body.classList.remove('onfoot');
+  ov.style.cursor = '';
   $('fhud').hidden = $('fmap').hidden = true;
   $('fodds').hidden = true;
   keys.clear();
@@ -116,13 +117,52 @@ function fieldTick(dt) {
     }
   }
 }
+// The soldier under the pointer, going by the body on the screen and not the ground behind it. Whoever is picked is kept until the pointer clearly leaves
+function underPointer() {
+  let best = null,
+    bd = 1;
+  for (const f of F.foes) {
+    if (f.dead || !f.seen) continue;
+    const b = bodyBox(f),
+      far = Math.hypot(Math.max(0, Math.abs(V.mx - b.x) - b.w), Math.max(0, Math.abs(V.my - b.y) - b.h)) / (F.pick === f ? 22 : 12);
+    if (b.ok && far < bd) {
+      bd = far;
+      best = f;
+    }
+  }
+  return best;
+}
+// Where a person is on the screen: middle, half width, half height, and the spots for head and chest
+function bodyBox(f) {
+  const tall = f.low ? 5.5 : 8.5,
+    a = proj(f.x, f.y, 0),
+    b = proj(f.x, f.y, tall),
+    chest = proj(f.x, f.y, tall * 0.68),
+    head = proj(f.x, f.y, tall * 0.93),
+    w = Math.max(9, (V.H / V.sD) * 2.1);
+  return {
+    ok: a.ok && b.ok,
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2,
+    w: Math.max(w, Math.abs(a.x - b.x) / 2 + w * 0.6),
+    h: Math.max(w, Math.abs(a.y - b.y) / 2 + 5),
+    chest,
+    head,
+  };
+}
 function fieldAim() {
   // where the pointer meets the ground
   if (thumb && thumb.d) {
     const L = lead();
-    if (L) F.aim = { x: L.x + thumb.x * 70, y: L.y + thumb.y * 70 };
+    if (!L) return;
+    F.aim = { x: L.x + thumb.x * 70, y: L.y + thumb.y * 70 };
+    // a thumb points only roughly, so it takes the soldier nearest to that line
+    const way = headTo(L, F.aim),
+      off = f => Math.abs(wrap(headTo(L, f) - way));
+    F.pick = F.foes.filter(f => f.seen && !f.dead && off(f) < 0.14).sort((a, b) => off(a) - off(b))[0] || null;
     return;
   }
+  F.pick = V.touch ? null : underPointer();
   const o = cam3.position,
     d = V.v
       .set((V.mx / V.W) * 2 - 1, 1 - (V.my / V.H) * 2, 0.5)
@@ -1182,14 +1222,17 @@ function fieldMarks(c, t, L, nt, whole) {
         off++;
         continue;
       }
-      c.strokeStyle = p.fight ? '#ff5b47' : '#ffd27a';
-      c.lineWidth = 1.6;
-      c.beginPath();
-      c.moveTo(q.x - 5, q.y - 11);
-      c.lineTo(q.x, q.y - 5);
-      c.lineTo(q.x + 5, q.y - 11);
-      c.stroke();
-      if (ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
+      if (f !== F.on) {
+        // the one aimed at has corners and a label of their own
+        c.strokeStyle = p.fight ? '#ff5b47' : '#ffd27a';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(q.x - 5, q.y - 11);
+        c.lineTo(q.x, q.y - 5);
+        c.lineTo(q.x + 5, q.y - 11);
+        c.stroke();
+      }
+      if (f !== F.on && ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
       if (F.volley > now && F.mark === f) ring(f, '#ff5b47', 2, 3.4);
       if (now - (f.hurtT ?? -9) < 1) {
         c.fillStyle = '#0b110f';
@@ -1274,32 +1317,124 @@ function fieldMarks(c, t, L, nt, whole) {
     c.fillText(text, q.x + 24 + w / 2, q.y + 8);
   }
   // sights: a cross that opens as aim gets worse
-  if (UI.room || (stick && !thumb) || P(L.id).weapon === 'none') return;
-  const w = P(L.id),
-    g = GUNS[w.weapon],
+  const armed = !UI.room && !(stick && !thumb) && P(L.id).weapon !== 'none';
+  ov.style.cursor = armed ? 'none' : ''; // one cross, not the computer's as well
+  if (!armed) return;
+  const g = GUNS[P(L.id).weapon],
     a = V.touch ? at(F.aim.x, F.aim.y, 4) : { x: V.mx, y: V.my }, // under the pointer itself, so that it never trails or shakes
-    d = dist(L, F.aim),
-    far = F.on ? dist(L, F.on) : d,
-    over = far > BODY.reach,
-    drop = -pathAt(g.ammo, far) * 39.37,
-    left = joules(g.ammo, flown(g.ammo, far).v) / joules(g.ammo, flown(g.ammo, 0).v),
-    m = at(L.x + Math.sin(L.ah || 0) * (L.mz || 4), L.y + Math.cos(L.ah || 0) * (L.mz || 4), 4.4);
-  const px = Math.hypot(a.x - m.x, a.y - m.y) * g.spread * (L.v > 3 ? 2.2 : 0.8) + 5 + (L.kick || 0) * 7;
-  c.strokeStyle = over ? '#9aa39c' : now - F.hitT < 0.18 ? '#ff5b47' : '#ffffff';
-  c.lineWidth = 2;
-  c.beginPath();
-  for (const [x, y] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    c.moveTo(a.x + x * px, a.y + y * px);
-    c.lineTo(a.x + x * (px + 9), a.y + y * (px + 9));
+    on = F.on && !F.on.dead ? F.on : null,
+    far = dist(L, on || F.aim),
+    over = far > g.range * 1.1,
+    line = lineOfFire(L, on ? headTo(L, on) : (L.ah ?? 0)),
+    // a tree a step short of someone still counts as in the way. Beyond the spot aimed at, nothing is
+    block = line.what && line.d < far - 1 ? line.what : null,
+    other = line.q && line.q !== on && (!on || line.d < far) ? line.q : null, // someone else who would be hit first, or behind the spot aimed at
+    m = at(L.x + Math.sin(L.ah || 0) * (L.mz || 4), L.y + Math.cos(L.ah || 0) * (L.mz || 4), 4.4),
+    hit = now - F.hitT < 0.18,
+    RED = '#ff5b47',
+    AMBER = '#ffd27a',
+    GREY = '#b4bdb6';
+  const corners = (f, col, w) => {
+    const b = bodyBox(f),
+      k = Math.min(b.w, b.h) * 0.6;
+    c.strokeStyle = 'rgba(8,12,10,.75)';
+    c.lineWidth = w + 2.5;
+    for (let i = 0; i < 2; i++) {
+      c.beginPath();
+      for (const [x, y] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        c.moveTo(b.x + x * b.w, b.y + y * (b.h - k));
+        c.lineTo(b.x + x * b.w, b.y + y * b.h);
+        c.lineTo(b.x + x * (b.w - k), b.y + y * b.h);
+      }
+      c.stroke();
+      c.strokeStyle = col;
+      c.lineWidth = w;
+    }
+    return b;
+  };
+  let under = a.y + 30;
+  if (on) {
+    // the one you will shoot at: corners round them, a dot on the part aimed at, who they are and whether the shot is clear
+    const col = over ? GREY : block || other ? AMBER : RED,
+      b = corners(on, col, 2.5),
+      dot = b[F.aimAt] || b.chest,
+      drop = -pathAt(g.ammo, far) * 39.37,
+      left = joules(g.ammo, flown(g.ammo, far).v) / joules(g.ammo, flown(g.ammo, 0).v),
+      top = b.y - b.h - 24 > 66 ? b.y - b.h - 24 : b.y + b.h + 18, // below them when the bar at the top would cover it
+      who = far < 260 && ROLES[on.role] ? ROLES[on.role].name : 'soldier';
+    c.fillStyle = col;
+    c.beginPath();
+    c.arc(dot.x, dot.y, 3.5, 0, 7);
+    c.fill();
+    c.strokeStyle = 'rgba(8,12,10,.8)';
+    c.lineWidth = 1.2;
+    c.stroke();
+    halo(c, `${who[0].toUpperCase() + who.slice(1)}, ${Math.round(far / 5) * 5} m, ${F.aimAt}`, b.x, top, '#ffffff', 13);
+    halo(
+      c,
+      over
+        ? 'A long shot for this gun'
+        : other
+          ? 'Someone else is in the way'
+          : block
+            ? block + ' is in the way'
+            : drop >= 6 || left < 0.5
+              ? `Clear shot, but the round drops ${Math.max(0, Math.round(drop))} in and keeps ${Math.round(left * 100)}% of its force`
+              : 'Clear shot',
+      b.x,
+      top + 15,
+      col === RED ? '#ffb3a8' : col,
+      12,
+    );
+    under = Math.max(b.y + b.h + 18, top > b.y ? top + 32 : 0);
   }
-  c.stroke();
-  if (over) halo(c, 'out of range', a.x, a.y + px + 26, '#c9d0c8', 11.5);
-  else if (L.rel > 0) halo(c, 'reloading', a.x, a.y + px + 26, '#ffd27a', 12);
+  if (other) corners(other, on ? RED : AMBER, 1.5);
+  if (block && !over) {
+    // where the round would really stop
+    const s = at(L.x + Math.sin(L.ah || 0) * line.d, L.y + Math.cos(L.ah || 0) * line.d, 4.4);
+    for (const [col, w] of [
+      ['rgba(8,12,10,.8)', 5],
+      [AMBER, 2.5],
+    ]) {
+      c.strokeStyle = col;
+      c.lineWidth = w;
+      c.beginPath();
+      c.moveTo(s.x - 6, s.y - 6);
+      c.lineTo(s.x + 6, s.y + 6);
+      c.moveTo(s.x + 6, s.y - 6);
+      c.lineTo(s.x - 6, s.y + 6);
+      c.stroke();
+    }
+    if (!on) halo(c, block + ' is in the way', s.x, s.y - 14, AMBER, 12);
+  }
+  // the cross opens as aim gets worse. On someone it closes to a point, because the corners say the rest
+  const px = Math.hypot(a.x - m.x, a.y - m.y) * g.spread * (L.v > 3 ? 2.2 : 0.8) + 5 + (L.kick || 0) * 7,
+    arm = on ? 5 : 9;
+  for (const [col, w] of [
+    ['rgba(8,12,10,.7)', 4],
+    [hit ? RED : over || block ? GREY : '#ffffff', 2],
+  ]) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      c.moveTo(a.x + x * px, a.y + y * px);
+      c.lineTo(a.x + x * (px + arm), a.y + y * (px + arm));
+    }
+    c.stroke();
+  }
+  if (!on) under = a.y + px + 26;
+  if (L.rel > 0) halo(c, 'reloading', a.x, under, AMBER, 12);
   else if (F.word && F.s - F.word.t < 1.6) {
     const r = F.word.r,
       dead = r.fatal || F.word.q.dead;
@@ -1307,23 +1442,12 @@ function fieldMarks(c, t, L, nt, whole) {
       c,
       r.stopped ? (r.broke ? 'armor broken' : 'armor stopped it') : `${WOUND[r.zone].name}${dead ? ', down' : r.bleed ? ', bleeding' : ''}`,
       a.x,
-      a.y + px + 26,
-      r.stopped ? '#ffd27a' : '#ff8b7d',
+      under,
+      r.stopped ? AMBER : '#ff8b7d',
       13,
     );
-  } else if (!L.mag) halo(c, P(L.id).ammo ? 'press R to reload' : 'out of ammunition', a.x, a.y + px + 26, '#ff8b7d', 12);
-  if (F.who && !over) {
-    // how far, and what the round has left when it gets there. People hold over by eye, so the drop is only as well judged as they are
-    halo(c, `${Math.round(far / 5) * 5} m, ${F.aimAt}`, a.x, a.y - px - 30, '#ffffff', 12);
-    halo(
-      c,
-      `${AMMO[g.ammo].name}: ${drop >= 1 ? `drops ${Math.round(drop)} in, ` : ''}${Math.round(left * 100)}% of its force`,
-      a.x,
-      a.y - px - 15,
-      left < 0.4 || drop > 24 ? '#ffd27a' : '#c9d0c8',
-      11.5,
-    );
-  }
+  } else if (!L.mag) halo(c, P(L.id).ammo ? 'press R to reload' : 'out of ammunition', a.x, under, '#ff8b7d', 12);
+  else if (over && !on) halo(c, 'out of range', a.x, under, GREY, 11.5);
 }
 function edge(c, p, L, text, col, size) {
   const a = Math.atan2(p.x - L.x, -(p.y - L.y)) - V.fyaw,
