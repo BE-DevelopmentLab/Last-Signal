@@ -137,10 +137,6 @@ textarea {
   overflow-x: auto;
   white-space: nowrap;
 }
-#top h1 {
-  font-size: 21px;
-  color: var(--acc);
-}
 #top > * {
   flex: none;
 }
@@ -167,7 +163,14 @@ textarea {
 .obj {
   display: flex;
   gap: 8px;
-  margin: 5px 0;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 400;
   line-height: 1.25;
 }
 .obj i {
@@ -203,11 +206,11 @@ textarea {
 }
 #left {
   left: 12px;
-  width: 300px;
+  width: 262px;
 }
 #right {
   right: 12px;
-  width: 310px;
+  width: 280px;
   max-height: 64%;
 }
 .team {
@@ -220,7 +223,127 @@ textarea {
 }
 .team b {
   font-weight: 800;
+}
+#who .team {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 4px;
+  padding: 4px 9px;
+}
+#who .team b {
+  flex: none;
+}
+#who .team .st {
+  flex: 1;
+  float: none;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+  font-weight: 800;
+}
+.fold::before {
+  content: '+';
+  display: inline-block;
+  width: 16px;
+}
+.fold[aria-expanded='true']::before {
+  content: '−';
+}
+.fold .st,
+h2 .st {
+  float: right;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
+#bLog {
+  float: right;
+  min-height: 0;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+#log:not(.all) > button {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-bottom: 7px;
+  padding: 0 2px;
+  border: 0;
+  overflow: hidden;
+}
+/* Whoever is picked, and the orders they can be given */
+#orders {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 590px);
+  background: var(--p);
+  border-radius: 10px;
+  padding: 9px 12px;
+  z-index: 3;
+}
+#orders .row {
+  margin: 7px 0 0;
+}
+#orders button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+.ohead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+.ohead b {
   font-size: 16px;
+}
+.ohead .reach {
+  margin-left: auto;
+  font-size: 14px;
+}
+.aim {
+  padding: 5px 9px;
+  border-left: 3px solid var(--acc);
+  background: var(--p2);
+}
+.travel {
+  margin-left: auto;
+  padding-left: 10px;
+  align-items: center;
+}
+.travel > span {
+  color: var(--dim);
+  font-size: 14px;
+}
+#more {
+  position: fixed;
+  right: 12px;
+  top: 54px;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  background: #1d2826;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  z-index: 6;
+}
+#more button {
+  text-align: left;
+}
+#bNews {
+  display: none;
 }
 .team.sel {
   border-color: var(--acc);
@@ -287,7 +410,7 @@ textarea {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: 26px;
+  bottom: calc(26px + var(--bar, 0px));
   transform: translateX(-50%);
   max-width: min(560px, 92vw);
   background: #1d2826;
@@ -299,13 +422,17 @@ textarea {
 #toast:empty {
   display: none;
 }
+#toast {
+  pointer-events: none; /* a click goes through to the map */
+}
 #toast button {
+  pointer-events: auto;
   margin-left: 8px;
 }
 #air {
   position: fixed;
   left: 50%;
-  bottom: 86px;
+  bottom: calc(86px + var(--bar, 0px));
   transform: translateX(-50%);
   background: var(--acc);
   color: #1c1108;
@@ -545,21 +672,64 @@ td {
     overflow: visible;
   }
 }
+@media (max-width: 1100px) {
+  #orders {
+    left: 286px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+}
 @media (max-width: 760px) {
+  #orders {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+  .travel {
+    margin-left: 0;
+    padding-left: 0;
+  }
   #left {
     width: auto;
-    right: 12px;
-    top: auto;
-    bottom: 12px;
-    max-height: 38%;
+    left: 8px;
+    right: 8px;
+    top: 58px;
+    max-height: 45%;
+    padding: 8px;
+  }
+  #who {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  #who .team {
+    flex: none;
+    width: auto;
+    margin: 0;
+  }
+  #left > p {
+    margin: 6px 0 0;
   }
   #right {
+    display: none;
     width: auto;
-    left: 12px;
-    max-height: 20%;
+    left: 8px;
+    right: 8px;
+    top: 130px;
+    max-height: 50%;
+    z-index: 4;
+  }
+  .news #right,
+  #bNews {
+    display: block;
   }
   button {
     min-height: 42px;
+  }
+  #orders button {
+    min-height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -569,6 +739,8 @@ td {
 }
 .titled #top,
 .titled #left,
+.titled #orders,
+.titled #more,
 .titled #right,
 .titled #toast,
 .titled #air {
@@ -593,6 +765,7 @@ td {
   width: 100%;
 }
 .onfoot #left,
+.onfoot #orders,
 .onfoot #bFlat,
 .onfoot #bReach {
   display: none;
@@ -721,6 +894,8 @@ td {
 }
 .inroom #top,
 .inroom #left,
+.inroom #orders,
+.inroom #more,
 .inroom #right,
 .inroom #ov,
 .inroom #toast:empty,

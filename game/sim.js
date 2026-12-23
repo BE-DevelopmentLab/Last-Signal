@@ -1661,7 +1661,7 @@ function endGroup(t) {
 }
 function heard(t, note) {
   t.rep = { x: t.x, y: t.y, t: G.t, note, sup: supplyDays(t) };
-  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: t.truck && k.how !== 'hidden' ? 'drive' : k.how, straight: k.straight }));
+  t.plan = t.tasks.map(k => ({ kind: k.kind, x: k.x, y: k.y, how: t.truck && k.how !== 'hidden' ? 'drive' : k.how, straight: k.straight, picked: k.picked }));
   t.planT = G.t;
 }
 
@@ -2111,7 +2111,7 @@ function teamStep(t, dt) {
     if (k.kind === 'observe') to = hidePoint(k, t);
     else if (k.kind === 'overwatch') to = lookPoint(k);
     if (dist(t, to) < 25) k.there = true;
-    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how);
+    else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how, k.picked);
   }
   if (t.path.length) {
     let left = sp * dt;

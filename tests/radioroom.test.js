@@ -149,6 +149,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     const s = proj(q.x, q.y);
     openMenu(s.x, s.y, q);
   });
+  await p.click('#menu [data-more]');
   await p.waitForSelector('#menu [data-o=listen]');
   await shot('r4-menu');
   await p.click('#menu [data-o=decoy]');
