@@ -398,6 +398,44 @@ const inLot = (x, y, pad = 0) =>
       Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad
     );
   });
+// Ground cut and filled for building: the inspection stop takes the height of the interstate beside it, and the overlook and every
+// building stand on a level pad. Creek beds and roads are left alone
+{
+  const level = (b, edge, h) => {
+    const put = [],
+      R_ = Math.hypot(b.w, b.d) + edge * 2,
+      c = v => clamp(Math.round(v / HR), 0, HN - 1);
+    for (let j = c(b.y - R_); j <= c(b.y + R_); j++)
+      for (let i = c(b.x - R_); i <= c(b.x + R_); i++) {
+        const dx = i * HR - b.x,
+          dy = j * HR - b.y,
+          u = Math.max(0, Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) - b.w),
+          v = Math.max(0, Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) - b.d),
+          k = 1 - sstep(edge * 0.6, edge * 1.6, Math.hypot(u, v)),
+          x = i * HR,
+          y = j * HR;
+        if (!k || riverD(x, y) < RIVER_W + 8 || roadD(x, y) < 12) continue;
+        const q = j * HN + i;
+        put.push([q, lerp(HGT[q], h(x, y), k)]);
+      }
+    for (const [q, v] of put) HGT[q] = v;
+  };
+  for (const b of LOTS) {
+    if (b.at === 'TRUCKSTOP') {
+      level(b, HR, (x, y) => {
+        const n = nearOn([ROADS[1]], { x, y });
+        return hAt(n.x, n.y);
+      });
+    } else if (b.at === 'OVERLOOK') {
+      const h = hAt(b.x, b.y);
+      level(b, HR, () => h);
+    }
+  }
+  for (const b of BUILT) {
+    const h = hAt(b.x, b.y);
+    level(b, HR, () => h);
+  }
+}
 // Nothing big grows on a footpath, a ramp or a lot
 const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })], false),
   kept = (x, y) => PATHS.d(x, y) < 0 || inLot(x, y, 6);
