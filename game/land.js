@@ -110,7 +110,9 @@ function riverMat() {
   const m = new THREE.MeshPhongMaterial({ color: '#2f3a32', specular: '#7d8a8c', shininess: 60, transparent: true });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { rN: GR.rN, uClock: GR.uClock });
-    s.vertexShader = 'attribute vec2 side; varying vec2 vSide; varying vec3 vFW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = position; vSide = side;');
+    s.vertexShader =
+      'attribute vec2 side; varying vec2 vSide; varying vec3 vFW;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFW = position; vSide = side;');
     s.fragmentShader =
       'varying vec2 vSide; varying vec3 vFW; uniform sampler2D rN; uniform float uClock;\n' +
       s.fragmentShader

@@ -117,14 +117,14 @@ const bots = {
       m.nora = 1;
       N.policy = 'silent';
       order(N, [
-        { kind: 'meet', ...xy('CUTLER') },
-        { kind: 'station', ...xy('CUTLER') },
+        { kind: 'meet', ...xy('RICECREEK') },
+        { kind: 'station', ...xy('RICECREEK') },
       ]);
     }
     const n = G.teams.find(t => t.people.includes('nora'));
     if (n && n.station && L.day() >= 4 && !m.rec) {
       m.rec = 1;
-      order(n, [{ kind: 'recruit', ...xy('CUTLER') }, { kind: 'return' }], { byRunner: 1 });
+      order(n, [{ kind: 'recruit', ...xy('RICECREEK') }, { kind: 'return' }], { byRunner: 1 });
     }
     G.maxg = Math.max(G.maxg || 0, ...G.teams.map(t => t.people.length));
   },

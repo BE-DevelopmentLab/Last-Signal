@@ -107,7 +107,8 @@ function lineIndex(lines) {
         near[q] = k;
       }
     };
-  for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) try_(i, j, best(cells[clamp((j * HR) / 100 | 0, 0, N - 1) * N + clamp((i * HR) / 100 | 0, 0, N - 1)], i * HR, j * HR)[1]);
+  for (let j = 0; j < HN; j++)
+    for (let i = 0; i < HN; i++) try_(i, j, best(cells[clamp(((j * HR) / 100) | 0, 0, N - 1) * N + clamp(((i * HR) / 100) | 0, 0, N - 1)], i * HR, j * HR)[1]);
   for (let pass = 0; pass < 4; pass++)
     for (let n = 0; n < HN * HN; n++) {
       const q = pass & 1 ? HN * HN - 1 - n : n,
@@ -162,7 +163,11 @@ const LP_POS = LP_SPOTS.map(d => localTop(d.x, d.y, 200));
 const CAMP0 = { ...CAMP_AT };
 // Ground near each place is eased, so that houses stand and people fight on something close to level
 for (const [p, r, k] of [
-  ...PLACES.filter(p => p.kind !== 'hide').map(p => [p, p.kind === 'town' ? 230 : p.kind === 'peak' ? 60 : 110, p.kind === 'peak' ? 0.5 : p.kind === 'town' ? 0.3 : 0.25]),
+  ...PLACES.filter(p => p.kind !== 'hide').map(p => [
+    p,
+    p.kind === 'town' ? 230 : p.kind === 'peak' ? 60 : 110,
+    p.kind === 'peak' ? 0.5 : p.kind === 'town' ? 0.3 : 0.25,
+  ]),
   ...LP_POS.map(p => [p, 70, 0.4]),
   [CAMP0, 100, 0.2],
 ]) {
@@ -223,7 +228,13 @@ const offRound = p => p.kind === 'peak' || p.kind === 'hide';
 const BUILT = [];
 {
   const add = (kind, x, y, r, at) => BUILT.push({ kind, x, y, r, w: (STRUCT[kind].w * LIFE) / 2, d: (STRUCT[kind].d * LIFE) / 2, at });
-  const corners = (b, pad) => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => ({ x: b.x + i * (b.w + pad) * Math.cos(b.r) + j * (b.d + pad) * Math.sin(b.r), y: b.y - i * (b.w + pad) * Math.sin(b.r) + j * (b.d + pad) * Math.cos(b.r) })));
+  const corners = (b, pad) =>
+    [-1, 0, 1].flatMap(i =>
+      [-1, 0, 1].map(j => ({
+        x: b.x + i * (b.w + pad) * Math.cos(b.r) + j * (b.d + pad) * Math.sin(b.r),
+        y: b.y - i * (b.w + pad) * Math.sin(b.r) + j * (b.d + pad) * Math.cos(b.r),
+      })),
+    );
   const inside = (p, b, pad) => {
     const dx = p.x - b.x,
       dy = p.y - b.y;
@@ -251,7 +262,13 @@ const BUILT = [];
     if (!b) throw new Error('No room for the building at ' + p.id);
     add(b.kind, b.x, b.y, face, p.id);
     for (const [k, right, behind] of L.with || []) {
-      const q = { kind: k, x: b.x + (Math.cos(face) * right - Math.sin(face) * behind) * LIFE, y: b.y - (Math.sin(face) * right + Math.cos(face) * behind) * LIFE, r: face, ...size(k) };
+      const q = {
+        kind: k,
+        x: b.x + (Math.cos(face) * right - Math.sin(face) * behind) * LIFE,
+        y: b.y - (Math.sin(face) * right + Math.cos(face) * behind) * LIFE,
+        r: face,
+        ...size(k),
+      };
       if (fits(q, 4) || k === 'pumps') add(k, q.x, q.y, face, p.id);
     }
   }
@@ -273,7 +290,14 @@ const BUILT = [];
           }
         }
     // no road: a loose ring of homes facing each other
-    if (!spots.length) for (let a = 0; a < 40; a++) spots.push({ x: p.x + Math.cos(a * 2.4) * (30 + a * 5), y: p.y + Math.sin(a * 2.4) * (30 + a * 5), face: Math.atan2(-Math.cos(a * 2.4), -Math.sin(a * 2.4)), w: 0 });
+    if (!spots.length)
+      for (let a = 0; a < 40; a++)
+        spots.push({
+          x: p.x + Math.cos(a * 2.4) * (30 + a * 5),
+          y: p.y + Math.sin(a * 2.4) * (30 + a * 5),
+          face: Math.atan2(-Math.cos(a * 2.4), -Math.sin(a * 2.4)),
+          w: 0,
+        });
     spots.sort((a, b) => dist(a, p) - dist(b, p));
     const rnd = mulberry(p.x);
     for (const k of L.homes) {
@@ -286,7 +310,11 @@ const BUILT = [];
         add(k, b.x, b.y, b.r, p.id);
         if (k === 'church') {
           // the graves lie up the hill behind it, or beside it
-          for (const [i, j] of [[0, -1], [1, 0], [-1, 0]]) {
+          for (const [i, j] of [
+            [0, -1],
+            [1, 0],
+            [-1, 0],
+          ]) {
             const c = size('cemetery'),
               u = i * (s.w + c.w + 12),
               v = j * (s.d + c.d + 12),
