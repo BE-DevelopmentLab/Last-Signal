@@ -191,7 +191,7 @@ function brushHides(m, f) {
 function hearRange(p, m, f) {
   const nose = p.dog && !wetAt(m.x, m.y) ? STEALTH.nose : 0;
   if (m.v < 2) return nose;
-  const kind = m.v > FIELD.walk * 1.15 ? 'fast' : m.v < FIELD.walk * 0.62 ? 'hidden' : 'careful';
+  const kind = m.v > FIELD.ours * 1.15 ? 'fast' : m.v < FIELD.ours * 0.62 ? 'hidden' : 'careful';
   return Math.max(nose, STEALTH.hear[kind] * (1 + brushAt(m.x, m.y) * 0.3) * (isNight() ? 1.25 : 1) * (f && f.v > 3 ? 0.6 : 1));
 }
 // How far off a soldier facing you would pick out the easiest of your people to see. This is about your own people, so the player may know it

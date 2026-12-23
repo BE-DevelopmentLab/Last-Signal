@@ -108,6 +108,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await run(0.5);
   await foot('s1-open');
   const open = await seen();
+  await p.click('[data-rule=patrol]');
+  await run(0.5);
+  await foot('s1-patrol');
+  check('Patrol has them walk upright', await ev(() => F.rule === 'patrol' && !UI.sneak && UI.field.drive.gait === 'careful' && F.men.every(m => !m.low)));
+  await p.keyboard.press('c');
+  check('C goes on from Patrol to Attack', await ev(() => F.rule === 'attack'));
   await stand(true);
   await p.click('[data-rule=ambush]');
   await run(0.5);

@@ -2095,7 +2095,7 @@ function teamStep(t, dt) {
     if (isWatching(t)) watchOn(t, t.tasks[0], dt);
     return;
   }
-  let sp = TUNE.walk * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1);
+  let sp = (t.truck ? TUNE.walk : TUNE.ours) * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1);
   const k = t.tasks[0];
   if (t.truck && k && k.how === 'hidden') parkTruck(t);
   const how = t.truck ? 'drive' : (k && k.how) || 'careful';
@@ -3388,7 +3388,7 @@ function campStep(dt) {
     const m = c.move;
     if (G.t < m.pack) return;
     const with_ = campTeams();
-    let left = TUNE.walk * 0.5 * dt;
+    let left = TUNE.ours * 0.5 * dt;
     while (left > 0 && m.path.length) {
       const q = m.path[0],
         d = dist(c, q),
