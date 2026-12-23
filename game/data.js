@@ -11,7 +11,8 @@ const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
 const SUN = { first: 7.4, last: 19.15, noon: 13.27, lat: 36, decl: -12.3 }; // first and last light and noon, in hours. decl: how far south the sun stands
 const TUNE = {
   minPerSec: 2.4, // one game day lasts 10 real minutes at 1x
-  walk: 67, // metres a minute on a road (4 km/h)
+  walk: 67, // metres a minute on a road (4 km/h): soldiers, and what cars and trucks are measured against
+  ours: 77, // the same for your own people, who go a little quicker (4.6 km/h)
   voiceRate: 60,
   morseRate: 100,
   plainRate: 700, // letters a minute
@@ -280,7 +281,8 @@ const FIELD = {
   pitchMin: 0.3,
   pitchMax: 1.35,
   fov: 40,
-  walk: 13.5,
+  walk: 13.5, // soldiers
+  ours: 15.5, // your own people. Running and sneaking go up and down with it
   lead: 0.25, // metres a second; how far the view leans toward where you aim. recon: how far the view can leave the person, and the far view on B
   shock: [2.6, 4.2], // seconds before soldiers caught in an ambush shoot back
   shockGuns: [0.52, 0.13], // that time is multiplied by the first number, plus the second for each of you shooting: more guns, longer shock
@@ -292,7 +294,7 @@ const FIELD = {
   scatter: 1.6, // seconds soldiers caught in an ambush spend getting to cover before they shoot back
   slip: [1.3, 0.75], // how well soldiers keep sight of people breaking away, in the open and in the woods (1.7 otherwise)
   leash: 150, // how far from where the fight began they will chase you. They fear a second ambush
-  chase: 0.95, // how fast soldiers in armor move in a fight, against your walk of 1 and run of 1.5
+  chase: 0.95, // how fast soldiers in armor move in a fight, as a share of their walk. You walk at 1.15 of it and run at 1.72
   pinned: 1.6, // seconds a soldier keeps their head down after a near miss
   callAfter: [9, 14], // seconds into a fight before their radio operator gets a call for help out
   helpAfter: [35, 55], // seconds from that call until more soldiers arrive
@@ -402,6 +404,7 @@ const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes
 // What the team does with its weapons when you are not firing for them, and how it moves
 const RULES = {
   stealth: { name: 'Stealth', gait: 'hidden', text: 'Slow and low. Nobody fires unless they are seen.' },
+  patrol: { name: 'Patrol', gait: 'careful', text: 'Walk upright and alert. Hold fire until a fight starts, then shoot back.' },
   attack: { name: 'Attack', gait: 'careful', text: 'Fire at any soldier in range.' },
   ambush: { name: 'Ambush', gait: 'hidden', text: 'Lie still and hold fire until you shoot or they are close. Then everyone fires at once.' },
 };
@@ -469,7 +472,8 @@ const WEAPONS = {
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {
   fast: { name: 'Fast', text: 'Roads and open ground. Quick and easy to spot.', speed: 1.25, seen: 1.4, word: 'FAST' },
-  careful: { name: 'Careful', text: 'The easiest way on foot.', speed: 1, seen: 1, word: '' },
+  // called careful in orders and saved games
+  careful: { name: 'Patrol', text: 'Normal, alert walking, by the easiest way.', speed: 1, seen: 1, word: '' },
   hidden: { name: 'Hidden', text: 'Keeps to the woods and off the roads. Slow, hard to see.', speed: 0.68, seen: 0.55, word: 'HIDDEN' },
   drive: { name: 'Truck', text: 'By road. Fast, loud and easy to spot.', speed: 5, seen: 1.7, word: '' },
 };

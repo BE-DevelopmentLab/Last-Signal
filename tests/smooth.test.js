@@ -105,11 +105,39 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     bePerson(F.men[0].id);
     V.mx = 683;
     V.my = 230;
+    // clear ground ahead: anyone who meets a trunk steps round it, and that is not a jump
+    const s = Math.sin(V.fyaw),
+      c = Math.cos(V.fyaw),
+      clear = q => {
+        for (let d = 0; d < 150; d += 10) {
+          stemsNear({ x: q.x + s * d, y: q.y - c * d });
+          if (wetAt(q.x + s * d, q.y - c * d) || F.stems.some(o => Math.hypot(o[0] - q.x - s * d, o[1] - q.y + c * d) < 14)) return false;
+        }
+        return true;
+      };
+    const open = [];
+    for (let i = 0; i < 4000 && open.length < 3; i++) {
+      const q = { x: 2500 + ((i * 137.5) % 5000), y: 2500 + ((i * 71.3) % 5000) };
+      if (clear(q)) open.push(q);
+    }
     keys.add('w');
-    watch(2, () => 1 / 60);
-    return watch(5, i => (i % 7 ? 1 / 60 : 1 / 20));
+    const out = { spots: open.length, sneak: [], patrol: [] };
+    for (const q of open)
+      for (const [k, rule] of [
+        ['sneak', 'stealth'],
+        ['patrol', 'patrol'],
+      ]) {
+        setRule(rule);
+        F.men.forEach((m, i) => Object.assign(m, { x: q.x + i * 3, y: q.y }));
+        Object.assign(UI.field, { x: q.x, y: q.y });
+        watch(2, () => 1 / 60);
+        out[k].push(watch(4, i => (i % 7 ? 1 / 60 : 1 / 20)).jolt);
+      }
+    return out;
   });
-  check('the person you lead holds steady when frames are uneven', r.jolt < 0.4, r.jolt + ' px');
+  check('there is open ground to walk on', r.spots === 3, r.spots + ' places');
+  check('the person you lead holds steady when frames are uneven', Math.max(...r.sneak) < 0.4, r.sneak.join(', ') + ' px');
+  check('and on patrol', Math.max(...r.patrol) < 0.4, r.patrol.join(', ') + ' px');
   check('no errors', !errs.length, errs.join(' | '));
   await b.close();
   srv.close();
