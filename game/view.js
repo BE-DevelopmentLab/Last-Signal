@@ -748,6 +748,10 @@ function drawMarks(c, pr, sel, paper) {
   const cp = pr(G.camp.x, G.camp.y, 10);
   if (cp.ok) label(G.camp.move ? 'Camp, moving' : 'Camp', cp.x, cp.y + 24, flat ? '#17508f' : '#bfe0ff', 15);
   if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
+  if (G.camp.fall) {
+    const q = mark(G.camp.fall, '#3f9b5a', 'dia', 6);
+    if (q) label('Fallback', q.x, q.y + 20, ink, 12);
+  }
   for (const r of G.known.reps || []) {
     const q = mark(r, '#e8e4d6', 'tri', 6);
     if (q) label(r.decoy ? 'Decoy' : `Repeater, ${r.low === 2 ? 'flat' : 'battery to day ' + day(r.t + GOALS.repLife)}`, q.x, q.y + 20, ink, 12);
