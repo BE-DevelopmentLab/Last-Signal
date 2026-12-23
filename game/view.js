@@ -3,16 +3,27 @@ const V = { yaw: 0.5, pitch: 0.82, D: 5200, tx: CAMP0.x + 900, ty: CAMP0.y + 500
 let ren, scene, cam3, sun, amb, overlayMesh, reachTex, campGrp, dyn, ground, topo;
 const COL = { us: '#ffffff', foe: '#ff4d3d', claim: '#ffd23e', plan: '#ff9d2e', link: '#7fe0ff' };
 
+// woodAt with its squares smoothed away, for a close look
+function leafy(x, y) {
+  const u = x / HR - 0.5,
+    v = y / HR - 0.5,
+    i = Math.floor(u),
+    j = Math.floor(v),
+    at = (a, b) => woodAt(clamp((a + 0.5) * HR, 0, W - 1), clamp((b + 0.5) * HR, 0, W - 1));
+  return lerp(lerp(at(i, j), at(i + 1, j), u - i), lerp(at(i, j + 1), at(i + 1, j + 1), u - i), v - j);
+}
 // The paper map: woods tint, contours, water, roads. Used by the flat view and the radio room wall.
-function paperMap(n) {
+// n: its size in pixels. x0, y0, span: the square of the valley to draw, all of it if left out
+function paperMap(n, x0 = 0, y0 = 0, span = W) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = n;
   const c = cv.getContext('2d'),
     im = c.createImageData(n, n),
     d = im.data,
-    s = W / n,
+    s = span / n,
+    big_ = Math.sqrt(W / span), // things drawn in ink grow a little on a closer map
     H = new Float32Array((n + 1) * (n + 1));
-  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = hAt(i * s, j * s);
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = hAt(x0 + i * s, y0 + j * s);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = (j * n + i) * 4,
@@ -20,7 +31,7 @@ function paperMap(n) {
         h = H[a],
         hx = H[a + 1],
         hy = H[a + n + 1],
-        w = woodAt(i * s, j * s) > 0.5;
+        w = (s < HR / 2 ? leafy(x0 + i * s, y0 + j * s) : woodAt(x0 + i * s, y0 + j * s)) > 0.5;
       let r = w ? 206 : 244,
         g = w ? 222 : 243,
         b = w ? 188 : 232;
@@ -36,7 +47,7 @@ function paperMap(n) {
         g = lerp(g, 98, t);
         b = lerp(b, 52, t);
       }
-      if (riverD(i * s, j * s) < RIVER_W + 3) {
+      if (riverD(x0 + i * s, y0 + j * s) < RIVER_W + 3) {
         r = 92;
         g = 156;
         b = 200;
@@ -47,7 +58,8 @@ function paperMap(n) {
       d[k + 3] = 255;
     }
   c.putImageData(im, 0, 0);
-  const q = v => v / s;
+  const qx = v => (v - x0) / s,
+    qy = v => (v - y0) / s;
   c.lineJoin = 'round';
   for (const [col, w] of [
     ['#7d2a1e', 4],
@@ -55,9 +67,9 @@ function paperMap(n) {
   ]) {
     c.strokeStyle = col;
     for (const r of ROADS) {
-      c.lineWidth = ((r.w > 12 ? w + 2 : r.paved ? w : w * 0.7) * n) / 1400;
+      c.lineWidth = ((r.w > 12 ? w + 2 : r.paved ? w : w * 0.7) * n * big_) / 1400;
       c.beginPath();
-      r.forEach((p, i) => (i ? c.lineTo(q(p.x), q(p.y)) : c.moveTo(q(p.x), q(p.y))));
+      r.forEach((p, i) => (i ? c.lineTo(qx(p.x), qy(p.y)) : c.moveTo(qx(p.x), qy(p.y))));
       c.stroke();
     }
   }
@@ -66,15 +78,16 @@ function paperMap(n) {
   c.lineWidth = 1;
   c.font = `600 ${n / 95}px Overpass, sans-serif`;
   for (let i = 1; i < W / 1000; i++) {
-    const v = q(i * 1000);
+    const x = qx(i * 1000),
+      y = qy(i * 1000);
     c.beginPath();
-    c.moveTo(v, 0);
-    c.lineTo(v, n);
-    c.moveTo(0, v);
-    c.lineTo(n, v);
+    c.moveTo(x, 0);
+    c.lineTo(x, n);
+    c.moveTo(0, y);
+    c.lineTo(n, y);
     c.stroke();
-    c.fillText(i + '0', v + 3, n / 80);
-    c.fillText(i + '0', 3, v - 3);
+    c.fillText(i + '0', x + 3, n / 80);
+    c.fillText(i + '0', 3, y - 3);
   }
   c.fillStyle = '#1d1d1b';
   for (const p of PLACES)
@@ -83,11 +96,11 @@ function paperMap(n) {
         r = p.kind === 'town' ? 26 + i * 13 : i * 26;
       if (p.kind === 'peak') {
         c.beginPath();
-        c.moveTo(q(p.x), q(p.y) - 6);
-        c.lineTo(q(p.x) + 5, q(p.y) + 4);
-        c.lineTo(q(p.x) - 5, q(p.y) + 4);
+        c.moveTo(qx(p.x), qy(p.y) - 6);
+        c.lineTo(qx(p.x) + 5, qy(p.y) + 4);
+        c.lineTo(qx(p.x) - 5, qy(p.y) + 4);
         c.fill();
-      } else c.fillRect(q(p.x + Math.cos(a) * r) - 2, q(p.y + Math.sin(a) * r) - 2, 4, 4);
+      } else c.fillRect(qx(p.x + Math.cos(a) * r) - 2 * big_, qy(p.y + Math.sin(a) * r) - 2 * big_, 4 * big_, 4 * big_);
     }
   return cv;
 }
@@ -709,7 +722,7 @@ function drawMarks(c, pr, sel, paper) {
   if (V.D < 2600 || flat)
     for (const id of G.goal.marks) {
       const q = mark(SIGNS[id], SIGNS[id].side === 'enemy' ? '#e0392b' : '#6fd08c', '', 3.5);
-      if (q && !paper) label(SIGNS[id].name, q.x, q.y + 16, ink, 11);
+      if (q && (!paper || pr.z > 2)) label(SIGNS[id].name, q.x, q.y + 16, ink, 11);
     }
   if (G.goal.cell && !G.goal.res) {
     const q = mark(G.goal.cell, '#6fd08c', '', 5);
@@ -812,7 +825,7 @@ function drawMarks(c, pr, sel, paper) {
     if (!flat && V.D > 6500 && p.kind === 'loot') continue;
     const s = G.known.places[p.id];
     label(
-      p.name + (!s ? '' : s === 'empty' ? ', empty' : flat && V.fz > 2.2 ? ': ' + s : ''),
+      p.name + (!s ? '' : s === 'empty' ? ', empty' : flat && (pr.z || V.fz) > 2.2 ? ': ' + s : ''),
       q.x,
       q.y - (flat ? 9 : 2),
       s === 'empty' ? (flat ? '#777' : '#b7bcb2') : ink,

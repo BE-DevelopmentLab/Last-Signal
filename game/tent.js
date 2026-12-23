@@ -120,7 +120,7 @@ function initTent() {
   add(C(0.02, 0.02, 0.03), steel, 0.12, 0.98, 0.14, 'int', tentL.scan).rotation.x = Math.PI / 2;
   add(C(0.004, 0.004, 0.5, 6), steel, 0.14, 1.28, -0.08, null, tentL.scan);
   // map board behind the set, on the left of the back wall
-  tentTex.wall = tx($('wall'));
+  tentTex.wall = tx(wallSheet);
   add(B(1.12, 1.12, 0.03), wood, -1.02, 1.78, -1.86, 'map');
   add(new THREE.PlaneGeometry(1.04, 1.04), new THREE.MeshStandardMaterial({ map: tentTex.wall, roughness: 1, color: '#a8a496' }), -1.02, 1.78, -1.84, 'map');
   const page = (w, h, f) => {

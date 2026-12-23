@@ -549,6 +549,20 @@ h2 .st {
   display: block;
   margin-top: 6px;
 }
+#wall {
+  cursor: grab;
+  touch-action: none;
+}
+#wall:active {
+  cursor: grabbing;
+}
+.wall h2 {
+  display: inline-block;
+}
+#wzoom {
+  float: right;
+  margin-bottom: 8px;
+}
 #wnote {
   font-size: 14px;
   margin-top: 6px;
