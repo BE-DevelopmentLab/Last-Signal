@@ -192,6 +192,16 @@ const inWall = (x, y, pad) =>
       s = Math.sin(b.r);
     return Math.abs(dx * c - dy * s) < b.w + pad && Math.abs(dx * s + dy * c) < b.d + pad;
   });
+// someone who would stand inside a wall stands at the nearest clear spot instead
+function stepOut(m) {
+  if (!inWall(m.x, m.y, 3)) return;
+  for (let r = 4; r < 120; r += 4)
+    for (let i = 0; i < 16; i++) {
+      const x = m.x + Math.cos(i * 0.3927) * r,
+        y = m.y + Math.sin(i * 0.3927) * r;
+      if (!inWall(x, y, 3) && riverD(x, y) > RIVER_W) return void Object.assign(m, { x, y });
+    }
+}
 function wallHit(x, y, dx, dy, range, only) {
   let best = range;
   for (const b of only ? [only] : SOLIDS) {
@@ -737,6 +747,7 @@ function ensureFoes(p) {
       seen: false,
       chk: Math.random() * 0.2,
     });
+    if (p.lp) stepOut(F.foes[F.foes.length - 1]);
   }
 }
 
