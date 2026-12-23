@@ -275,6 +275,7 @@ const bePerson = id => {
   fieldHud();
 };
 function fieldKey(k, e) {
+  if (talkKey(k)) return true;
   if (k === 'k') openKit();
   else if (k === 'escape' && UI.kit) openKit(false);
   else if (k === 'v' || k === 'escape') leaveField();
@@ -872,6 +873,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
   m.mz = g.muz * k;
+  return g;
 }
 let lampN = 0;
 function lampAt(x, y, up_, range, h, cone, power, col) {
@@ -1084,21 +1086,7 @@ function drawField() {
         putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), A[i], dt, { vest: true, role: R_[i] });
     }
   drawDog(t, dt);
-  for (const p of PLACES) if (p.kind === 'town' && dist(p, L) < 520 && !nt) for (const m of townsfolk(p)) putPerson('volunteer', 'none', m, 0);
-  for (const q of G.teams) {
-    if (q === t) continue;
-    const idle = isIdle(q),
-      a = G.teams.indexOf(q) * 1.05 + 0.4,
-      tent_ = q.people.includes(G.camp.operator) && idle,
-      x = idle ? G.camp.x + (tent_ ? 24 : Math.cos(a) * 20) : q.x,
-      y = idle ? G.camp.y + (tent_ ? -8 : Math.sin(a) * 20) : q.y;
-    if (Math.hypot(x - L.x, y - L.y) > 260) continue;
-    q.people.forEach((i, n) => {
-      const s = slot(n, 0),
-        p = P(i);
-      putPerson(p.skill, p.weapon, { x: x + s.x, y: y + s.y, h: headTo({ x, y }, G.camp), v: 0, low: q.hide > G.t }, 0, { vest: p.armor > 0, ruck: p.ruck });
-    });
-  }
+  drawNeighbors(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   litterStep();
   renderScene(cam3, L);
@@ -1389,6 +1377,7 @@ function fieldMarks(c, t, L, nt, whole) {
         halo(c, `${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
   handMarks(c, L, at);
+  neighborMarks(c, L, at);
   // how much is left in the gun, beside the one who fires, for a moment after each shot
   if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
     const q = at(L.x, L.y, 1),

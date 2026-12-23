@@ -1,12 +1,13 @@
 // What people do with their hands on foot: going into buildings, searching rooms and people, placing charges, wrecking and driving vehicles.
 // Rules only, nothing here draws. fight.js calls handsStep each step, field.js shows it. Numbers are in HANDS, CHARGE, VEHICLES and INSIDE in data.js.
 // Saved: G.rooms[i] for each building of BUILT that was opened, G.cars for vehicles that no longer stand as they were built,
-// G.wrecks for burnt ones, G.charges, and G.frisked for each town.
+// G.wrecks for burnt ones, G.charges, G.frisked for each town, and G.said for what its people told you (neighbors.js).
 function fitHands(g) {
   g.rooms = g.rooms || {};
   g.cars = g.cars || {};
   g.wrecks = g.wrecks || [];
   g.frisked = g.frisked || {};
+  g.said = g.said || {};
   if (g.charges) return;
   g.charges = [];
   // the quarry kept some for blasting, and the convoy was carrying some
@@ -345,23 +346,6 @@ function papers(t, where) {
 }
 
 // ---- People ----
-// The neighbors who stand about in a town by day. Always the same places, clear of walls
-const FOLKS = {};
-function townsfolk(p) {
-  return (FOLKS[p.id] =
-    FOLKS[p.id] ||
-    Array.from({ length: p.n }, (_, i) => {
-      const a = i * 2.4 + 0.9,
-        r = 22 + i * 12,
-        m = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, h: i * 1.7, v: 0, town: p.id, k: i };
-      stepOut(m);
-      return m;
-    }));
-}
-const folkNear = L =>
-  isNight()
-    ? []
-    : PLACES.filter(p => p.kind === 'town' && dist(p, L) < 400).flatMap(p => townsfolk(p).filter(m => !(G.frisked[p.id] || []).includes(m.k) && !m.gone));
 // One of them tells the soldiers about you, as long as the town does not trust you
 const talkerIn = id => Math.floor(lot(id.length * 13 + id.charCodeAt(0), 7) * PLACE[id].n);
 function frisked(m, who) {
@@ -675,8 +659,9 @@ function explode(c, w) {
   if (!isNight())
     for (const p of PLACES)
       if (p.kind === 'town' && dist(p, at) < 500)
-        for (const q of townsfolk(p))
+        for (const q of outside(p))
           if (force(q) > 45) {
+            struck(q);
             const o = G.towns.find(o => o.id === p.id);
             o.trust = Math.max(0, o.trust - CHARGE.town);
             w.folk++;
@@ -730,6 +715,7 @@ function handsNear() {
   const L = lead(),
     A = [];
   if (!L || !F.t) return A;
+  if (F.talk) return A;
   const hot = F.hot(),
     add = (what, label, at, d, need, go) => A.push({ do: what, label, x: at.x, y: at.y, d, need, go });
   if (F.ride) {
@@ -782,6 +768,10 @@ function handsNear() {
   }
   if (hot) return A.sort((a, b) => a.d - b.d);
   for (const c of F.caught || []) if (!c.done && dist(c, L) < 12) add('frisk', 'Search the prisoner', c, dist(c, L), HANDS.frisk, () => friskSoldier(L, c));
+  for (const m of peopleNear(L)) {
+    const d = dist(m, L);
+    if (d < DAILY.reach) add('talk', `Talk to ${m.name}, ${doingNow(m)}`, m, d, 0, () => startTalk(m));
+  }
   for (const m of folkNear(L)) if (dist(m, L) < 9) add('folk', 'Search this neighbor', m, dist(m, L) + 3, HANDS.frisk, () => frisked(L, m));
   for (const c of G.charges)
     if (dist(c, L) < 9)

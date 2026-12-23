@@ -220,3 +220,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On foot, Patrol is a fourth order beside Stealth, Attack and Ambush. People walk upright, hold fire until a fight starts, and then shoot back. C steps through the four.
 - On the map, Patrol is the new name of the Careful travel style, which was already the normal walk. Orders and saved games still call it `careful` inside.
 - Your people move 15% quicker everywhere: 77 metres a minute on a road instead of 67, and 15.5 metres a second on foot instead of 13.5. Hidden, fast and running go up with it. Soldiers and vehicles are as before. The numbers are `ours` in `TUNE` and `FIELD` in `data.js`.
+
+**Townspeople (Dec 23, 2026):** Brad asked for the people in towns to walk around, do random jobs, interact, and be people you can interact with. On foot only. Numbers and words are in `DAILY` and `TALK` in `data.js`; Brad has not confirmed them.
+
+- Each of the 29 people in the four towns has a name, a face and a home. By day they split wood, hang washing, work the garden, sweep, mend fences, fetch water from the creek, wait in the ration line, read the notices, stand at the graves, sit down, and go indoors now and then. They find their way round buildings, trees and water.
+- They walk over to each other and talk. Close by you can read what they say. Sometimes it is about soldiers, and then it goes in your group's report.
+- Everyone starts for home before dark, because of the curfew. Shots and explosions send them running indoors. With soldiers close by nobody talks.
+- E talks to someone. You can ask how they are, about soldiers, what the town needs and who can be trusted, give them a day's food, or search them. What they answer depends on the town's trust in you. Word about soldiers is roughly right, not exact.
+- The one who informs on you says there are no soldiers, asks how many of you there are, and may send word afterward. Neighbors who listen to you may name them, and are not always right.
+- Whoever is at camp and not with you sits by the fire, cooks, cleans a weapon, splits wood, keeps watch or mans the radio, and has a word for you.
+- Not in yet: people you meet between towns, townspeople hit by bullets, children and animals.
+- Tests: `node tests/neighbors.test.js` checks the rules, `node tests/neighbors-page.test.js <folder>` plays them in the real page.

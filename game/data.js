@@ -435,6 +435,141 @@ const CHARGE = {
   hear: 700,
   town: 15, // trust lost for each neighbor hurt
 };
+// The people you meet on foot in the towns and at camp: neighbors.js. Distances are on foot (5 to the metre), times in real seconds unless it says otherwise
+const DAILY = {
+  walk: [5.6, 7.4], // how fast they go about
+  run: 17,
+  out: 0.9, // hours after first light by which everyone is up, and before last light when they start for home: there is a curfew
+  near: 520, // only towns this close to you are played out
+  area: 370, // how far round the middle of a town they go
+  visit: 0.24, // chance that the next thing someone does is go and talk to somebody
+  inside: 0.1, // and that they go indoors for a while
+  scared: [45, 90], // how long they stay in after shots or an explosion
+  hear: 700,
+  soldiers: 300, // with soldiers this close nobody talks, to you or to each other
+  greet: 24,
+  reach: 13, // how close you have to be to talk
+  // secs: how long it takes. often: against the others. doing: how it reads after their name
+  jobs: {
+    chop: { secs: [22, 45], often: 1.4, doing: 'splitting wood' },
+    hang: { secs: [20, 40], often: 1, doing: 'hanging out washing' },
+    hoe: { secs: [25, 50], often: 1.4, doing: 'working the garden' },
+    sweep: { secs: [15, 30], often: 0.9, doing: 'sweeping up' },
+    mend: { secs: [20, 40], often: 1.1, doing: 'mending a fence' },
+    sit: { secs: [20, 50], often: 0.8, doing: 'sitting down for a minute' },
+    water: { secs: [8, 14], often: 1.2, doing: 'fetching water' },
+    pour: { secs: [4, 6], often: 0, doing: 'carrying water' },
+    read: { secs: [10, 18], often: 1, doing: 'reading the notices' },
+    queue: { secs: [25, 60], often: 1.3, doing: 'waiting in the ration line' },
+    grave: { secs: [14, 28], often: 0.6, doing: 'at the graves' },
+    stand: { secs: [10, 25], often: 0.6, doing: 'watching the road' },
+    chat: { secs: [60, 60], often: 0, doing: 'talking' },
+    home: { secs: [15, 35], often: 0, doing: 'going home' },
+    // at camp
+    clean: { secs: [30, 60], often: 1.2, doing: 'cleaning a weapon' },
+    cook: { secs: [20, 45], often: 1.1, doing: 'seeing to the fire' },
+    guard: { secs: [25, 60], often: 1.2, doing: 'keeping watch' },
+    radio: { secs: [900, 900], often: 0, doing: 'on the radio' },
+  },
+};
+// Talking with a neighbor. Times in minutes of the game, trust from 0 to 100
+const TALK = {
+  again: 1200, // before they have anything new to say about the same thing
+  kind: 1, // trust won by asking after someone
+  most: 3, // and the most of it in one town in a day
+  tells: [0.35, 0.75, 1], // chance that they say what they saw, when wary, listening or friendly
+  knows: 2600, // how far from town they hear about patrols
+  off: 130, // how far out they are about where
+  right: 0.65, // how often they are right about who among them talks to the soldiers
+  informs: 0.35, // chance that the one who does sends word after talking with you
+  overhear: 65, // how close you have to be to catch what two of them say
+  news: 0.3, // chance that they are talking about soldiers
+  names: {
+    m: [
+      'Carl Tipton',
+      'Dewey Riddle',
+      'Amos Hensley',
+      'Ray Shelton',
+      'Lonnie Metcalf',
+      'Virgil Rice',
+      'Earl Higgins',
+      'Tom Ledford',
+      'Clyde Honeycutt',
+      'Harley Sams',
+      'Boyd Edwards',
+      'Luther Norris',
+      'Gene Foster',
+      'Roscoe Ball',
+      'Wade Buckner',
+      'Ennis Gentry',
+      'Floyd Hughes',
+      'Dale Ramsey',
+    ],
+    w: [
+      'Ida Tipton',
+      'Opal Riddle',
+      'June Hensley',
+      'Mae Shelton',
+      'Nell Metcalf',
+      'Ruby Rice',
+      'Dora Higgins',
+      'Pearl Ledford',
+      'Edna Honeycutt',
+      'Viola Sams',
+      'Faye Edwards',
+      'Hazel Norris',
+      'Lorene Foster',
+      'Bonnie Ball',
+      'Willa Buckner',
+      'Della Gentry',
+    ],
+  },
+  greet: {
+    cold: ['We do not want trouble.', 'Keep moving, please.', 'You are not from here.', 'I have nothing for you.'],
+    armed: ['Put that away before somebody sees it.', 'Not with guns. Not here.', 'If they see you with that, we all pay.'],
+    warm: ['Morning.', 'Mind how you go.', 'You are the ones from up the ridge.', 'Quiet today, so far.'],
+    friend: ['Good to see you.', 'Bless you for coming.', 'We were just talking about you.', 'Come in off the road when you can.'],
+    scared: ['Get down!', 'Inside, inside!', 'Not here!'],
+    hush: ['Not now. They are close.', 'Soldiers. Keep walking.', 'Do not look at me. Go.'],
+  },
+  life: [
+    'My boy went off with the Guard the first winter. I still set a plate.',
+    'We had forty head before the war. The army ate them.',
+    'I drove for the mill until there was no mill.',
+    'The well holds, and the roof mostly does. That makes us rich these days.',
+    'They took my truck at the state line and gave me a receipt for it. A receipt.',
+    'My mother is ninety and says this is her third hard time. She is not impressed.',
+    'I taught half the children here to read. Now I teach them to stay off the road.',
+    'Beans, then beans, then potatoes. Ask me again at Christmas.',
+    'I was a lineman. I look at those dead poles every day.',
+    'We buried my brother in August. No doctor, only a tooth.',
+    'I keep bees. Nobody has thought to put bees on the ration card.',
+    'It is the quiet I cannot get used to. There used to be trucks on the interstate all night.',
+  ],
+  shy: ['I do not talk about that. Not to strangers.', 'I have not seen anything. That is how I am still here.', 'Ask somebody else.'],
+  told: ['That is all I know. Come by tomorrow.', 'Same as I told you.', 'Nothing new since we talked.'],
+  // what two of them say to each other, turn about
+  small: [
+    ['Did you get flour?', 'Half a bag. Weevils in it.', 'Sift it twice.', 'I sift it three times.'],
+    ['Your chimney was smoking late.', 'The baby is cold.', 'I have a quilt I can spare.', 'I would be grateful.'],
+    ['How is the knee?', 'It says rain by night.', 'It said that yesterday.', 'It was early.'],
+    ['They have changed the ration cards again.', 'What color now?', 'Blue.', 'Same bread, I expect.'],
+    ['I saw a deer behind the church.', 'And?', 'And nothing. I had a rake.'],
+    ['Can you look at my pump?', 'After I finish the wood.', 'I will bring you some beans.', 'Then I will look at it now.'],
+    ['Heard from your sister?', 'Not since the summer.', 'No mail is not bad news.', 'It is not good news either.'],
+    ['You are putting up enough for winter?', 'Nobody is.', 'We should share a smokehouse.', 'If we had anything to smoke.'],
+    ['The preacher wants to ring the bell on Sunday.', 'They will count that as a signal.', 'He knows.', 'Then I will come.'],
+    ['Curfew at dusk, they say.', 'And who tells the cows?', 'You do. Quietly.'],
+  ],
+  wary: ['Hush. Somebody is listening.', 'Later.'],
+  // what your own people say at camp: worst thing first
+  camp: {
+    wound: ['It aches, but it is closing.', 'I can walk. Do not ask me to run.', 'Change the dressing tonight and I will be fine.'],
+    low: ['I do not know how much more of this I have in me.', 'I keep thinking about the ones we lost.', 'Some days I would give it all up for a hot bath.'],
+    fair: ['I am all right. Tired.', 'Cold feet, warm coffee. It evens out.', 'We do what is in front of us.'],
+    good: ['We are getting somewhere. I can feel it.', 'Say the word and I will go.', 'I slept six hours. I feel like a king.'],
+  },
+};
 // Things that can be driven. load: how much more the group can carry. speed: against an army truck. off: the share of it left off the road
 const VEHICLES = {
   truck: { name: 'army truck', load: 40, seats: 8, speed: 1, off: 0.45, turn: 1.1, l: 36, w: 10.6 },

@@ -76,6 +76,7 @@ function fEnter(t) {
     ransack: false,
     rooms: {},
     caught: [],
+    talk: null, // with whom, see neighbors.js
     booms: [],
     after: null,
     wary: {},
@@ -1111,6 +1112,7 @@ function fStep(dt) {
   }
   burnStep(L, moving, dt);
   handsStep(L, moving, dt);
+  neighborsStep(L, dt);
   // firing: you, then everyone else by their orders
   if (F.trigger && (GUNS[P(L.id).weapon].auto || !F.held)) {
     if (whole) {

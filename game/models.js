@@ -520,6 +520,7 @@ function modelPerson(name, kind, weapon, o) {
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
   g.muz = MUZZLE[weapon];
+  g.bones = by; // neighborsview.js puts their arms to work
   g.kind = lookKey(kind, weapon, o);
   return g;
 }
