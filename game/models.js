@@ -100,7 +100,7 @@ function inflate(b, size) {
       have -= v & 15;
       return v >> 4;
     };
-  for (let end = 0; !end; ) {
+  for (let end = 0; !end;) {
     end = bits(1);
     const kind = bits(2);
     if (!kind) {
@@ -135,7 +135,7 @@ function inflate(b, size) {
       lit = table(L.slice(0, nl));
       dist = table(L.slice(nl));
     }
-    for (let s; (s = sym(lit)) !== 256; ) {
+    for (let s; (s = sym(lit)) !== 256;) {
       if (s < 256) {
         out[o++] = s;
         continue;
