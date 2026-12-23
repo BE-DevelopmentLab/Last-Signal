@@ -976,28 +976,69 @@ const SITE = {
     const t = PLACE.TRUCKSTOP,
       a = Math.atan2((t.x + PLACE.GAP.x) / 2 - p.x, (t.y + PLACE.GAP.y) / 2 - p.y),
       e = placer(a, p.x, p.y);
+    e.put(
+      0,
+      3,
+      0,
+      made('ledge', o => {
+        for (const [u, v, s, k] of [
+          [-4.6, -0.6, 13, 3],
+          [-1.6, 0.2, 9, 5],
+          [1.7, 0, 10, 8],
+          [4.8, -1.2, 14, 11],
+        ]) {
+          const q = new THREE.Group();
+          THING.boulder(s, k)(q);
+          q.position.set(u * M, -s * 0.22, v * M);
+          o.add(q);
+        }
+      }),
+      -0.6,
+    );
     for (const [u, v, s, k] of [
-      [-4.6, 2.4, 13, 3],
-      [-1.6, 3.2, 9, 5],
-      [1.7, 3, 10, 8],
-      [4.8, 1.8, 14, 11],
-      [6.4, -2, 9, 14],
-      [-6.6, -1.6, 10, 17],
+      [6.4, -1.4, 7, 14],
+      [-6.6, -1, 8, 17],
     ])
       e.put(u, v, k, THING.boulder(s, k), -s * 0.22);
-    for (const [u, w] of [
-      [-4.6, 2.2],
-      [4.8, 2.4],
-      [0, 5],
-    ]) {
-      const c = e.to(u, 2.6);
-      solid(new THREE.Object3D(), c.x, c.y, w * M, 1.6 * M, 1.05 * M, a, 'hard');
-    }
+    const c = e.to(0, 3);
+    solid(new THREE.Object3D(), c.x, c.y, 11.4 * M, 2 * M, 1.05 * M, a, 'hard');
     e.done();
-    // what a watcher leaves on the ledge, seen only while someone is there
-    const h = placer(a, p.x, p.y);
-    h.put(0, -0.6, 0, hideSite);
+    // what a watcher leaves on the ledge, seen only while someone is there. What they eat and burn is apart, so that it can run down
+    const h = placer(a, p.x, p.y),
+      none = () => {};
     RL.hide = h.done();
+    h.put(0, -1.5, 0, made('tarp', hideSite));
+    for (const [name, u, v, r] of [
+      ['bedroll', -0.45, -1.7, Math.PI],
+      ['fieldpack', 0.75, -3.1, 0.3],
+      ['glasses', -0.15, 0.3, 2.8],
+    ])
+      h.put(u, v, r, made(name, none));
+    const stock = (name, L) =>
+      L.map(([u, v, r]) => {
+        h.put(u, v, r, made(name, none));
+        return RL.hide.children[RL.hide.children.length - 1];
+      });
+    RL.stock = {
+      jug: stock('waterjug', [
+        [0.35, -0.1, 0],
+        [0.72, -0.02, 1],
+        [0.5, 0.22, 2],
+      ]),
+      tin: stock('tin', [
+        [0.95, 0.1, 0],
+        [1.08, 0.04, 1],
+        [1.02, 0.22, 2],
+        [1.16, 0.18, 3],
+        [1.22, 0.04, 4],
+        [0.9, 0.24, 5],
+      ]),
+      batt: stock('sparebattery', [
+        [1.45, 0, 0.2],
+        [1.5, 0.2, -0.3],
+        [1.7, 0.08, 0.5],
+      ]),
+    };
     RL.hide.visible = false;
   },
   TOWER(q, p) {
@@ -1107,6 +1148,16 @@ function wireFence(p, L) {
   );
   crowd(p.g, 'fencepost', posts, o => part(o, slab(0.7, 7, 0.7), surf('bark', '#a89a86'), 0, 3, 0));
 }
+function hideStock(t) {
+  // t: who is at the hide. Their food and spare batteries lie there, as many as they still have
+  RL.hide.visible = !!t;
+  if (!t) return;
+  const food = t.carry.food / Math.max(1, t.people.length),
+    show = (L, n) => L.forEach((o, i) => (o.visible = i < n));
+  show(RL.stock.jug, Math.ceil(food / 2));
+  show(RL.stock.tin, Math.ceil(food * 1.5));
+  show(RL.stock.batt, t.carry.batt);
+}
 function hideSite(o) {
   // a low tarp in camouflage, and a few days of living under it
   const camo = surf('camo', '#b9b79c', { side: THREE.DoubleSide }),
@@ -1140,8 +1191,8 @@ function flagPondSigns() {
     };
   put('CHALK', o => {
     const m = flat('#e4e0d4'),
-      L = (x0, y0, x1, y1) => beam(o, V3(x0, y0, 0.95), V3(x1, y1, 0.95), 0.12, m, 4);
-    // a dipper: seven strokes, low on the door
+      L = (x0, y0, x1, y1) => beam(o, V3(x0 + 12.2, y0, 1), V3(x1 + 12.2, y1, 1), 0.12, m, 4);
+    // a dipper: seven strokes, low on the right-hand door
     L(-2.4, 8.4, -1.2, 8);
     L(-1.2, 8, 0, 7.4);
     L(0, 7.4, 0.3, 6);
@@ -1149,32 +1200,41 @@ function flagPondSigns() {
     L(2.2, 5.8, 2.5, 7.3);
     L(2.5, 7.3, 0, 7.4);
   });
-  put('CACHE', o => {
-    for (const [x, z, s] of [
-      [0, 0, 4.6],
-      [4.4, 1, 3.6],
-      [1.4, 4, 3.4],
-    ])
-      part(o, slab(s, s * 0.8, s, 8), surf('plank'), x, s * 0.4, z);
-    const t = part(o, new THREE.ConeGeometry(6.4, 4.4, 9, 2), surf('camo', '#b9b79c'), 1.6, 2.2, 1.4);
-    t.rotation.y = 0.4;
-    for (let i = 0; i < 9; i++)
-      beam(o, V3(Math.cos(i) * 7, 0.2, Math.sin(i) * 7), V3(Math.cos(i + 2.4) * 3, 4, Math.sin(i + 2.4) * 3), 0.18, surf('bark', '#8d7a62'), 4);
-  });
-  put('ANTENNA', o => {
-    part(o, new THREE.CylinderGeometry(0.4, 0.55, 26, 7), surf('bark'), 0, 13, 0);
-    for (const y of [17, 21, 25]) part(o, slab(9 - (y - 17) * 0.5, 0.2, 0.2), flat('#8d8c84'), 0, y, 0);
-    part(o, new THREE.ConeGeometry(4.4, 9, 8, 1, true), surf('camo', '#a9a78c', { side: THREE.DoubleSide }), 0, 20.6, 0);
-    beam(o, V3(0, 14, 0), V3(5, 3, 14), 0.08, flat('#232426'), 3);
-  });
-  put('CELLAR', o => {
-    part(o, slab(9.6, 3, 10, 9), surf('rock', '#a39d90'), 0, 0.8, 0).rotation.x = 0.14;
-    for (const k of [-1, 1]) {
-      const q = part(o, slab(4, 0.5, 8.6, 9), surf('plank', '#8d7a62'), k * 2.1, 2.6, 0.2);
-      q.rotation.x = 0.14;
-      part(o, slab(1.4, 0.3, 0.3), flat('#33332f'), k * 0.9, 3, 1.4);
-    }
-  });
+  put(
+    'CACHE',
+    made('cache', o => {
+      for (const [x, z, s] of [
+        [0, 0, 4.6],
+        [4.4, 1, 3.6],
+        [1.4, 4, 3.4],
+      ])
+        part(o, slab(s, s * 0.8, s, 8), surf('plank'), x, s * 0.4, z);
+      const t = part(o, new THREE.ConeGeometry(6.4, 4.4, 9, 2), surf('camo', '#b9b79c'), 1.6, 2.2, 1.4);
+      t.rotation.y = 0.4;
+      for (let i = 0; i < 9; i++)
+        beam(o, V3(Math.cos(i) * 7, 0.2, Math.sin(i) * 7), V3(Math.cos(i + 2.4) * 3, 4, Math.sin(i + 2.4) * 3), 0.18, surf('bark', '#8d7a62'), 4);
+    }),
+  );
+  put(
+    'ANTENNA',
+    made('hidantenna', o => {
+      part(o, new THREE.CylinderGeometry(0.4, 0.55, 26, 7), surf('bark'), 0, 13, 0);
+      for (const y of [17, 21, 25]) part(o, slab(9 - (y - 17) * 0.5, 0.2, 0.2), flat('#8d8c84'), 0, y, 0);
+      part(o, new THREE.ConeGeometry(4.4, 9, 8, 1, true), surf('camo', '#a9a78c', { side: THREE.DoubleSide }), 0, 20.6, 0);
+      beam(o, V3(0, 14, 0), V3(5, 3, 14), 0.08, flat('#232426'), 3);
+    }),
+  );
+  put(
+    'CELLAR',
+    made('cellar', o => {
+      part(o, slab(9.6, 3, 10, 9), surf('rock', '#a39d90'), 0, 0.8, 0).rotation.x = 0.14;
+      for (const k of [-1, 1]) {
+        const q = part(o, slab(4, 0.5, 8.6, 9), surf('plank', '#8d7a62'), k * 2.1, 2.6, 0.2);
+        q.rotation.x = 0.14;
+        part(o, slab(1.4, 0.3, 0.3), flat('#33332f'), k * 0.9, 3, 1.4);
+      }
+    }),
+  );
   put('GUARDED', o => {
     for (const k of [-1, 1]) {
       const q = new THREE.Group();
@@ -1187,12 +1247,17 @@ function flagPondSigns() {
     w.position.set(22, 0, -4);
     w.rotation.y = 1.4;
     o.add(w);
-    part(o, slab(0.4, 26, 0.4), surf('metal', '#8d8c84'), -16, 12, -4);
-    part(o, slab(9, 5, 0.12), surf('canvas', '#8a3a32'), -11.4, 22, -4);
+    const f = new THREE.Group();
+    made('banner', q => {
+      part(q, slab(0.4, 26, 0.4), surf('metal', '#8d8c84'), 0, 12, 0);
+      part(q, slab(9, 5, 0.12), surf('canvas', '#8a3a32'), 4.6, 22, 0);
+    })(f);
+    f.position.set(-17, 0, -9);
+    o.add(f);
   });
   put(
     'NOTICES',
-    o => {
+    made('notices', o => {
       for (const x of [-4.4, 4.4]) part(o, slab(0.8, 11, 0.8), surf('bark', '#8d7a62'), x, 5, 0);
       part(o, slab(9.6, 6, 0.4, 9), surf('plank', '#a59a88'), 0, 7.6, 0);
       for (const [x, y, t] of [
@@ -1201,19 +1266,22 @@ function flagPondSigns() {
         [3, 7.8, ['RATION', 'CARDS']],
       ])
         sign(o, t, 0.5, 0.62, x / M, y / M, 0.05, 0, '#d9d2bd');
-    },
+    }),
     0,
   );
-  put('RATIONS', o => {
-    part(o, slab(14, 0.5, 4.4), surf('plank'), 0, 4.4, 0);
-    for (const x of [-6, 6]) part(o, slab(0.5, 4.2, 3.6), surf('plank'), x, 2.1, 0);
-    for (let i = 0; i < 6; i++) part(o, rbox(4, 1.8, 2.6, 0.6), surf('canvas', '#d9d0b4'), -4 + (i % 3) * 4, 0.9 + ((i / 3) | 0) * 1.7, -5);
-    for (let i = 0; i < 4; i++) part(o, slab(2.4, 1.8, 2.4, 8), surf('plank', '#c9b08c'), -4.8 + i * 3.1, 5.6, 0);
-    for (let i = 0; i < 5; i++) {
-      part(o, slab(0.4, 5, 0.4), surf('metal', '#8d8c84'), 9 + i * 6, 2.4, 6);
-      if (i) beam(o, V3(3 + i * 6, 4.6, 6), V3(9 + i * 6, 4.6, 6), 0.1, flat('#a5483a'), 3);
-    }
-  });
+  put(
+    'RATIONS',
+    made('rations', o => {
+      part(o, slab(14, 0.5, 4.4), surf('plank'), 0, 4.4, 0);
+      for (const x of [-6, 6]) part(o, slab(0.5, 4.2, 3.6), surf('plank'), x, 2.1, 0);
+      for (let i = 0; i < 6; i++) part(o, rbox(4, 1.8, 2.6, 0.6), surf('canvas', '#d9d0b4'), -4 + (i % 3) * 4, 0.9 + ((i / 3) | 0) * 1.7, -5);
+      for (let i = 0; i < 4; i++) part(o, slab(2.4, 1.8, 2.4, 8), surf('plank', '#c9b08c'), -4.8 + i * 3.1, 5.6, 0);
+      for (let i = 0; i < 5; i++) {
+        part(o, slab(0.4, 5, 0.4), surf('metal', '#8d8c84'), -9 - i * 6, 2.4, 6);
+        if (i) beam(o, V3(-3 - i * 6, 4.6, 6), V3(-9 - i * 6, 4.6, 6), 0.1, flat('#a5483a'), 3);
+      }
+    }),
+  );
   scene.add(g);
   const s = SIGNS.PARKED;
   wreck(scene, s.x, s.y, s.r + Math.PI / 2, 'truck', '#6d7058', 'kept');
