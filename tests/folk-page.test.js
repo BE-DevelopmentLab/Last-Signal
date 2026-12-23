@@ -126,6 +126,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     P('nora').fame = 70;
     __ls.drawLeft(true);
   });
+  await p.click('[data-kit-open]');
   check('the panel says who is unarmed and known', /Unarmed/.test(await left()) && /soldiers know this face/.test(await left()));
   await p.waitForTimeout(500);
   await shot('folk-unarmed');

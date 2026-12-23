@@ -74,6 +74,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   console.log('picked', await ev(() => __ls.UI.sel.join()));
   await p.click('[data-now=group]');
   console.log('group', await ev(() => teamOf('RUTH').people.join()));
+  await p.click('[data-kit-open]');
   await p.selectOption('[data-radio]', 'frs');
   await p.click('[data-how=hidden]');
   await cam('STORE', 3300);
@@ -149,6 +150,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     __ls.advance(600);
   });
   await p.click('#bFlat');
+  await p.click('#bMore');
   await p.click('#bReach');
   await shot('7-flat');
   await p.click('#bReach');
