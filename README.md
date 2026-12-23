@@ -87,7 +87,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Enemy behavior (Dec 22, 2026):** patrols follow a pattern you can learn, react to what you do, and have to work together. Numbers are in `ENEMY` in `data.js`; Brad has not confirmed them.
 
-- Each of the three patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
+- Each of the four patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
 - People on foot leave tracks for 8 hours. Patrols that cross them may follow, all the way home. Hidden travel leaves fewer, roads show little, and water breaks the trail. Nobody leaves tracks within 300 m of camp.
 - After a chase, they search outward from where they lost you, first the way you were running.
 - They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring all three patrols.

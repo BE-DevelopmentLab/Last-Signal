@@ -13,7 +13,7 @@ One metre here is one metre in the game. x runs east and y runs south from the n
 import base64, glob, heapq, json, os, sys
 import numpy as np, pandas as pd, pyogrio, rasterio
 from rasterio.windows import from_bounds
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 from shapely.geometry import LineString, box
 from shapely.ops import linemerge, transform, unary_union
@@ -24,6 +24,7 @@ LON0, LAT0, W, HR = -82.597, 36.0346, 10000, 40  # north-west corner, size and g
 KX, KY = 90163.0, 110956.0  # metres in a degree at 36 north
 BB = (LON0 - 0.01, LAT0 - W / KY - 0.01, LON0 + W / KX + 0.01, LAT0 + 0.01)
 SQ = box(0, 0, W, W)
+SMOOTH = 1.6  # in squares of the grid
 D_ROAD = 52  # how far a road keeps from the middle of a creek
 
 # half width in metres, at the mouth. Drawn wider than life, like the people
@@ -222,6 +223,8 @@ def main():
     P = np.column_stack([X.ravel(), Y.ravel()]).astype(float)
     wide = [(0, 0)] + [(np.cos(a) * 13, np.sin(a) * 13) for a in np.arange(4) * 1.571]
     H = np.mean([dem(P[:, 0] + a, P[:, 1] + b) for a, b in wide], 0)
+    # the small lumps go: people are drawn five times life size, and a rise of two metres would hide a patrol from an ambush
+    H = gaussian_filter(H.reshape(n, n), SMOOTH, mode='nearest').ravel()
 
     def bench(H, L, flat, out, bed):
         d, _f, _l, who, al = nearest(P, [c for c in L])
