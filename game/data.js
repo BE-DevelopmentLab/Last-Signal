@@ -354,14 +354,14 @@ const PLACE_DEFS = [
   { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3780, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
   { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
   { id: 'TOWER', name: 'Fire Tower', kind: 'peak', x: 1960, y: 3780, n: 0, loot: { parts: 2, batt: 1 } },
-  { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3520, y: 8960, n: 0 },
-  { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2900, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
+  { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3460, y: 8960, n: 0, snap: 0 },
+  { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2940, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
   { id: 'EASTTOP', name: 'Big Bald', kind: 'peak', x: 9620, y: 4980, n: 0 },
 ];
 // Hilltops where the enemy may listen: one of the first two, and one of the last two
 const LP_SPOTS = [
   { x: 5600, y: 1800 },
-  { x: 2000, y: 1200 },
+  { x: 3000, y: 1380 },
   { x: 4700, y: 6800 },
   { x: 1200, y: 6200 },
 ];

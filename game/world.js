@@ -159,7 +159,7 @@ function localTop(x, y, r) {
       }
   return b;
 }
-const PLACES = PLACE_DEFS.map(d => (d.kind === 'peak' ? { ...d, ...localTop(d.x, d.y, 200) } : { ...d }));
+const PLACES = PLACE_DEFS.map(d => (d.kind === 'peak' ? { ...d, ...localTop(d.x, d.y, d.snap ?? 200) } : { ...d }));
 const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
 const LP_POS = LP_SPOTS.map(d => localTop(d.x, d.y, 200));
 const CAMP0 = { ...CAMP_AT };
