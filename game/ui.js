@@ -1547,6 +1547,7 @@ function boot() {
     resize();
     showTitle('start');
     setTimeout(warmModels, 200);
+    loadLate();
     requestAnimationFrame(t => {
       last = t;
       if (!window.__still) frame(t);
