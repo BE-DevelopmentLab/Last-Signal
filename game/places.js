@@ -619,7 +619,28 @@ const THING = {
   },
 };
 {
-  const { block, lamp, generator, mast, tent, tower, gate, sandbags, wire, woodpile, tank, mailbox, bale, laundry, crate, logs, lumber, cone, barrel, boulder } = THING;
+  const {
+    block,
+    lamp,
+    generator,
+    mast,
+    tent,
+    tower,
+    gate,
+    sandbags,
+    wire,
+    woodpile,
+    tank,
+    mailbox,
+    bale,
+    laundry,
+    crate,
+    logs,
+    lumber,
+    cone,
+    barrel,
+    boulder,
+  } = THING;
   Object.assign(THING, {
     woodpile: made('woodpile', woodpile),
     tank: made('proptank', tank),
@@ -1412,7 +1433,8 @@ function creekRocks() {
     }
     left -= n;
   }
-  for (const [id, L] of by) crowd(RL.rocks, 'rock' + id.slice(-1), L, o => part(o, rockGeo(id.endsWith('A') ? 3 : 8), surf('rock', '#a8a49a'), 0, 1, 0).scale.setScalar(5));
+  for (const [id, L] of by)
+    crowd(RL.rocks, 'rock' + id.slice(-1), L, o => part(o, rockGeo(id.endsWith('A') ? 3 : 8), surf('rock', '#a8a49a'), 0, 1, 0).scale.setScalar(5));
 }
 function roadside() {
   // bridges, power poles with sagging wires, and a few cars that never got home
