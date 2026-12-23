@@ -59,7 +59,7 @@ function hAt(x, y) {
 const inMap = p => p && p.x > 60 && p.y > 60 && p.x < W - 60 && p.y < W - 60;
 const points = p => Array.from({ length: p.length / 2 }, (_, i) => ({ x: p[i * 2], y: p[i * 2 + 1] }));
 // Finds the nearest of many line segments quickly. Each line may carry w, its half width at the end, and w0, at the start
-function lineIndex(lines) {
+function lineIndex(lines, wide = true) {
   const S_ = [],
     N = W / 100,
     cells = Array.from({ length: N * N }, () => []);
@@ -100,16 +100,18 @@ function lineIndex(lines) {
     far = new Float32Array(HN * HN).fill(1e9),
     try_ = (i, j, k) => {
       const q = j * HN + i;
-      if (k < 0) return;
+      if (k < 0 || k === near[q]) return;
       const d = to(k, i * HR, j * HR);
       if (d < far[q]) {
         far[q] = d;
         near[q] = k;
       }
     };
-  for (let j = 0; j < HN; j++)
-    for (let i = 0; i < HN; i++) try_(i, j, best(cells[clamp(((j * HR) / 100) | 0, 0, N - 1) * N + clamp(((i * HR) / 100) | 0, 0, N - 1)], i * HR, j * HR)[1]);
-  for (let pass = 0; pass < 4; pass++)
+  if (wide)
+    for (let j = 0; j < HN; j++)
+      for (let i = 0; i < HN; i++)
+        try_(i, j, best(cells[clamp(((j * HR) / 100) | 0, 0, N - 1) * N + clamp(((i * HR) / 100) | 0, 0, N - 1)], i * HR, j * HR)[1]);
+  for (let pass = 0; wide && pass < 4; pass++)
     for (let n = 0; n < HN * HN; n++) {
       const q = pass & 1 ? HN * HN - 1 - n : n,
         i = q % HN,
@@ -157,7 +159,7 @@ function localTop(x, y, r) {
       }
   return b;
 }
-const PLACES = PLACE_DEFS.map(d => (d.kind === 'peak' ? { ...d, ...localTop(d.x, d.y, 200) } : { ...d }));
+const PLACES = PLACE_DEFS.map(d => (d.kind === 'peak' ? { ...d, ...localTop(d.x, d.y, d.snap ?? 200) } : { ...d }));
 const PLACE = Object.fromEntries(PLACES.map(p => [p.id, p]));
 const LP_POS = LP_SPOTS.map(d => localTop(d.x, d.y, 200));
 const CAMP0 = { ...CAMP_AT };
@@ -185,7 +187,7 @@ for (const [p, r, k] of [
 const ROADS = VALLEY.roads.map(r => Object.assign(points(r.p), { name: r.name, w: r.w, paved: r.paved })),
   PAVE = lineIndex(ROADS.map(r => Object.assign([...r], { w: 0 }))),
   roadD = (x, y) => PAVE.d(x, y); // to the middle of the road
-ROADS.big = lineIndex([Object.assign([...ROADS[1]], { w: ROADS[1].w })]); // the interstate, to its edge
+ROADS.big = lineIndex([Object.assign([...ROADS[1]], { w: ROADS[1].w })], false); // the interstate, to its edge
 // Where a road meets a creek. h: which way the road runs. big: the interstate
 const BRIDGES = [];
 for (const r of ROADS)
@@ -397,7 +399,7 @@ const inLot = (x, y, pad = 0) =>
     );
   });
 // Nothing big grows on a footpath, a ramp or a lot
-const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })]),
+const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })], false),
   kept = (x, y) => PATHS.d(x, y) < 0 || inLot(x, y, 6);
 const onBuilt = (x, y, pad) =>
   BUILT.some(b => {
@@ -459,7 +461,7 @@ for (let j = 0; j < PN; j++)
       h = hAt(x, y);
     PH[k] = h;
     // fields lie along the roads and creeks. The slopes are forest, up to the grass on top of Big Bald
-    let w = nWood(x, y) * 0.75 + nFine(x, y) * 0.25 + sstep(90, 330, Math.min(roadD(x, y), riverD(x, y))) * 0.5 - 0.28;
+    let w = nWood(x, y) * 0.75 + nFine(x, y) * 0.25 + sstep(90, 330, Math.min(roadD(x, y), riverD(x, y) + 130)) * 0.5 - 0.28;
     w -= sstep(BALD - 60, BALD + 20, h + (nFine(x, y) - 0.5) * 60);
     w = clamp((w - 0.2) * 3, 0, 1);
     if (WET[k]) w *= 0.3;

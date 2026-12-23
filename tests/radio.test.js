@@ -73,7 +73,8 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     const lp = G.posts[0],
       // the camp and the listener stand where the hills let the post through, a good angle apart
       hears = [...Array(36)].map((_, k) => (k * Math.PI) / 18).filter(q => L.pathLoss(at(lp, q), 4, lp, 9, 146) < 135),
-      [q0, q1] = hears.flatMap(q => hears.map(o => [q, o])).find(([q, o]) => Math.abs(Math.sin(q - o)) > 0.8) || [0, 1.6];
+      square = ([q, o]) => Math.abs(Math.sin(q - o)),
+      [q0, q1] = hears.flatMap(q => hears.map(o => [q, o])).reduce((a, b) => (square(b) > square(a) ? b : a), [0, 0]);
     G.posts[1].down = 1e9;
     G.camp.scanner = true;
     Object.assign(G.camp, at(lp, q0));

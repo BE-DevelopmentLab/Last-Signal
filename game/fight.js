@@ -234,7 +234,7 @@ function walk(m, dx, dy, sp, dt) {
   }
   dx /= n;
   dy /= n;
-  const v = sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05);
+  const v = sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * lerp(1, clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05), FIELD.steep);
   let x = m.x + dx * v * dt,
     y = m.y + dy * v * dt;
   for (const q of F.stems) {

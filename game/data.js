@@ -4,7 +4,7 @@ const FACTION = {
   name: 'North Korean',
   short: 'NK',
   adj: 'North Korean',
-  patrol: ['JADE', 'IRON', 'PINE'],
+  patrol: ['JADE', 'IRON', 'PINE', 'OPAL'], // one based at the bridge, two at the listening posts, one at the truck stop
 };
 // The story opens on October 25, 2030. At Flag Pond the sun is then up from 07:50 to 18:43 daylight time, with half an hour of twilight on either side
 const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
@@ -113,7 +113,7 @@ const ENEMY = {
   calm: 14, // alert lost in a quiet day
   block0: 20, // alert from which a second patrol closes the road ahead of you
   dogs: 45, // alert from which one patrol has a tracking dog, and they walk as fast by night as by day
-  allOut: 70, // alert from which a raid brings all three patrols, not two
+  allOut: 70, // alert from which a raid brings three patrols, not two
   dogStay: 1440,
   rest: [20, 90], // at each stop of a round
   weak: 3, // a patrol smaller than this goes back for replacements
@@ -153,6 +153,7 @@ const FIELD = {
   minPerSec: 0.2,
   fightPerSec: 0.05, // game minutes a second on foot and in a fight. Searching and watching run at map speed
   scale: 0.5,
+  steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
   dist: 92,
   distMin: 50,
   distMax: 460,
@@ -411,14 +412,14 @@ const PLACE_DEFS = [
   { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3780, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
   { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
   { id: 'TOWER', name: 'Fire Tower', kind: 'peak', x: 1960, y: 3780, n: 0, loot: { parts: 2, batt: 1 } },
-  { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3520, y: 8960, n: 0 },
-  { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2900, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
+  { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3460, y: 8960, n: 0, snap: 0 },
+  { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2940, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
   { id: 'EASTTOP', name: 'Big Bald', kind: 'peak', x: 9620, y: 4980, n: 0 },
 ];
 // Hilltops where the enemy may listen: one of the first two, and one of the last two
 const LP_SPOTS = [
   { x: 5600, y: 1800 },
-  { x: 2000, y: 1200 },
+  { x: 3000, y: 1380 },
   { x: 4700, y: 6800 },
   { x: 1200, y: 6200 },
 ];

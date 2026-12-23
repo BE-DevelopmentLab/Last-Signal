@@ -7,6 +7,8 @@ ASK.resist = ['Ask if there is a resistance', 'IS ANYONE RESISTING IN FLAGPOND']
 // Sets up what a new game, or one saved under the old goal, lacks
 function fitGoals(g, old) {
   if (g.goal && g.goal.five) return;
+  const was = G;
+  G = g; // chance and the log below work on the game in play
   delete g.link;
   g.known.reps = g.known.reps || [];
   g.goal = { five: 1, signs: 0, cell: null, res: 0, look: {}, marks: [], watch: { mins: 0, last: 0, who: null }, said: {} };
@@ -29,6 +31,7 @@ function fitGoals(g, old) {
       'warn',
       'New orders. The radio link between the towns no longer matters. There are five things to find out and do around Flag Pond, and no last day. The list is above these reports.',
     );
+  G = was;
 }
 const liveHolds = () => (G.holds || []).filter(h => h.guards > 0 && (!h.dark || isNight()));
 

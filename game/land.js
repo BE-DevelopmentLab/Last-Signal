@@ -584,8 +584,9 @@ function farWoods() {
       lo = Math.min(lo, h);
       hi = Math.max(hi, h);
     }
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((i + 0.5) * S, (lo + hi) / 2 + 20, (j + 0.5) * S), Math.hypot(S * 0.71, (hi - lo) / 2 + 25));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3((i + 0.5) * S, (lo + hi) / 2 + 20, (j + 0.5) * S), Math.hypot(S * 0.71, (hi - lo) / 2 + 60));
     const m = new THREE.InstancedMesh(g, RL.mat.far, L.length);
+    m.frustumCulled = true; // three.js r128 draws every instanced mesh, in view or not, unless told
     L.forEach((q, n) => {
       const z = treeSize(20 + q[3] * 6, 9 + q[4] * 4, k);
       o.position.set(q[0], hAt(q[0], q[2]), q[2]);
@@ -627,6 +628,7 @@ function plantSquare(i, j) {
       m.setMatrixAt(n, o.matrix);
       m.setColorAt(n, col);
     });
+    m.frustumCulled = true;
     m.castShadow = cast;
     m.receiveShadow = true;
     if (cast && mat === RL.mat.tree) m.customDepthMaterial = LAND.depth;
