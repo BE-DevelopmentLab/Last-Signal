@@ -324,6 +324,34 @@ function syncTrucks(s) {
     q.o.visible = t.known;
   }
 }
+// The UN's aid truck and the armored carrier that follows it, wherever your people last saw them
+let aid;
+function syncAid(s) {
+  const k = G.known.law.UN,
+    on = !!k && G.t - k.t < 300;
+  if (!aid) {
+    if (!on) return;
+    aid = ['untruck', 'apc'].map(kind => {
+      const o = vehicle(kind);
+      scene.add(o);
+      solid(o, k.x, k.y, 1, 1, 1, 0, 'car');
+      return { o, kind, wall: SOLIDS[SOLIDS.length - 1] };
+    });
+  }
+  const n = on && roadNear(k),
+    by = n && n.d < 60 ? n : k,
+    h = n ? n.h : 0;
+  aid.forEach((q, i) => {
+    q.o.visible = on;
+    const [l, w, t] = FLEET[q.kind].map(m => m * 5.25),
+      off = (i ? -1 : 1) * 24 * s,
+      x = on ? by.x + Math.sin(h) * off + Math.cos(h) * 9 * s : -9000,
+      y = on ? by.y + Math.cos(h) * off - Math.sin(h) * 9 * s : -9000;
+    if (on) sit(q.o, x, y, h - Math.PI / 2);
+    q.o.scale.setScalar(s);
+    Object.assign(q.wall, { x, y, w: l / 2, d: w / 2, h: t, r: h - Math.PI / 2 });
+  });
+}
 function dropTruck(id) {
   const q = truckPool[id];
   scene.remove(q.o);
@@ -370,6 +398,7 @@ function sync3D() {
   }
   for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
   syncTrucks(UI.field ? 1 : s);
+  syncAid(UI.field ? 1 : s);
   for (const r of G.known.reps || []) {
     let o = repPool[r.id];
     if (!o) {
