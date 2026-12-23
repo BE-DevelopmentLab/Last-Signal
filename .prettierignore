@@ -4,3 +4,4 @@ node_modules
 game/models-data.js
 game/models-cars.js
 game/models-buildings.js
+game/valley.js

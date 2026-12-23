@@ -125,7 +125,7 @@ function newGame(seed) {
   for (const p of PEOPLE) addTeam(p.id.toUpperCase(), [p.id]);
   G.posts = [ri(2), 2 + ri(2)].map((i, k) => ({ id: 'LP' + (k + 1), spot: i, x: LP_POS[i].x, y: LP_POS[i].y, down: 0, guards: 5 + ri(4), fuel: 1 + ri(4) }));
   G.patrols = FACTION.patrol.map((name, i) => {
-    const at = [PLACE.BRIDGE, G.posts[0], G.posts[1]][i];
+    const at = [PLACE.BRIDGE, ...G.posts, PLACE.TRUCKSTOP][i];
     return { id: name, x: at.x, y: at.y, n: 5 + ri(3), mode: 'route', path: [], until: 0, home: i, army: 'coalition' };
   });
   pick(G.patrols).truck = true; // one patrol keeps a truck on the nearest road
@@ -275,6 +275,12 @@ function moveGame(g) {
   g.bheat = new Array(100).fill(0);
   g.map = 2;
   g.moved = true;
+  g.log.push({
+    t: g.t,
+    kind: 'info',
+    text: 'This game was saved before the map became Flag Pond, Tennessee. Your camp, people and supplies are the same, on new ground.',
+  });
+  g.logN++;
 }
 // The same for a game saved before keys had channels
 function fitAir(g) {
@@ -922,8 +928,8 @@ function patrolLost(p, at) {
 // Each patrol walks the same round of places in the same order, so watching pays. A worried enemy sometimes turns it about.
 function roundOf(p) {
   if (!p.beat) {
-    const base = [PLACE.BRIDGE, ...G.posts],
-      mine = PLACES.filter(q => !offRound(q) && base.every(b => dist(q, base[p.home]) <= dist(q, b))).concat(p.home ? [base[p.home]] : []),
+    const base = [PLACE.BRIDGE, ...G.posts, PLACE.TRUCKSTOP].slice(0, G.patrols.length), // older games have three patrols
+      mine = PLACES.filter(q => !offRound(q) && base.every(b => dist(q, base[p.home]) <= dist(q, b))).concat(base[p.home].id in PLACE ? [] : [base[p.home]]),
       c = { x: mine.reduce((s, q) => s + q.x, 0) / mine.length, y: mine.reduce((s, q) => s + q.y, 0) / mine.length };
     p.beat = mine.map(q => ({ x: q.x, y: q.y })).sort((a, b) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x));
     p.at = ri(p.beat.length);

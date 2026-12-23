@@ -7,6 +7,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `data.js` | Every name, faction, radio, place, cost and starting number. Change balance here first. |
 | `world.js` | The valley, route finding, line of sight, radio path loss |
 | `sim.js` | All the rules. What is true (`G.teams`, `G.patrols`, `G.posts`, `G.en`) is kept apart from what the player believes (`rep`, `G.known`, `G.claims`, `G.log`) |
+| `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
+| `places.js` | The buildings, roads, truck stop, overlook and gap, drawn in code |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
 | `goals.js` | The five objectives, the resistance, overwatch at the gap, soldiers who never leave their post |
@@ -88,10 +90,10 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Enemy behavior (Dec 22, 2026):** patrols follow a pattern you can learn, react to what you do, and have to work together. Numbers are in `ENEMY` in `data.js`; Brad has not confirmed them.
 
-- Each of the three patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
+- Each of the four patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
 - People on foot leave tracks for 8 hours. Patrols that cross them may follow, all the way home. Hidden travel leaves fewer, roads show little, and water breaks the trail. Nobody leaves tracks within 300 m of camp.
 - After a chase, they search outward from where they lost you, first the way you were running.
-- They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring all three patrols.
+- They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring all four patrols.
 - Where your people have been seen twice, a patrol may lie in wait.
 - A patrol that finds the camp has to walk to a listening post or the bridge to report. Wipe it out first and the camp stays secret. If the report arrives, raiders gather out of sight and attack together. Someone at camp may spot them gathering. If you moved out late, they follow the camp's tracks.
 - A wiped-out patrol is gone for a day, and the others go looking for it. An attack within 2.6 km of a town can bring a house search there, which costs 15 trust and one possible volunteer.
@@ -124,7 +126,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - *Overwatch.* One of the six must be there (Brad), somewhere that sees both the gap and the truck stop, with a ham handheld and a working repeater within 1.6 km of the gap. They call every six hours, and 72 hours must be reported in all; it need not be one person or one stretch. Sent from camp, they pack at least four days of food and two batteries. A hungry watcher counts for half.
 - *Capture.* A patrol may walk the ridge: 20% a day more likely for each day in the same hide, up to 60%, and more when the enemy is alert. Changing places resets it.
 - *The repeater* runs five days on a battery, then someone has to go and change it.
-- *Automatic games.* The careful player won 12 of 32, about the same as under the old goal (38 to 40%), mostly on day 6 to 8.
+- *Automatic games.* On the finished map the careful player won 10 of 54. Before the map's last changes (a fourth patrol at the truck stop, a moved listening post, smoother ground) it won 19 of 48, as it did under the old goal. The balance still needs work.
 - *Old saves* open and carry on with the same people, stores and camp. If Flag Pond was already an ally, contact is done. Hours of linked radio are dropped, and there is no last day any more.
 
 **People and towns (Dec 23, 2026):** the people of the valley want things, wear out, and are not all what they say. Brad's: the UN gives aid but turns in the resistance, most police work with the UN and some are rumored to help the resistance, and Ruth and Eli are locals. The rest is Claude's choice. Rules are in `folk.js`, numbers in `FOLK` in `data.js`.

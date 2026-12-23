@@ -79,10 +79,18 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     giveRadio(s, 'ham');
     G.camp.decoys = 1;
     pack(s, 'decoy', true);
+    // someone listens from a spot that hears the post well, a good angle away from the camp
     const lp = G.posts[0],
-      sg = lp.x < G.camp.x ? 1 : -1;
+      c0 = Math.atan2(G.camp.y - lp.y, G.camp.x - lp.x),
+      at = q => ({ x: lp.x + Math.cos(q) * 1700, y: lp.y + Math.sin(q) * 1700 }),
+      spot = at(
+        [...Array(36)]
+          .map((_, k) => (k * Math.PI) / 18)
+          .filter(q => Math.abs(Math.sin(q - c0)) > 0.6)
+          .sort((a, b) => pathLoss(at(a), 1.6, lp, 9, 146) - pathLoss(at(b), 1.6, lp, 9, 146))[0],
+      );
     G.posts[1].down = 1e9;
-    Object.assign(s, { x: lp.x + sg * 900, y: lp.y + 1500 });
+    Object.assign(s, spot);
     order(s, { kind: 'listen', x: s.x, y: s.y }, { byRunner: true });
     const r = teamOf('RUTH');
     order(r, { kind: 'move', x: 4000, y: 3000 });

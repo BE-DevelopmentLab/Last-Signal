@@ -22,6 +22,8 @@ function fitFolk(g) {
   g.gear = g.gear || [];
   g.known.gear = g.known.gear || [];
   if (g.law) return;
+  const was = G;
+  G = g; // the log of what is true works on the game in play
   g.law = [
     { id: 'UN', kind: 'un', army: 'un', name: 'the UN aid truck', full: FOLK.un.men, next: g.t + 1440 * rr(...FOLK.un.first) },
     ...FOLK.deputies.map((name, i) => ({
@@ -36,6 +38,7 @@ function fitFolk(g) {
     })),
   ].map(u => ({ ...u, guards: u.full, x: -9000, y: -9000, mode: 'off', path: [], until: 0, met: {} }));
   for (const u of g.law) if (u.kind === 'police') truth(`${u.name} was ${u.friend ? 'on your side' : 'working for the occupation'}.`);
+  G = was;
 }
 
 // ---------- Towns ----------
