@@ -64,6 +64,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   const G = fresh(),
     t = L.teamOf('SAM');
   put(G, t, spot(G, 1500), { food: 2 });
+  t.tasks = [{ kind: 'overwatch', x: t.x, y: t.y, there: true }]; // with nothing to do they would come home
   const d = L.supplyDays(t);
   run(1440 * 2);
   check('two days of food feed two mornings', L.hungry(t) === 0 && t.carry.food === 0, `said ${d.toFixed(1)} days`);
@@ -107,6 +108,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   run(25);
   check('a cache holds all but a day of food', G.caches.length === 1 && G.caches[0].food === 4 && G.caches[0].batt === 1 && t.carry.food === 1);
   check('camp does not know of it yet', !G.known.caches.length);
+  t.tasks = [{ kind: 'overwatch', x: t.x, y: t.y, there: true }];
   run(1440 * 3);
   check('people beside a cache eat from it', L.hungry(t) === 0 && G.caches[0].food === 2, `${G.caches[0].food} left`);
   t.tasks = [{ kind: 'fetch', x: q.x, y: q.y, there: true }];
