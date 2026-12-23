@@ -168,6 +168,76 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => peopleSet('CAMP').people.length === 3),
     await ev(() => peopleSet('CAMP').people.map(doingNow).join(', ')),
   );
+  // a townsperson is shot by your people, and then the town comes out with guns
+  const shot_ = await ev(() => {
+    if (UI.field) leaveField();
+    const t = teamOf('DEAN') || G.teams[0],
+      p = PLACE.RICEBEND;
+    G.t = 1440 * 2 + 720;
+    G.law = [];
+    for (const q of G.patrols) Object.assign(q, { x: 80, y: 80, path: [], mode: 'rest', until: 1e9, truck: false });
+    Object.assign(t, { x: p.x + 40, y: p.y - 10, tasks: [], path: [], hunt: null });
+    return t.id;
+  });
+  await ev(id => goWith(G.teams.find(t => t.id === id)), shot_);
+  await run(1);
+  await ev(() => {
+    const L = lead(),
+      m = townsfolk(PLACE.RICEBEND)[0];
+    let a = 0;
+    // a side with nothing in the way
+    for (; a < 6.2 && !clearLine(L, { x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15 }); a += 0.2);
+    Object.assign(m, { in: false, path: [], until: 1e9, x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15, chat: null, job: 'stand', low: false });
+    window.__m = m;
+    V.fyaw = Math.PI - a;
+    V.fpitch = -0.04;
+  });
+  // the view swings round to them, and is put on their chest. The camera moves with every step, as it does on the screen
+  await ev(() => {
+    for (let i = 0; i < 40; i++) {
+      const c = cam3.position,
+        x = __m.x - c.x,
+        y = __m.y - c.z;
+      V.fyaw = Math.atan2(x, -y);
+      V.fpitch = Math.atan2(c.y - footAt(__m) - 6, Math.hypot(x, y));
+      fieldCam(lead(), 1 / 30);
+      fieldTick(1 / 30);
+    }
+  });
+  await shot('4-in-the-line');
+  check('the sights see a neighbor there', await ev(() => lineOfFire(lead(), lead().ah, F.aim).q === __m));
+  await ev(() => {
+    const L = lead();
+    for (let i = 0; i < 40 && !__m.down; i++) {
+      Object.assign(L, { cd: 0, rel: 0, mag: 5 });
+      P(L.id).weapon = 'rifle';
+      P(L.id).ammo = 5;
+      shoot(L, L.ah, null, { far: dist(L, F.aim), z: F.aim.z, spread: 0.3 }); // where the cross is, as a click would
+    }
+  });
+  check('a bullet of yours puts them down', await ev(() => __m.down && townOf('RICEBEND').wronged > 0 && townOf('RICEBEND').trust === 0));
+  await run(0.3);
+  await shot('5-hit');
+  await ev(() => {
+    for (const m of townsfolk(PLACE.RICEBEND)) if (!m.down) m.posse = false;
+    LIVES.sets.get('RICEBEND').posse = LIVES.s - 1;
+  });
+  for (let i = 0; i < 12; i++) {
+    await run(0.5);
+    await ev(() => F.men.forEach(m => ((m.hp = 100), (m.bleed = 0))));
+    if (await ev(() => F.foes.some(f => f.folk && f.seen))) break;
+  }
+  check(
+    'neighbors with guns come out',
+    await ev(() => F.foes.some(f => f.folk)),
+    await ev(() => F.foes.map(f => f.gun + ' ' + Math.round(dist(f, lead() || f))).join(', ')),
+  );
+  await ev(() => {
+    const f = F.foes.find(f => f.folk),
+      L = lead();
+    if (f && L) Object.assign(f, { x: __m.x + 5, y: __m.y - 2, seen: true, seenT: F.s });
+  });
+  await shot('6-guns');
   // the same page, a new game
   await ev(() => {
     if (UI.field) leaveField();

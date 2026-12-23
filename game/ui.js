@@ -378,7 +378,7 @@ function folkPanel() {
       'Towns',
       T.map(
         o =>
-          `<p class="small"><b>${PLACE[o.id].name}</b>: ${trustWord(o.seen.trust).toLowerCase()}, ${Math.round(o.seen.trust)} of 100 <span class="dim">(${ago(o.seen.t)})</span>${o.seen.need ? `<br><span class="k-warn">Asked for ${needWords(o.seen.need)}</span>` : ''}</p>`,
+          `<p class="small"><b>${PLACE[o.id].name}</b>: ${trustWord(o.seen.trust, o.seen.wronged).toLowerCase()}, ${Math.round(o.seen.trust)} of 100 <span class="dim">(${ago(o.seen.t)})</span>${o.seen.need ? `<br><span class="k-warn">Asked for ${needWords(o.seen.need)}</span>` : ''}</p>`,
       ).join(''),
       true,
     );
@@ -760,7 +760,7 @@ function choices(p) {
         [
           'recruit',
           'Ask for volunteers',
-          `${trustWord(s.trust)}: trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15. The less they trust us, the less we know who is coming`,
+          `${trustWord(s.trust, s.wronged)}: trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15. The less they trust us, the less we know who is coming`,
         ],
         [
           'give',

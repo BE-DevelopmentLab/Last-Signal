@@ -271,8 +271,8 @@ function drawNeighbors(dt) {
               ruck: false,
               who: armed ? undefined : (BLENDER && modelWho(p.skill, p.skill === 'volunteer' ? p.weapon : 'none')) || undefined,
             })
-          : putPerson('volunteer', 'none', m, dt, { ruck: false, who: m.who });
-      if (!armed) atWork(g, m, dt);
+          : putPerson('volunteer', m.help ? m.gun : 'none', m, dt, { ruck: false, who: m.who });
+      if (!armed && !m.help) atWork(g, m, dt);
     }
   }
   // groups that stand about somewhere near, on some other errand

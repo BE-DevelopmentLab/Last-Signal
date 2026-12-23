@@ -1180,7 +1180,8 @@ function sweepTown(p) {
     observe(t, townNews(o));
     tryReport(t);
   }
-  if (!in_.length && o.ally && o.radio && campRadio() && commPath(node.town(o), node.camp(), 0)) log('bad', `${PLACE[o.id].name} on the radio: ${text}`, p);
+  if (!in_.length && o.ally && !o.wronged && o.radio && campRadio() && commPath(node.town(o), node.camp(), 0))
+    log('bad', `${PLACE[o.id].name} on the radio: ${text}`, p);
 }
 // What your people can tell from looking at a patrol
 const DOING = {
@@ -1701,7 +1702,7 @@ function deliver(t, face, quiet) {
     } else if (e.kind === 'town') {
       const o = G.towns.find(q => q.id === e.id);
       o.known = true;
-      o.seen = { t: e.t, trust: e.trust, pool: e.pool, radio: e.radio, need: e.need };
+      o.seen = { t: e.t, trust: e.trust, pool: e.pool, radio: e.radio, need: e.need, wronged: e.wronged };
     } else if (e.kind === 'place') G.known.places[e.id] = e.v;
     else if (e.kind === 'rep') {
       G.known.reps = G.known.reps.filter(r => r.id !== e.id);
@@ -2446,6 +2447,21 @@ function doTask(t, k, dt) {
       if (t.work < 30) return false;
       const c = G.contacts.find(q => CON[q.id].place === (pl && pl.id)),
         town = G.towns.find(o => o.id === (pl && pl.id));
+      if (town && town.wronged) {
+        // what they need can still be brought to them
+        town.ally = true;
+        observe(t, {
+          kind: 'fact',
+          tone: 'bad',
+          x: k.x,
+          y: k.y,
+          say: 'NOT WELCOME AT',
+          text: `Nobody at ${pl.name} will sit down with us. They know we shot one of theirs. Bringing them what they need is the only way back.`,
+        });
+        observe(t, townNews(town));
+        tryReport(t);
+        return true;
+      }
       if (town && !town.ally) {
         town.ally = true;
         town.trust = Math.min(40, 25 + town.trust) + (town.id === GOALS.town && isLocal(t) ? GOALS.locals.trust : 0);
@@ -2528,6 +2544,12 @@ function doTask(t, k, dt) {
         return true;
       }
       const tell = () => observe(t, townNews(o));
+      if (o.wronged && k.kind !== 'give') {
+        observe(t, { kind: 'fact', tone: 'bad', x: k.x, y: k.y, say: 'NOT WELCOME AT', text: `${pl.name} wants us gone. They know we shot one of theirs.` });
+        tell();
+        tryReport(t);
+        return true;
+      }
       if (k.kind === 'station') {
         t.station = o.id;
         tell();
@@ -2553,7 +2575,7 @@ function doTask(t, k, dt) {
         c.meds = c.batt = c.ammo = 0;
         c.food = own;
         t.took = { food: own };
-        o.trust = Math.min(100, o.trust + n * 2);
+        trustUp(o, n * 2);
         tell();
         observe(t, {
           kind: 'fact',
@@ -2561,7 +2583,9 @@ function doTask(t, k, dt) {
           x: k.x,
           y: k.y,
           say: 'GAVE SUPPLIES AT',
-          text: n ? `Gave ${pl.name} what we were carrying. They will remember it.` : 'We had nothing to spare.',
+          text: n
+            ? `Gave ${pl.name} what we were carrying. ${o.wronged ? 'They took it and shut the door.' : 'They will remember it.'}`
+            : 'We had nothing to spare.',
         });
         tryReport(t);
         return true;

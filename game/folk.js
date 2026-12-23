@@ -43,10 +43,14 @@ function fitFolk(g) {
 
 // ---------- Towns ----------
 const townOf = id => G.towns.find(o => o.id === id),
-  trustWord = v => (v >= 75 ? 'With us' : v >= 50 ? 'Friendly' : v >= 25 ? 'Listening' : 'Wary'),
+  trustWord = (v, wronged) => (wronged ? 'Against us' : v >= 75 ? 'With us' : v >= 50 ? 'Friendly' : v >= 25 ? 'Listening' : 'Wary'),
   NEED = { food: 'food', meds: 'medicine', batt: 'batteries' },
   needWords = q => `${q.n} ${NEED[q.k]}`;
-const trustUp = (o, v) => (o.trust = clamp(o.trust + v, 0, 100));
+const trustUp = (o, v) => {
+  o.trust = clamp(o.trust + v * (v > 0 && o.wronged ? FOLK.shot.amends : 1), 0, 100);
+  if (o.wronged && o.trust >= FOLK.shot.forgiven) o.wronged = 0;
+  return o.trust;
+};
 // Everything someone standing in a town can tell camp about it
 const townNews = (o, x = {}) => ({
   kind: 'town',
@@ -55,10 +59,11 @@ const townNews = (o, x = {}) => ({
   pool: o.pool,
   radio: o.radio,
   need: o.need ? { ...o.need } : null,
+  wronged: o.wronged || 0,
   ...x,
 });
 // Can this town call camp right now
-const townCall = o => (o.ally && o.radio && campRadio() ? commPath(node.town(o), node.camp(), 0) : null);
+const townCall = o => (o.ally && !o.wronged && o.radio && campRadio() ? commPath(node.town(o), node.camp(), 0) : null);
 // A town calls camp. Like anyone else on the air, it can be overheard
 function townSays(o, text, say, tone = 'info', at) {
   const path = townCall(o);
@@ -95,7 +100,7 @@ function townMorning(o) {
     }
     o.need = null;
     if (o.seen) o.seen.need = null;
-  } else if (!o.need && R() < T.ask) {
+  } else if (!o.need && !o.wronged && R() < T.ask) {
     const k = pick(Object.keys(NEED)),
       n = k === 'food' ? 6 + ri(5) : 2 + ri(3);
     o.need = { k, n, of: n, by: G.t + T.wait };
@@ -1014,6 +1019,7 @@ function folkStep(dt, was) {
   if (G.t < (G.folkT || 0)) return;
   G.folkT = G.t + 10;
   townWatch();
+  wrongedWatch();
   cellEyes();
 }
 // Something only a local would know. Ruth and Eli can judge the answer

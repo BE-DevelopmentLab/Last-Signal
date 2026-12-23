@@ -244,7 +244,7 @@ const inLine = (i, h) => {
 };
 
 // ---- Losing them on the map ----
-const allyNear = (q, r) => G.towns.find(o => o.ally && dist(PLACE[o.id], q) < r),
+const allyNear = (q, r) => G.towns.find(o => o.ally && !o.wronged && dist(PLACE[o.id], q) < r),
   safeHouse = t => !!t.house && dist(t.house, t) < 130 && !!allyNear(t, 200);
 // The chance, each minute they are out of sight, that a patrol gives up on this team
 function loseChance(p, t) {
@@ -319,7 +319,7 @@ const CHASE = {
     say: 'HIDE WITH FRIENDS',
     to: t => {
       const o = G.towns
-        .filter(q => q.ally && q.known && dist(PLACE[q.id], t) < STEALTH.houseReach)
+        .filter(q => q.ally && !(q.seen && q.seen.wronged) && q.known && dist(PLACE[q.id], t) < STEALTH.houseReach)
         .sort((a, b) => dist(PLACE[a.id], t) - dist(PLACE[b.id], t))[0];
       return o && [{ kind: 'hide', x: PLACE[o.id].x, y: PLACE[o.id].y, how: 'careful', house: true }];
     },

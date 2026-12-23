@@ -25,6 +25,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | What each person carries: magazines, pockets, rucks, weight and pace, placing and picking up the decoy | `kit.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; the Kit screen in `kitview.js` |
 | Town needs and trust, volunteers, informers, morale, the UN, deputies, the resistance's favors | `folk.js`, numbers in `FOLK` in `data.js` |
 | Townspeople and those at camp on foot: their day, talk among themselves, talking with you | `neighbors.js` (rules), `neighborsview.js` (arms, tools, words over their heads, the talk panel), numbers and words in `DAILY` and `TALK` in `data.js` |
+| A townsperson hit by a bullet or a charge, neighbors with guns for or against you | `crossfire.js`, numbers in `FOLK.shot` in `data.js` |
 | The five objectives, finding the resistance, overwatch at the gap | `goals.js`, numbers in `GOALS` in `data.js` |
 | Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
 | Patrols, tracks, raids, reprisals | "How the enemy thinks" in `sim.js`, numbers in `ENEMY` in `data.js` |
