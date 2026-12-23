@@ -31,6 +31,7 @@ function goWith(t) {
   UI.camp = false;
   UI.field = t;
   fEnter(t);
+  if (LITTER.brass) LITTER.brass.list.length = LITTER.blood.list.length = 0;
   V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
   V.fD = FIELD.dist;
@@ -193,6 +194,7 @@ function fieldKeys(dt) {
   t.drive.x = f * s + r * c;
   t.drive.y = -f * c + r * s;
   t.drive.gait = k('shift') || (stick && stick.far) ? 'fast' : UI.sneak ? 'hidden' : 'careful';
+  F.sights = !V.touch || !!(thumb && thumb.d);
   F.tend = k('e');
   if ((t.drive.x || t.drive.y) && t.gait !== t.drive.gait) t.gait = t.drive.gait;
 }
@@ -688,10 +690,21 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     v = soft('sv', m.v || 0, 12),
     lo = soft('slo', low ? 1 : 0, 10);
   m.ph = (m.ph || 0) + v * dt * 0.55;
+  let S_ = Math.sin(m.ph);
   const sw = clamp(v / 13, 0, 1.2) * 0.7,
-    S_ = Math.sin(m.ph),
     k = FIELD.scale,
     g = p.g;
+  // the feet may go another way than the eyes: the hips turn part of the way, and the legs step sideways or back for the rest
+  const way = m.dir != null && (m.v || 0) > 1 && !lie ? wrap(m.dir - (m.h || 0)) : 0;
+  if (Math.abs(way) > 1.9) m.bk = true;
+  else if (Math.abs(way) < 1.25) m.bk = false;
+  const turn = m.bk ? wrap(way - Math.PI) : way,
+    hip = soft('ship', clamp(turn * 0.6, -0.8, 0.8), 10),
+    fwd = soft('sfw', (m.bk ? -1 : 1) * Math.cos(turn - hip), 10),
+    side = soft('ssd', (m.bk ? -1 : 1) * Math.sin(turn - hip), 10);
+  S_ *= fwd;
+  g.L.rotation.z = Math.sin(m.ph) * sw * side * 0.6 * (1 - lo);
+  g.R.rotation.z = -g.L.rotation.z;
   g.L.rotation.x = lerp(S_ * sw, -1.25 + S_ * sw * 0.4, lo);
   g.R.rotation.x = lerp(-S_ * sw, -0.35 - S_ * sw * 0.4, lo);
   g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
@@ -699,8 +712,8 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0));
   g.top.position.y = 7.6;
   const tw = m.ah != null && (m.v || 0) > 1 && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
-  g.top.rotation.y = soft('stw', tw, 12);
-  g.rotation.set(lie ? -1.5 : 0, m.h || 0, 0, 'YXZ');
+  g.top.rotation.y = soft('stw', tw, 12) - hip;
+  g.rotation.set(lie ? -1.5 : 0, (m.h || 0) + hip, 0, 'YXZ');
   g.scale.set(k, k * 1, k);
   // up on the planks of a footbridge, or down in the water
   const lift = onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
@@ -728,7 +741,7 @@ function lamps(t, nt) {
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 5, 150, g, 0.9, 2.1, COOL);
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 7, 34, 0, -1, 0.75, WARM);
   } else lampAt(0, 0, 0, 1, 0, 1, 0, COOL);
-  for (const s of F.shots) if (F.s - s.t < 0.06) lampAt(s.x0, s.y0, 6, 55, 0, -1, nt ? 1.6 : 0.5, FLASH);
+  for (const s of F.shots) if (s.first && F.s - s.t < 0.06) lampAt(s.x0, s.y0, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
@@ -803,8 +816,8 @@ function drawField() {
   }
   // the view leans toward where you aim, and turns with the right mouse button
   // How far it leans comes from the pointer's place on the screen. The spot it points at jumps about on rough ground
-  const reach = V.fD * 0.2,
-    k_ = (V.fD / V.H) * 0.25,
+  const reach = V.fD * FIELD.leadMax,
+    k_ = (V.fD / V.H) * FIELD.lead,
     px = (V.mx - V.W / 2) * k_,
     py = ((V.my - V.H / 2) * k_) / Math.sin(V.fpitch),
     ys = Math.sin(V.fyaw),
@@ -839,7 +852,8 @@ function drawField() {
   V.gy = gy;
   V.sD += (V.fD - V.sD) * e;
   V.sP += (V.fpitch - V.sP) * e;
-  const gh = hAt(V.fx3, V.fy3) + 3,
+  // it rides at the height of the person, not of the ground out ahead, so they stay still on the screen while they walk over rises
+  const gh = (off ? hAt(V.fx3, V.fy3) : hAt(mid.x, mid.y)) + 3,
     h = (V.sH = snap || V.gh == null ? gh : chase(V.sH, V.gh, gh, 12)),
     D = V.sD,
     cp = Math.cos(V.sP),
@@ -934,9 +948,115 @@ function drawField() {
     });
   }
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
+  litterStep();
   renderScene(cam3, L);
   drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
+}
+// How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
+const SHOT = { speed: 650, streak: 16, flash: 0.05 };
+function muzzleFlash(c, p, q, s) {
+  // a ragged star, longest the way the round went, and different each time
+  if (!p.ok || !q.ok) return;
+  const a = Math.atan2(q.y - p.y, q.x - p.x),
+    size = (V.H / V.sD) * 1.5,
+    r = mulberry((s.t * 1e4) | 0);
+  c.save();
+  c.translate(p.x, p.y);
+  c.rotate(a);
+  c.globalCompositeOperation = 'lighter';
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, size * 1.6);
+  g.addColorStop(0, 'rgba(255,210,130,.75)');
+  g.addColorStop(1, 'rgba(255,150,60,0)');
+  c.fillStyle = g;
+  c.fillRect(-size * 2, -size * 2, size * 4, size * 4);
+  c.fillStyle = 'rgba(255,240,200,.95)';
+  c.beginPath();
+  for (let i = 0; i < 14; i++) {
+    const b = (i / 14) * 6.2832,
+      far = i % 2 ? 0.22 : (0.45 + r() * 0.5) * (i ? (Math.cos(b) > 0.5 ? 1.2 : 0.7) : 2.1);
+    c.lineTo(Math.cos(b) * size * far, Math.sin(b) * size * far);
+  }
+  c.fill();
+  c.restore();
+}
+// Empty cases and blood stay on the ground until you leave: two shapes, each drawn once however many there are
+const LITTER = { most: 240, brass: null, blood: null, put: null };
+function litterStep() {
+  if (!LITTER.brass) {
+    const make = (geo, mat) => {
+      const m = new THREE.InstancedMesh(geo, mat, LITTER.most);
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.list = [];
+      FG.add(m);
+      return m;
+    };
+    LITTER.brass = make(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), lit(new THREE.MeshLambertMaterial({ color: '#c79a45' }), 'brass'));
+    LITTER.blood = make(
+      new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2),
+      lit(new THREE.MeshLambertMaterial({ color: '#3a0a08', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'blood'),
+    );
+    LITTER.put = new THREE.Object3D();
+  }
+  const { brass, blood, put: o } = LITTER;
+  const add = (m, q) => {
+      m.fresh = true;
+      if (m.list.length >= LITTER.most) m.list.shift();
+      m.list.push(q);
+    },
+    spot = (x, y, r) => add(blood, { x, y, r, a: Math.random() * 6.28, w: 0.6 + Math.random() * 0.8 });
+  for (const s of F.shots) {
+    const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
+      dx = (s.x1 - s.x0) / far,
+      dy = (s.y1 - s.y0) / far;
+    if (s.first && !s.cased) {
+      // out to the right of the gun
+      s.cased = true;
+      const out = 1 + Math.random() * 3.5,
+        x = s.x0 - dx * 2.4,
+        y = s.y0 - dy * 2.4;
+      add(brass, { x, y, x1: x - dy * out + (Math.random() - 0.5) * 3, y1: y + dx * out + (Math.random() - 0.5) * 3, t: s.t, a: Math.random() * 6.28 });
+    }
+    if (s.blood && !s.bled && F.s - s.t > far / SHOT.speed) {
+      s.bled = true;
+      for (let i = 0; i < 3; i++)
+        spot(s.x1 + dx * (0.5 + i * 1.1) + (Math.random() - 0.5) * 1.6, s.y1 + dy * (0.5 + i * 1.1) + (Math.random() - 0.5) * 1.6, 0.16 + Math.random() * 0.3);
+    }
+  }
+  for (const b of F.bodies)
+    if (!b.pool) {
+      b.pool = true;
+      spot(b.x - Math.sin(b.h || 0) * 3.4, b.y - Math.cos(b.h || 0) * 3.4, 1.1);
+    }
+  if (brass.fresh || brass.fly) {
+    brass.fly = brass.fresh = false;
+    brass.list.forEach((q, i) => {
+      const k = clamp((F.s - q.t) / 0.4, 0, 1);
+      if (k < 1) brass.fly = true;
+      const x = lerp(q.x, q.x1, k),
+        y = lerp(q.y, q.y1, k);
+      o.position.set(x, hAt(x, y) + 0.12 + 4 * (1 - k * k), y);
+      o.rotation.set(Math.PI / 2, 0, q.a + (1 - k) * 14);
+      o.scale.setScalar(1);
+      o.updateMatrix();
+      brass.setMatrixAt(i, o.matrix);
+    });
+    brass.instanceMatrix.needsUpdate = true;
+  }
+  if (blood.fresh) {
+    blood.fresh = false;
+    blood.list.forEach((q, i) => {
+      o.position.set(q.x, hAt(q.x, q.y) + 0.12, q.y);
+      o.rotation.set(Math.atan((hAt(q.x, q.y + 2) - hAt(q.x, q.y - 2)) / 4), 0, Math.atan((hAt(q.x + 2, q.y) - hAt(q.x - 2, q.y)) / 4), 'YXZ');
+      o.scale.set(q.r * q.w, 1, q.r / q.w);
+      o.updateMatrix();
+      blood.setMatrixAt(i, o.matrix);
+    });
+    blood.instanceMatrix.needsUpdate = true;
+  }
+  brass.count = brass.list.length;
+  blood.count = blood.list.length;
 }
 function fieldMarks(c, t, L, nt, whole) {
   c.clearRect(0, 0, V.W, V.H);
@@ -946,23 +1066,36 @@ function fieldMarks(c, t, L, nt, whole) {
     at = (x, y, u) => proj(x, y, u);
   for (const s of F.shots) {
     const a = now - s.t;
-    if (a < 0.09) {
-      const p = at(s.x0, s.y0, 4.5),
-        q = at(s.x1, s.y1, 3.5);
-      c.strokeStyle = s.foe ? `rgba(255,170,120,${0.9 - a * 9})` : `rgba(255,236,180,${0.95 - a * 9})`;
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(p.x, p.y);
-      c.lineTo(q.x, q.y);
-      c.stroke();
-      c.fillStyle = 'rgba(255,225,150,.9)';
-      c.beginPath();
-      c.arc(p.x, p.y, 7, 0, 7);
-      c.fill();
+    // the round is a short streak that flies from the muzzle to where it hits, and the dust or blood waits for it
+    const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
+      h0 = hAt(s.x0, s.y0) + 4.4,
+      h1 = hAt(s.x1, s.y1) + 3.5,
+      along = d => {
+        const k = clamp(d / far, 0, 1),
+          v = V.v.set(lerp(s.x0, s.x1, k), lerp(h0, h1, k), lerp(s.y0, s.y1, k)).project(cam3);
+        return { x: ((v.x + 1) / 2) * V.W, y: ((1 - v.y) / 2) * V.H, ok: v.z < 1 && v.z > -1 };
+      },
+      tip = a * SHOT.speed;
+    if (tip - SHOT.streak < far) {
+      const p = along(tip - SHOT.streak),
+        q = along(tip);
+      if (p.ok && q.ok) {
+        const g = c.createLinearGradient(p.x, p.y, q.x, q.y);
+        g.addColorStop(0, s.foe ? 'rgba(255,150,100,0)' : 'rgba(255,236,190,0)');
+        g.addColorStop(1, s.foe ? 'rgba(255,190,150,.95)' : 'rgba(255,248,224,1)');
+        c.strokeStyle = g;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(p.x, p.y);
+        c.lineTo(q.x, q.y);
+        c.stroke();
+      }
     }
-    if (a < 0.4) {
+    if (a < SHOT.flash && s.first) muzzleFlash(c, along(0), along(Math.min(far, 3)), s);
+    const late = a - far / SHOT.speed;
+    if (late >= 0 && late < 0.35) {
       const q = at(s.x1, s.y1, 2),
-        k = a / 0.4;
+        k = late / 0.35;
       c.fillStyle = s.hit ? `rgba(200,70,50,${0.7 - k * 0.7})` : `rgba(205,190,160,${0.6 - k * 0.6})`;
       c.beginPath();
       c.arc(q.x, q.y, 3 + k * 9, 0, 7);
@@ -1098,6 +1231,19 @@ function fieldMarks(c, t, L, nt, whole) {
       const q = at(p.x, p.y, 14);
       if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `Truck, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
+  // how much is left in the gun, beside the one who fires, for a moment after each shot
+  if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
+    const q = at(L.x, L.y, 1),
+      text = L.mag + ' left';
+    c.font = '700 12px Overpass,sans-serif';
+    const w = c.measureText(text).width + 14;
+    c.fillStyle = 'rgba(12,18,16,.78)';
+    c.beginPath();
+    c.roundRect(q.x + 24, q.y - 6, w, 19, 9);
+    c.fill();
+    c.fillStyle = L.mag <= GUNS[P(L.id).weapon].mag * 0.25 ? '#ffb28c' : '#f4f6ee';
+    c.fillText(text, q.x + 24 + w / 2, q.y + 8);
+  }
   // sights: a cross that opens as aim gets worse
   if (UI.room || (stick && !thumb) || P(L.id).weapon === 'none') return;
   const w = P(L.id),
