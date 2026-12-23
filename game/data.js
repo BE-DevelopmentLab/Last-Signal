@@ -4,7 +4,7 @@ const FACTION = {
   name: 'North Korean',
   short: 'NK',
   adj: 'North Korean',
-  patrol: ['JADE', 'IRON', 'PINE'],
+  patrol: ['JADE', 'IRON', 'PINE', 'OPAL'], // one based at the bridge, two at the listening posts, one at the truck stop
 };
 // The story opens on October 25, 2030. At Flag Pond the sun is then up from 07:50 to 18:43 daylight time, with half an hour of twilight on either side
 const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
@@ -55,7 +55,7 @@ const ENEMY = {
   calm: 14, // alert lost in a quiet day
   block0: 20, // alert from which a second patrol closes the road ahead of you
   dogs: 45, // alert from which one patrol has a tracking dog, and they walk as fast by night as by day
-  allOut: 70, // alert from which a raid brings all three patrols, not two
+  allOut: 70, // alert from which a raid brings three patrols, not two
   dogStay: 1440,
   rest: [20, 90], // at each stop of a round
   weak: 3, // a patrol smaller than this goes back for replacements
