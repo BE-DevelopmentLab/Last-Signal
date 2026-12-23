@@ -208,6 +208,7 @@ function supplyTask(t, k) {
     t.carry.food += n;
     say({
       tone: n ? 'good' : 'info',
+      find: 1,
       say: n ? 'FOUND FOOD AT' : 'NO FOOD AT',
       text: n
         ? `Snares, nuts and apples: ${n} food.${fresh < 0.7 ? ' This ground is getting picked over.' : ''}`
@@ -231,7 +232,7 @@ function supplyTask(t, k) {
       got = {};
     if (!q || !loadWords(q)) {
       if (q) G.caches = G.caches.filter(o => o !== q);
-      observe(t, { kind: 'cache', x: k.x, y: k.y, gone: 1, tone: 'warn', say: 'CACHE EMPTY AT', text: 'The cache is empty.' });
+      observe(t, { kind: 'cache', x: k.x, y: k.y, gone: 1, find: 1, tone: 'warn', say: 'CACHE EMPTY AT', text: 'The cache is empty.' });
     } else {
       for (const i of takeOrder(t)) {
         got[i] = Math.max(0, Math.min(q[i], room()));
@@ -243,7 +244,7 @@ function supplyTask(t, k) {
       sawCache(
         t,
         q,
-        { say: 'LOADED AT', text: `Took ${loadWords(got) || 'nothing: our packs are full'} from the cache.${left ? ` Still there: ${left}.` : ''}` },
+        { find: 1, say: 'LOADED AT', text: `Took ${loadWords(got) || 'nothing: our packs are full'} from the cache.${left ? ` Still there: ${left}.` : ''}` },
         !left,
       );
     }

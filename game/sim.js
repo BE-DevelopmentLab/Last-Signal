@@ -1,7 +1,7 @@
 // The rules. G holds everything as plain data so a game can be saved. What is true lives in
 // G.teams, G.patrols, G.posts and G.en; what the player believes lives in rep, G.known and G.log.
 let G = null;
-const S = { solve: null, onAir: null }; // set by the page: runs the code breaker in the background
+const S = { solve: null, onAir: null, onFind: null }; // set by the page: runs the code breaker in the background, hears radio calls, shows what a search found
 const R = () => {
   G.rs = (G.rs + 0x6d2b79f5) | 0;
   let t = Math.imul(G.rs ^ (G.rs >>> 15), 1 | G.rs);
@@ -1702,13 +1702,19 @@ function deliver(t, face) {
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
     if (e.folk) folkHeard(e.folk, t, e.t);
-    if (e.text) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
+    if (e.text) {
+      log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
+      if (e.find && !e.told) G.log[G.log.length - 1].find = 1;
+    }
   }
   regrade();
   heard(t, face ? 'At camp' : 'Reported in');
 }
+// find: what a search turned up. told: the player was there and saw it
 function observe(t, e) {
-  t.obs.push({ t: G.t, ...e });
+  const o = { t: G.t, ...e };
+  t.obs.push(o);
+  if (o.find && S.onFind && S.onFind(t, o)) o.told = 1;
 }
 function tryReport(t, force) {
   // sends what the team knows, if it is allowed to and can reach camp
@@ -2311,46 +2317,51 @@ function doTask(t, k, dt) {
     }
     case 'scavenge': {
       if (!pl || !G.stock[pl.id]) {
-        observe(t, { kind: 'fact', text: `Nothing worth taking at ${locName(k)}.` });
+        observe(t, { kind: 'fact', find: 1, text: `Nothing worth taking at ${locName(k)}.` });
         return true;
       }
       if (t.work < 75) return false;
       const s = G.stock[pl.id],
         cap = capOf(t),
+        haul = {},
         got = [];
       for (const i of takeOrder(t))
         while (s[i] > 0 && loadOf(t) < cap) {
           s[i]--;
           t.carry[i]++;
-          got.push(i);
+          haul[i] = (haul[i] || 0) + 1;
         }
+      if (loadWords(haul)) got.push(loadWords(haul));
       if (s.scanner) {
         s.scanner = 0;
         t.bag.scanner = 1;
-        got.push('sc');
-        observe(t, { kind: 'fact', tone: 'good', text: 'Found a scanner. It can hear enemy traffic and never gives us away.' });
+        got.push('a scanner');
       }
       if (s.ham) {
         s.ham = 0;
         t.bag.found = (t.bag.found || 0) + 1;
-        got.push('h');
+        got.push('a ham handheld');
       }
       if (s.frs) {
         s.frs = 0;
         t.bag.foundf = 1;
-        got.push('f');
+        got.push('a walkie-talkie');
       }
-      const left = Object.values(s).some(v => v > 0);
+      const left = Object.values(s).some(v => v > 0),
+        rest = left ? ` Still here: ${loadWords(s) || 'a little'}.` : '';
       observe(t, {
         kind: 'place',
+        find: 1,
         id: pl.id,
         v: left ? loadWords(s) || 'some left' : 'empty',
         x: k.x,
         y: k.y,
         say: got.length ? 'LOADED AT' : 'NOTHING AT',
         text: got.length
-          ? `Searched ${pl.name}. Carrying ${carrying(t)} loads${left ? `. Still here: ${loadWords(s) || 'a little'}` : ''}.`
-          : `${pl.name} is empty.`,
+          ? `Searched ${pl.name}. Took ${got.join(', ')}.${got.includes('a scanner') ? ' It can hear enemy traffic and never gives us away.' : ''}${rest}`
+          : left
+            ? `Searched ${pl.name}. Our packs are full, so we took nothing.${rest}`
+            : `Searched ${pl.name}. It is empty.`,
       });
       tryReport(t);
       return true;

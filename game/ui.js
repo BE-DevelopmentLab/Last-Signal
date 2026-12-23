@@ -593,6 +593,16 @@ for (const id of ['left', 'orders']) {
 
 function drawLog() {
   if (UI.logN === G.logN) return;
+  // what a search found, as the camp hears of it. A question that is waiting for a click stays
+  const finds = UI.logN < 0 || UI.logN > G.logN ? [] : G.log.slice(Math.max(-60, UI.logN - G.logN)).filter(l => l.find);
+  if (finds.length && !$('toast').querySelector('button'))
+    toast(
+      finds
+        .slice(-3)
+        .map(l => esc(l.text))
+        .join('<br>'),
+      8000,
+    );
   UI.logN = G.logN;
   $('bLog').textContent = UI.allLog ? 'Latest only' : 'Show all';
   $('log').classList.toggle('all', UI.allLog);

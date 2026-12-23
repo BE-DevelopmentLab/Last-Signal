@@ -254,7 +254,13 @@ function fieldKey(k) {
   else return false;
   return true;
 }
-F.say = s => toast(esc(s), 5000);
+F.say = s => toast(esc(s), Math.max(5000, s.length * 70)); // longer lines stay longer
+// Whoever is led on foot sees at once what a search turns up. The camp hears of it when they report
+S.onFind = (t, e) => {
+  if (UI.field !== t) return false;
+  toast(esc(e.text), 8000);
+  return true;
+};
 function runNow() {
   if (!F.hot()) toast('Nobody is after you. F breaks away once a fight has started.', 2500);
   else {
@@ -411,8 +417,10 @@ function fieldAct(o) {
     F.strip = !F.strip;
     if (!F.strip) stripDone();
   } else if (o === 'cargo') {
-    const h = haulText(loadTruck(t, truckNear()));
-    w = h ? `Took ${h}.` : 'You cannot carry any more.';
+    const tr = truckNear(),
+      h = haulText(loadTruck(t, tr)),
+      left = loadWords(tr.cargo);
+    w = `${h ? `Took ${h}.` : 'You cannot carry any more.'}${left ? ` Still in the truck: ${left}.` : ''}`;
   } else if (o === 'drive') {
     w = driveOff();
     if (!w) {

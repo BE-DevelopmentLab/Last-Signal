@@ -24,6 +24,8 @@ const F = {
   flee: false,
   strip: false,
   haul: {},
+  left: {},
+  searched: 0,
   guards: [],
   wary: {},
   burn: 0,
@@ -59,6 +61,8 @@ function fEnter(t) {
     flee: false,
     strip: false,
     haul: {},
+    left: {},
+    searched: 0,
     guards: [],
     burn: 0,
     after: null,
@@ -73,6 +77,7 @@ function fEnter(t) {
 }
 function fLeave() {
   const t = F.t;
+  if (t) sumHaul();
   for (const p of G.patrols) {
     delete p.fight;
     delete p.pause;
@@ -1117,7 +1122,7 @@ function wayOut(L) {
 }
 function breakAway() {
   F.flee = !F.flee;
-  F.strip = false;
+  if (F.strip) stripDone();
   F.out = null;
   if (F.flee) F.volley = 0;
 }
@@ -1180,6 +1185,9 @@ function search(m, b, dt) {
   if (b.look < 1) return;
   b.empty = true;
   takeKit(F.t, b.kit, P(m.id), F.haul);
+  F.searched++;
+  for (const k in b.kit) if (b.kit[k] > 0 && (GEAR[k] || HAULS.includes(k))) F.left[k] = (F.left[k] || 0) + b.kit[k];
+  if (haulText(F.haul)) tell(`Taken so far: ${haulText(F.haul)}.`);
   const p = P(m.id);
   m.ar = p.armor || 0;
   m.lv = p.lv || LOOT.vestLv;
@@ -1188,9 +1196,20 @@ function search(m, b, dt) {
 function stripDone() {
   F.strip = false;
   for (const m of F.men) m.strip = false;
-  const w = haulText(F.haul);
-  F.haul = {};
-  tell(w ? `Took ${w}.` : 'Nothing more you can carry.');
+  sumHaul();
+}
+// Says what the bodies had, and keeps it in the messages. You were there, so no radio is needed
+function sumHaul() {
+  if (!F.searched) return;
+  const w = haulText(F.haul),
+    left = haulText(F.left),
+    s =
+      `Searched ${F.searched > 1 ? F.searched + ' bodies' : 'a body'}. ` +
+      (w ? `Took ${w}.` : left ? 'Our packs are full, so we took nothing.' : 'Nothing worth taking.') +
+      (left ? ` Left behind: ${left}.` : '');
+  Object.assign(F, { haul: {}, left: {}, searched: 0 });
+  tell(s);
+  log(w ? 'good' : 'info', `${F.t.id}: ${s}`, F.t);
 }
 const truckNear = () => {
   const L = lead();
