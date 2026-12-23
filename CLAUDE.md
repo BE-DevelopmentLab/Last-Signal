@@ -24,7 +24,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Where places and buildings stand | `PLACE_DEFS`, `LAYOUT` and `STRUCT` in `data.js`, `BUILT` in `world.js` |
 | The commander map and orders | `ui.js`, `view.js` |
 | Ground, woods, grass, water | `land.js`, `textures.js` |
-| Buildings, camp, vehicles, enemy posts | `build.js` |
+| Buildings, camp, vehicles, enemy posts | `build.js`, `places.js` (each building, roads, truck stop, overlook) |
 | People's looks | `people.js` |
 | Light, speed, graphics levels | `look.js` |
 | Models made in Blender | `models.js` (loads them), `models-data.js` (people), `models-cars.js` and `models-buildings.js` (fetched after the title appears), all made by a script. `building()` in `build.js` places a building, `art/blender` (how each is built) |
