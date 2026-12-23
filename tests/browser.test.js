@@ -76,6 +76,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   console.log('group', await ev(() => teamOf('RUTH').people.join()));
   await p.click('[data-kit-open]');
   await p.selectOption('[data-radio]', 'frs');
+  await p.click('[data-kit-close]');
   await p.click('[data-how=hidden]');
   await cam('STORE', 3300);
   // two waypoints, then the menu on the store

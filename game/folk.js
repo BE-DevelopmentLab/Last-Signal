@@ -69,7 +69,7 @@ function townSays(o, text, say, tone = 'info', at) {
 }
 // Gifts count for more when they are what the town asked for. Returns the trust won
 function gift(o, c) {
-  let v = 2 * (c.food + c.meds * 4 + c.batt * 2 + c.ammo * 3);
+  let v = 2 * (c.food + c.meds * 4 + c.batt * 2 + c.ammo * 1.5);
   const q = o.need;
   if (q && c[q.k] > 0) {
     const n = Math.min(q.n, c[q.k]);
@@ -413,7 +413,7 @@ function armUp(t) {
     }
     for (const w of spare) {
       const p = alive(t).find(q => q.weapon === 'none' && w !== 'vest');
-      if (p) p.weapon = w;
+      if (p) arm(p, w);
       else t.bag[w] = (t.bag[w] || 0) + 1;
     }
     if (g.radio || held_(g.bag) || held_(g.carry)) n++;
@@ -760,7 +760,7 @@ const FOLK_TASK = {
     }
     u.fed.push(...fresh_);
     const n = fresh_.length,
-      room_ = Math.max(0, capOf(t) - loadOf(t)),
+      room_ = roomFor(t, 'food'),
       meds = Math.min(FOLK.un.meds, room_),
       food = Math.min(FOLK.un.food[0] + FOLK.un.food[1] * n, room_ - meds);
     t.carry.food += food;
@@ -915,7 +915,8 @@ const FOLK_TASK = {
       const got = [];
       for (let i = 0; i < n; i++) {
         const p = volunteer(o, true);
-        Object.assign(p, { seems: 'true', weapon: 'rifle', ammo: WEAPONS.rifle.rounds, mood: 80 });
+        Object.assign(p, { seems: 'true', mood: 80 });
+        arm(p, 'rifle', WEAPONS.rifle.rounds);
         t.people.push(p.id);
         got.push(p.name);
       }

@@ -1,7 +1,7 @@
 // Food, batteries, caches, foraging and camp upkeep, one situation at a time and without a screen: node supplies.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,fitGame,build,moveCamp,supplyDays,hungry,eatDay,giveRadio,campGlow,healRate,setWeak,daysLeft,loadOf,capOf,campRadio,findPath,woodAt,wetAt,dist,PLACE,SUPPLY,TUNE,W}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,fitGame,setKit,packOne,wearRuck,burden,layout,stowed,giveWeapon,giveVest,topUp,pack,build,moveCamp,supplyDays,hungry,eatDay,giveRadio,campGlow,healRate,setWeak,daysLeft,loadOf,capOf,campRadio,findPath,woodAt,wetAt,dist,PLACE,SUPPLY,TUNE,W}})()`,
 );
 const { SUPPLY, PLACE, dist } = L;
 let bad = 0;
@@ -42,7 +42,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   person = (G, id) => G.people.find(p => p.id === id),
   // puts a group in the field without the walk
   put = (G, t, q, kit) => {
-    Object.assign(t.kit, kit);
+    L.setKit(t, kit);
     t.x = q.x;
     t.y = q.y;
     L.step(0.5);
@@ -52,7 +52,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   const G = fresh(),
     t = L.teamOf('RUTH'),
     f = G.camp.food;
-  t.kit.food = 3;
+  L.setKit(t, { food: 3 });
   L.order(t, { kind: 'move', ...spot(G, 900) });
   run(200, () => t.away);
   check('leaving camp takes the food asked for', t.carry.food === 3 && G.camp.food === f - 3);
@@ -90,7 +90,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   t.carry.food = 0;
   L.eatDay();
   check('no food, a hungry morning', L.hungry(t) === 1);
-  u.kit = { food: 5, batt: 2, meds: 0, ammo: 0 };
+  L.setKit(u, { food: 5, batt: 2, meds: 0, ammo: 0 });
   t.tasks = [];
   L.order(u, [{ kind: 'resupply', x: q.x, y: q.y, to: 'JUDE' }, { kind: 'return' }]);
   run(400, () => t.carry.food > 0);
@@ -154,20 +154,20 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   t.want = 'food';
   t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
   run(80);
-  check('they take first what you ask for', t.carry.food === 7 && !t.carry.meds, JSON.stringify(t.carry));
+  check('they take first what you ask for', t.carry.food === 8 && !t.carry.meds, JSON.stringify(t.carry));
   check(
     'and say what is left',
-    t.obs.concat(G.log).some(e => /Still here: 2 food, 3 batteries, 2 medicine/.test(e.text)),
+    t.obs.concat(G.log).some(e => /Still here: 1 food, 3 batteries, 2 medicine/.test(e.text)),
   );
   const last = () =>
     t.obs
       .concat(G.log)
       .filter(e => /Searched/.test(e.text))
       .pop().text;
-  check('and what they took', /Took 7 food\./.test(last()), last());
+  check('and what they took', /Took 8 food\./.test(last()), last());
   t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
   run(80);
-  check('full packs are not an empty place', /packs are full.*Still here: 2 food/.test(last()), last());
+  check('full packs are not an empty place', /packs are full.*Still here: 1 food/.test(last()), last());
   t.carry.food = 0;
   G.stock.STORE = { food: 0, scanner: 1, frs: 1, meds: 1 };
   t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
@@ -248,9 +248,9 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   for (const k of ['caches', 'picked']) delete s[k];
   delete s.known.caches;
   for (const k of ['cond', 'ration', 'fire', 'stove', 'solar', 'sky']) delete s.camp[k];
-  for (const t of s.teams) delete t.kit;
+  for (const p of s.people) delete p.pack;
   L.fitGame(s);
-  check('older saves are filled in', s.camp.cond > 0 && s.teams.every(t => t.kit.food === 1) && s.known.caches.length === 0);
+  check('older saves are filled in', s.camp.cond > 0 && s.people.every(p => p.pack.food === 1 && p.ruck) && s.known.caches.length === 0);
 }
 console.log(bad ? bad + ' failed' : 'all good');
 process.exit(bad ? 1 : 0);

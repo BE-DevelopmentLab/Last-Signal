@@ -21,7 +21,7 @@ const TUNE = {
   startBatt: 9,
   startParts: 3,
   startMeds: 2,
-  startAmmo: 4,
+  startAmmo: 8,
   followers: 4, // how many volunteers each of your six can lead (a soldier leads two more)
   campSee: 115, // how close a patrol must pass to notice the camp
   raidDelay: [360, 600], // minutes between being found and the raid
@@ -314,7 +314,7 @@ const GUNS = {
   ak: { ammo: 'r762', range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
   rifle: { ammo: 'r3006', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
   shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
-  pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 12, reload: 1.6, spread: 0.028 },
+  pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 15, reload: 1.6, spread: 0.028 },
   m4: { ammo: 'r556', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
   rpk: { ammo: 'r762', range: 160, cd: 0.12, mag: 75, reload: 4, spread: 0.03, auto: true, slow: 0.9, pins: true },
   pkm: { ammo: 'r54', range: 170, cd: 0.1, mag: 100, reload: 7, spread: 0.04, auto: true, slow: 0.8, pins: true },
@@ -427,6 +427,7 @@ const PEOPLE = [
     skill: 'scout',
     weapon: 'rifle',
     kit: 'Binoculars, snares',
+    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
     bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
   },
   {
@@ -435,6 +436,7 @@ const PEOPLE = [
     skill: 'soldier',
     weapon: 'ar15',
     kit: 'Field dressing, wire cutters',
+    wears: 'Field cap, scarf, olive shirt, camouflage trousers',
     bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
   },
   {
@@ -443,33 +445,64 @@ const PEOPLE = [
     skill: 'engineer',
     weapon: 'shotgun',
     kit: 'Tool roll, wire, tape',
+    wears: 'Wool cap, canvas work coat, jeans, tool belt',
     bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
   },
-  { id: 'nora', name: 'Nora Voss', skill: 'medic', weapon: 'pistol', kit: 'Trauma bag', bio: 'Emergency room nurse from Roanoke.' },
+  {
+    id: 'nora',
+    name: 'Nora Voss',
+    skill: 'medic',
+    weapon: 'pistol',
+    kit: 'Trauma bag',
+    wears: 'Quilted vest over a gray-blue jacket, dark trousers',
+    bio: 'Emergency room nurse from Roanoke.',
+  },
   {
     id: 'jude',
     name: 'Jude Ashby',
     skill: 'radio operator',
     weapon: 'pistol',
     kit: 'Wire antenna, Morse key',
+    wears: 'Blue hooded jacket, jeans, headset',
     bio: 'Ham licence at eleven. Fast with a Morse key.',
   },
-  { id: 'sam', name: 'Sam Okafor', skill: 'cryptographer', weapon: 'rifle', kit: 'Notebooks, code wheel', bio: 'Taught mathematics. Does crosswords in pen.' },
+  {
+    id: 'sam',
+    name: 'Sam Okafor',
+    skill: 'cryptographer',
+    weapon: 'rifle',
+    kit: 'Notebooks, code wheel',
+    wears: 'Wool cap, wool coat, scarf, jeans, spectacles',
+    bio: 'Taught mathematics. Does crosswords in pen.',
+  },
 ];
-// fire: strength in a fight. noise: how far away a patrol will hear it, in metres
+// fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
+// rounds: what someone usually carries. per: rounds in one magazine, box, drum or belt, whose name is in pack. lb: weight in pounds
 const WEAPONS = {
-  ar15: { name: 'AR-15', fire: 1.6, noise: 2600, rounds: 90, use: 30 },
-  ak: { name: 'AK rifle', fire: 1.2, noise: 2600, rounds: 60, use: 25 },
-  m4: { name: 'M4', fire: 1.6, noise: 2600, rounds: 90, use: 30 },
-  rpk: { name: 'RPK machine gun', fire: 1.7, noise: 2800, rounds: 150, use: 50 },
-  pkm: { name: 'PKM machine gun', fire: 2, noise: 3200, rounds: 100, use: 60 },
-  m249: { name: 'M249 machine gun', fire: 1.9, noise: 2800, rounds: 200, use: 60 },
-  m110: { name: 'M110 scoped rifle', fire: 1.5, noise: 2900, rounds: 40, use: 8 },
-  svd: { name: 'SVD Dragunov', fire: 1.5, noise: 3000, rounds: 30, use: 8 },
-  rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 24, use: 6 },
-  shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6 },
-  pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12 },
-  none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0 },
+  ar15: { name: 'AR-15', fire: 1.6, noise: 2600, rounds: 90, use: 30, per: 30, pack: ['magazine', 'magazines'], lb: 7 },
+  ak: { name: 'AK rifle', fire: 1.2, noise: 2600, rounds: 60, use: 25, per: 30, pack: ['magazine', 'magazines'], lb: 8 },
+  m4: { name: 'M4', fire: 1.6, noise: 2600, rounds: 90, use: 30, per: 30, pack: ['magazine', 'magazines'], lb: 7 },
+  rpk: { name: 'RPK machine gun', fire: 1.7, noise: 2800, rounds: 150, use: 50, per: 75, pack: ['drum', 'drums'], lb: 11 },
+  pkm: { name: 'PKM machine gun', fire: 2, noise: 3200, rounds: 100, use: 60, per: 100, pack: ['belt', 'belts'], lb: 17 },
+  m249: { name: 'M249 machine gun', fire: 1.9, noise: 2800, rounds: 200, use: 60, per: 100, pack: ['belt', 'belts'], lb: 17 },
+  m110: { name: 'M110 scoped rifle', fire: 1.5, noise: 2900, rounds: 40, use: 8, per: 20, pack: ['magazine', 'magazines'], lb: 15 },
+  svd: { name: 'SVD Dragunov', fire: 1.5, noise: 3000, rounds: 30, use: 8, per: 10, pack: ['magazine', 'magazines'], lb: 10 },
+  rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 8 },
+  shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
+  pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12, per: 15, pack: ['magazine', 'magazines'], lb: 2 },
+  none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0, per: 0, lb: 0 },
+};
+// What people can carry. pockets, vest and ruck: spaces in each. What they usually carry for their gun is on the belt and takes none
+const CARRY = {
+  pockets: 2,
+  vest: 2,
+  ruck: 6,
+  space: { food: 1, batt: 1, meds: 1, parts: 1, ammo: 0.5, rep: 2, decoy: 2 }, // for one of each. ammo: a magazine or a box. Gear is in GEAR
+  lb: { food: 2, batt: 3, meds: 2, parts: 4, ammo: 1, rep: 12, decoy: 8, ham: 1, frs: 0.5, scanner: 1, found: 1, vest: 18, uni: 4, ruck: 5 },
+  easy: 30, // pounds that slow nobody down
+  slow: 0.007, // share of their pace lost for each pound above that
+  most: 0.4, // and the most they lose
+  takeUp: 10, // minutes to pick up a decoy or a repeater
 };
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {
@@ -527,15 +560,15 @@ const PLACE_DEFS = [
   { id: 'OVERLOOK', name: 'Sams Gap Overlook', kind: 'sight', x: 3650, y: 8170, n: 0 },
   { id: 'SCHOOL', name: 'Old School', kind: 'loot', x: 3690, y: 1720, n: 1, loot: { food: 7, batt: 1, parts: 1 } },
   { id: 'CLINIC', name: 'Valley Clinic', kind: 'loot', x: 4110, y: 5880, n: 1, loot: { meds: 5, batt: 1 } },
-  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3660, y: 2200, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
+  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3660, y: 2200, n: 1, loot: { food: 10, batt: 3, ammo: 4 } },
   { id: 'GARAGE', name: 'Tate Garage', kind: 'loot', x: 4210, y: 4760, n: 1, loot: { parts: 6, batt: 2 } },
   { id: 'HAMSHACK', name: 'Ham Shack', kind: 'loot', x: 2480, y: 4490, n: 1, loot: { parts: 4, batt: 2, ham: 1, scanner: 1 } },
-  { id: 'FARM', name: 'Miller Farm', kind: 'loot', x: 1520, y: 6060, n: 2, loot: { food: 9, parts: 1, ammo: 1 } },
+  { id: 'FARM', name: 'Miller Farm', kind: 'loot', x: 1520, y: 6060, n: 2, loot: { food: 9, parts: 1, ammo: 2 } },
   { id: 'ORCHARD', name: 'Orchard', kind: 'loot', x: 2820, y: 4090, n: 1, loot: { food: 8 } },
   { id: 'SAWMILL', name: 'Sawmill', kind: 'loot', x: 2250, y: 2740, n: 2, loot: { parts: 5, food: 1 } },
   { id: 'QUARRY', name: 'Quarry', kind: 'loot', x: 5570, y: 5750, n: 1, loot: { parts: 3, batt: 2 } },
   { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3840, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
-  { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
+  { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 8 } },
   { id: 'TOWER', name: 'Fire Tower', kind: 'peak', x: 1960, y: 3780, n: 0, loot: { parts: 2, batt: 1 } },
   { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3460, y: 8960, n: 0, snap: 0 },
   { id: 'LOOKOUT', name: 'Lookout Ledge', kind: 'hide', x: 2940, y: 8760, n: 0 }, // deep woods. Sees the gap and the truck stop from outside the distance at which soldiers spot anyone in cover
@@ -611,7 +644,7 @@ const CONTACT_DEFS = [
 // Costs in parts and batteries
 // Living in the woods. One food feeds one person for one day, and weighs as much as one battery, medicine or part
 const SUPPLY = {
-  kit: { food: 1, batt: 0, meds: 0, ammo: 0 }, // what a group packs unless told otherwise. food is days for each person
+  kit: { food: 1, batt: 0, meds: 0 }, // what each person packs unless told otherwise. food is days
   ample: 99,
   reach: 150, // metres; how close a cache has to be for people to live off it
   swap: 3, // percent left when a flat radio battery is changed

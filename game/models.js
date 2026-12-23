@@ -189,6 +189,54 @@ function openModel(packed) {
     n = new DataView(buf.buffer).getUint32(0, true);
   return { J: JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + n))), body: buf.subarray(4 + n) };
 }
+// The cloth under a ruck was painted black, since nobody saw it, and on some it is a large patch. This gives those triangles the color of the cloth beside them
+function clearBack(a, keep, under, find) {
+  const { position, normal, uv } = a.attributes,
+    x = i => position.getX(i),
+    y = i => position.getY(i),
+    back = i => position.getZ(i) < -0.03 && normal.getZ(i) < 0,
+    x0 = Math.min(...under.map(b => b.x0)) - 0.03,
+    x1 = Math.max(...under.map(b => b.x1)) + 0.03,
+    y0 = Math.min(...under.map(b => b.y0)) - 0.03,
+    y1 = Math.min(1.5, Math.max(...under.map(b => b.y1)) + 0.03), // below the neck
+    hid = i => back(i) && x(i) > x0 && x(i) < x1 && y(i) > y0 && y(i) < y1,
+    size = new Map(),
+    cloth = new Map();
+  for (const i of keep) size.set(find(i), (size.get(find(i)) || 0) + 1);
+  // for each piece of clothing, the middle of a triangle beside the ruck
+  for (let t = 0; t < keep.length; t += 3) {
+    const L = [keep[t], keep[t + 1], keep[t + 2]],
+      k = find(L[0]);
+    if (size.get(k) < 600 || L.some(i => hid(i) || position.getZ(i) > 0.02)) continue;
+    const d = Math.min(...[x0 - 0.05, x1 + 0.05].map(q => Math.hypot(x(L[0]) - q, y(L[0]) - (y0 + y1) / 2)));
+    if (!cloth.has(k) || d < cloth.get(k).d) cloth.set(k, { d, L });
+  }
+  const flat = [],
+    out = [];
+  for (let t = 0; t < keep.length; t += 3) {
+    const c = cloth.get(find(keep[t]));
+    for (let e = 0; e < 3; e++) {
+      const i = keep[t + e];
+      if (c && [0, 1, 2].some(n => hid(keep[t + n]))) {
+        out.push(position.count + flat.length);
+        flat.push([i, c.L]);
+      } else out.push(i);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const k in a.attributes) {
+    const o = a.attributes[k],
+      w = o.itemSize,
+      v = new o.array.constructor((o.count + flat.length) * w);
+    v.set(o.array);
+    flat.forEach(([i, from], n) => {
+      for (let c = 0; c < w; c++) v[(o.count + n) * w + c] = o === uv ? from.reduce((s, m) => s + o.array[m * w + c], 0) / 3 : o.array[i * w + c];
+    });
+    g.setAttribute(k, new THREE.BufferAttribute(v, w, o.normalized));
+  }
+  g.setIndex(out);
+  return g;
+}
 function model(name) {
   if (MODELS[name]) return MODELS[name];
   const { J, body } = openModel(MODEL_DATA[name]);
@@ -299,11 +347,63 @@ function model(name) {
     g.setIndex(keep);
     return (cuts[piece + head] = g);
   };
+  // a shape without the ruck on its back, or only the ruck: the loose pieces that hang behind the shoulders
+  copy.ruck = (piece, only) => {
+    const key = piece + (only ? 'ruck' : 'bare');
+    if (cuts[key]) return cuts[key];
+    const q = J.nodes.find(n => n.name === piece),
+      a = geo[q.mesh],
+      pos = a.attributes.position.array,
+      { skinIndex: si, skinWeight: sw } = a.attributes,
+      head = J.skins[q.skin].joints.map(j => J.nodes[j].name === 'head'),
+      n = pos.length / 3,
+      up = new Uint32Array(n).map((_, i) => i),
+      find = i => {
+        while (up[i] !== i) i = up[i] = up[up[i]];
+        return i;
+      },
+      same = new Map(),
+      ix = a.index.array;
+    // corners in the same spot belong together, and so do the corners of a triangle
+    for (let i = 0; i < n; i++) {
+      const k = pos[i * 3].toFixed(3) + pos[i * 3 + 1].toFixed(3) + pos[i * 3 + 2].toFixed(3);
+      if (same.has(k)) up[find(i)] = find(same.get(k));
+      else same.set(k, i);
+    }
+    for (let t = 0; t < ix.length; t += 3) {
+      up[find(ix[t])] = find(ix[t + 1]);
+      up[find(ix[t + 1])] = find(ix[t + 2]);
+    }
+    const box = new Map();
+    for (const i of ix) {
+      const r = find(i),
+        b = box.get(r) || { x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9, head: false };
+      b.x0 = Math.min(b.x0, pos[i * 3]);
+      b.x1 = Math.max(b.x1, pos[i * 3]);
+      b.y0 = Math.min(b.y0, pos[i * 3 + 1]);
+      b.y1 = Math.max(b.y1, pos[i * 3 + 1]);
+      b.z0 = Math.min(b.z0, pos[i * 3 + 2]);
+      b.z1 = Math.max(b.z1, pos[i * 3 + 2]);
+      for (let c = 0; c < 4; c++) if (head[si.array[i * 4 + c]] && sw.array[i * 4 + c] > 127) b.head = true;
+      box.set(r, b);
+    }
+    const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
+      keep = [];
+    for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    if (!only && ['eli', 'nora', 'jude'].includes(name)) {
+      const under = [...box.values()].filter(isRuck);
+      return (cuts[key] = clearBack(a, keep, under, find));
+    }
+    const g = new THREE.BufferGeometry();
+    for (const k in a.attributes) g.setAttribute(k, a.attributes[k]);
+    g.setIndex(keep);
+    return (cuts[key] = g);
+  };
   // one piece of this model for someone else. All the people have the same bones, so what bends goes on their skeleton
   copy.lend = (piece, by, head) => {
     const q = J.nodes.find(n => n.name === piece),
       s = J.skins[q.skin],
-      shape = head ? copy.cut(piece, true) : geo[q.mesh],
+      shape = head === 'ruck' ? copy.ruck(piece, true) : head ? copy.cut(piece, true) : geo[q.mesh],
       o = s ? new THREE.SkinnedMesh(shape, bent) : new THREE.Mesh(shape, still);
     o.castShadow = o.receiveShadow = true;
     o.userData.live = true;
@@ -388,6 +488,12 @@ function modelPerson(name, kind, weapon, o) {
   if (o.uni || veiled) {
     by[name].geometry = model(name).cut(name, false);
     body.add(veiled ? model('gear').lend('sniper', by) : model(own).lend(own, by, true));
+  }
+  // a ruck of their own comes with the model. Someone without one gets an ordinary one, and someone who left it at camp has a bare back
+  if (o.ruck === false && !o.uni) by[name].geometry = model(name).ruck(name, false);
+  else if (o.ruck && (o.uni || !model(own).ruck(own, true).index.count)) {
+    const from = model(own).ruck(own, true).index.count ? own : 'dean';
+    body.add(model(from).lend(from, by, 'ruck'));
   }
   for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));
   if (by.vest) by.vest.visible = !!o.vest;
