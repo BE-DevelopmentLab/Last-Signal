@@ -292,11 +292,19 @@ const CAR_TINT = {
 };
 // state: kept, worn (''), junk, or hit for one that was shot up and burnt. Only the Blender ones show it
 function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
-  if (BLENDER) {
-    const o = model(kind + state).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]).g;
-    o.children[0].scale.setScalar(5.25);
-    return o;
-  }
+  if (!lateModels && !hasModel(kind + state)) return drawnVehicle(kind, color);
+  const o = new THREE.Group(),
+    fill = () => {
+      if (!hasModel(kind + state)) return o.add(drawnVehicle(kind, color));
+      const { g } = model(kind + state).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]);
+      g.scale.setScalar(5.25);
+      o.add(g);
+    };
+  if (hasModel(kind + state)) fill();
+  else lateModels.push(fill); // an empty place until the models arrive
+  return o;
+}
+function drawnVehicle(kind, color) {
   const tk = new THREE.Group(),
     paint = surf('rust', color),
     glass = flat('#1f272a'),

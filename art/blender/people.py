@@ -1093,14 +1093,14 @@ if NAME == 'gear':  # nothing is left of the body
     bpy.data.objects.remove(low)
     glb(OUT + '/gear.glb', [*off.values(), rig], 2048, export_rest_position_armature=False, export_animations=False)
     bpy.ops.wm.save_as_mainfile(filepath=OUT + '/gear.blend', compress=True)
-    glb(OUT + '/gear_game.glb', [*off.values(), rig], 1024, export_rest_position_armature=False, export_animations=False)
+    glb(OUT + '/gear_game.glb', [*off.values(), rig], 1024, 80, 'WEBP', export_rest_position_armature=False, export_animations=False)
     sys.exit()
 low.data.validate()
 dress(low)
 pose()
 PX = on('px', 1024)
 for size in (2048, PX):
-    glb(OUT + (f'/{NAME}.glb' if size == 2048 else f'/{NAME}_game.glb'), [low, *off.values(), rig], size, export_rest_position_armature=False, export_animations=False)
+    glb(OUT + (f'/{NAME}.glb' if size == 2048 else f'/{NAME}_game.glb'), [low, *off.values(), rig], size, *(() if size == 2048 else (80, 'WEBP')), export_rest_position_armature=False, export_animations=False)
     if size == 2048:
         shots()
         bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{NAME}.blend', compress=True)
