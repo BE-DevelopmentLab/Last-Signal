@@ -1,4 +1,4 @@
-// Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js and game/models-fleet.js (fetched once the title is up),
+// Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js, game/models-trees.js and game/models-fleet.js (fetched once the title is up),
 // so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
 const fs = require('fs'),
   path = require('path'),
@@ -189,4 +189,5 @@ const write = (file, names, open, close, plain) =>
 write('models-data.js', PEOPLE, 'const MODEL_DATA = {', '};');
 write('models-cars.js', CARS, 'Object.assign(MODEL_DATA, {', '});');
 write('models-buildings.js', BUILDINGS, 'Object.assign(MODEL_DATA, {', '});');
+write('models-trees.js', ['trees'], 'Object.assign(MODEL_DATA, {', '});', true);
 write('models-fleet.js', FLEET, 'Object.assign(MODEL_DATA, {', '});', true);
