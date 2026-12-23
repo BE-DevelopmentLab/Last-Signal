@@ -702,7 +702,9 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.top.rotation.y = soft('stw', tw, 12);
   g.rotation.set(lie ? -1.5 : 0, m.h || 0, 0, 'YXZ');
   g.scale.set(k, k * 1, k);
-  g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) - soft('sw', wetAt(m.x, m.y) ? 1.5 : 0, 8), m.y);
+  // up on the planks of a footbridge, or down in the water
+  const lift = onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
+  g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
   m.mz = g.muz * k;
 }
