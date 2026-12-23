@@ -201,11 +201,11 @@ for (const r of ROADS)
       if (!BRIDGES.some(q => dist(q, p) < 50)) BRIDGES.push(p);
     }
 
-// The closest point on a road, how far it is, and which way the road runs there
-function roadNear(p, max = 1e9) {
+// The closest point on some lines, how far it is, and which way the line runs there
+function nearOn(lines, p, max = 1e9) {
   let b = null,
     bd = max;
-  for (const r of ROADS)
+  for (const r of lines)
     for (let i = 1; i < r.length; i++) {
       const a = r[i - 1],
         q = r[i],
@@ -222,6 +222,8 @@ function roadNear(p, max = 1e9) {
     }
   return b;
 }
+const roadNear = (p, max) => nearOn(ROADS, p, max);
+const closest = (line, p) => nearOn([line], p);
 // kinds of place soldiers do not visit on their rounds
 const offRound = p => p.kind === 'peak' || p.kind === 'hide';
 // Where buildings stand. r: turn, the front looks along (sin r, cos r). w, d: half sizes as drawn. at: the place it belongs to
@@ -254,7 +256,7 @@ const BUILT = [];
     let b = null;
     // back from the road until it fits, then to either side
     for (let k = 0; k < 60 && !b; k++) {
-      const back = s.d + (STRUCT[L.main].porch || 0) * LIFE + 14 + (k % 6) * 10,
+      const back = s.d + ((STRUCT[L.main].porch || 0) + (L.back || 0)) * LIFE + 14 + (k % 6) * 10,
         off = Math.ceil(((k / 6) | 0) / 2) * 14 * ((k / 6) & 1 ? 1 : -1),
         q = { kind: L.main, x: p.x - Math.sin(face) * back + Math.cos(face) * off, y: p.y - Math.cos(face) * back - Math.sin(face) * off, r: face, ...s };
       if (fits(q, 12)) b = q;
@@ -269,7 +271,7 @@ const BUILT = [];
         r: face,
         ...size(k),
       };
-      if (fits(q, 4) || k === 'pumps') add(k, q.x, q.y, face, p.id);
+      if (fits(q, 4) || (k === 'pumps' && riverD(q.x, q.y) > RIVER_W + 22)) add(k, q.x, q.y, face, p.id);
     }
   }
   for (const p of PLACES) {
@@ -329,6 +331,82 @@ const BUILT = [];
     }
   }
 }
+// Footpath: the Appalachian Trail comes along the ridge, crosses the interstate at the gap, and goes on over the hill
+const TRAIL = [
+  [2380, 9390],
+  [2560, 9270],
+  [2760, 9190],
+  [2960, 9130],
+  [3110, 9060],
+  [3231, 9001],
+  [3350, 8985],
+  [3500, 8990],
+  [3680, 9060],
+  [3900, 9100],
+  [4180, 9210],
+].map(([x, y]) => ({ x, y }));
+{
+  const q = closest(TRAIL, { x: 3010, y: 9110 }),
+    s = STRUCT.shelter;
+  BUILT.push({
+    kind: 'shelter',
+    x: q.x - Math.cos(q.h) * 34,
+    y: q.y + Math.sin(q.h) * 34,
+    r: q.h + Math.PI / 2,
+    w: (s.w * LIFE) / 2,
+    d: (s.d * LIFE) / 2,
+    at: 'GAP',
+  });
+}
+// The gravel ramp for trucks that lost their brakes coming down from the gap
+const RAMP = (() => {
+  const r = ROADS[1],
+    a = r[54],
+    b = r[51],
+    h = Math.atan2(b.x - a.x, b.y - a.y);
+  return [0, 1, 2, 3, 4].map(k => ({
+    x: a.x + Math.sin(h) * k * 75 + Math.cos(h) * -(22 + k * k * 4.5),
+    y: a.y + Math.cos(h) * k * 75 - Math.sin(h) * -(22 + k * k * 4.5),
+  }));
+})();
+// Paved lots. w, d: half sizes, laid like a building
+const LOTS = [];
+{
+  const o = PLACE.OVERLOOK,
+    t = PLACE.TRUCKSTOP,
+    n = nearOn([ROADS[1]], t),
+    b = BUILT.find(b => b.at === 'TRUCKSTOP'),
+    k = Math.sign((b.x - n.x) * Math.cos(n.h) - (b.y - n.y) * Math.sin(n.h)) || 1;
+  LOTS.push({ at: 'OVERLOOK', x: o.x - 32, y: o.y - 14, r: Math.PI, w: 50, d: 30 });
+  LOTS.push({ at: 'TRUCKSTOP', x: n.x + Math.cos(n.h) * k * 84, y: n.y - Math.sin(n.h) * k * 84, r: n.h, w: 58, d: 150 });
+  for (const b of BUILT)
+    if (/^(store|station|garage|clinic|post)$/.test(b.kind)) {
+      const d = b.kind === 'store' ? 34 : 13;
+      LOTS.push({ at: b.at, x: b.x + Math.sin(b.r) * (b.d + d), y: b.y + Math.cos(b.r) * (b.d + d), r: b.r, w: b.w + 6, d });
+    }
+}
+const inLot = (x, y, pad = 0) =>
+  LOTS.some(b => {
+    const dx = x - b.x,
+      dy = y - b.y;
+    return (
+      Math.abs(dx) < 220 &&
+      Math.abs(dy) < 220 &&
+      Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad &&
+      Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad
+    );
+  });
+// Nothing big grows on a footpath, a ramp or a lot
+const PATHS = lineIndex([Object.assign([...TRAIL], { w: 7 }), Object.assign([...RAMP], { w: 17 })]),
+  kept = (x, y) => PATHS.d(x, y) < 0 || inLot(x, y, 6);
+const onBuilt = (x, y, pad) =>
+  BUILT.some(b => {
+    const dx = x - b.x,
+      dy = y - b.y;
+    if (Math.abs(dx) > 100 || Math.abs(dy) > 100) return false;
+    return Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad && Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad;
+  });
+
 // Things to find in Flag Pond. Each stands by a building: metres to its right, and metres in front of its middle.
 // They are true, not known: the player has to see them. side: whose they are
 const SIGNS = {};
@@ -342,18 +420,18 @@ for (const [id, side, name, kind, n, right, front] of [
   ['NOTICES', 'enemy', 'posted notices', 'church', 0, 5.5, 9],
   ['RATIONS', 'enemy', 'ration line', 'store', 0, 5, 9.5],
 ]) {
-  const b = BUILT.filter(o => o.kind === kind && (o.at === 'FLAGPOND' || o.at === 'STORE'))[n],
-    u = right * LIFE,
-    v = front * LIFE;
-  SIGNS[id] = { id, side, name, r: b.r, x: b.x + Math.cos(b.r) * u + Math.sin(b.r) * v, y: b.y - Math.sin(b.r) * u + Math.cos(b.r) * v };
+  const L = BUILT.filter(o => o.kind === kind && (o.at === 'FLAGPOND' || o.at === 'STORE')),
+    b = L[n % L.length],
+    at = (i, j) => ({
+      x: b.x + (Math.cos(b.r) * right * i + Math.sin(b.r) * front * j) * LIFE,
+      y: b.y + (Math.cos(b.r) * front * j - Math.sin(b.r) * right * i) * LIFE,
+    }),
+    // the other side of the building, if something stands there
+    p =
+      [at(1, 1), at(-1, 1), at(1, 1.35), at(-1, 1.35), at(1, -1), at(-1, -1)].find(q => id === 'CHALK' || (!onBuilt(q.x, q.y, 5) && roadD(q.x, q.y) > 13)) ||
+      at(1, 1);
+  SIGNS[id] = { id, side, name, r: b.r, ...p };
 }
-const onBuilt = (x, y, pad) =>
-  BUILT.some(b => {
-    const dx = x - b.x,
-      dy = y - b.y;
-    if (Math.abs(dx) > 100 || Math.abs(dy) > 100) return false;
-    return Math.abs(dx * Math.cos(b.r) - dy * Math.sin(b.r)) < b.w + pad && Math.abs(dx * Math.sin(b.r) + dy * Math.cos(b.r)) < b.d + pad;
-  });
 
 // 40 m grid used for woods, roads and routes
 const PN = W / HR,

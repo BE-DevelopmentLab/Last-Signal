@@ -32,6 +32,17 @@ function groundMask(n) {
           r.forEach((p, i) => (i ? c.lineTo(p.x / s, p.y / s) : c.moveTo(p.x / s, p.y / s)));
           c.stroke();
         }
+      // footpath, gravel ramp and paved lots
+      for (const [L, w, a] of [
+        [TRAIL, 11, 0.95],
+        [RAMP, 34, 1],
+      ]) {
+        c.strokeStyle = `rgba(255,0,0,${a})`;
+        c.lineWidth = w / s;
+        c.beginPath();
+        L.forEach((p, i) => (i ? c.lineTo(p.x / s, p.y / s) : c.moveTo(p.x / s, p.y / s)));
+        c.stroke();
+      }
       const spot = (x, y, r, a) => {
         const g = c.createRadialGradient(x / s, y / s, 0, x / s, y / s, r / s);
         g.addColorStop(0, `rgba(255,0,0,${a})`);
@@ -43,6 +54,22 @@ function groundMask(n) {
       for (const b of SOLIDS) spot(b.x, b.y, Math.max(b.w, b.d) + 22, 0.75);
       for (const p of PLACES) if (p.kind !== 'town' && p.kind !== 'hide') spot(p.x, p.y, p.id === 'QUARRY' ? 150 : 75, p.id === 'QUARRY' ? 1 : 0.7);
       for (const p of LP_POS) spot(p.x, p.y, 60, 0.6);
+      // tar goes over the bare dirt
+      c.strokeStyle = 'rgb(120,255,0)';
+      for (const r of paved) {
+        c.lineWidth = (2 * r.w) / s;
+        c.beginPath();
+        r.forEach((p, i) => (i ? c.lineTo(p.x / s, p.y / s) : c.moveTo(p.x / s, p.y / s)));
+        c.stroke();
+      }
+      c.fillStyle = 'rgb(120,255,0)';
+      for (const l of LOTS) {
+        c.save();
+        c.translate(l.x / s, l.y / s);
+        c.rotate(-l.r);
+        c.fillRect(-l.w / s, -l.d / s, (2 * l.w) / s, (2 * l.d) / s);
+        c.restore();
+      }
     });
   const m = cv.getContext('2d').getImageData(0, 0, n, n).data,
     out = new Uint8Array(n * n * 4),
@@ -64,7 +91,7 @@ function groundMask(n) {
         rd = riverD(x, y),
         w = wood(x, y);
       let field = 0;
-      if (rd > 60 && roadD(x, y) > 30 && w < 0.25) {
+      if (w < 0.25 && rd > 60 && roadD(x, y) > 30 && (roadD(x, y) > 60 || ROADS.big.d(x, y) > 14) && hAt(x, y) < 960 && !inLot(x, y, 12)) {
         const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7;
         const e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
         if (((q % 5) + 5) % 5 < 2) field = e * (1 - w * 3);
@@ -630,7 +657,7 @@ function plantSquare(i, j) {
     );
     if (m) sq.trees.push([m, k]);
   });
-  const wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3),
+  const wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3) || kept(x, y),
     tall = [],
     low = [],
     bush = [],
