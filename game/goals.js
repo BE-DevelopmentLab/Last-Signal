@@ -323,6 +323,7 @@ const GOAL_TASK = {
         tone: 'good',
         x: SIGNS[s].x,
         y: SIGNS[s].y,
+        find: 1,
         say: 'SIGNS OF FRIENDS AT',
         goal: { k: 'sign', marks: [s] },
         text: GOALS.signs[s],
@@ -332,6 +333,7 @@ const GOAL_TASK = {
         kind: 'fact',
         x: k.x,
         y: k.y,
+        find: 1,
         say: 'NOTHING YET AT',
         text: c.signs.length ? 'People look away when we ask. We found nothing this time.' : 'There is nothing more to find here.',
       });

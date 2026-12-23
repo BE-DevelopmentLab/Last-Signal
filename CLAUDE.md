@@ -17,6 +17,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js`, numbers in `ONAIR` in `data.js` |
 | People, towns, supplies, tasks | `sim.js`, `data.js` |
 | Reaching people: radio, runner, wait, cell phone | `pace.js`, numbers in `PACE` in `data.js` |
+| What a search found (popup and report) | `find` on what `observe` in `sim.js` records; `S.onFind` in `field.js` for the group led on foot, `drawLog` in `ui.js` for the map, `sumHaul` in `fight.js` for bodies |
 | Food, batteries, caches, foraging, camp upkeep | `supplies.js`, numbers in `SUPPLY` in `data.js` |
 | Town needs and trust, volunteers, informers, morale, the UN, deputies, the resistance's favors | `folk.js`, numbers in `FOLK` in `data.js` |
 | The five objectives, finding the resistance, overwatch at the gap | `goals.js`, numbers in `GOALS` in `data.js` |
