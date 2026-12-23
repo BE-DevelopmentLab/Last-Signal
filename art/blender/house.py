@@ -2,6 +2,8 @@
 -y is the front (+z in the game) and the middle of the walls is at 0, 0. The word after the folder is the state: lived or boarded."""
 import json, sys
 
+import bmesh
+
 from kit import *
 
 FAST = 'fast' in sys.argv
@@ -30,13 +32,13 @@ def weather(m, col, foot=0.5, streak=0.6):
     return m.mix(m.mul(m.ramp(m.ao(0.25), 0.75, 0.25), 0.55), col, '#2e2820')
 
 
-def siding(a='#cfcabb', b='#bdb7a6', board=0.13, name='siding'):
+def siding(a='#cfcabb', b='#bdb7a6', board=0.13, name='siding', worn=0.0):
     m = Mat(name)
     f, row = lines(m, 2, board), m.math('FLOOR', m.add(m.mul(m.axis(), 1 / board), 50))
     tone = m.math('FRACT', m.mul(m.math('SINE', m.mul(row, 12.99)), 437.5))  # each board a little different
     big, mid, grain = m.noise(0.9, 5, 0.6, seed=1), m.noise(5, 6, 0.7, stretch=(1, 1, 3), seed=2), m.noise(30, 4, 0.7, stretch=(0.12, 0.12, 2), seed=3)
     col = m.mix(m.add(m.mul(tone, 0.5), m.mul(m.ramp(big, 0.35, 0.65), 0.5)), a, b)
-    bare = m.ramp(m.add(m.mul(big, 0.55), m.mul(mid, 0.5), m.mul(tone, 0.09), m.mul(m.ramp(f, 0.3, 0.0), 0.06), 0.16 * AGE - 0.035), 0.66, 0.7)
+    bare = m.ramp(m.add(m.mul(big, 0.55), m.mul(mid, 0.5), m.mul(tone, 0.09), m.mul(m.ramp(f, 0.3, 0.0), 0.06), 0.16 * AGE - 0.035 + worn), 0.66, 0.7)
     wood = m.mix(m.ramp(grain, 0.35, 0.65), '#6d6459', '#93897a')
     col = m.mix(bare, col, wood)
     col = m.mix(m.mul(m.ramp(f, 0.12, 0.0), 0.75), col, '#2f2a24')  # the shadow under each board
@@ -120,7 +122,7 @@ def stone(name='stone'):
     return m.done(weather(m, col, -0.3, 0.2), 0.95, 0, m.add(m.ramp(d, 0.02, 0.12), m.mul(n, 0.3)), 0.8, 0.03)
 
 
-def brick(a='#7d4636', b='#93573f', name='brick'):
+def brick(a='#7d4636', b='#93573f', name='brick', ivy=0.0):
     m = Mat(name)
     row = m.math('FLOOR', m.add(m.mul(m.axis(), 1 / 0.075), 50))
     side = m.math('GREATER_THAN', m.math('ABSOLUTE', m.axis('Normal', 0)), 0.5)
@@ -131,8 +133,13 @@ def brick(a='#7d4636', b='#93573f', name='brick'):
     n = m.noise(25, 5, 0.7)
     col = m.mix(m.add(m.mul(tone, 0.75), m.mul(n, 0.25)), a, b)
     col = m.mix(m.mul(m.ramp(tone, 0.85, 0.95), 0.6), col, '#4b2f28')
-    col = m.mix(j, col, '#9a9080')
-    return m.done(weather(m, col, 0.1), 0.92, 0, m.add(m.mul(j, -1), m.mul(n, 0.2)), 0.7, 0.01)
+    col = weather(m, m.mix(j, col, '#9a9080'), 0.1)
+    if ivy:  # climbing from the ground in patches
+        leaf, big = m.noise(9, 5, 0.75, seed=8), m.noise(0.32, 4, 0.6, seed=9)
+        green = m.ramp(m.add(m.mul(big, 1.1), m.mul(leaf, 0.35), m.ramp(m.axis(), 0, 6, 0.12, -0.22), ivy), 0.8, 0.83)
+        col = m.mix(green, col, m.mix(m.ramp(leaf, 0.35, 0.65), '#2f3a1e', '#6d6a30'))
+        n = m.add(n, m.mul(green, leaf, 8))
+    return m.done(col, 0.92, 0, m.add(m.mul(j, -1), m.mul(n, 0.2)), 0.7, 0.01)
 
 
 def pane_mat():
@@ -167,6 +174,11 @@ def block(mat, pts, faces):
     for A in (H, L):
         me = bpy.data.meshes.new('block')
         me.from_pydata(pts, [], faces)
+        b = bmesh.new()  # every face has to look outwards, or it is painted from the inside
+        b.from_mesh(me)
+        bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        b.to_mesh(me)
+        b.free()
         me.update()
         me.materials.append(mat)
         A.append(link(bpy.data.objects.new('block', me)))
@@ -287,6 +299,18 @@ def door(face, wall, u, z0, w=0.92, h=2.05, col=('#5f6a58', '#4c5647'), boarded=
             fix(BOARD, face, wall, u, z + q, 0.085, (X + 0.2, 0.013, 0.095), t)
 
 
+def words(mat, text, size, c, face='front'):
+    """Raised letters, painted into the pictures only."""
+    bpy.ops.object.text_add(location=c, rotation=(math.pi / 2, 0, FACE[face][2]))
+    o = bpy.context.object
+    o.data.body, o.data.size, o.data.extrude, o.data.align_x, o.data.align_y = text, size, 0.012, 'CENTER', 'CENTER'
+    bpy.ops.object.convert(target='MESH')
+    o = bpy.context.object
+    o.data.materials.clear()
+    o.data.materials.append(mat)
+    H.append(o)
+
+
 def steps(x, y, top, w=1.3, n=None, mat=None):
     """Steps down towards the front from the point x, y at height top."""
     n = n or max(1, round(top / 0.19) - 1)
@@ -295,10 +319,14 @@ def steps(x, y, top, w=1.3, n=None, mat=None):
         part(mat or CONCRETE, (x, y - 0.14 - i * 0.28, z / 2 - 0.1), (w / 2, 0.14, z / 2 + 0.1))
 
 
-def finish(name, dist, z=2.2, size=2048):
-    name += '' if STATE == 'lived' else 'boarded'
+def finish(name, dist, z=2.2, size=2048, single=False, game=1024):
+    """single: there is only one version of it, so its state is not part of the name."""
+    name += '' if STATE == 'lived' or single else 'boarded'
     high, low = join(H, name + 'high'), join(L, name)
     print('TRIS light', tris(low), 'dense', tris(high))
+    down = sum(p.area for p in low.data.polygons if -0.98 < p.normal.z < -0.25)
+    up = sum(p.area for p in low.data.polygons if 0.25 < p.normal.z < 0.98)
+    print('SLOPES up', round(up), 'down', round(down))
     with open(f'{OUT}/{name}_lit.json', 'w') as f:  # pack.js puts this in with the model
         json.dump([[round(v, 2) for v in (*c, w, h, r)] for c, w, h, r in LIT], f)
 
@@ -317,4 +345,10 @@ def finish(name, dist, z=2.2, size=2048):
     high.hide_set(True)
     bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/{name}.blend', compress=True)
     glb(f'{OUT}/{name}.glb', [low], 2048)
-    glb(f'{OUT}/{name}_game.glb', [low], 1024, 80, 'WEBP')
+    # the game's copy keeps only the colour, which has the shade in it: flat walls look the same without the rest, and draw faster
+    t = low.data.materials[0].node_tree
+    p = next(x for x in t.nodes if x.type == 'BSDF_PRINCIPLED')
+    for k in ('Roughness', 'Metallic', 'Normal'):
+        for q in list(p.inputs[k].links):
+            t.links.remove(q)
+    glb(f'{OUT}/{name}_game.glb', [low], game, 82, 'WEBP')
