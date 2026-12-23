@@ -87,6 +87,34 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
   check('an order can be sent by phone on purpose', r.by === 'phone' && t.tasks[0].kind === 'return');
 }
 {
+  const G = L.newGame(3);
+  quiet(G);
+  const t = away(G, { x: G.camp.x + 1500, y: G.camp.y + 300 }),
+    at = { x: t.x, y: t.y };
+  run(G, PACE.wait - 5);
+  check('cut off with nothing to do, they wait two hours', dist(t, at) < 5 && !t.tasks.length && t.hide > G.t);
+  run(G, 12);
+  check('then they cover their tracks and head home hidden', t.tasks.map(k => k.kind).join() === 'cover,return' && t.tasks[1].how === 'hidden');
+  run(G, 60);
+  const mine = G.tracks.filter(k => k.id === 'SAM');
+  check('and leave hardly a trail', dist(t, at) > 100 && mine.length > 0 && mine.every(k => k.s <= 0.22), mine.map(k => k.s) + '');
+  const g = JSON.stringify(G);
+  check('they get home', run(G, 400, () => L.atCamp(t)) && JSON.parse(g).teams.length === G.teams.length);
+}
+{
+  const G = L.newGame(3);
+  quiet(G);
+  const t = away(G, { x: G.camp.x + 1500, y: G.camp.y + 300 });
+  run(G, PACE.wait + 60);
+  L.phoneCall(t);
+  L.paceOrder(t, go, { queue: true });
+  check('an order that reaches them replaces the walk home', t.tasks.length === 1 && t.tasks[0].kind === 'move');
+  const u = L.teamOf('ELI');
+  Object.assign(u, { x: G.camp.x + 1500, y: G.camp.y, radio: null, away: true, tasks: [{ kind: 'overwatch', x: G.camp.x + 1500, y: G.camp.y, there: true }] });
+  run(G, 300);
+  check('someone with a task stays at it', u.tasks[0] && u.tasks[0].kind === 'overwatch');
+}
+{
   const G = L.newGame(3),
     t = away(G, PLACE.STORE),
     h = G.en.heat[L.hc(t)],

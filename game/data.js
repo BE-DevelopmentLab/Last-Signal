@@ -210,6 +210,8 @@ const ONAIR = {
 };
 // The plan for reaching people: radio, then a runner, then waiting, and the cell phone in an emergency. Times in minutes
 const PACE = {
+  wait: 120, // how long someone cut off, with nothing left to do, lies up before starting home (Brad)
+  sweep: { left: 0.25, speed: 0.8 }, // brushing out tracks all the way home: how much is left to find, and how much slower they walk
   meet: 200, // metres within which a runner on the way notices them
   phone: {
     within: 120, // soldiers are at the place within this long (Brad)

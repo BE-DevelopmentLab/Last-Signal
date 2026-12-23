@@ -7,6 +7,8 @@ function fitPace(g) {
 const heldFor = t => G.held.find(h => t.people.includes(h.who)),
   runnerTo = t => G.teams.find(r => r.tasks.some(k => k.kind === 'deliver' && k.to === t.id)),
   onLine = t => (t.line || 0) > G.t;
+// walking home and brushing out their own tracks
+const sweeping = t => !t.hunt && !t.truck && !!(t.tasks[0] && t.tasks[0].sweep);
 function dropHeld(t) {
   G.held = G.held.filter(h => !t.people.includes(h.who));
 }
@@ -158,9 +160,21 @@ function paceStep() {
         t.path = [];
       }
     }
-    // cut off with nothing left to do, they lie up where they are until somebody reaches them
-    const idle = !atCamp(t) && !t.tasks.length && !t.hunt && !t.drive && !t.station && !t.relay && !t.truck;
-    if (idle && !teamPath(t)) t.hide = Math.max(t.hide, G.t + 6);
+    // cut off with nothing left to do, they lie up for two hours, then brush out their tracks and come home carefully (Brad)
+    const idle = !atCamp(t) && !t.tasks.length && !t.hunt && !t.drive && !t.station && !t.relay;
+    if (!idle || teamPath(t)) {
+      t.cut = 0;
+      continue;
+    }
+    if (!t.cut) t.cut = G.t;
+    if (G.t - t.cut < PACE.wait) t.hide = Math.max(t.hide, G.t + 6);
+    else {
+      t.cut = t.hide = t.work = 0;
+      // auto: they chose this themselves, so any order replaces it
+      const home = { kind: 'return', how: t.truck ? 'careful' : 'hidden', auto: true, sweep: !t.truck };
+      t.tasks = t.truck ? [home] : [{ kind: 'cover', x: t.x, y: t.y, how: 'hidden', auto: true, there: true }, home];
+      observe(t, { kind: 'fact', x: t.x, y: t.y, say: 'COMING HOME FROM', text: 'Nobody could reach us for two hours, so we started for home.' });
+    }
   }
 }
 // ---------- What the order bar in ui.js shows ----------

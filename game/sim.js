@@ -1021,7 +1021,7 @@ function layTracks() {
       if (G.tlast) delete G.tlast[t.id];
       continue;
     }
-    drop(t.id, t, t.people.length, t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1);
+    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1));
   }
   if (G.camp.move && G.t > G.camp.move.pack) drop('CAMP', G.camp, 8, 1);
   while (T.length && G.t - T[0].t > ENEMY.fade * 1.7) T.shift();
@@ -1473,7 +1473,7 @@ function order(t, task, o = {}) {
     } else log('info', `To ${t.id} by phone: ${orderText(t, ks)}.`);
     heard(t, 'Order received');
   }
-  if (!o.queue) {
+  if (!o.queue || t.tasks.some(k => k.auto)) {
     t.tasks = [];
     t.path = [];
     t.work = 0;
@@ -2100,6 +2100,7 @@ function teamStep(t, dt) {
   if (t.truck && k && k.how === 'hidden') parkTruck(t);
   const how = t.truck ? 'drive' : (k && k.how) || 'careful';
   if (!t.truck) sp *= t.hunt ? 1.1 : TRAVEL[how].speed;
+  if (sweeping(t)) sp *= PACE.sweep.speed;
   t.gait = t.truck ? 'drive' : k && !t.hunt ? how : 'careful';
   if (!k) {
     t.still = 1;

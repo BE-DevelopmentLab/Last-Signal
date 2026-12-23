@@ -152,10 +152,10 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 - Primary, radio: as before, if somebody is in the tent and the signal reaches.
 - Alternate, runner: somebody free at camp goes on foot to the last place that person was told to be. If the tent is only empty, you are told so and nobody is sent out.
-- Contingency, wait: with nobody to send, or a runner already on the way, the order waits at camp and goes out when the radio reaches them. Someone cut off with nothing left to do lies up where they are.
+- Contingency, wait: with nobody to send, or a runner already on the way, the order waits at camp and goes out when the radio reaches them. Someone cut off with nothing left to do hides for two hours, then brushes out their tracks and comes home hidden, covering their trail on the way (Brad). Any order that reaches them replaces that. People with a task, relaying, or staying in a town keep at it.
 - Emergency, cell phone: all six have one, and it is used only when you choose it. They tell you what they know, take the order that was waiting, and stay on the line for 15 minutes. Somebody has to be at camp to call.
 - Each call away from camp raises heat there and the enemy's alert, and the nearest patrol that is not chasing or raiding goes to that spot, to be there within two hours and search around it (Brad). If the same person calls again, only the newest place counts.
-- Claude's choices, not confirmed: 35 heat, 5 alert, a 500 m search, 15 minutes on the line.
+- Claude's choices, not confirmed: 35 heat, 5 alert, a 500 m search, 15 minutes on the line, and people covering their trail walk a fifth slower and leave a quarter of the usual tracks.
 - `paceOrder` gives an order by the plan, `order` by radio only. `paceBar` and `paceAct` are for the order bar in `ui.js`.
 - Test: `node tests/pace.test.js`.
 
