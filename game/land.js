@@ -703,6 +703,7 @@ function farWoods() {
       by.get(id).push(q);
     }
   for (const [id, L] of by) {
+    L.sort((a, b) => ((a[3] * 97) % 1) - ((b[3] * 97) % 1)); // in no order, so that leaving out the last ones thins the woods evenly
     const [i, j, k] = id.split(',').map(Number),
       g = new THREE.BufferGeometry(),
       src = LAND.geo.trees[k][2];
@@ -849,8 +850,11 @@ const dropSquare = (k, s) => {
   LAND.squares.delete(k);
 };
 function landUpdate(cam, L) {
-  const c = L ? { x: V.fx3, y: V.fy3 } : { x: V.tx, y: V.ty },
-    want = L ? clamp(170 + V.fD * 1.25 + Math.max(0, 1.03 - V.fpitch) * 260, 200, 760) : V.D < 900 ? clamp(V.D * 0.75, 350, 600) : 0,
+  // in a scope or binoculars things far off are drawn as well as if they were that much closer
+  const near = L ? clamp(V.sF / FIELD.fov, 0.3, 1) : 1,
+    lean = L ? 90 + (1 - near) * 260 : 0,
+    c = L ? { x: clamp(V.fx3 + Math.sin(V.fyaw) * lean, 0, W), y: clamp(V.fy3 - Math.cos(V.fyaw) * lean, 0, W) } : { x: V.tx, y: V.ty },
+    want = L ? 320 + (1 - near) * 260 : V.D < 900 ? clamp(V.D * 0.75, 350, 600) : 0,
     key = Math.round(G.camp.x) + ',' + Math.round(G.camp.y) + ',' + G.seed,
     P_ = cam.position;
   if (key !== LAND.key) {
@@ -870,6 +874,7 @@ function landUpdate(cam, L) {
     const d = Math.hypot(m.userData.at[0] - c.x, m.userData.at[1] - c.y);
     m.visible = d < reach && d + 707 > want;
     m.castShadow = !L;
+    m.count = Math.ceil(m.instanceMatrix.count * (!L || near < 1 || d < 1500 ? 1 : d < 2600 ? 0.6 : 0.4)); // on the skyline fewer will do
   }
   const gap = (i, j) => Math.hypot(Math.max(0, Math.abs((i + 0.5) * CH - c.x) - CH / 2), Math.max(0, Math.abs((j + 0.5) * CH - c.y) - CH / 2)),
     miss = [],
@@ -888,7 +893,7 @@ function landUpdate(cam, L) {
   }
   RL.peek.uHole.value.set(c.x, c.y, k < miss.length ? Math.max(1, miss[k][0]) : want);
   const Q = gfx(),
-    gr = (L ? 120 + V.fD * 0.55 : V.D < 650 ? 420 : 0) * Q.grass;
+    gr = (L ? 190 : V.D < 650 ? 420 : 0) * Q.grass;
   for (const [id, s] of LAND.squares) {
     const far = gap(s.i, s.j);
     if (far > want + 260) {
@@ -896,8 +901,8 @@ function landUpdate(cam, L) {
       continue;
     }
     s.g.visible = far < want;
-    const d = Math.hypot(s.x - P_.x, s.h - P_.y, s.y - P_.z),
-      lod = d < 175 ? 0 : d < 420 ? 1 : 2;
+    const d = Math.hypot(s.x - P_.x, s.h - P_.y, s.y - P_.z) * near,
+      lod = d < (L ? 130 : 175) ? 0 : d < (L ? 290 : 420) ? 1 : 2;
     if (lod !== s.lod) {
       s.lod = lod;
       for (const [m, sp] of s.trees) {

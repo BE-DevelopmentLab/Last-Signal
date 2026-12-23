@@ -14,7 +14,6 @@ const F = {
   stay: false,
   volley: 0,
   aim: { x: 0, y: 0 },
-  aimAt: 'chest',
   trigger: false,
   lamp: true,
   sprung: false,
@@ -203,8 +202,11 @@ function stemsNear(t) {
   if (key === F.cell) return;
   F.cell = key;
   F.stems = stemList(t, 330);
+  F.far = null;
   F.nstem = (F.nstem || 0) + 1;
 }
+// Every trunk as far as a rifle reaches
+const farStems = () => F.far || (F.far = stemList(F.t, BODY.reach + 40));
 const inWall = (x, y, pad) =>
   SOLIDS.find(b => {
     if (b.tr && F.ride && b.tr === F.ride.id) return false; // the one they are sitting in
@@ -407,7 +409,7 @@ function coverNear(q, from, rad) {
 // ---- Shooting ----
 // Everything between the muzzle and the end of a bullet's reach that is not a person: [{ d, keep }], nearest first.
 // keep is the share of its speed left after going through; 0 stops it. what: its name on the screen. top: how high it stands, in real metres, if a bullet can pass over it
-function inTheWay(x, y, dx, dy, id) {
+function inTheWay(x, y, dx, dy, id, stems = F.stems) {
   const kind = AMMO[id].cls > 4 ? 'heavy' : AMMO[id].cls > 2 ? 'rifle' : 'small',
     L = [];
   for (const b of SOLIDS) {
@@ -417,15 +419,21 @@ function inTheWay(x, y, dx, dy, id) {
       // +x is the front, and the engine fills the first third
       const e = { x: b.x + Math.cos(b.r) * b.w * 0.68, y: b.y - Math.sin(b.r) * b.w * 0.68, w: b.w * 0.32, d: b.d * 0.8, r: b.r },
         k = wallHit(x, y, dx, dy, BODY.reach, e);
-      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind], what: 'A vehicle' });
+      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind], what: 'A vehicle', tall: hAt(b.x, b.y) + b.h * 0.7 });
     }
-    L.push({ d, keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind], what: b.m === 'car' ? 'A vehicle' : b.thing ? 'Furniture' : 'A wall' });
+    L.push({
+      d,
+      keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind],
+      what: b.m === 'car' ? 'A vehicle' : b.thing ? 'Furniture' : 'A wall',
+      tall: hAt(b.x, b.y) + b.h,
+    });
   }
-  for (const s of F.stems) {
+  for (const s of stems) {
     const ex = s[0] - x,
       ey = s[1] - y,
       al = ex * dx + ey * dy;
-    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2]) L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind], what: 'A tree' });
+    if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2])
+      L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind], what: 'A tree', tall: hAt(s[0], s[1]) + s[3] });
   }
   for (const p of G.posts) {
     const ex = p.x - x,
@@ -436,40 +444,51 @@ function inTheWay(x, y, dx, dy, id) {
     const half = Math.sqrt(BAGS.r ** 2 - off ** 2);
     for (const d of [al - half, al + half]) {
       const at = Math.atan2(y + dy * d - p.y, x + dx * d - p.x);
-      if (d > 2 && [at, at + 6.2832].some(q => q > BAGS.from && q < BAGS.to)) L.push({ d, keep: COVER.hard[kind], top: BAGS.top });
+      if (d > 2 && [at, at + 6.2832].some(q => q > BAGS.from && q < BAGS.to)) L.push({ d, keep: COVER.hard[kind], top: BAGS.top, at: p });
     }
   }
   return L.sort((a, b) => a.d - b.d);
 }
-// What a well-aimed shot along heading a meets first: a soldier your people can see, or whatever stops it. { d, q, what }
-function lineOfFire(who, a) {
-  const dx = Math.sin(a),
-    dy = Math.cos(a),
-    stop = inTheWay(who.x, who.y, dx, dy, gunOf(who).ammo).find(w => !w.keep && !w.top),
-    end = stop ? stop.d : BODY.reach;
-  let q = null,
-    d = end;
-  for (const f of F.foes) {
-    if (f.dead || !f.seen) continue;
-    const ex = f.x - who.x,
-      ey = f.y - who.y,
-      al = ex * dx + ey * dy;
-    if (al > 0 && al < d && Math.abs(ex * dy - ey * dx) < 1.8) {
-      d = al;
-      q = f;
-    }
-  }
-  return { d, q, what: q || !stop ? null : stop.what };
-}
+// How high above the ground someone holds a gun, in map metres
+const gunUp = m => (m.low ? 4 : 6.9),
+  footAt = m => hAt(m.x, m.y) + (typeof floorAt === 'function' ? floorAt(m) : 0);
+// What a well-aimed shot along heading a meets first: a soldier your people can see, or whatever stops it. { d, z, q, what }
+// spot: a point in the air to shoot at, { x, y, z }
+const lineOfFire = (who, a, spot) =>
+  bullet(
+    who,
+    a,
+    0,
+    gunOf(who).ammo,
+    Math.max(4, dist(who, spot)),
+    'chest',
+    F.foes.filter(f => f.seen),
+    { z: spot.z, dry: true },
+  );
 // One bullet, from the muzzle to whoever or whatever it hits. far: how far away the shooter thinks the target is, which sets how high they hold.
 // up: how far off the shot is up or down, in radians. The rules for a hit are in ballistics.js
-function bullet(who, a, up_, id, far, aim, L) {
+// free.z: how high the spot aimed at is, for whoever aims by hand. Then the round goes where the sights point, over low things and into rises, and drops
+// below the line of sight as it does in ballistics.js. free.dry: only look where it would go
+function bullet(who, a, up_, id, far, aim, L, free) {
   const dx = Math.sin(a),
     dy = Math.cos(a),
-    way = inTheWay(who.x, who.y, dx, dy, id),
-    stop = way.find(w => !w.keep && !w.top),
-    end = stop ? stop.d : BODY.reach,
-    hold = pathAt(id, far) / far;
+    way = inTheWay(who.x, who.y, dx, dy, id, free ? farStems() : F.stems),
+    z0 = free ? footAt(who) + gunUp(who) : 0,
+    climb = free ? (free.z - z0) / far + up_ : 0,
+    path = d => z0 + climb * d + pathAt(id, d) * LIFE,
+    over = w => (free ? path(w.d) > (w.top ? hAt(w.at.x, w.at.y) + w.top * LIFE : (w.tall ?? 1e9)) : w.top),
+    stop = way.find(w => !w.keep && !over(w));
+  let end = stop ? stop.d : BODY.reach,
+    what = stop ? stop.what : null;
+  if (free)
+    for (let d = 8; d < end; d += 6)
+      if (path(d) < hAt(who.x + dx * d, who.y + dy * d)) {
+        end = d;
+        what = 'The ground';
+        break;
+      }
+  const hold = pathAt(id, far) / far,
+    size = free ? LIFE : BODY.scale; // aimed by hand, what is drawn is what can be hit
   const near = [];
   for (const q of L) {
     if (q.down || q.dead || q.hp <= 0) continue;
@@ -481,15 +500,15 @@ function bullet(who, a, up_, id, far, aim, L) {
   }
   near.sort((x, y) => x.al - y.al);
   for (const { q, al, off } of near) {
-    if (!q.id || gunOf(who).pins) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down, and your people when it is a machine gun
+    if (!(free && free.dry) && (!q.id || gunOf(who).pins)) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down, and your people when it is a machine gun
     const high = d => AIM[aim] - (q.low ? 0.6 : 0) + pathAt(id, d) - hold * d + (up_ * d) / BODY.scale,
-      z = high(al);
-    if (way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
-    const v = way.reduce((s, w) => (w.d < al && !w.top ? s * w.keep : s), flown(id, al).v),
-      r = strike(id, v, off / BODY.scale, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
-    if (r) return { d: al, q, r };
+      z = free ? (path(al) - footAt(q)) / LIFE : high(al);
+    if (!free && way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
+    const v = way.reduce((s, w) => (w.d < al && !(free ? over(w) : w.top) ? s * w.keep : s), flown(id, al).v),
+      r = strike(id, v, off / size, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
+    if (r) return { d: al, z: path(al), q, r };
   }
-  return { d: Math.min(end, 260) };
+  return free ? { d: end, z: path(end), what } : { d: Math.min(end, 260) };
 }
 // What a hit does to the person
 function wounded(q, r) {
@@ -535,12 +554,14 @@ function shoot(who, a, foe, opt = {}) {
   for (let k = 0; k < (g.pellets || 1); k++) {
     const pat = () => (g.pellets ? (Math.random() + Math.random() - 1) * g.spread : 0),
       h = b + pat(),
-      o = bullet(who, h, lift + pat(), g.ammo, far, aim, foe ? F.men : F.foes);
+      o = bullet(who, h, lift + pat(), g.ammo, opt.z != null ? Math.max(4, opt.far) : far, aim, foe ? F.men : F.foes, opt.z != null ? { z: opt.z } : null);
     F.shots.push({
       x0: who.x + Math.sin(h) * 4,
       y0: who.y + Math.cos(h) * 4,
       x1: who.x + Math.sin(h) * o.d,
       y1: who.y + Math.cos(h) * o.d,
+      z0: footAt(who) + gunUp(who),
+      z1: opt.z != null ? o.z : null, // null: chest height
       t: F.s,
       foe: !!foe,
       hit: !!o.q,
@@ -831,9 +852,9 @@ const sentry = i => {
 };
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
-  F.guards = F.guards.filter(p => p.fight || (dist(p, L) < 420 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
+  F.guards = F.guards.filter(p => p.fight || (dist(p, L) < FIELD.meet + 40 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
   for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere)))
-    if (lp.guards > 0 && dist(lp, L) < 360 && !F.guards.some(p => p.lp === lp))
+    if (lp.guards > 0 && dist(lp, L) < FIELD.meet && !F.guards.some(p => p.lp === lp))
       F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: lp.army || 'coalition', law: !!lp.army });
 }
 function patrolTruck(p, dt) {
@@ -943,7 +964,7 @@ function spotRange(p, m, f) {
 }
 const foeLit = f => {
   const d = Math.min(...standing().map(m => dist(m, f)));
-  if (!isNight()) return d < 390;
+  if (!isNight()) return d < FIELD.meet;
   const p = squadOf(f);
   if ((p && p.mode !== 'ambush' && d < 260) || F.s - (f.shotT ?? -9) < 1) return true;
   if (d < 40) return true;
@@ -1039,8 +1060,10 @@ function fStep(dt) {
         : null
       : F.foes.filter(f => !f.dead && f.seen && dist(f, F.aim) < 4).sort((a, b) => dist(a, F.aim) - dist(b, F.aim))[0];
   const mark = F.on || F.aim;
-  if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, mark); // a pointer on top of them does not spin them round
-  if ((!moving && !flee) || (fired && L.eyes == null)) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
+  if (F.aim.z != null)
+    L.ah = headTo(L, F.aim); // by hand: straight at the spot, with no help
+  else if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, mark); // a pointer on top of them does not spin them round
+  if ((!moving && !flee && (F.aim.z == null || F.sights)) || (fired && L.eyes == null)) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
   // the rest: help the fallen, then keep formation, hold, or take cover
   const seenFoes = F.foes.filter(f => !f.dead && f.seen),
     hurtMen = F.men.filter(m => m.down || m.bleed);
@@ -1114,15 +1137,18 @@ function fStep(dt) {
   handsStep(L, moving, dt);
   neighborsStep(L, dt);
   // firing: you, then everyone else by their orders
+  const mine = { aim: 'chest', far: dist(L, F.aim), z: F.aim.z, spread: (F.ads ? FIELD.held : F.aim.z != null ? FIELD.hip : 1) * (L.low || !moving ? 0.7 : 1) };
+  F.wide = GUNS[P(L.id).weapon].spread * mine.spread * (L.v > 3 ? 2.2 : 1); // for the sights
   if (F.trigger && (GUNS[P(L.id).weapon].auto || !F.held)) {
     if (whole) {
       for (const m of F.men)
-        if (up(m) && dist(m, mark) < GUNS[P(m.id).weapon].range * 1.1) {
+        if (m === L && F.aim.z != null) shoot(L, L.ah, null, mine);
+        else if (up(m) && dist(m, mark) < GUNS[P(m.id).weapon].range * 1.1) {
           m.ah = headTo(m, mark);
           if (m.v < 5) m.h = m.ah;
-          shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: F.aimAt, far: dist(m, mark) });
+          shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: 'chest', far: dist(m, mark) });
         }
-    } else shoot(L, L.ah, null, { spread: L.low || !moving ? 0.7 : 1, aim: F.aimAt, far: dist(L, mark) });
+    } else shoot(L, L.ah, null, F.aim.z != null ? mine : { ...mine, far: dist(L, mark) });
     if (!GUNS[P(L.id).weapon].auto) F.held = true;
   }
   if (!F.trigger) F.held = false;
@@ -1357,7 +1383,7 @@ function foesStep(dt) {
     const L0 = lead();
     if (!L0) return;
     const d = dist(p, L0);
-    if (!p.fight && d > (p.lp ? 420 : 360)) {
+    if (!p.fight && d > FIELD.meet) {
       if (p.truck) G.trucks = G.trucks.filter(q => q.owner !== p.id);
       F.foes = F.foes.filter(f => f.p !== p.id);
       p.note = 0;
@@ -1397,10 +1423,10 @@ function foesStep(dt) {
         f.seen = false;
         for (const m of standing()) {
           const q = dist(m, f);
-          if (q > 400) continue;
+          if (q > FIELD.meet) continue;
           if (!p.fight && q < hearRange(p, m, f)) f.ear = m;
           const c = clearLine(m, f);
-          if (c && q < (p.mode === 'ambush' && !p.fight ? 60 : 390)) f.seen = true;
+          if (c && q < (p.mode === 'ambush' && !p.fight ? 60 : FIELD.meet)) f.seen = true;
           if (c && q < bd && q < spotRange(p, m, f)) {
             bd = q;
             f.tg = m;

@@ -133,9 +133,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await door(k);
     await ev(() => openHouse(hh));
     await goIn(k === 'school' ? 4 : 1.8);
-    if (k === 'school') await ev(() => (V.fD = 150));
     await shot('4-' + k);
-    await ev(() => (V.fD = FIELD.dist));
   }
   await door('store');
   check('and comes back when you leave', await ev(() => ((V.fx3 = 9e4), __ls.draw(), hh.shell.o.visible)));
@@ -148,7 +146,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return { x: c.x + Math.sin(c.r) * 13, y: c.y + Math.cos(c.r) * 13, n: CARS.length, runs: CARS.filter(runs_).length };
   });
   await put(car.x, car.y);
-  await ev(() => (V.fD = 130));
   await shot('5-car');
   await ev(() => fieldAct('do:ride'));
   await run(4);
@@ -200,16 +197,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('t');
   await ev(() => {
     fStep(0.15);
-    V.ox = tt.x - lead().x;
-    V.oy = tt.y - lead().y;
-    V.fD = 190;
+    V.fyaw = Math.atan2(tt.x - lead().x, lead().y - tt.y);
   });
   await shot('8-bang');
   check('T sets it off and the truck burns', await ev(() => !G.charges.length && !G.trucks.includes(tt) && G.wrecks.length === 1));
   await ev(() => (F.booms = []));
   await shot('9-after');
   // someone who gave up
-  await ev(() => (lookBack(), (F.men[0].hp = 100)));
+  await ev(() => (F.men[0].hp = 100));
   await ev(() => {
     const L = lead();
     F.caught = [{ x: L.x + 6, y: L.y + 2, h: -1.5, v: 0, low: true, role: 'leader', kit: newKit('leader', 'coalition', 60, 4, 'ak') }];

@@ -920,7 +920,7 @@ td {
 }
 #fmap {
   position: fixed;
-  left: 14px;
+  right: 16px;
   bottom: 16px;
   width: 170px;
   height: 170px;
@@ -936,8 +936,71 @@ td {
   bottom: auto;
   top: 150px;
 }
-.onfoot #ov {
-  cursor: none;
+/* the orders stay folded away until Tab, so that the view is clear */
+#fhud:not(.open) #ford,
+#fhud:not(.open) #facts,
+.onfoot:not(.orders) #right {
+  display: none;
+}
+#fhud:not(.open) {
+  left: 14px;
+  bottom: 12px;
+  transform: none;
+  padding: 0;
+  background: none;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 2px #000;
+}
+#fhud:not(.open) .dim {
+  color: #d3dbd2;
+}
+#fhud:not(.open) #fstat {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+#fhud:not(.open) #fmen {
+  margin-top: 4px;
+}
+#fhud:not(.open) .fman {
+  padding: 2px 8px 6px;
+  background: none;
+  border-color: transparent;
+}
+#fhud:not(.open) .fman.on {
+  border-color: var(--acc);
+}
+#fhud:not(.open) .fman span:not(.mono) {
+  display: none;
+}
+/* the mouse is held by the view then, so nothing up there could be pressed */
+.onfoot:not(.orders):not(.inroom) #top,
+.narrow #fhud:not(.open),
+.narrow #fmap {
+  visibility: hidden;
+}
+#fstat button {
+  margin: -3px 0;
+  min-height: 24px !important;
+  padding: 1px 8px !important;
+}
+#ftouch {
+  display: none;
+}
+.onfoot.touch #ftouch {
+  display: flex;
+  gap: 10px;
+  position: fixed;
+  right: 18px;
+  bottom: 170px;
+  z-index: 4;
+}
+#ftouch button {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  touch-action: none;
 }
 .inroom #top,
 .inroom #left,
