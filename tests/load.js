@@ -1,5 +1,15 @@
 const fs = require('fs'),
   vm = require('vm'),
-  g = __dirname + '/../game/';
+  g = __dirname + '/../game/',
+  WITH = { 'world.js': ['valley.js', 'world.js'], 'sim.js': ['sim.js', 'supplies.js', 'goals.js'] }; // files that need each other
 module.exports = (files, extra = '') =>
-  vm.runInThisContext('(()=>{' + files.flatMap(f => (f === 'world.js' ? ['valley.js', f] : [f])).map(f => fs.readFileSync(g + f, 'utf8')).join('\n') + '\n;return ' + extra + '})()');
+  vm.runInThisContext(
+    '(()=>{' +
+      files
+        .flatMap(f => WITH[f] || [f])
+        .map(f => fs.readFileSync(g + f, 'utf8'))
+        .join('\n') +
+      '\n;return ' +
+      extra +
+      '})()',
+  );

@@ -229,8 +229,6 @@ function lookPoint(k) {
   return (k.spot = b);
 }
 const isWatching = t => !!t.tasks[0] && t.tasks[0].kind === 'overwatch' && !!t.tasks[0].there;
-const unfed = t => (typeof hungry === 'function' ? hungry(t) : 0),
-  daysLeft = t => (typeof supplyDays === 'function' ? supplyDays(t) : 9);
 // One moment of watching. Runs while they lie hidden too
 function watchOn(t, k, dt) {
   const w = (k.w = k.w || { both: seesBoth(t), mins: 0, since: 0, stay: 0, next: 0 });
@@ -252,7 +250,7 @@ function watchOn(t, k, dt) {
   }
   w.since += dt;
   w.stay += dt;
-  w.mins += dt * (unfed(t) ? GOALS.hungry : 1);
+  w.mins += dt * (hungry(t) ? GOALS.hungry : 1);
   // the longer someone lies in one place, the likelier that soldiers walk the ridge
   const risk = Math.min(GOALS.ridge.most, (w.stay / 1440) * GOALS.ridge.day) * (1 + G.en.alert / 100);
   if (R() < (risk * dt) / 1440) {
@@ -271,7 +269,7 @@ function watchOn(t, k, dt) {
     return;
   }
   const n = 2 + ri(7),
-    d = daysLeft(t);
+    d = supplyDays(t);
   observe(t, {
     kind: 'fact',
     tone: w.both && up ? 'good' : 'warn',

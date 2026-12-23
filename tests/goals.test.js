@@ -1,6 +1,6 @@
 // The five objectives, one situation at a time and without a screen: node goals.test.js
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
   `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,fitGame,goalList,goalLook,liveHolds,seesBoth,lookPoint,startHunt,caughtWatching,ask,observe,deliver,isNight,dist,canSee,PLACE,GOALS,CON,TASK,VERB}})()`,
 );
 const { PLACE, GOALS } = L;

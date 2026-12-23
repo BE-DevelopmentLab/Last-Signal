@@ -1,6 +1,6 @@
 // Plays whole games without a screen. Three players: careful, chatty (lazy code, high power) and idle.
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
   `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
 );
 const { order, PLACE, atCamp, teamOf } = L;
@@ -59,6 +59,7 @@ const bots = {
       wait = A && A.tasks.some(k => k.kind === 'overwatch');
     if (free(B) && wait && c.reps && (g_.watch.missed || G.t - Math.max(g_.watch.last, m.rp || 0) > 700)) {
       m.rp = G.t;
+      B.kit = { food: 1, batt: 1, meds: 0, ammo: 0 };
       L.pack(B, 'rep', true);
       go(B, ['repeater', PLACE.GAPHILL]);
       return;
@@ -90,6 +91,7 @@ const bots = {
       else if (g.res && (c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night) {
         if (A.radio !== 'ham') L.giveRadio(A, 'ham');
         A.policy = 'report';
+        A.kit = { food: 4, batt: 2, meds: 0, ammo: 0 };
         if (c.reps) L.pack(A, 'rep', true);
         if (A.bag.rep) order(A, { kind: 'repeater', x: PLACE.GAPHILL.x, y: PLACE.GAPHILL.y, how: 'hidden' });
         order(A, { kind: 'overwatch', x: PLACE.LOOKOUT.x, y: PLACE.LOOKOUT.y, how: 'hidden' }, { queue: true });
@@ -199,7 +201,7 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
     sent += G.sent;
     am += G.log.filter(l => /already waiting/.test(l.text)).length;
     det += G.log.filter(l => /seen us/.test(l.text)).length;
-    if (verbose === b && s === 1) {
+    if (verbose === b && s === 1 + +(process.env.FROM || 0)) {
       G.log.forEach(l => console.log(L.day(l.t), L.clock(l.t), l.kind, l.text));
       G.truth.forEach(l => console.log('TRUTH', L.day(l.t), L.clock(l.t), l.text));
     }

@@ -1,6 +1,6 @@
 // How patrols think, one situation at a time and without a screen: node enemy.test.js
 const L = require('./load.js')(
-  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'goals.js'],
+  ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
   `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,group,moveCamp,startHunt,endHunt,patrolLost,reportCamp,burnPost,nextStop,roundOf,roundAt,dispatch,fitGame,wetAt,woodAt,dist,PLACE,ENEMY,TUNE,W}})()`,
 );
 const { dist, PLACE, ENEMY } = L;
