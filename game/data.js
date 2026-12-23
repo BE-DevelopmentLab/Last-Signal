@@ -317,6 +317,25 @@ const ENEMY = {
   sweep: [240, 400],
   sweepTrust: 15,
 };
+// A raid on the camp fought on foot: raid.js. Distances in map metres, times in real seconds unless it says otherwise
+const RAID = {
+  notice: [520, 400], // how far off they are when the camp sees them, by day and by night
+  same: 420, // a raid is on the camp only if it still stands this close to where they think it is
+  flank: [0, 1.9, -1.6], // the way each squad comes in, in radians from the first
+  rush: 1.8, // how much faster than a patrol they come once you are on foot
+  wide: 280, // how far out the squads on the sides turn in
+  tent: [26, -11], // where the radio tent stands at camp, see campBuild() in build.js, which is drawn at 0.8 on foot
+  reach: 45, // how close to it people must be to pack
+  packSet: 72, // for one person to take the military radio down and get it onto a back. Six people take a sixth of that
+  armful: 7, // the same for each thing from the stores
+  load: 5, // how much each person who goes ahead takes
+  camp: 60, // the camp is theirs when one of them is this close to the middle, none of yours is
+  hold: 12, // and it stays so this long
+  clear: 450, // how far from the camp you are away with the radio, with nobody on your heels
+  fall: [900, 1150], // how far off the fallback is when you have not chosen one
+  far: 2500, // and the furthest you can choose
+  again: [500, 900], // minutes until they come back to a camp that held
+};
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {
   maxPeople: 6,
