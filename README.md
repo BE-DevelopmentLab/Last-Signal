@@ -148,6 +148,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On the finished map, with stealth and recon, the automatic careful player won 12 of 54 whole games with this and 13 of 54 without. They use none of the new help.
 - Tests: `node tests/folk.test.js`, and `node tests/folk-page.test.js <folder>` in the browser.
 
+**The PACE plan (Dec 23, 2026):** Brad's plan for reaching the original six. Each step is tried when the one before it fails. The rules are in `pace.js`, the numbers in `PACE` in `data.js`.
+
+- Primary, radio: as before, if somebody is in the tent and the signal reaches.
+- Alternate, runner: somebody free at camp goes on foot to the last place that person was told to be. If the tent is only empty, you are told so and nobody is sent out.
+- Contingency, wait: with nobody to send, or a runner already on the way, the order waits at camp and goes out when the radio reaches them. Someone cut off with nothing left to do lies up where they are.
+- Emergency, cell phone: all six have one, and it is used only when you choose it. They tell you what they know, take the order that was waiting, and stay on the line for 15 minutes. Somebody has to be at camp to call.
+- Each call away from camp raises heat there and the enemy's alert, and the nearest patrol that is not chasing or raiding goes to that spot, to be there within two hours and search around it (Brad). If the same person calls again, only the newest place counts.
+- Claude's choices, not confirmed: 35 heat, 5 alert, a 500 m search, 15 minutes on the line.
+- `paceOrder` gives an order by the plan, `order` by radio only. `paceBar` and `paceAct` are for the order bar in `ui.js`.
+- Test: `node tests/pace.test.js`.
+
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
 
 - Every key has its own channel. The enemy has to stumble on a channel before they can hear it, and the longer you talk the sooner they do. Messages in the clear, and talk with contacts and towns, are on channels they always watch.

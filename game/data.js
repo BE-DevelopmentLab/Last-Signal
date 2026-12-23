@@ -208,6 +208,20 @@ const ONAIR = {
   slip: 0.25, // chance that someone who really got away forgets the safe word until asked
   wait: 1440, // how long they wait at the meeting place before walking home alone
 };
+// The plan for reaching people: radio, then a runner, then waiting, and the cell phone in an emergency. Times in minutes
+const PACE = {
+  meet: 200, // metres within which a runner on the way notices them
+  phone: {
+    within: 120, // soldiers are at the place within this long (Brad)
+    leave: [5, 40], // before the patrol sets out, if it has time to spare
+    rush: 2, // how much faster than a walk they go when it is far
+    giveUp: 360, // with every patrol busy for this much longer, nobody comes
+    r: 500, // metres around it that they search
+    heat: 35,
+    alert: 5,
+    line: 15, // how long they stay on the line for orders
+  },
+};
 // How patrols think. Times in minutes, distances in metres. alert runs from 0 to 100 over the whole valley
 const ENEMY = {
   up: { seen: 6, kill: 5, lost: 15, post: 20 }, // what raises alert: seeing you, each soldier lost, a patrol wiped out, a post burned
