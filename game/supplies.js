@@ -36,7 +36,7 @@ const foodDays = t => (fedByTown(t) ? SUPPLY.ample : toMorning() + Math.floor((t
   powerDays = t => (t.radio ? (t.charge / 100 + t.carry.batt + (cacheNear(t)?.batt || 0)) / ((t.relay ? 0.055 : 0.028) * 14.4) : SUPPLY.ample);
 // Days until a group goes without a meal or its radio dies, whichever is first
 const supplyDays = t => Math.min(SUPPLY.ample, atCamp(t) ? SUPPLY.ample : Math.min(foodDays(t), powerDays(t)));
-const pace = t => 1 - SUPPLY.weak * Math.min(4, hungry(t));
+const pace = t => (1 - SUPPLY.weak * Math.min(4, hungry(t))) * (0.5 + spirit(t) / 2);
 
 function use(t, k, n) {
   t.carry[k] -= n;
@@ -59,6 +59,7 @@ function loadUp(t) {
   const c = G.camp,
     n = t.people.length,
     want = { food: t.kit.food * n, batt: t.kit.batt, meds: t.kit.meds, ammo: t.kit.ammo };
+  if (bare(t)) want.batt = want.ammo = 0; // nothing on them that a soldier would ask about
   t.took = {};
   t.low = null;
   for (const k in want) {
@@ -309,6 +310,11 @@ function campKeep(dt) {
   const h = hour();
   if (c.solar && !c.move && h >= 9 && h < 17) c.batt += d * 3 * SUPPLY.solar.day * c.sky;
   for (const p of G.patrols) {
+    const g = !p.out && G.gear.find(o => !o.camp && near(p, o, SUPPLY.found.near));
+    if (g && R() < dt * SUPPLY.found.rate) {
+      G.gear = G.gear.filter(o => o !== g);
+      truth(`${p.id} patrol found the weapons and gear hidden near ${locName(g)} and took them.`);
+    }
     if (!G.caches.length || p.out) break;
     const q = G.caches.find(o => near(p, o, SUPPLY.found.near));
     if (!q || R() > dt * SUPPLY.found.rate) continue;

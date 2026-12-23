@@ -264,7 +264,7 @@ function teamPanel(t) {
       .map(P)
       .map(
         p =>
-          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
+          `<div class="row small"><span style="flex:1">${many ? `<b>${esc(p.name)}</b>, ${esc(p.vol ? p.trade + ' from ' + PLACE[p.home].name : p.skill)}<br>` : ''}<span class="dim">${WEAPONS[p.weapon].name}${p.armor > 0 ? `, level ${NIJ[p.lv || LOOT.vestLv].short} armor` : ''}${f && p.weapon !== 'none' ? `, ${p.ammo} rounds` : ''}${p.kit ? '. ' + esc(p.kit) : ''}${core(p) && !many ? '.<br>' + SKILL[p.skill] : ''}.</span>${f && p.wound ? ' <span class="k-bad">Wounded.</span>' : ''}${wanted(p) ? ' <span class="k-bad">The soldiers know this face.</span>' : ''}${f ? ` <span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}</span>${many && core(p) && leads(t).length > 1 ? `<button data-off="${p.id}">Split off</button>` : ''}</div>`,
       )
       .join('');
   if (home) {
@@ -339,6 +339,31 @@ function teamPathMemo(t) {
   }
   return tpm.v;
 }
+// The towns as last heard of, and the volunteers at camp
+function folkPanel() {
+  const T = G.towns.filter(o => o.known && o.seen),
+    V_ = [...volsAtCamp(), ...heldPeople()];
+  let h = '';
+  if (T.length)
+    h +=
+      '<h3>Towns</h3>' +
+      T.map(
+        o =>
+          `<p class="small"><b>${PLACE[o.id].name}</b>: ${trustWord(o.seen.trust).toLowerCase()}, ${Math.round(o.seen.trust)} of 100 <span class="dim">(${ago(o.seen.t)})</span>${o.seen.need ? `<br><span class="k-warn">Asked for ${needWords(o.seen.need)}</span>` : ''}</p>`,
+      ).join('');
+  if (V_.length) {
+    const sites = PLACES.filter(q => q.kind === 'loot' && dist(q, G.camp) > 1200);
+    UI.tale = UI.tale || sites[0].id;
+    h += `<h3>Volunteers at camp</h3>${V_.map(
+      p =>
+        `<div class="vol small"><b>${esc(p.name)}</b>, ${esc(p.trade)} from ${PLACE[p.home].name}. <span class="dim">${p.st === 'held' ? 'Under guard' : moodWord(p)}${p.talked2 ? (p.seems === 'true' ? '. Seemed honest' : '. Something did not fit') : ''}${p.confessed ? '. <b class="k-bad">Works for the enemy</b>' : ''}${p.story ? `. Told about ${PLACE[p.story.id].name}` : ''}.</span><div class="row"><button data-folk="talk:${p.id}" ${p.talked2 ? 'disabled' : ''}>Talk</button><button data-folk="tale:${p.id}">Tell a story</button><button data-folk="${p.st === 'held' ? 'free' : 'hold'}:${p.id}">${p.st === 'held' ? 'Release' : 'Hold'}</button><button data-folk="home:${p.id}">Send home</button></div></div>`,
+    ).join(
+      '',
+    )}<div class="row small"><span style="flex:1">The story: we meet at</span><select data-tale aria-label="Place in the story">${sites.map(q => `<option value="${q.id}" ${UI.tale === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div><p class="small dim">Tell one person a place, and nobody else. Then have someone watch it.</p>`;
+  }
+  return h;
+}
+const FOLK_ACT = { talk: sitDown, tale: p => tellStory(p, UI.tale), hold: holdPerson, free: freePerson, home: sendHome };
 function campPanel() {
   const c = G.camp;
   let h = `<h3>Radio tent</h3><div class="row"><select data-op aria-label="Who is in the radio tent"><option value="">Nobody. Radio off, nothing heard or sent</option>${campPeople()
@@ -358,6 +383,7 @@ function campPanel() {
           )
           .join('')
   }`;
+  h += folkPanel();
   const g = Object.keys(GEAR).filter(k => c.gear[k] > 0);
   if (g.length) h += `<h3>Captured gear</h3><p class="small">${g.map(k => gearWords(k, c.gear[k])).join(', ')}. Pick someone at camp to hand it out.</p>`;
   return h + '<p class="small dim">To move the whole camp, keep Camp picked and right-click wooded ground.</p>';
@@ -385,7 +411,10 @@ $('left').addEventListener('click', e => {
     UI.hover = null;
     reachOff();
   } else if (d.build) w = build(d.build) || `The workshop has started. ${BUILDS[d.build].time ? 'One hour' : 'Three hours'}.`;
-  else if (d.how) for (const q of S_) q.how = d.how;
+  else if (d.folk) {
+    const [a, id] = d.folk.split(':');
+    w = FOLK_ACT[a](P(id)) || G.log[G.log.length - 1].text;
+  } else if (d.how) for (const q of S_) q.how = d.how;
   else if (d.chase) w = chaseOrder(t, d.chase) || `${t.id}: ${CHASE[d.chase].name.toLowerCase()}. Sent.`;
   else if (d.off) {
     w = split(t, [d.off]);
@@ -420,6 +449,7 @@ $('left').addEventListener('change', e => {
     G.camp.operator = e.target.value || null;
   } else if (d.kit) t.kit[d.kit] = +e.target.value;
   else if ('ration' in d) G.camp.ration = e.target.value;
+  else if ('tale' in d) UI.tale = e.target.value;
   else if ('fire' in d) G.camp.fire = e.target.checked;
   else if ('radio' in d) giveRadio(t, e.target.value || null);
   else if (d.pack) pack(t, d.pack, e.target.checked);
@@ -538,8 +568,8 @@ const spotAt = p => {
   const truck = G.trucks.find(q => q.known && !q.owner && !G.teams.some(t => t.truck === q.id) && dist(q, p) < clamp(V.flat ? 120 : V.D / 22, 60, 200));
   const r = clamp(V.flat ? 120 : V.D / 22, 60, 200),
     rep = G.known.reps.find(q => !q.decoy && dist(q, p) < r),
-    cell = G.goal.cell && !G.goal.res && dist(G.goal.cell, p) < r ? G.goal.cell : null;
-  return { near, post, truck, rep, cell };
+    note = G.goal.cell && dist(G.goal.cell, p) < r ? G.goal.cell : null;
+  return { near, post, truck, rep, cell: G.goal.res ? null : note, friends: G.goal.res ? note : null };
 };
 // Right-click: go there. On a place, or with a finger, a menu says what else can be done.
 function command(sx, sy, e) {
@@ -571,7 +601,7 @@ function command(sx, sy, e) {
     s.rep ||
     s.cell ||
     e.touch ||
-    G.known.caches.some(q => dist(q, p) < 200) ||
+    G.known.caches.concat(G.known.gear).some(q => dist(q, p) < 200) ||
     G.teams.some(q => !ts.includes(q) && !isIdle(q) && dist(showPos(q), p) < 120)
   ) {
     openMenu(sx, sy, p);
@@ -583,12 +613,12 @@ function openMenu(sx, sy, p) {
   const m = $('menu'),
     ts = sels(),
     t = ts[0],
-    { near, post, truck, rep, cell } = spotAt(p),
+    { near, post, truck, rep, cell, friends } = spotAt(p),
     mate = G.teams
       .filter(q => !ts.includes(q) && !isIdle(q) && dist(showPos(q), p) < clamp(V.flat ? 150 : V.D / 18, 90, 300))
       .sort((a, b) => dist(showPos(a), p) - dist(showPos(b), p))[0],
     cache = G.known.caches.filter(q => dist(q, p) < 200).sort((a, b) => dist(a, p) - dist(b, p))[0],
-    at = post || near || truck || p,
+    at = friends || post || near || truck || p,
     town = near && G.towns.find(o => o.id === near.id);
   let its = [];
   if (UI.camp) its = [['camp', 'Move the camp here', 'Costs a third of the stores. Radio off while moving.']];
@@ -596,6 +626,7 @@ function openMenu(sx, sy, p) {
     its.push(['move', 'Go here', '']);
     if (truck) its.push(['truck', 'Take the truck', 'Fast by road, carries 40 more, easy to spot']);
     if (cell) its.push(['cell', 'Meet whoever left the note', 'They come only after dark']);
+    if (friends) its.push(...friendOrders());
     if (rep) its.push(['battery', "Change the repeater's battery", 'Takes one battery they carry']);
     if (near && near.id === GOALS.town) its.push(['signs', 'Look for signs of a resistance', 'Three hours, asking quietly. By day someone may talk']);
     if (dist(at, PLACE[GOALS.gap]) < GOALS.near)
@@ -608,13 +639,25 @@ function openMenu(sx, sy, p) {
       const s = town.seen;
       its.push(
         ['station', 'Stay and help here', 'Builds trust. A medic builds it fastest'],
-        ['recruit', 'Ask for volunteers', `Trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15`],
-        ['give', 'Give them what we carry', 'Food, medicine, batteries and ammunition build trust'],
+        [
+          'recruit',
+          'Ask for volunteers',
+          `${trustWord(s.trust)}: trust ${Math.round(s.trust)} of 100 when last seen. Each volunteer costs 15. The less they trust us, the less we know who is coming`,
+        ],
+        [
+          'give',
+          'Give them what we carry',
+          s.need ? `They asked for ${needWords(s.need)}, and will not forget who brought it` : 'Food, medicine, batteries and ammunition build trust',
+        ],
+        ...townOrders(town, t),
       );
     }
     if (near && !post && G.stock[near.id])
       its.push(['scavenge', 'Search it', G.known.places[near.id] ? `Last seen: ${G.known.places[near.id]}` : 'About an hour and a quarter']);
     if (mate) its.push(['resupply', `Take supplies to ${mate.id}`, 'Hands over all but a day of food each, and brings their news home']);
+    if (G.known.gear.some(g => dist(g, p) < 200)) its.push(['arm', 'Collect weapons and gear', 'What was hidden here']);
+    if (!bare(t))
+      its.push(['shed', 'Hide weapons and gear here', 'Radio, armor and packs too. They can go among people unarmed, but cannot call you or fight']);
     if (cache) its.push(['fetch', 'Collect the cache', loadWords(cache.has)]);
     its.push(['stash', cache ? 'Add to the cache' : 'Hide a cache here', 'Leaves all but a day of food each. People close by can live off it']);
     if (!town && !post)
@@ -643,6 +686,7 @@ function openMenu(sx, sy, p) {
   const air = UI.camp ? '' : airWords(ts, at);
   if (air) m.innerHTML += `<p class="small dim">Said by radio: about ${esc(air)}.</p>`;
   UI.hover = null;
+  toast(''); // it would cover the end of a long menu
   m.hidden = false;
   m.style.left = clamp(sx, 8, innerWidth - 275) + 'px';
   m.style.top = clamp(sy, 60, Math.max(60, innerHeight - m.offsetHeight - 10)) + 'px';
@@ -668,19 +712,22 @@ function openMenu(sx, sy, p) {
       }
     } else {
       UI.back = $('mback').checked;
-      const back = UI.back && !['relay', 'station', 'overwatch'].includes(o),
+      const job = folkOrder(o),
+        back = UI.back && !['relay', 'station', 'overwatch'].includes(o),
         q = $('mq').checked,
         to =
           o === 'truck'
             ? truck
             : o === 'resupply'
               ? { ...showPos(mate) }
-              : cache && ['fetch', 'stash'].includes(o)
-                ? cache
-                : ['forage', 'stash', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
-                    !(near && ['peak', 'hide'].includes(near.kind))
-                  ? p
-                  : at;
+              : o === 'arm'
+                ? G.known.gear.filter(g => dist(g, p) < 200).sort((a, b) => dist(a, p) - dist(b, p))[0]
+                : cache && ['fetch', 'stash'].includes(o)
+                  ? cache
+                  : ['forage', 'stash', 'shed', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
+                      !(near && ['peak', 'hide'].includes(near.kind))
+                    ? p
+                    : at;
       // A long watch needs more than a day's food, so they pack it unless the player chose more
       if (o === 'overwatch')
         for (const t of ts.filter(atCamp)) {
@@ -691,14 +738,16 @@ function openMenu(sx, sy, p) {
         ts,
         (t, i) => [
           ...legs(t),
-          {
-            kind: o,
-            ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }),
-            ...(o === 'truck' ? { id: truck.id } : {}),
-            ...(o === 'resupply' ? { to: mate.id } : {}),
-            how: t.how,
-          },
-          ...(back ? [{ kind: 'return', how: t.how }] : []),
+          ...(aidRoute(o, t, to) || [
+            {
+              ...job,
+              ...(o === 'move' ? spread(to, i, ts.length) : { x: to.x, y: to.y }),
+              ...(o === 'truck' ? { id: truck.id } : {}),
+              ...(o === 'resupply' ? { to: mate.id } : {}),
+              how: t.how,
+            },
+          ]),
+          ...(back && o !== 'aid:home' ? [{ kind: 'return', how: t.how }] : []),
         ],
         q,
       );
@@ -1202,8 +1251,11 @@ function drawPane(force) {
       const D = CON[c.id],
         cl = G.claims.filter(q => q.con === c.id),
         bs = G.bearings.filter(b => b.label === D.voice).slice(-1)[0];
-      h += `<div class="con"><h3>${D.voice} <span class="dim small">${D.who}. Says they are at ${PLACE[D.place].name}.</span></h3><div class="small">${bs ? `Last bearing from camp ${Math.round(bs.deg)}°, give or take ${Math.round(bs.err)}°. ${PLACE[D.place].name} is at ${Math.round(bearing(G.camp, PLACE[D.place]))}°. ` : ''}${cl.filter(q => q.verdict === 'confirmed').length} claims confirmed, ${cl.filter(q => q.verdict === 'contradicted').length} contradicted, ${cl.filter(q => !q.verdict).length} open.${c.met ? ' <b class="k-good">Met in person.</b>' : ''}</div><div class="row">${['trusted', 'unsure', 'suspect'].map(m => `<button data-mark="${c.id}:${m}" class="${c.mark === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>${c.reply ? '<p class="k-radio">Waiting for an answer…</p>' : `<div class="row">${(c.asks === 'camp' ? ['camp', 'fake', 'no'] : ['patrol', 'post', 'cache', 'place', 'resist', 'auth', 'meet']).map(q => `<button data-ask="${c.id}:${q}">${ASK[q][0]}</button>`).join('')}</div>${c.asks === 'camp' ? '<p class="small k-warn">They want to know where you are camped.</p>' : ''}`}</div>`;
+      h += `<div class="con"><h3>${D.voice} <span class="dim small">${D.who}. Says they are at ${PLACE[D.place].name}.</span></h3><div class="small">${bs ? `Last bearing from camp ${Math.round(bs.deg)}°, give or take ${Math.round(bs.err)}°. ${PLACE[D.place].name} is at ${Math.round(bearing(G.camp, PLACE[D.place]))}°. ` : ''}${cl.filter(q => q.verdict === 'confirmed').length} claims confirmed, ${cl.filter(q => q.verdict === 'contradicted').length} contradicted, ${cl.filter(q => !q.verdict).length} open.${c.met ? ' <b class="k-good">Met in person.</b>' : ''}</div><div class="row">${['trusted', 'unsure', 'suspect'].map(m => `<button data-mark="${c.id}:${m}" class="${c.mark === m ? 'on' : ''}">${m[0].toUpperCase() + m.slice(1)}</button>`).join('')}</div>${c.reply ? '<p class="k-radio">Waiting for an answer…</p>' : `<div class="row">${(c.asks === 'camp' ? ['camp', 'fake', 'no'] : ['patrol', 'post', 'cache', 'place', ...(campPeople().some(p => GOALS.locals.who.includes(p.id)) ? ['local'] : []), 'resist', 'auth', 'meet']).map(q => `<button data-ask="${c.id}:${q}">${ASK[q][0]}</button>`).join('')}</div>${c.asks === 'camp' ? '<p class="small k-warn">They want to know where you are camped.</p>' : ''}`}</div>`;
     }
+    const cars = Object.keys(G.known.law).filter(id => id !== 'UN');
+    if (cars.length)
+      h += `<h3>Sheriff's deputies</h3><p class="small dim">Most work with the UN, who hand people like us to the soldiers. Some are said to help the resistance.</p>${cars.map(id => `<div class="con"><b>${lawOf(id).name}</b><div class="small">${esc(lawWords(id))}.</div></div>`).join('')}`;
   } else if (UI.tab === 'int') {
     if (!G.intercepts.length)
       h = `<p>${G.camp.scanner ? 'The scanner is sweeping. Enemy traffic will collect here.' : 'You need a scanner to copy enemy traffic. The Ham Shack is the place to look.'}</p>`;
@@ -1478,7 +1530,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map. Hold Shift to place waypoints, and T to change how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks. Move the whole team, or press 1 to 6 to be one person: aim with the mouse and click to shoot. To scout, scroll out, drag with the right button to tilt, and slide the view away with the arrow keys or the middle button while W A S D still moves your person. X brings the view back. Q has everyone fire with you. N aims at the chest or the head. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp to choose what they take. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Ruth is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy transmitter draws patrols away. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. The Graphics button picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;

@@ -270,6 +270,8 @@ textarea {
   border-radius: 10px;
   padding: 10px;
   z-index: 5;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
 }
 #menu button {
   display: block;
@@ -859,4 +861,11 @@ select[data-want] {
   flex: 0 0 122px;
   width: 122px;
   min-width: 0;
+}
+/* A volunteer in the camp panel */
+.vol {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
 }
