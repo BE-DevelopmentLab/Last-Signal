@@ -107,7 +107,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       x.y = 100;
       x.path = [];
       x.mode = 'rest';
-      x.until = 1e9;
+      x.until = x.out = 1e9; // really gone, so that orders cannot send them after Nora
     }
     __ls.advance(240);
   });

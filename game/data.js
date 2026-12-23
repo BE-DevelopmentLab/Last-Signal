@@ -29,6 +29,38 @@ const TUNE = {
   solveEvery: 120, // how often the enemy works on its pile
   claimRadius: 420,
 };
+// Seeing, hiding, being chased and reports. Distances in map metres
+const STEALTH = {
+  brush: { lie: 0.4, crawl: 0.6, stand: 0.88, screen: 0.1 }, // in thick brush, how far off you can be seen, as a share: lying still, moving low, upright. screen: taken off for each patch of brush in front of someone who is low
+  mapBrush: 0.6, // the same for a group that stops in thick brush, on the map
+  hear: { fast: 80, careful: 28, hidden: 9 }, // how far off a standing soldier hears someone moving
+  nose: 60, // how close a dog smells you, however well you are hidden
+  near: 9, // nobody is hidden closer than this
+  // when a patrol half notices something. Seconds
+  wary: 0.4, // how sure they must be, 1 being certain, before they stop and look
+  slow: 0.1, // how fast they become certain at the very edge of what they can see. It was 0.18
+  heard: 0.7, // how sure noise alone can make them
+  look: [10, 15],
+  lookMost: 28,
+  bored: 18,
+  vague: 11, // how far off they may be about the place
+  line: 19, // metres between soldiers searching in a line
+  // being chased on the map
+  run: [0.008, 0.02], // chance a minute that they lose people who just keep running, out of their sight: in the open, and added in thick woods
+  guess: 100, // how far out they are when they guess where you went
+  empty: 0.14, // chance a minute that they give up when they reach that place and you are lying hidden near it
+  house: 0.1, // chance a minute of losing them while hidden among friends
+  houseReach: 2600,
+  houseBlame: 0.35, // chance that soldiers come back and search that town
+  cover: { mins: 25, reach: 450, left: 0.25 }, // covering tracks: how long it takes, how far back it reaches, how much is left to find
+  // what a look is worth
+  farthest: 1500,
+  sure: 0.72, // how good a look must be to count soldiers exactly
+  miscount: 1, // how far out a count can be, at worst, as a share of them
+  letter: [0.62, 0.36], // average view needed for a report graded A, and B
+  together: 4320, // minutes within which two sources count as saying the same thing
+  old: [2880, 5760], // ages at which a report's number gets one worse
+};
 // The five objectives of this map. Places are ids from PLACE_DEFS. Times in minutes, distances in metres
 const GOALS = {
   town: 'FLAGPOND',
