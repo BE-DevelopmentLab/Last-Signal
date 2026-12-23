@@ -155,6 +155,8 @@ function renderScene(cam, L) {
   GR.uCamp.value.set(c.x, c.y);
   P_.uCam.value.copy(cam.position);
   P_.uWind.value = GR.uClock.value = now;
+  RL.signs.visible = !!UI.field;
+  RL.hide.visible = G.teams.some(t => dist(t, PLACE.LOOKOUT) < 25);
   if (RL.mat.lamp) RL.mat.lamp.color.set('#a05a1c').multiplyScalar(1 - day_);
   if (RL.mat.glow) RL.mat.glow.color.setRGB(0.08, 0.07, 0.06).lerp(new THREE.Color('#e8a85a'), 1 - day_);
   RL.fire.forEach((o, i) => {
