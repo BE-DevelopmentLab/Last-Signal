@@ -187,24 +187,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     let a = 0;
     // a side with nothing in the way
     for (; a < 6.2 && !clearLine(L, { x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15 }); a += 0.2);
-    Object.assign(m, { in: false, path: [], until: 1e9, x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15, chat: null, job: 'stand' });
+    Object.assign(m, { in: false, path: [], until: 1e9, x: L.x + Math.sin(a) * 15, y: L.y + Math.cos(a) * 15, chat: null, job: 'stand', low: false });
     window.__m = m;
     V.fyaw = Math.PI - a;
     V.fpitch = -0.04;
   });
-  // the view swings round to them, and is put on their chest
-  for (let i = 0; i < 6; i++) {
-    await run(0.2);
-    await ev(() => {
-      __ls.draw();
+  // the view swings round to them, and is put on their chest. The camera moves with every step, as it does on the screen
+  await ev(() => {
+    for (let i = 0; i < 40; i++) {
       const c = cam3.position,
         x = __m.x - c.x,
         y = __m.y - c.z;
       V.fyaw = Math.atan2(x, -y);
       V.fpitch = Math.atan2(c.y - footAt(__m) - 6, Math.hypot(x, y));
-    });
-  }
-  await run(0.1);
+      fieldCam(lead(), 1 / 30);
+      fieldTick(1 / 30);
+    }
+  });
   await shot('4-in-the-line');
   check('the sights see a neighbor there', await ev(() => lineOfFire(lead(), lead().ah, F.aim).q === __m));
   await ev(() => {
