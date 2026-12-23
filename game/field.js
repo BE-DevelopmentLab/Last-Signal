@@ -367,6 +367,7 @@ function fieldActs(t) {
   if (post) a.push(['observe', 'Watch the post']);
   else if (pl && !atCamp(t)) a.push(['observe', 'Watch from hiding']);
   if (t.bag.rep) a.push(['repeater', 'Place the repeater']);
+  if (t.bag.decoy) a.push(['decoy', 'Place the decoy']);
   if (t.radio === 'ham' && !atCamp(t)) a.push(['relay', 'Relay from here']);
   if (!atCamp(t)) {
     a.push(['hide', 'Lie low 3 hours']);
@@ -413,7 +414,7 @@ function fieldAct(o) {
   } else {
     const pl = placeNear(t, 170),
       post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]),
-      at = o === 'observe' && post ? post : ['relay', 'repeater', 'return'].includes(o) ? t : pl || t;
+      at = o === 'observe' && post ? post : ['relay', 'repeater', 'decoy', 'return'].includes(o) ? t : pl || t;
     t.tasks = [{ kind: o, x: at.x, y: at.y, how: RULES[F.rule].gait, ...(o === 'observe' && dist(t, at) > 150 ? { spot: { x: t.x, y: t.y } } : {}) }];
     t.path = [];
     t.work = 0;
@@ -451,7 +452,7 @@ function fieldHud() {
     nr = L && seen.length ? Math.min(...seen.map(f => dist(f, L))) : 0,
     note = Math.max(0, ...squads().map(p => (p.fight ? 0 : p.note || 0))),
     k = t.tasks[0],
-    need = k && { scavenge: 75, observe: 240, meet: 30, recruit: 45, give: 45, repeater: 40 }[k.kind],
+    need = k && { scavenge: 75, observe: 240, meet: 30, recruit: 45, give: 45, repeater: 40, decoy: ONAIR.decoy.place, listen: ONAIR.listen }[k.kind],
     down = F.men.find(m => m.down && !m.held),
     odds = F.flee ? null : oddsNow(),
     late = F.after ? F.after.at - F.s : Math.max(-1, ...squads().map(p => (p.fight && p.fight.help ? p.fight.help - F.s : -1)));

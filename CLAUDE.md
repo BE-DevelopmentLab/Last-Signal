@@ -14,7 +14,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 | Mechanic | Files |
 |---|---|
-| Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js` |
+| Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js`, numbers in `ONAIR` in `data.js` |
 | People, towns, supplies, tasks | `sim.js`, `data.js` |
 | Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
 | Patrols, tracks, raids, reprisals | "How the enemy thinks" in `sim.js`, numbers in `ENEMY` in `data.js` |
@@ -30,6 +30,6 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`: click through the real page
+- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/radio.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`: click through the real page
 - `node tests/look.test.js shots harlow,night`: pictures of places, with the triangles and draw calls each costs

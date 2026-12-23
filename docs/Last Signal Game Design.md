@@ -24,7 +24,9 @@ It should feel like a thinking game with a fun side: real codes, realistic radio
 
 ## Setting and factions
 
-The war was lost eight months ago. Enemy armies hold the cities and highways. You are in the Appalachians with a damaged military radio, six people, and a rumor that a US carrier group is still fighting in the Atlantic.
+The war lasted three years and was lost eight months ago. Enemy armies hold the cities and highways. You are in the Appalachians with a damaged military radio, six people, and a rumor that a US carrier group is still fighting in the Atlantic.
+
+The full story, with what is decided and what is still open, is in the [Last Signal storyline](https://claude.ai/artifact/HkDNmUMLJgU31Vab6JCHAg).
 
 The game starts with real-world coalitions because they are easier to organize. All faction names, flags and unit names live in one data file, so they can be changed before launch.
 
@@ -455,6 +457,10 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 ### Set by Brad
 
 - Post-war, invaded United States, with enemy armies, UN forces and civilians, good and bad in each
+
+- The war lasted three years and ended eight months ago
+
+- Military vehicles are maintained; civilian vehicles come in different states of repair
 
 - Survival, camp building, scavenging, community and a resistance force
 
