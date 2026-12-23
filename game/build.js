@@ -154,7 +154,18 @@ const CAR_TINT = {
   'pickup#8a5a4c': '#d3a58f',
 };
 // state: kept, worn (''), junk, or hit for one that was shot up and burnt. Only the Blender ones show it
-function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
+// the less common ones, as [length, width, height, state] in metres. Without their models an army truck's shape stands in
+const FLEET = {
+  bus: [10.7, 2.4, 3.1, ''],
+  van: [5.8, 2, 2.1, ''],
+  semi: [7.6, 2.5, 3.6, ''],
+  boxtrailer: [12.3, 2.5, 4, ''],
+  tractor: [3.5, 2, 1.8, ''],
+  atv: [2, 1.15, 1.1, 'kept'],
+  untruck: [7.4, 2.45, 3.1, 'kept'],
+  apc: [6.8, 2.5, 2.5, 'kept'],
+};
+function vehicle(kind, color, state = FLEET[kind] ? FLEET[kind][3] : kind === 'truck' ? 'kept' : '') {
   return lateModel(
     kind + state,
     m => {
@@ -162,8 +173,13 @@ function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
       g.scale.setScalar(5.25);
       return g;
     },
-    () => drawnVehicle(kind, color),
+    () => (FLEET[kind] ? drawnFleet(kind) : drawnVehicle(kind, color)),
   );
+}
+function drawnFleet(kind) {
+  const o = drawnVehicle('truck', { bus: '#b98a2c', tractor: '#7d2e24', semi: '#2f4a5c', atv: '#4a5a3a' }[kind] || '#b9bab4');
+  o.scale.set((FLEET[kind][0] * 5.25) / 36, FLEET[kind][2] / 3, FLEET[kind][1] / 2.2);
+  return new THREE.Group().add(o);
 }
 // A Blender building, to a metre as people on foot are. Its middle is the middle of the walls, at ground level, and +z is the front.
 // state: '' or 'boarded'. standIn: a function that makes the one drawn in code, for when there is no model.
@@ -340,6 +356,23 @@ function wreck(g, x, y, ry, kind = 'sedan', color, state) {
   sit(o, x, y, ry);
   g.add(o);
   solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry, 'car');
+  return o;
+}
+// is there room for all of one of the less common vehicles?
+function fits(x, y, ry, kind) {
+  const [l, w] = FLEET[kind].map(m => m * 5.25);
+  return [-0.5, 0, 0.5].every(k => {
+    const u = x + Math.cos(ry) * k * l,
+      v = y - Math.sin(ry) * k * l;
+    return riverD(u, v) > RIVER_W + 8 && !onBuilt(u, v, w / 2) && !inWall(u, v, w / 2);
+  });
+}
+function stand(g, x, y, ry, kind) {
+  const [l, w, h] = FLEET[kind].map(m => m * 5.25),
+    o = vehicle(kind);
+  sit(o, x, y, ry);
+  g.add(o);
+  solid(o, x, y, l, w, h, ry, 'car');
   return o;
 }
 function sit(o, x, y, ry, lift = 0) {
