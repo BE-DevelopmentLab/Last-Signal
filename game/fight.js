@@ -569,7 +569,7 @@ function shoot(who, a, foe, opt = {}) {
     if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
   }
-  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who));
+  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who), who);
   if (!foe) {
     if (hits.size) F.hitT = F.s;
     const first = [...hits][0];

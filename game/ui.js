@@ -18,7 +18,7 @@ const UI = {
   camp: false,
   room: false,
   tab: 'code',
-  sound: true,
+  sound: 1, // how loud: 1, SOUND.low or 0
   title: true,
   logN: -1,
   bear: null,
@@ -95,7 +95,7 @@ function beep(cipher, voice) {
   if (!UI.sound || !AC) return;
   const t0 = AC.currentTime + 0.02,
     g = AC.createGain();
-  g.connect(AC.destination);
+  g.connect(soundOut());
   g.gain.value = 0;
   const n = AC.createBufferSource(),
     b = AC.createBuffer(1, AC.sampleRate * 1.3, AC.sampleRate),
@@ -110,7 +110,7 @@ function beep(cipher, voice) {
   ng.gain.linearRampToValueAtTime(0, t0 + 1.2);
   n.connect(f);
   f.connect(ng);
-  ng.connect(AC.destination);
+  ng.connect(soundOut());
   n.start(t0);
   if (voice) return;
   const o = AC.createOscillator();
@@ -1204,10 +1204,7 @@ $('bReach').onclick = () => {
   }
   $('bReach').classList.toggle('on', !!V.reach);
 };
-$('bSnd').onclick = () => {
-  UI.sound = !UI.sound;
-  $('bSnd').textContent = UI.sound ? 'Sound on' : 'Sound off';
-};
+$('bSnd').onclick = () => soundNext();
 $('bMore').onclick = () => {
   $('more').hidden = !$('more').hidden;
 };
@@ -2032,6 +2029,7 @@ function frame(now) {
   }
   kitPicture(now);
   draw();
+  hear(dt);
   if (now > uiT) {
     uiT = now + 250;
     if (UI.field) {
@@ -2066,6 +2064,7 @@ function boot() {
     gfxLabel();
     initTent();
     initWatch();
+    soundLabel();
     addEventListener('resize', resize);
     resize();
     showTitle('start');

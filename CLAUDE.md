@@ -38,6 +38,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Ground, woods, grass, water | `land.js`, `textures.js` |
 | Buildings, camp, vehicles, enemy posts | `build.js`, `places.js` (each building, roads, truck stop, overlook) |
 | People's looks | `people.js` |
+| Sound | `sounds.js` (how each sound is made, all in code), `hear.js` (when, how loud and from where; it must never change the game or call `R()`), numbers in `SOUND` in `data.js`; Morse and static are `beep` in `ui.js`. Connect anything new to `soundOut()`, not to the loudspeaker |
 | Light, speed, graphics levels | `look.js` |
 | Models made in Blender | `models.js` (loads them), `models-data.js` (people), `models-cars.js`, `models-buildings.js`, `models-trees.js` and `models-fleet.js` (the less common vehicles) (fetched after the title appears), all made by a script. `building()` in `build.js` places a building, `art/blender` (how each is built) |
 
@@ -45,10 +46,11 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/kit.test.js`, `node tests/neighbors.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/raid.test.js 12`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/kit.test.js`, `node tests/neighbors.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/raid.test.js 12`, `node tests/reports.test.js`, `node tests/sounds.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/raid-page.test.js shots`, `node tests/neighbors-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/watch-page.test.js shots`: the demo, and that watching changes nothing
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
 - `node tests/aim.test.js shots`: rounds land where the cross is, near and at 420 m, what is said to be in the way, and the real mouse. The page holds the mouse on foot: other tests forbid that in `env.js`, because a browser without a screen floods itself
+- `node tests/sound-page.test.js shots`: what is heard on foot, and a scene saved as a .wav. `node tests/sounds.test.js <folder>` saves every sound by itself
 - `node tests/orders-page.test.js shots`: the order bar and picked paths, in the real page
