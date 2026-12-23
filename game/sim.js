@@ -2000,6 +2000,7 @@ function teamStep(t, dt) {
     }
     if (t.truck) {
       const tr = truckOf(t);
+      if (dist(t, tr) > 0.1) tr.h = Math.atan2(t.x - tr.x, t.y - tr.y);
       tr.x = t.x;
       tr.y = t.y;
     }
