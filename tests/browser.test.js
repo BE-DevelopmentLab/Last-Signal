@@ -194,8 +194,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     G.t = Math.floor(G.t / 1440) * 1440 + 15 * 60;
     __ls.V.D = 1500;
-    __ls.V.tx = PLACE.HARLOW.x;
-    __ls.V.ty = PLACE.HARLOW.y;
+    __ls.V.tx = PLACE.FLAGPOND.x;
+    __ls.V.ty = PLACE.FLAGPOND.y;
     __ls.V.pitch = 0.55;
   });
   await shot('14-harlow');

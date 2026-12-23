@@ -133,8 +133,8 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   o.trust = 50;
   o.pool = 5;
   const t = L.teamOf('NORA');
-  Object.assign(t, { station: 'HARLOW', x: PLACE.HARLOW.x, y: PLACE.HARLOW.y });
-  L.patrolLost(G.patrols[2], { x: PLACE.HARLOW.x + 300, y: PLACE.HARLOW.y });
+  Object.assign(t, { station: 'FLAGPOND', x: PLACE.FLAGPOND.x, y: PLACE.FLAGPOND.y });
+  L.patrolLost(G.patrols[2], { x: PLACE.FLAGPOND.x + 300, y: PLACE.FLAGPOND.y });
   G.posts.forEach(p => (p.down = 0));
   // both others may be busy with the search, so free one
   for (const p of G.patrols) if (!p.out && !p.order) Object.assign(p, { mode: 'rest', until: 1e9 });

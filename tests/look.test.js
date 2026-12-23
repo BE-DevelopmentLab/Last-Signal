@@ -104,14 +104,14 @@ const errs = [];
       }),
     harlow: () =>
       ev(() => {
-        const q = PLACE.HARLOW;
+        const q = PLACE.FLAGPOND;
         go(q.x + 45, q.y + 75);
         V.fpitch = 0.6;
         V.fD = 190;
       }),
     'harlow-close': () =>
       ev(() => {
-        const q = PLACE.HARLOW;
+        const q = PLACE.FLAGPOND;
         go(q.x - 30, q.y + 45);
       }),
     farm: () =>
@@ -194,7 +194,7 @@ const errs = [];
     'night-town': () =>
       ev(() => {
         G.t = 22 * 60;
-        const q = PLACE.HARLOW;
+        const q = PLACE.FLAGPOND;
         go(q.x + 45, q.y + 75);
         F.lamp = true;
         V.fpitch = 0.6;

@@ -19,6 +19,8 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Bullets, armor, cover, wounds | `ballistics.js` (flight and hits), numbers in `data.js` |
 | Patrols, tracks, raids, reprisals | "How the enemy thinks" in `sim.js`, numbers in `ENEMY` in `data.js` |
 | Moving and fighting on foot | `fight.js` (rules), `field.js` (controls and camera) |
+| The lie of the land: heights, creeks, roads | `valley.js` (made by `tools/valley/make.py` from US Geological Survey data), `world.js` |
+| Where places and buildings stand | `PLACE_DEFS`, `LAYOUT` and `STRUCT` in `data.js`, `BUILT` in `world.js` |
 | The commander map and orders | `ui.js`, `view.js` |
 | Ground, woods, grass, water | `land.js`, `textures.js` |
 | Buildings, camp, vehicles, enemy posts | `build.js` |

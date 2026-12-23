@@ -367,7 +367,7 @@ function drawTent(snap) {
   camT.rotation.set(tentPos[4], tentPos[3], 0, 'YXZ');
   camT.setViewOffset(V.W, V.H, f && V.W > 1000 ? V.W * 0.2 : 0, f && V.W <= 1000 ? V.H * 0.25 : 0, V.W, V.H);
   const on = campRadio(),
-    day_ = clamp(Math.sin(((hour() - 6) / 12) * Math.PI) * 2.2 + 0.62, 0, 1),
+    day_ = daylight(),
     air = now < airT;
   tentL.day.intensity = lerp(0.1, 0.55, day_);
   tentL.flap.intensity = lerp(0.03, 0.5, day_);

@@ -146,7 +146,7 @@ function renderScene(cam, L) {
     Q = gfx(),
     now = performance.now() / 1000,
     P_ = RL.peek,
-    day_ = clamp(Math.sin(((hour() - 6) / 12) * Math.PI) * 2.2 + 0.62, 0, 1);
+    day_ = daylight();
   gfxWatch((now - RL.last) * 1000);
   RL.last = now;
   RL.n++;
