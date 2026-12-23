@@ -1231,20 +1231,16 @@ function patrolStep(p, dt) {
         p.lastK = { x: t.x, y: t.y, t: G.t };
         t.trail = G.t;
       } else {
-        let lose = 0.018 + woodAt(t.x, t.y) * 0.03 + (night ? 0.02 : 0) + (t.split ? 0.03 : 0) - (G.en.heat[hc(t)] > 45 ? 0.012 : 0);
-        if (wetAt(t.x, t.y)) lose = 0.4;
-        if (t.hide > G.t) lose = d < 140 ? 0 : 0.035;
-        if (has(t, 'scout')) lose *= 1.5;
-        if (p.dog && !wetAt(t.x, t.y)) lose *= 0.5;
-        if (R() < lose * dt) {
+        if (R() < loseChance(p, t) * dt) {
           endHunt(p, t, true);
           return;
         }
-        if (R() < 0.5 * dt) p.lastK = { x: t.x, y: t.y, t: G.t };
+        // they guess which way you went, unless you have stopped: then only a dog can tell
+        if (R() < 0.5 * dt && (t.hide <= G.t || p.dog)) p.lastK = guessAt(p, t);
       }
       if (G.t > (p.re || 0)) {
         p.re = G.t + 4;
-        p.path = d < 160 ? [{ x: t.x, y: t.y }] : findPath(p, p.lastK, 'foe');
+        p.path = d < 160 && see ? [{ x: t.x, y: t.y }] : findPath(p, p.lastK, 'foe');
       }
       if (d < 38 && t.grace < G.t && !t.drive) {
         clash(p, t, false);
@@ -1252,7 +1248,7 @@ function patrolStep(p, dt) {
       }
     }
   }
-  let left = sp * dt;
+  let left = p.pause > G.t ? 0 : sp * dt; // on foot, they stop when they half notice someone
   while (left > 0 && p.path.length) {
     const q = p.path[0],
       d = dist(p, q),
@@ -1377,23 +1373,6 @@ function raidArrives(p) {
   }
   log('good', 'Smoke from the old campsite. They raided it and found nobody.', p);
 }
-// How far this patrol can see this team
-function visR(p, t) {
-  const w = woodAt(t.x, t.y);
-  let r = lerp(520, 130, w);
-  if (isNight()) r *= 0.42;
-  if (t.hide > G.t) r *= 0.3;
-  else if (t.still) r *= 0.5;
-  if (has(t, 'scout')) r *= 0.8;
-  r *= 1 + Math.max(0, t.people.length - 2) * 0.07;
-  if (!t.still) r *= TRAVEL[t.gait || 'careful'].seen;
-  if (t.station && t.still) r *= 0.3;
-  if (dressed(t) && p.mode !== 'hunt') r *= 0.55;
-  if (looksPlain(t) && p.mode !== 'hunt') r *= FOLK.plain;
-  if (p.mode === 'ambush') r *= 0.8;
-  return r;
-}
-
 // ---------- Teams ----------
 const TASK = {
   move: 'Moving',
@@ -1418,6 +1397,7 @@ const TASK = {
   recruit: 'Asking for volunteers',
   give: 'Handing over supplies',
   halt: 'Holding',
+  cover: 'Covering tracks',
 };
 const VERB = {
   move: 'MOVE',
@@ -1441,6 +1421,7 @@ const VERB = {
   recruit: 'RECRUIT AT',
   give: 'GIVE SUPPLIES AT',
   halt: 'HOLD',
+  cover: 'COVER TRACKS',
 };
 const locWords = p => {
   const q = placeNear(p);
@@ -1687,7 +1668,7 @@ function deliver(t, face) {
   for (const e of o) {
     if (e.kind === 'enemy') {
       const k = G.known.enemy[e.id];
-      if (!k || k.t < e.t) G.known.enemy[e.id] = { x: e.x, y: e.y, n: e.n, t: e.t, src: t.id, doing: e.doing };
+      if (!k || k.t < e.t) G.known.enemy[e.id] = { x: e.x, y: e.y, n: e.n, sure: e.sure, t: e.t, src: t.id, doing: e.doing };
       bheat(e, 6);
     } else if (e.kind === 'post') {
       if (!G.known.posts.find(p => p.id === e.id)) G.known.posts.push({ id: e.id, x: e.x, y: e.y, t: e.t });
@@ -1717,6 +1698,7 @@ function deliver(t, face) {
     if (e.folk) folkHeard(e.folk, t, e.t);
     if (e.text) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
   }
+  regrade();
   heard(t, face ? 'At camp' : 'Reported in');
 }
 function observe(t, e) {
@@ -2012,16 +1994,18 @@ function teamStep(t, dt) {
     const sees = seesFoe(t, p);
     if (sees && G.t - (t.seen[p.id] || -999) > 150) {
       t.seen[p.id] = G.t;
+      const c = countOf(t, p);
       observe(t, {
         kind: 'enemy',
         id: p.id,
         x: p.x,
         y: p.y,
-        n: p.n,
+        n: c.n,
+        sure: c.sure,
         tone: 'warn',
         say: 'PATROL NEAR',
         doing: doing(p),
-        text: `Patrol of ${p.n}${p.dog ? ' with a dog' : ''} near ${locName(p)}${DOING[p.mode] || ''}.`,
+        text: `Patrol of ${about(c)}${p.dog ? ' with a dog' : ''} near ${locName(p)}${DOING[p.mode] || ''}.`,
       });
       for (const c of G.claims)
         if (c.kind === 'patrol' && !c.verdict && dist(c, p) < 700 && G.t - c.t < 300) observe(t, { kind: 'claim', id: c.id, v: 'confirmed' });
@@ -2186,7 +2170,7 @@ function hidePoint(k, t) {
       r = 200 + (i % 4) * 60,
       q = { x: k.x + Math.cos(a) * r, y: k.y + Math.sin(a) * r };
     if (!inMap(q) || wetAt(q.x, q.y)) continue;
-    const s = (canSee(q, k) ? 500 : 0) + woodAt(q.x, q.y) * 300 - dist(q, t) * 0.15;
+    const s = (canSee(q, k) ? 500 : 0) + woodAt(q.x, q.y) * 300 + brushAt(q.x, q.y) * 150 - dist(q, t) * 0.15;
     if (s > bs) {
       bs = s;
       b = q;
@@ -2231,8 +2215,21 @@ function doTask(t, k, dt) {
       }
       return true;
     case 'hide':
-      t.hide = G.t + 180;
+      goToGround(t, k);
+      t.hide = G.t + (t.hunt ? 90 : 180);
       return true;
+    case 'cover': {
+      if (t.work < STEALTH.cover.mins) return false;
+      const n = coverTracks(t);
+      observe(t, {
+        kind: 'fact',
+        x: t.x,
+        y: t.y,
+        text: n ? 'We have brushed out our tracks and doubled back over stones.' : 'We have left no tracks here worth covering.',
+      });
+      tryReport(t);
+      return true;
+    }
     case 'repeater':
       if (t.work < 40) return false;
       if (!t.bag.rep) {
@@ -2353,30 +2350,21 @@ function doTask(t, k, dt) {
     case 'observe': {
       const need = 240,
         lp = postAt(k);
+      watchTick(t, k, dt);
       if (t.work < need) return false;
-      const sc = has(t, 'scout'),
-        rel = sc ? 'A' : 'B',
+      const rel = lookLetter(k),
         post = lp && dist(lp, k) < 500;
       let text,
         goal,
         facts = {};
-      const about = p => dist(p, k) < 500;
-      let src = 1;
-      src += new Set(G.claims.filter(c => about(c) && (c.kind === 'post') === !!post).map(c => c.con)).size;
-      src += G.intercepts.some(i => i.out && about(i.at)) ? 1 : 0;
-      src += G.reports.some(r => about(r) && r.team !== t.id) ? 1 : 0;
       if (post) {
         facts = { post: lp.id };
-        text = `Listening post. ${lp.guards} guards. The generator is refuelled around ${String(lp.fuel).padStart(2, '0')}:00 and the fuel cans are left outside the wire.`;
+        text = `Listening post. ${rel === 'C' ? 'Guards, we could not count them' : lp.guards + ' guards'}. The generator is refuelled around ${String(lp.fuel).padStart(2, '0')}:00 and the fuel cans are left outside the wire.`;
       } else {
-        const ps = G.patrols.filter(p => dist(p, k) < 900);
-        const g = goalLook(k);
+        const g = goalLook(k),
+          blind = !canSee(t, k);
         goal = g && g.goal;
-        text = ps.length
-          ? `${ps.length} patrol${ps.length > 1 ? 's' : ''} close by, ${ps.reduce((s, p) => s + p.n, 0)} soldiers.`
-          : g
-            ? ''
-            : `Four hours and no soldiers seen.`;
+        text = metText(k) || (g ? '' : blind ? 'We could not get a clear view, and heard nobody.' : 'Four hours and no soldiers seen.');
         if (g) text = (g.text + ' ' + text).trim();
         const every = roundAt(k);
         if (every) text += ` Boot prints and cigarette ends: a patrol stops here on its round, about every ${every} hours.`;
@@ -2393,12 +2381,13 @@ function doTask(t, k, dt) {
         x: k.x,
         y: k.y,
         name: post ? 'Listening post' : pl ? pl.name : locName(k),
-        grade: rel + Math.max(1, 4 - src),
-        src,
+        rel,
+        grade: rel + 3,
         team: t.id,
         text,
         ...facts,
       };
+      rep.grade = gradeOf(rep);
       observe(t, {
         kind: 'report',
         report: rep,
@@ -2678,6 +2667,7 @@ function runAway(t, p) {
   t.station = null;
 }
 function endHunt(p, t, lost) {
+  if (lost) afterChase(t);
   p.hunt = null;
   t.hunt = null;
   t.run = false;
@@ -3543,6 +3533,7 @@ function step(dt) {
   const d0 = day(),
     h0 = hour();
   G.t += dt;
+  if ((h0 | 0) !== (hour() | 0)) regrade();
   if (h0 < SUN.first && hour() >= SUN.first) {
     keyDay();
     morning();

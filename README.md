@@ -7,6 +7,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `data.js` | Every name, faction, radio, place, cost and starting number. Change balance here first. |
 | `world.js` | The valley, route finding, line of sight, radio path loss |
 | `sim.js` | All the rules. What is true (`G.teams`, `G.patrols`, `G.posts`, `G.en`) is kept apart from what the player believes (`rep`, `G.known`, `G.claims`, `G.log`) |
+| `stealth.js` | Brush, hiding, noise, being chased, and what a look or a report is worth. Works together with `sim.js` and `fight.js` |
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | The buildings, roads, truck stop, overlook and gap, drawn in code |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
@@ -144,7 +145,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The UN and the deputies do not shoot first. Seeing you, they call it in. On foot you can shoot them, which costs trust in every town.
 - Once found, the resistance can win people over, watch patrols, send two loyal fighters, or hide you for a day. Each favor adds to their risk. If one is taken they may all be, and the cellar becomes a trap; a scout or a local usually notices the mark drawn the wrong way round.
 - With Ruth or Eli at camp you can ask a voice on the radio something only a local knows. Real locals are right 85% of the time, the liar 20%.
-- In 48 whole games each, the automatic careful players won 16 with this and 21 without, before the change to UN aid. They use none of the new help.
+- On the finished map, with stealth and recon, the automatic careful player won 12 of 54 whole games with this and 13 of 54 without. They use none of the new help.
 - Tests: `node tests/folk.test.js`, and `node tests/folk-page.test.js <folder>` in the browser.
 
 **Radio and codes (Dec 22, 2026):** more to decide on the air, and ways to fight back there. Numbers are in `ONAIR` in `data.js`; Brad has not confirmed them.
@@ -159,3 +160,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The Codes page says when patrols were waiting for you while you used a key, and who was lost carrying it.
 - Not in yet: jamming, data bursts, enemies who learn your regular calling hours.
 - Tests: `node tests/radio.test.js` checks the rules, `node tests/radioroom.test.js <folder>` plays them in the real page.
+
+**Stealth and recon (Dec 22, 2026):** brush hides people, soldiers come to look before they are sure, and reports say how far to trust them. Numbers are in `STEALTH` in `data.js`; Brad has not confirmed them. The rules are in `stealth.js`.
+
+- The tall brush you see is the brush that hides you: the ground is planted once, and both the picture and the rules read it. Lying in thick brush cuts how far off you can be seen to less than half. Standing in it hardly helps. Brush between you and a soldier helps a little more.
+- On foot, a line says what cover you are in and from about how far a soldier would see you.
+- Running can be heard from about 80 m, walking from 28, creeping from 9. A dog smells people within 60 m, brush or not.
+- A patrol that half notices something stops, and two soldiers walk over to look. Stay hidden or slip away and they move on. Soldiers searching for you spread out in a line.
+- Someone being chased who can be reached by radio can be told to go to ground, take to the water, run for friends or scatter. Going to ground fails badly against a dog; water does not care about dogs. Hiding in a friendly town may bring soldiers back to search it.
+- Pursuers who cannot see you only guess where you went. If they reach the place and find nobody, they often give up. Simply running loses them less often than before.
+- "Cover our tracks" takes 25 minutes and makes the trail behind a group hard to follow.
+- Far off, in the dark or without the scout, your people report "about 6" soldiers, and may be wrong.
+- Reports list the patrols that were really seen, with times. The letter says how well the place was seen. The number starts at 3, falls as other sources agree, and climbs after two days and again after four. The Reports page says why.
+- Not in yet: drones, weather, and camouflage people can make.
+- Tests: `node tests/stealth.test.js` checks the rules, `node tests/stealth-page.test.js <folder>` plays them in the real page.

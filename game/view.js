@@ -720,7 +720,7 @@ function drawMarks(c, pr, sel, paper) {
     if (a > 480) continue;
     c.globalAlpha = clamp(1.1 - a / 480, 0.35, 1);
     const q = mark(k, '#e0392b', 'dia', 8);
-    if (q) label(`${k.n} soldiers${k.doing || ''}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12);
+    if (q) label(`${k.sure === false ? 'About ' : ''}${k.n} soldiers${k.doing || ''}, ${ago(k.t)}`, q.x, q.y + 21, flat ? '#a01f14' : '#ffb3a8', 12);
     c.globalAlpha = 1;
   }
   for (const id in G.known.law) {
