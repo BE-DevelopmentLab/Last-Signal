@@ -24,7 +24,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Buildings, camp, vehicles, enemy posts | `build.js` |
 | People's looks | `people.js` |
 | Light, speed, graphics levels | `look.js` |
-| Models made in Blender | `models.js` (loads them), `models-data.js` (made by a script), `art/blender` (how each is built) |
+| Models made in Blender | `models.js` (loads them), `models-data.js` (people) and `models-cars.js` (vehicles, fetched after the title appears), both made by a script, `art/blender` (how each is built) |
 
 ## Tests
 
