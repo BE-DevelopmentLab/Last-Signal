@@ -371,7 +371,9 @@ function lattice(h, foot, top) {
   }
   return o;
 }
-function postSite() {
+// An enemy listening post. The model and the drawn one have their sandbags where BAGS in data.js says
+const postSite = () => lateModel('listenpost', () => building('listenpost', { lights: 1 }), drawnPost);
+function drawnPost() {
   // an enemy listening post: mast, camouflaged tent, generator, sandbags
   const o = new THREE.Group(),
     mast_ = lattice(54, 3.4, 1.1),
