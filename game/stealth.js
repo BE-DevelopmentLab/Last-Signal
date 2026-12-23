@@ -16,13 +16,16 @@ const vn = (x, y) => {
     v = b * b * (3 - 2 * b);
   return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), v);
 };
+// No crops against a wall, nor in the yard of a place that is not a farm
+const inYard = (x, y) =>
+  BUILT.some(b => Math.hypot(x - b.x, y - b.y) < Math.hypot(b.w, b.d) + (/^(FARM|ORCHARD)$/.test(b.at) || PLACE[b.at].kind === 'town' ? 14 : 70));
 // Stubble fields, 0 to 1. w: how wooded the spot is
 function cropAt(x, y, w, rd = riverD(x, y)) {
   if (w >= 0.25 || rd <= 60 || roadD(x, y) <= 30) return 0;
   if ((roadD(x, y) <= 60 && ROADS.big.d(x, y) <= 14) || hAt(x, y) >= 960 || inLot(x, y, 12)) return 0;
   const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7,
     e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
-  return ((q % 5) + 5) % 5 < 2 ? e * (1 - w * 3) : 0;
+  return ((q % 5) + 5) % 5 < 2 && !inYard(x, y) ? e * (1 - w * 3) : 0;
 }
 const PLOT = 100; // the side of one planted square, in metres
 // Everything small that grows in one square, always the same for the same spot. Each is [x, y, size, tint]

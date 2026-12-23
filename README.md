@@ -9,7 +9,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `sim.js` | All the rules. What is true (`G.teams`, `G.patrols`, `G.posts`, `G.en`) is kept apart from what the player believes (`rep`, `G.known`, `G.claims`, `G.log`) |
 | `stealth.js` | Brush, hiding, noise, being chased, and what a look or a report is worth. Works together with `sim.js` and `fight.js` |
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
-| `places.js` | The buildings, roads, truck stop, overlook and gap, drawn in code |
+| `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
 | `goals.js` | The five objectives, the resistance, overwatch at the gap, soldiers who never leave their post |

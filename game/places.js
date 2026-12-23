@@ -371,15 +371,14 @@ function sound(b, i) {
   scene.add(o);
   b.h = y;
   if (!s.open) solid(o, b.x, b.y, b.w * 2, b.d * 2, s.h * M, b.r, s.m || 'wood');
-  return y - Math.min(...hs);
+  footing(o, b, y - Math.min(...hs));
 }
-function footing(p, b, drop) {
+function footing(o, b, drop) {
+  // part of the building, so that it goes too when the building is left out of the picture
   const s = STRUCT[b.kind],
     f = (s.porch || 0) * M;
   if (s.open && b.kind !== 'sawmill') return;
-  const o = part(p.g, slab(b.w * 2 + 0.8, drop + 5, b.d * 2 + f + 0.8), surf('rock', '#8f8a82'), 0, 0, 0);
-  o.position.set(b.x + (Math.sin(b.r) * f) / 2, b.h - (drop + 5) / 2 + 0.25, b.y + (Math.cos(b.r) * f) / 2).sub(p.g.position);
-  o.rotation.y = b.r;
+  part(o, slab(b.w * 2 + 0.8, drop + 5, b.d * 2 + f + 0.8), surf('rock', '#8f8a82'), 0, 0.25 - (drop + 5) / 2, f / 2);
 }
 
 // ---- Small things ----
@@ -568,7 +567,8 @@ function buildPlaces() {
   const by = new Map();
   BUILT.forEach((b, i) => {
     if (!by.has(b.at)) by.set(b.at, []);
-    by.get(b.at).push([b, sound(b, i), i]);
+    sound(b, i);
+    by.get(b.at).push([b, i]);
   });
   for (const p of PLACES) {
     const own = by.get(p.id) || [],
@@ -578,7 +578,6 @@ function buildPlaces() {
       turn = p.kind === 'town' || !b ? near.h : b.r,
       q = placer(turn, p.x, p.y);
     q.turn = turn;
-    for (const [e, drop] of own) footing(q, e, drop);
     if (p.kind === 'town') yards(own, r);
     if (b && p.kind === 'loot') yards(own.slice(0, 1), r, true);
     if (SITE[p.id]) SITE[p.id](q, p, r, b);
@@ -590,12 +589,16 @@ function buildPlaces() {
 }
 function yards(own, r, single) {
   // woodpiles, gas tanks, washing, a car, a mailbox by the road, and what is left of the fences
-  for (const [b, , i] of own) {
+  for (const [b, i] of own) {
     if (!/^(farmA|farmB|trailer)$/.test(b.kind)) {
       if (single && r() < 0.8) {
         const p = placer(b.r, b.x, b.y);
         p.turn = b.r;
-        parked(p, b.w / M + 3, b.d / M - 1, r() * 0.6 + 1.2, r() < 0.5 ? 'pickup' : 'sedan');
+        const u = [b.w / M + 3, -b.w / M - 3].find(u => {
+          const q = p.to(u, b.d / M - 1);
+          return !BUILT.some(o => o !== b && dist(o, q) < Math.max(o.w, o.d) + 18);
+        });
+        if (u) parked(p, u, b.d / M - 1, r() * 0.6 + 1.2, r() < 0.5 ? 'pickup' : 'sedan');
       }
       continue;
     }
@@ -638,6 +641,37 @@ function yards(own, r, single) {
     }
     p.done();
   }
+}
+function drawnOverlook(w, d) {
+  const o = new THREE.Group();
+  for (let u = -w + 1; u < w; u += 2) {
+    part(o, slab(10.4, 6, 3, 9), surf('rock', '#a39d90'), u * M, 1.6, (0.4 - d) * M);
+    part(o, slab(10.4, 0.7, 3.8, 9), surf('rock', '#bdb7a8'), u * M, 4.8, (0.4 - d) * M);
+  }
+  const q = new THREE.Group();
+  THING.bench(q);
+  q.position.set(w * 0.4 * M, 0, (2 - d) * M);
+  o.add(q);
+  return o;
+}
+function drawnTower() {
+  const o = lattice(46, 9, 6.4),
+    pl = surf('plank', '#b0a290');
+  part(o, slab(24, 1, 24), pl, 0, 46, 0);
+  part(o, slab(15, 9, 15), surf('siding', '#cfc8b4'), 0, 51, 0);
+  for (let k = 0; k < 4; k++) {
+    const t = new THREE.Group();
+    t.rotation.y = k * 1.571;
+    o.add(t);
+    part(t, new THREE.PlaneGeometry(12, 4.6), surf('window'), 0, 52, 7.65);
+    part(t, slab(24, 0.4, 0.4), pl, 0, 50, 11.8);
+    for (const x of [-11.6, -4, 4]) part(t, slab(0.4, 4, 0.4), pl, x, 48, 11.8);
+  }
+  part(o, new THREE.ConeGeometry(15, 7, 4), surf('metal', '#8d6a58'), 0, 59, 0).rotation.y = 0.785;
+  for (let i = 0; i < 22; i++) part(o, slab(4, 0.3, 1.2), pl, 13, 1 + i * 2.05, -11 + i * 1.05);
+  o.scale.setScalar(1.42); // 18 metres to the peak of its roof
+  o.position.y = -0.8;
+  return o;
 }
 const SITE = {
   TRUCKSTOP(q, p, r, b) {
@@ -732,25 +766,23 @@ const SITE = {
       w = L.w / M,
       d = L.d / M;
     e.turn = L.r;
-    for (let u = -w + 1; u < w; u += 2)
-      e.wall(
-        u,
-        d - 0.3,
-        0,
-        o => {
-          part(o, slab(10.4, 6, 3, 9), surf('rock', '#a39d90'), 0, 1.6, 0);
-          part(o, slab(10.4, 0.7, 3.8, 9), surf('rock', '#bdb7a8'), 0, 4.8, 0);
-        },
-        2,
-        0.7,
-        1,
-      );
-    e.put(-w * 0.4, d - 2, Math.PI, THING.bench);
-    e.put(w * 0.3, d - 1.4, Math.PI, o => {
-      part(o, slab(1, 6, 1), surf('bark', '#8d7a62'), 0, 3, 0);
-      part(o, slab(9, 0.5, 5), surf('plank', '#8d7a62'), 0, 6.6, 0).rotation.x = 0.5;
-      sign(o, ['FLAG POND', '5 MILES'], 1.6, 0.8, 0, 1.45, 0.02, 0, '#5a4330').rotation.x = -1.05;
-    });
+    // the model's front is its road side, so it is turned round. The wall runs along the far side and bends in at both ends
+    e.put(0, 0, Math.PI, o => o.add(building('overlook', { standIn: () => drawnOverlook(w, d), lights: 0 })));
+    const W_ = [
+      [-11.7, -1],
+      [-11.3, 2.6],
+      [-8.6, 5.3],
+      [0, 5.65],
+      [8.6, 5.3],
+      [11.3, 2.6],
+      [11.7, -1],
+    ];
+    for (let i = 1; i < W_.length; i++) {
+      const [a, c] = W_[i - 1],
+        [f, h] = W_[i],
+        m = e.to((a + f) / 2, (c + h) / 2);
+      solid(new THREE.Object3D(), m.x, m.y, Math.hypot(f - a, h - c) * M, 0.6 * M, 0.95 * M, L.r - Math.atan2(h - c, f - a), 'hard');
+    }
     parked(e, -w * 0.55, -0.5, Math.PI / 2, 'sedan');
     parked(e, w * 0.62, 0, Math.PI / 2 + 0.1, 'pickup');
     e.done();
@@ -785,23 +817,12 @@ const SITE = {
     RL.hide.visible = false;
   },
   TOWER(q, p) {
-    const o = lattice(46, 9, 6.4),
-      pl = surf('plank', '#b0a290');
-    part(o, slab(24, 1, 24), pl, 0, 46, 0);
-    part(o, slab(15, 9, 15), surf('siding', '#cfc8b4'), 0, 51, 0);
-    for (let k = 0; k < 4; k++) {
-      const t = new THREE.Group();
-      t.rotation.y = k * 1.571;
-      o.add(t);
-      part(t, new THREE.PlaneGeometry(12, 4.6), surf('window'), 0, 52, 7.65);
-      part(t, slab(24, 0.4, 0.4), pl, 0, 50, 11.8);
-      for (const x of [-11.6, -4, 4]) part(t, slab(0.4, 4, 0.4), pl, x, 48, 11.8);
-    }
-    part(o, new THREE.ConeGeometry(15, 7, 4), surf('metal', '#8d6a58'), 0, 59, 0).rotation.y = 0.785;
-    for (let i = 0; i < 22; i++) part(o, slab(4, 0.3, 1.2), pl, 13, 1 + i * 2.05, -11 + i * 1.05);
-    o.scale.setScalar(1.42); // 18 metres to the peak of its roof
-    o.position.y = -0.8;
-    q.g.add(o);
+    // four steel legs stop people and bullets, the air between them does not
+    const o = building('firetower', { standIn: drawnTower, lights: 0 }),
+      e = placer(0, p.x, p.y);
+    e.g.add(o);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) e.wall(x * 2.65, z * 2.65, 0, () => {}, 0.5, 0.5, 14);
+    e.done();
   },
   CONVOY(q, p, r) {
     const n = nearOn([ROADS[1]], p),
