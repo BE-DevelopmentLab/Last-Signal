@@ -384,7 +384,7 @@ function footing(o, b, drop) {
 // ---- Small things ----
 // A thing with a model from Blender, or `drawn` when there is none. n of them side by side, `step` metres apart, each `wide` times its own width
 const made =
-  (name, drawn, { turn = 0, n = 1, step = 0, wide = 1 } = {}) =>
+  (name, drawn, { turn = 0, n = 1, step = 0, wide = 1, size = 1 } = {}) =>
   o =>
     o.add(
       lateModel(
@@ -395,7 +395,7 @@ const made =
             const q = building(name, { lights: 1 });
             q.position.x = (i - (n - 1) / 2) * step * M;
             q.rotation.y = turn;
-            q.scale.x = wide;
+            q.scale.set(wide * size, size, size);
             g.add(q);
           }
           return g;
@@ -408,6 +408,54 @@ const made =
         },
       ),
     );
+// Many of one thing, drawn in one go. L: empty groups in `up` that mark where each stands. Returns the group they are in
+function crowd(up, name, L, drawn) {
+  for (const o of L) {
+    o.updateMatrix();
+    if (o.parent) o.parent.remove(o);
+  }
+  if (!L.length) return null;
+  const fill = src => {
+    const g = new THREE.Group(),
+      m = new THREE.Matrix4();
+    src.updateMatrixWorld(true);
+    src.traverse(o => {
+      if (!o.isMesh) return;
+      const geo = new THREE.BufferGeometry(),
+        q = new THREE.InstancedMesh(geo, o.material, L.length),
+        ball = new THREE.Box3();
+      for (const k in o.geometry.attributes) geo.setAttribute(k, o.geometry.attributes[k]);
+      geo.setIndex(o.geometry.index);
+      o.geometry.computeBoundingBox();
+      L.forEach((s, i) => {
+        q.setMatrixAt(i, m.multiplyMatrices(s.matrix, o.matrixWorld));
+        ball.union(o.geometry.boundingBox.clone().applyMatrix4(m));
+      });
+      geo.boundingSphere = ball.getBoundingSphere(new THREE.Sphere()); // round all of them, so that they are left out when none is in view
+      q.frustumCulled = true;
+      q.castShadow = q.receiveShadow = true;
+      q.userData.live = true;
+      g.add(q);
+    });
+    return g;
+  };
+  const g = lateModel(
+    name,
+    m => {
+      const q = m.tinted('#aaa69d').g; // a colour of its own, so that these do not share a material with things that stand alone
+      q.scale.setScalar(10 * FIELD.scale);
+      return fill(q);
+    },
+    () => {
+      const q = new THREE.Group();
+      drawn(q);
+      weld(q);
+      return fill(q);
+    },
+  );
+  up.add(g);
+  return g;
+}
 const THING = {
   woodpile: o => {
     const m = surf('bark', '#c9b79c');
@@ -571,8 +619,19 @@ const THING = {
   },
 };
 {
-  const { block, lamp, generator, mast, tent, tower, gate, sandbags, wire } = THING;
+  const { block, lamp, generator, mast, tent, tower, gate, sandbags, wire, woodpile, tank, mailbox, bale, laundry, crate, logs, lumber, cone, barrel, boulder } = THING;
   Object.assign(THING, {
+    woodpile: made('woodpile', woodpile),
+    tank: made('proptank', tank),
+    mailbox: made('mailbox', mailbox),
+    bale: made('haybale', bale),
+    laundry: made('laundry', laundry),
+    crate: s => made('crate', crate(s), { size: s / 4 }),
+    logs: (n, L) => made('logs', logs(n, L), { wide: L / 30 }),
+    lumber: made('lumber', lumber),
+    cone: made('cone', cone),
+    barrel: made('sandbarrel', barrel),
+    boulder: (s, k) => made(k % 2 ? 'rockA' : 'rockB', boulder(s, k), { size: s / 5 }),
     block: made('barrier', block),
     lamp: made('lightpole', lamp),
     generator: made('genset', generator),
@@ -651,6 +710,8 @@ function buildPlaces() {
   flagPondSigns();
   highway();
   roadside();
+  footbridges();
+  creekRocks();
 }
 function yards(own, r, single) {
   // woodpiles, gas tanks, washing, a car, a mailbox by the road, and what is left of the fences
@@ -702,15 +763,17 @@ function yards(own, r, single) {
       }
     }
     // pickets along the front
-    const m = surf('plank', '#c9c2b4');
-    for (let u = -w - 1.5; u < w + 1.5; u += 0.85) {
+    const L = [];
+    for (let u = -w - 1; u < w + 1.4; u += 1.72) {
       const v = d + (STRUCT[b.kind].porch || 0) + 1.6;
-      if (Math.abs(u) < 0.9 || r() < 0.2 || !free(u, v, 3)) continue;
-      p.put(u, v, 0, o => {
-        part(o, slab(0.5, 4.6, 0.5), m, 0, 1.9, 0).rotation.z = (r() - 0.5) * 0.2;
-        for (const y of [1.5, 3.3]) part(o, slab(4.3, 0.5, 0.3), m, 0, y, 0);
-      });
+      if (Math.abs(u) < 1.5 || r() < 0.2 || !free(u, v, 5)) continue;
+      p.put(u, v, (r() - 0.5) * 0.06, o => L.push(o));
     }
+    crowd(p.g, 'picket', L, o => {
+      const m = surf('plank', '#c9c2b4');
+      for (const x of [-2.2, 2.2]) part(o, slab(0.5, 4.6, 0.5), m, x, 1.9, 0);
+      for (const y of [1.5, 3.3]) part(o, slab(8.6, 0.5, 0.3), m, 0, y, 0);
+    });
     p.done();
   }
 }
@@ -1002,8 +1065,8 @@ const SITE = {
 };
 function wireFence(p, L) {
   // wood posts and three strands, broken here and there
-  const post = surf('bark', '#a89a86'),
-    line = flat('#6d6a62');
+  const line = flat('#6d6a62'),
+    posts = [];
   let last = null;
   runs(
     L.map(([u, v]) => p.to(u, v)),
@@ -1012,12 +1075,16 @@ function wireFence(p, L) {
       const ok = !onBuilt(x, y, 4) && roadD(x, y) > 14 && riverD(x, y) > RIVER_W + 6,
         c = V3(x, hAt(x, y), y).sub(p.g.position);
       if (ok) {
-        part(p.g, slab(0.7, 7, 0.7), post, c.x, c.y + 3, c.z);
+        const o = new THREE.Group();
+        o.position.copy(c);
+        o.rotation.y = x + y;
+        posts.push(o);
         if (last && last.distanceTo(c) < 24) for (const h of [2.2, 4, 5.8]) beam(p.g, last.clone().setY(last.y + h), c.clone().setY(c.y + h), 0.07, line, 3);
       }
       last = ok ? c : null;
     },
   );
+  crowd(p.g, 'fencepost', posts, o => part(o, slab(0.7, 7, 0.7), surf('bark', '#a89a86'), 0, 3, 0));
 }
 function hideSite(o) {
   // a low tarp in camouflage, and a few days of living under it
@@ -1274,6 +1341,79 @@ function highway() {
   for (let i = 0; i < 9; i++) q.put(((i % 3) - 1) * 1.3, ((i / 3) | 0) * 1.3, 0, THING.barrel);
   q.done();
 }
+// Planks across the smaller creeks, one near each of the towns with a church. deck: how high they are
+const PLANKS = [];
+function footbridges() {
+  for (const id of ['FLAGPOND', 'RICECREEK']) {
+    const t = PLACE[id];
+    let best = null;
+    for (const s of WATER.segs) {
+      const x = (s.a.x + s.b.x) / 2,
+        y = (s.a.y + s.b.y) / 2,
+        d = Math.hypot(x - t.x, y - t.y),
+        h = Math.atan2(s.dx, s.dy) + Math.PI / 2;
+      if (d < 130 || d > 1100 || s.w1 > 13 || roadD(x, y) < 50 || onBuilt(x, y, 24) || BRIDGES.some(b => Math.hypot(b.x - x, b.y - y) < 90)) continue;
+      const ends = [-1, 1].map(k => hAt(x + Math.sin(h) * 19 * k, y + Math.cos(h) * 19 * k)),
+        score = d + Math.abs(ends[0] - ends[1]) * 150;
+      if (!best || score < best.score) best = { x, y, h, score, deck: Math.max(...ends) + 2.9 };
+    }
+    if (!best) continue;
+    PLANKS.push(best);
+    const o = lateModel(
+      'footbridge',
+      () => building('footbridge'),
+      () => {
+        const q = new THREE.Group(),
+          m = surf('plank', '#a59a88');
+        part(q, slab(38, 0.6, 6), m, 0, 2.7, 0);
+        weld(q);
+        return q;
+      },
+    );
+    o.position.set(best.x, best.deck - 2.9, best.y);
+    o.rotation.y = best.h - Math.PI / 2;
+    scene.add(o);
+  }
+}
+// how far above the ground someone on the planks stands, or 0
+function onPlanks(x, y) {
+  for (const b of PLANKS) {
+    const dx = x - b.x,
+      dy = y - b.y,
+      u = dx * Math.sin(b.h) + dy * Math.cos(b.h),
+      v = dx * Math.cos(b.h) - dy * Math.sin(b.h);
+    if (Math.abs(u) < 19 && Math.abs(v) < 3.6) return b.deck - hAt(x, y);
+  }
+  return 0;
+}
+function creekRocks() {
+  // boulders along the edges of the creeks, drawn only while somebody is on foot
+  RL.rocks = new THREE.Group();
+  scene.add(RL.rocks);
+  const r = mulberry(77),
+    by = new Map();
+  let left = 40;
+  for (const s of WATER.segs) {
+    const n = Math.hypot(s.dx, s.dy);
+    for (; left < n; left += 45 + r() * 130) {
+      const t = left / n,
+        k = (r() < 0.5 ? -1 : 1) * s.w1 * (0.55 + r() * 0.6),
+        x = s.a.x + s.dx * t + (s.dy / n) * k,
+        y = s.a.y + s.dy * t - (s.dx / n) * k,
+        z = 0.35 + r() * r() * 1.1;
+      if (roadD(x, y) < 26 || BRIDGES.some(b => Math.hypot(b.x - x, b.y - y) < b.len) || PLANKS.some(b => Math.hypot(b.x - x, b.y - y) < 30)) continue;
+      const o = new THREE.Group(),
+        id = `${(x / 1200) | 0},${(y / 1200) | 0},${r() < 0.5 ? 'A' : 'B'}`;
+      o.position.set(x, hAt(x, y) - z * 1.2, y);
+      o.rotation.set((r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.4);
+      o.scale.set(z, z * (0.7 + r() * 0.4), z);
+      if (!by.has(id)) by.set(id, []);
+      by.get(id).push(o);
+    }
+    left -= n;
+  }
+  for (const [id, L] of by) crowd(RL.rocks, 'rock' + id.slice(-1), L, o => part(o, rockGeo(id.endsWith('A') ? 3 : 8), surf('rock', '#a8a49a'), 0, 1, 0).scale.setScalar(5));
+}
 function roadside() {
   // bridges, power poles with sagging wires, and a few cars that never got home
   const g = new THREE.Group();
@@ -1301,12 +1441,6 @@ function roadside() {
     o.rotation.y = b.h;
     g.add(o);
   }
-  const pole = new THREE.Group(),
-    wd = surf('bark', '#a89a86');
-  part(pole, new THREE.CylinderGeometry(0.5, 0.75, 46, 7), wd, 0, 22, 0);
-  part(pole, slab(12, 0.8, 0.8), wd, 0, 41, 0);
-  for (const x of [-5, -1.8, 1.8, 5]) part(pole, new THREE.CylinderGeometry(0.25, 0.25, 1, 6), flat('#5d6a68'), x, 42, 0);
-  weld(pole);
   const main = ROADS[0],
     ps = [];
   for (let i = 1; i < main.length - 1; i += 1) {
@@ -1322,19 +1456,19 @@ function roadside() {
     ps.push({ x, y, h, z: hAt(x, y) });
   }
   const good = ps.filter(Boolean);
-  for (const s of pole.children) {
-    const m = new THREE.InstancedMesh(s.geometry, s.material, good.length),
-      o = new THREE.Object3D();
-    good.forEach((p, i) => {
-      o.position.set(p.x, p.z, p.y);
-      o.rotation.set((((i * 7) % 5) - 2) * 0.012, p.h, (((i * 13) % 5) - 2) * 0.015);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
+  const poles = good.map((p, i) => {
+    const o = new THREE.Group();
+    o.position.set(p.x, p.z, p.y);
+    o.rotation.set((((i * 7) % 5) - 2) * 0.012, p.h, (((i * 13) % 5) - 2) * 0.015);
+    return o;
+  });
+  for (let i = 0; i < poles.length; i += 12)
+    crowd(g, 'powerpole', poles.slice(i, i + 12), pole => {
+      const wd = surf('bark', '#a89a86');
+      part(pole, new THREE.CylinderGeometry(0.5, 0.75, 46, 7), wd, 0, 22, 0);
+      part(pole, slab(12, 0.8, 0.8), wd, 0, 41, 0);
+      for (const x of [-5, -1.8, 1.8, 5]) part(pole, new THREE.CylinderGeometry(0.25, 0.25, 1, 6), flat('#5d6a68'), x, 42, 0);
     });
-    m.frustumCulled = false;
-    m.castShadow = m.receiveShadow = true;
-    g.add(m);
-  }
   const L = [];
   for (let i = 1; i < ps.length; i++) {
     const a = ps[i - 1],

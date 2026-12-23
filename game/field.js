@@ -699,7 +699,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.top.rotation.y = tw;
   g.rotation.set(lie ? -1.5 : 0, m.h || 0, 0, 'YXZ');
   g.scale.set(k, k * 1, k);
-  g.position.set(m.x, hAt(m.x, m.y) - (low ? 3.4 * k : 0) + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) - (wetAt(m.x, m.y) ? 1.5 : 0), m.y);
+  g.position.set(m.x, hAt(m.x, m.y) - (low ? 3.4 * k : 0) + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + (onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0)), m.y);
   g.visible = true;
   m.mz = g.muz * k;
 }

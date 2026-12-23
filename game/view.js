@@ -365,6 +365,7 @@ function sync3D() {
   const s = clamp(V.D / 2600, 1, 2.4);
   campGrp.scale.set(s, s, s);
   campGrp.fire.intensity = isNight() ? 1.6 : 0;
+  RL.rocks.visible = !!UI.field;
   for (const t of G.teams) {
     const e = showPos(t);
     figure(
