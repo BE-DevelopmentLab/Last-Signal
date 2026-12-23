@@ -106,7 +106,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     V.mx = 683;
     V.my = 230;
     keys.add('w');
-    watch(1, () => 1 / 60);
+    watch(2, () => 1 / 60);
     return watch(5, i => (i % 7 ? 1 / 60 : 1 / 20));
   });
   check('the person you lead holds steady when frames are uneven', r.jolt < 0.4, r.jolt + ' px');

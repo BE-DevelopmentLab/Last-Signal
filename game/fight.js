@@ -249,6 +249,20 @@ function walk(m, dx, dy, sp, dt) {
   const v = sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * lerp(1, clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05), FIELD.steep);
   let x = m.x + dx * v * dt,
     y = m.y + dy * v * dt;
+  // walking for a while and getting nowhere, as between a trunk and a wall: turn the other way
+  if (!m.was || F.s - m.was.t > 1.2) m.was = { x: m.x, y: m.y, t: F.s, go: 0 };
+  m.was.go += v * dt;
+  if (F.s - m.was.t > 0.7) {
+    if (m.was.go > 2 && dist(m, m.was) < m.was.go * 0.2) {
+      m.side = -(m.side || 1);
+      m.backT = F.s + 1.5;
+      if (m.turn) {
+        m.turn = -m.turn;
+        m.turnT = m.backT;
+      }
+    }
+    m.was = null;
+  }
   for (const q of F.stems) {
     const ex = x - q[0],
       ey = y - q[1],
@@ -257,13 +271,15 @@ function walk(m, dx, dy, sp, dt) {
     const e = Math.hypot(ex, ey) || 0.01;
     if (e < r) {
       // round the trunk on the side they already lean to, never slower than half pace
-      const nx = ex / e,
-        ny = ey / e,
+      const back = F.s < (m.backT || 0), // they were stuck that way, so they go round the other side
+        ed = Math.hypot(m.x - q[0], m.y - q[1]) || 0.01,
+        nx = back ? (m.x - q[0]) / ed : ex / e,
+        ny = back ? (m.y - q[1]) / ed : ey / e,
         lean = nx * dy - ny * dx;
-      if (Math.abs(lean) > 0.15 || !m.side) m.side = lean < 0 ? -1 : 1;
+      if (!back && (Math.abs(lean) > 0.15 || !m.side)) m.side = lean < 0 ? -1 : 1;
       x = q[0] + nx * r;
       y = q[1] + ny * r;
-      const short = v * dt * 0.5 - Math.hypot(x - m.x, y - m.y);
+      const short = v * dt * (back ? 0.8 : 0.5) - Math.hypot(x - m.x, y - m.y);
       if (short > 0) {
         x += -ny * m.side * short;
         y += nx * m.side * short;
