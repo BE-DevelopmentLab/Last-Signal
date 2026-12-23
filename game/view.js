@@ -477,7 +477,10 @@ function estimate(t) {
       if (left <= 0) return { x: b.x, y: b.y, age };
       continue;
     }
-    const sp = TUNE.walk * (b.how === 'drive' && !ROAD[pIdx(a.x, a.y)] ? 1 : TRAVEL[b.how || 'careful'].speed) * Math.max(0.3, speedAt(a, b)),
+    const sp =
+        (b.how === 'drive' ? TUNE.walk : TUNE.ours) *
+        (b.how === 'drive' && !ROAD[pIdx(a.x, a.y)] ? 1 : TRAVEL[b.how || 'careful'].speed) *
+        Math.max(0.3, speedAt(a, b)),
       T = dist(a, b) / sp;
     if (left <= T) {
       const u = left / (T || 1);
