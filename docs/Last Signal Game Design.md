@@ -24,7 +24,7 @@ It should feel like a thinking game with a fun side: real codes, realistic radio
 
 ## Setting and factions
 
-The war lasted three years and was lost eight months ago. Enemy armies hold the cities and highways. You are in the Appalachians with a damaged military radio, six people, and a rumor that a US carrier group is still fighting in the Atlantic.
+It is October 25, 2030. The war began in early 2027 and ended eight months ago, on February 25, 2030. Chinese, Russian and North Korean forces occupy the major cities, partly under the guise of UN peacekeepers. You are the unseen leader of six people near Flag Pond, Tennessee, with a damaged military radio and a rumor: a US carrier group and its Marines are sailing for Virginia Beach or North Carolina. Raleigh is in Russian hands, and Asheville is rumored to have fallen to the Chinese.
 
 The full story, with what is decided and what is still open, is in the [Last Signal storyline](https://claude.ai/artifact/HkDNmUMLJgU31Vab6JCHAg).
 
@@ -35,12 +35,13 @@ The game starts with real-world coalitions because they are easier to organize. 
 | Russia           | Jamming and direction finding; artillery follows a location fix          | Deserters, informants       | Patrols and reprisals                       |
 | China            | Drones, networked sensors, the best code breakers                        | Deserters, informants       | Fast, accurate response                     |
 | North Korea      | Many troops, older radios, simpler codes; your first intelligence source | Deserters, informants       | Heavy foot patrols                          |
-| UN mission       | Aid and safe passage                                                     | Medicine, food, escorts     | A few corrupt units sell names to the enemy |
+| UN forces        | Food and medical aid; works with the occupiers                           | Medicine, food              | Hands anyone in the resistance to the enemy |
+| Police           | Work with UN forces                                                      | Some may help the resistance | Most side with the UN                      |
 | Civilians        | Recruits, skills, shelter                                                | Doctors, mechanics, farmers | Looters and collaborators                   |
 | Resistance cells | Allies and shared intelligence                                           | Fighters and safe houses    | Some are captured or compromised            |
 | US remnants      | Navy, scattered units, militias                                          | Equipment, codes, training  | Rival commanders with their own aims        |
 
-These are gameplay roles, not claims about real capabilities. The home countries of corrupt UN units stay fictional.
+These are gameplay roles, not claims about real capabilities. The home countries of UN units stay fictional.
 
 ### Working out who to trust
 
@@ -58,7 +59,7 @@ The player judges a contact from evidence:
 
 ## Campaign: the road to the carrier
 
-The campaign has five phases, and the intelligence gathered along the way decides the ending.
+The campaign crosses several regions: first the valley at Flag Pond, then toward Asheville, then close enough to the coast to contact the carrier group. It has five phases, and the intelligence gathered along the way decides the ending.
 
 1.  **Survive.** Build the camp, find food and power, and get the first radio working.
 
@@ -458,7 +459,17 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - Post-war, invaded United States, with enemy armies, UN forces and civilians, good and bad in each
 
-- The war lasted three years and ended eight months ago
+- The war began in early 2027 and ended on February 25, 2030; the story opens on October 25, 2030
+
+- The first valley is at Flag Pond, Tennessee, near Sams Gap, on a slightly bigger map
+
+- The campaign has several regions: the valley, toward Asheville, then near the coast
+
+- The player is an unseen leader at camp, separate from the six
+
+- China, Russia and North Korea are the invaders
+
+- UN forces give aid but hand over the resistance; police work with them, and some may help the resistance
 
 - Military vehicles are maintained; civilian vehicles come in different states of repair
 
@@ -492,9 +503,7 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - Every radio order counts as a transmission
 
-- Appalachian starting location and Atlantic carrier group
-
-- Russia, China and North Korea as the coalition, and each one’s role
+- How each of the three armies fights
 
 - Browser first, then Unreal
 
@@ -507,7 +516,5 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 - [ ] How long should a game day last in real minutes?
 
 - [ ] Is losing the camp the end of the game, or can survivors start again?
-
-- [ ] Is the campaign one connected map or a chain of regions to the coast?
 
 - [ ] Is Last Signal the final name? It hasn’t been checked against existing games.
