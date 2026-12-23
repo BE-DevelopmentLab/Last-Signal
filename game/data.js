@@ -346,7 +346,7 @@ const PLACE_DEFS = [
   { id: 'OVERLOOK', name: 'Sams Gap Overlook', kind: 'sight', x: 3650, y: 8170, n: 0 },
   { id: 'SCHOOL', name: 'Old School', kind: 'loot', x: 3690, y: 1720, n: 1, loot: { food: 7, batt: 1, parts: 1 } },
   { id: 'CLINIC', name: 'Valley Clinic', kind: 'loot', x: 4110, y: 5880, n: 1, loot: { meds: 5, batt: 1 } },
-  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3770, y: 2400, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
+  { id: 'STORE', name: 'Country Store', kind: 'loot', x: 3460, y: 2240, n: 1, loot: { food: 10, batt: 3, ammo: 2 } },
   { id: 'GARAGE', name: 'Tate Garage', kind: 'loot', x: 4210, y: 4760, n: 1, loot: { parts: 6, batt: 2 } },
   { id: 'HAMSHACK', name: 'Ham Shack', kind: 'loot', x: 2480, y: 4490, n: 1, loot: { parts: 4, batt: 2, ham: 1, scanner: 1 } },
   { id: 'FARM', name: 'Miller Farm', kind: 'loot', x: 1520, y: 6060, n: 2, loot: { food: 9, parts: 1, ammo: 1 } },
