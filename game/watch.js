@@ -196,7 +196,7 @@ function watchFoot(c, t, L) {
     const q = proj(p.x, p.y, 16),
       words = `${text}, ${Math.round(m / 10) * 10} m`;
     if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H - 20) halo(c, words, q.x, q.y - 14, col, 12.5);
-    else edge(c, p, { x: V.fx3, y: V.fy3 }, words, col, 12);
+    else edge(c, p, L, words, col, 12);
   };
   const FOE = '#ff9d8f';
   for (const p of G.patrols)
