@@ -166,7 +166,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await run(2);
   await shot('5-searching');
   for (let i = 0; i < 40 && (await ev(() => F.strip)); i++) await run(1);
+  const say = await ev(() => document.getElementById('toast').textContent);
   await shot('6-searched');
+  check('and you are told what they had', /^Searched .*Took /.test(say) && (await ev(() => G.log.some(l => /: Searched .*Took /.test(l.text)))), say);
   const got = await ev(() =>
     JSON.stringify({ bag: UI.field.bag, carry: UI.field.carry, vests: F.men.filter(m => m.ar > 0).length, guns: F.men.map(m => P(m.id).weapon) }),
   );

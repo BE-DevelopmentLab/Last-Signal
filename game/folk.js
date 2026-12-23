@@ -681,6 +681,7 @@ const FOLK_TASK = {
       tone: n ? 'good' : 'bad',
       x: t.x,
       y: t.y,
+      find: 1,
       say: n ? 'HAVE GEAR AGAIN AT' : left.length ? 'GEAR LEFT AT' : 'GEAR GONE AT',
       folk: { k: 'armed', x: k.x, y: k.y, left },
       text: n
