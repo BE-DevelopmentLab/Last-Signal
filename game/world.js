@@ -537,11 +537,22 @@ const slopeF = s => clamp(1 - Math.abs(s) * 1.7 - Math.max(0, s) * 0.6, 0.28, 1.
 const gScore = new Float32Array(PN * PN),
   came = new Int32Array(PN * PN),
   done = new Uint8Array(PN * PN);
-function findPath(a, b, foe = 'careful') {
+// near: the player picked this leg, so keep close to the line between its ends instead of finding a better way round
+function findPath(a, b, foe = 'careful', near = false) {
   // A* over the grid, adapted from Frontlines
   const s = pIdx(a.x, a.y),
     t = pIdx(b.x, b.y);
   if (s === t) return [{ x: b.x, y: b.y }];
+  const lx = b.x - a.x,
+    ly = b.y - a.y,
+    l2 = lx * lx + ly * ly || 1,
+    off = n => {
+      const px = ((n % PN) + 0.5) * HR - a.x,
+        py = (((n / PN) | 0) + 0.5) * HR - a.y,
+        u = clamp((px * lx + py * ly) / l2, 0, 1);
+      return 1 + Math.max(0, Math.hypot(px - u * lx, py - u * ly) - HR) / HR;
+    };
+  near = near && foe !== 'drive'; // a truck has to keep to the road
   gScore.fill(Infinity);
   came.fill(-1);
   done.fill(0);
@@ -608,7 +619,7 @@ function findPath(a, b, foe = 'careful') {
         const n = ny * PN + nx;
         if (done[n]) continue;
         const L = (dx && dy ? 1.414 : 1) * HR,
-          g = gScore[k] + (L * (ck + cellCost(n, foe))) / 2 / slopeF((PH[n] - PH[k]) / L);
+          g = gScore[k] + ((L * (ck + cellCost(n, foe))) / 2 / slopeF((PH[n] - PH[k]) / L)) * (near ? off(n) : 1);
         if (g < gScore[n]) {
           gScore[n] = g;
           came[n] = k;
