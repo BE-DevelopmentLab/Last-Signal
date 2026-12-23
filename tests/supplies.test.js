@@ -159,6 +159,23 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
     'and say what is left',
     t.obs.concat(G.log).some(e => /Still here: 2 food, 3 batteries, 2 medicine/.test(e.text)),
   );
+  const last = () =>
+    t.obs
+      .concat(G.log)
+      .filter(e => /Searched/.test(e.text))
+      .pop().text;
+  check('and what they took', /Took 7 food\./.test(last()), last());
+  t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
+  run(80);
+  check('full packs are not an empty place', /packs are full.*Still here: 2 food/.test(last()), last());
+  t.carry.food = 0;
+  G.stock.STORE = { food: 0, scanner: 1, frs: 1, meds: 1 };
+  t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
+  run(80);
+  check('radios are named', /Took 1 medicine, a scanner, a walkie-talkie\./.test(last()), last());
+  t.tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }];
+  run(80);
+  check('an empty place says so', /It is empty/.test(last()), last());
   let n = 0;
   for (let s = 1; s <= 20; s++) {
     const H = fresh(s),
