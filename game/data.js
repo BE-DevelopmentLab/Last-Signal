@@ -351,7 +351,7 @@ const PLACE_DEFS = [
   { id: 'ORCHARD', name: 'Orchard', kind: 'loot', x: 2820, y: 4090, n: 1, loot: { food: 8 } },
   { id: 'SAWMILL', name: 'Sawmill', kind: 'loot', x: 2250, y: 2740, n: 2, loot: { parts: 5, food: 1 } },
   { id: 'QUARRY', name: 'Quarry', kind: 'loot', x: 5570, y: 5750, n: 1, loot: { parts: 3, batt: 2 } },
-  { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3780, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
+  { id: 'STATION', name: 'Fire Station', kind: 'loot', x: 3840, y: 6400, n: 1, loot: { meds: 2, batt: 3, frs: 1, food: 3 } },
   { id: 'CONVOY', name: 'Wrecked Convoy', kind: 'loot', x: 4960, y: 3960, n: 0, loot: { batt: 4, parts: 3, food: 3, meds: 1, ammo: 4 } },
   { id: 'TOWER', name: 'Fire Tower', kind: 'peak', x: 1960, y: 3780, n: 0, loot: { parts: 2, batt: 1 } },
   { id: 'GAPHILL', name: 'Gap Hill', kind: 'peak', x: 3460, y: 8960, n: 0, snap: 0 },

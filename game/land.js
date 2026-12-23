@@ -71,6 +71,9 @@ function groundMask(n) {
         c.restore();
       }
     });
+  // no crops against a wall, nor in the yard of a place that is not a farm
+  const byHouse = (x, y) =>
+    BUILT.some(b => Math.hypot(x - b.x, y - b.y) < Math.hypot(b.w, b.d) + (/^(FARM|ORCHARD)$/.test(b.at) || PLACE[b.at].kind === 'town' ? 14 : 70));
   const m = cv.getContext('2d').getImageData(0, 0, n, n).data,
     out = new Uint8Array(n * n * 4),
     wood = (x, y) => {
@@ -94,7 +97,7 @@ function groundMask(n) {
       if (w < 0.25 && rd > 60 && roadD(x, y) > 30 && (roadD(x, y) > 60 || ROADS.big.d(x, y) > 14) && hAt(x, y) < 960 && !inLot(x, y, 12)) {
         const q = Math.floor(x / 210 + y / 900) * 3 + Math.floor(y / 170) * 7;
         const e = Math.min(1, Math.min((y / 170) % 1, 1 - ((y / 170) % 1)) * 12);
-        if (((q % 5) + 5) % 5 < 2) field = e * (1 - w * 3);
+        if (((q % 5) + 5) % 5 < 2 && !byHouse(x, y)) field = e * (1 - w * 3);
       }
       out[k] = w * 255;
       out[k + 1] = Math.max(m[k], 235 * (1 - sstep(RIVER_W + 4, RIVER_W + 18, rd)));

@@ -594,7 +594,11 @@ function yards(own, r, single) {
       if (single && r() < 0.8) {
         const p = placer(b.r, b.x, b.y);
         p.turn = b.r;
-        parked(p, b.w / M + 3, b.d / M - 1, r() * 0.6 + 1.2, r() < 0.5 ? 'pickup' : 'sedan');
+        const u = [b.w / M + 3, -b.w / M - 3].find(u => {
+          const q = p.to(u, b.d / M - 1);
+          return !BUILT.some(o => o !== b && dist(o, q) < Math.max(o.w, o.d) + 18);
+        });
+        if (u) parked(p, u, b.d / M - 1, r() * 0.6 + 1.2, r() < 0.5 ? 'pickup' : 'sedan');
       }
       continue;
     }

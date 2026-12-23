@@ -253,15 +253,16 @@ const BUILT = [];
     const L = LAYOUT[p.id];
     if (!L || !L.main) continue;
     const n = roadNear(p),
-      face = n.d < 260 ? Math.atan2(n.x - p.x, n.y - p.y) : 0.6,
       s = size(L.main);
-    let b = null;
-    // back from the road until it fits, then to either side
-    for (let k = 0; k < 60 && !b; k++) {
+    let face = n.d < 260 ? Math.atan2(n.x - p.x, n.y - p.y) : 0.6,
+      b = null;
+    // back from the road until it fits, then to either side, then across the road. Never with a creek between it and its road
+    for (let k = 0; k < 120 && !b; k++) {
+      if (k === 60) face += Math.PI;
       const back = s.d + ((STRUCT[L.main].porch || 0) + (L.back || 0)) * LIFE + 14 + (k % 6) * 10,
-        off = Math.ceil(((k / 6) | 0) / 2) * 14 * ((k / 6) & 1 ? 1 : -1),
+        off = Math.ceil((((k % 60) / 6) | 0) / 2) * 14 * ((k / 6) & 1 ? 1 : -1),
         q = { kind: L.main, x: p.x - Math.sin(face) * back + Math.cos(face) * off, y: p.y - Math.cos(face) * back - Math.sin(face) * off, r: face, ...s };
-      if (fits(q, 12)) b = q;
+      if (fits(q, 12) && !(n.d < 260 && overWater(q, n))) b = q;
     }
     if (!b) throw new Error('No room for the building at ' + p.id);
     add(b.kind, b.x, b.y, face, p.id);
