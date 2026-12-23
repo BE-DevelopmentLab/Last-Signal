@@ -500,17 +500,148 @@ const SPECIES = [
   [63, 'bare'],
   [5, 'pine'],
 ];
+// The trees made in Blender have more kinds: maple, oak, beech, poplar, nearly bare, hemlock
+const MADE = ['maple', 'oak', 'beech', 'poplar', 'bare', 'hemlock'],
+  MIX = [1, 0, 3, 1, 2, 0, 1, 3, 2, 1],
+  MADE_TINT = [
+    [
+      [1.05, 1, 0.95],
+      [1.02, 0.78, 0.74],
+      [1.02, 1.12, 0.88],
+      [0.92, 0.86, 0.8],
+    ],
+    [
+      [1, 1, 1],
+      [0.9, 0.88, 0.85],
+      [0.92, 1.02, 0.86],
+      [1.1, 1.02, 0.92],
+    ],
+    [
+      [1, 1, 1],
+      [0.92, 1, 0.86],
+      [1.06, 0.96, 0.86],
+    ],
+    [
+      [1, 1, 1],
+      [0.9, 1, 0.86],
+      [1.08, 1.02, 0.94],
+    ],
+    [[1, 1, 1]],
+    [
+      [1, 1, 1],
+      [0.86, 0.92, 0.9],
+      [1.08, 1.06, 0.92],
+    ],
+  ];
 const kindOf = (x, y, t, con) => {
   const v = clamp(nSml(x, y) * 0.5 + t * 0.5, 0, 0.99);
+  if (LAND.made) return con ? 5 : v > 0.8 ? 4 : MIX[((t * 90) | 0) % 10];
   return con ? 4 : v > 0.76 ? 3 : ((t * 90) | 0) % 3;
 };
+const madeTint = (col, k, x, y, t) => {
+  const L = MADE_TINT[k];
+  return col.fromArray(L[((nSml(x, y) * 0.5 + ((t * 7.3) % 1) * 0.5) * L.length) | 0]).multiplyScalar(0.9 + t * 0.2);
+};
 const treeTint = (col, k, x, y, t) =>
-  k === 4
-    ? col.set('#56664c').multiplyScalar(0.85 + t * 0.4)
-    : k === 3
-      ? col.setScalar(1)
-      : col.copy(TINT[k % 2][clamp(((nSml(x, y) * 0.55 + t * 0.45) * 6) | 0, 0, 5)]).multiplyScalar(0.84 + t * 0.25);
-const treeSize = (h, s, k) => ((h + s * 1.4) * (k === 4 ? 1.1 : 1.02)) / 26;
+  LAND.made
+    ? madeTint(col, k, x, y, t)
+    : k === 4
+      ? col.set('#56664c').multiplyScalar(0.85 + t * 0.4)
+      : k === 3
+        ? col.setScalar(1)
+        : col.copy(TINT[k % 2][clamp(((nSml(x, y) * 0.55 + t * 0.45) * 6) | 0, 0, 5)]).multiplyScalar(0.84 + t * 0.25);
+const treeSize = (h, s, k) => ((h + s * 1.4) * (k === (LAND.made ? 5 : 4) ? 1.1 : 1.02)) / 26;
+
+const ball = g => {
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 14, 0), CH * 0.71 + 62);
+  return g;
+};
+// Swaps the drawn woods for the ones made in Blender, once those have arrived. Every tree and bush stays where it is
+function madeWoods() {
+  const { J, body } = openModel(MODEL_DATA.trees),
+    { at, size, type } = J.pics[0],
+    im = new Image(),
+    G_ = {};
+  delete MODEL_DATA.trees;
+  J.nodes.forEach(q => q.mesh != null && (G_[q.name] = madeGeo(unpackMesh(J.meshes[q.mesh], body), J.meshes[q.mesh].n, q.name)));
+  im.onload = () => {
+    // colour is the left half of the picture, and how much of each point the leaves cover is the right half
+    const n = im.height,
+      half = x =>
+        cvs(n, n, c => c.drawImage(im, -x, 0))
+          .getContext('2d')
+          .getImageData(0, 0, n, n).data,
+      out = new Uint8Array(half(0).buffer),
+      cover = half(n);
+    for (let i = 0; i < out.length; i += 4) out[i + 3] = cover[i];
+    const t = new THREE.DataTexture(out, n, n, THREE.RGBAFormat);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 2;
+    t.needsUpdate = true;
+    const leaf = { map: t, alphaTest: 0.42 };
+    RL.mat.tree = plant(leaf, 'made', { high: n, fill: 0.1, crisp: 0.8 });
+    RL.mat.far = plant(leaf, 'made', { far: 1, high: n, fill: 0.1, crisp: 0.8 });
+    LAND.depth.map = LAND.farDepth.map = t;
+    LAND.geo.trees = MADE.map(k => [0, 1, 2].map(l => G_[k + l]));
+    LAND.geo.bush = [G_.rhodo, G_.brush];
+    LAND.made = true;
+    farWoods();
+    LAND.key = ''; // plant again
+    ren.shadowMap.needsUpdate = true;
+  };
+  im.src = URL.createObjectURL(new Blob([body.slice(at, at + size)], { type }));
+}
+function madeGeo(p, n, name) {
+  // the shade inside the crown, and a number for each spray so that they open up one at a time in front of your people
+  const g = new THREE.BufferGeometry(),
+    P_ = p.POSITION,
+    ix = p.index,
+    leafy = i => p.TEXCOORD_0[i * 2] > 65535 * 0.31,
+    lo = [1e9, 1e9, 1e9],
+    hi = [-1e9, -1e9, -1e9],
+    col = new Float32Array(n * 3),
+    rnd = new Float32Array(n),
+    r = mulberry(n),
+    con = name.startsWith('hemlock'),
+    low = name === 'rhodo' || name === 'brush';
+  for (let i = 0; i < n; i++)
+    if (leafy(i))
+      for (let c = 0; c < 3; c++) {
+        lo[c] = Math.min(lo[c], P_[i * 3 + c]);
+        hi[c] = Math.max(hi[c], P_[i * 3 + c]);
+      }
+  const shade = i => {
+    const [x, y, z] = [0, 1, 2].map(c => P_[i * 3 + c]),
+      u = (y - lo[1]) / (hi[1] - lo[1]);
+    if (con) return (0.5 + 0.62 * Math.min(1, Math.hypot(x, z) / (hi[0] * (1.08 - u)))) * (0.85 + u * 0.25);
+    if (low) return 0.5 + u * 0.65;
+    const e = [x, y, z].map((v, c) => (2 * (v - (lo[c] + hi[c]) / 2)) / (hi[c] - lo[c]));
+    return 0.42 + 0.55 * Math.min(1, Math.hypot(...e)) + 0.22 * e[1];
+  };
+  let id = 0,
+    wood = 0,
+    k = 0;
+  for (let t = 0; t < ix.length; t += 3) {
+    const leaf = leafy(ix[t]);
+    if (leaf && k++ % 2 === 0) id = r();
+    if (!leaf && t % 24 === 0) wood = 2.5 + r() * 0.5;
+    for (let c = 0; c < 3; c++) {
+      const i = ix[t + c],
+        s = leaf ? shade(i) * (0.68 + id * 0.56) : P_[i * 3 + 1] > lo[1] + 2 ? 0.72 : 1;
+      col.fill(s, i * 3, i * 3 + 3);
+      rnd[i] = leaf ? id : wood;
+    }
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P_, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(p.NORMAL, 4, true));
+  g.setAttribute('uv', new THREE.BufferAttribute(p.TEXCOORD_0, 2, true));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('rnd', new THREE.BufferAttribute(rnd, 1));
+  g.setIndex(new THREE.BufferAttribute(ix, 1));
+  return ball(g);
+}
 
 function initLand() {
   GR.rN.value = noiseTex();
@@ -538,15 +669,11 @@ function initLand() {
       );
   };
   LAND.depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: pic, alphaTest: 0.42, side: THREE.DoubleSide });
-  const ball = g => {
-    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 14, 0), CH * 0.71 + 62);
-    return g;
-  };
   LAND.geo = {
     trees: SPECIES.map(([s, k]) => [0, 1, 2].map(l => ball(growTree(s, k, l)))),
     tall: [ball(tuftGeo(34, 1.6, 4.5, 0.32, 3)), ball(tuftGeo(12, 1.7, 4.5, 0.7, 4))],
     low: [ball(tuftGeo(18, 1.5, 2.1, 0.24, 7)), ball(tuftGeo(6, 1.6, 2.1, 0.5, 8))],
-    bush: ball(bushGeo(3)),
+    bush: [ball(bushGeo(3))],
     rock: [ball(rockGeo(2)), ball(rockGeo(9))],
   };
   LAND.grp = new THREE.Group();
@@ -556,6 +683,10 @@ function initLand() {
 }
 function farWoods() {
   // every big tree in the valley as a simple shape, in blocks of a kilometre
+  for (const m of [...LAND.farGrp.children]) {
+    LAND.farGrp.remove(m);
+    m.dispose();
+  }
   const T = trees(),
     S = 1000,
     by = new Map(),
@@ -635,7 +766,7 @@ function plantSquare(i, j) {
     g.add(m);
     return m;
   };
-  const bins = SPECIES.map(() => []);
+  const bins = LAND.geo.trees.map(() => []);
   for (const s of stemCell(i, j)) bins[kindOf(s[0], s[1], s[5], s[6])].push(s);
   bins.forEach((L, k) => {
     const m = inst(
@@ -681,15 +812,18 @@ function plantSquare(i, j) {
     false,
   );
   sq.small = [
-    (sq.bush = inst(
-      LAND.geo.bush,
-      RL.mat.tree,
-      bush,
-      s => {
-        at(s);
-        col.set(s[3] < 0.55 ? '#66734a' : '#95683f').multiplyScalar(1 + s[3] * 0.2);
-      },
-      true,
+    ...(sq.bush = LAND.geo.bush.map((g_, n) =>
+      inst(
+        g_,
+        RL.mat.tree,
+        LAND.made ? bush.filter(s => s[3] < 0.55 === !n) : bush,
+        s => {
+          at(s);
+          if (LAND.made) col.setScalar(0.9 + ((s[3] * 9) % 1) * 0.25);
+          else col.set(s[3] < 0.55 ? '#66734a' : '#95683f').multiplyScalar(1 + s[3] * 0.2);
+        },
+        true,
+      ),
     )),
     ...rk.map((L, n) =>
       inst(
@@ -780,6 +914,6 @@ function landUpdate(cam, L) {
     }
     if (s.tall) s.tall.visible = far < gr * 1.6;
     if (s.low) s.low.visible = far < gr;
-    if (s.bush) s.bush.visible = lod < 2;
+    for (const m of s.bush) if (m) m.visible = lod < 2;
   }
 }
