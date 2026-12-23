@@ -852,3 +852,11 @@ td {
     gap: 8px;
   }
 }
+
+/* packing lists keep the name and the choice on one line */
+select[data-kit],
+select[data-want] {
+  flex: 0 0 122px;
+  width: 122px;
+  min-width: 0;
+}

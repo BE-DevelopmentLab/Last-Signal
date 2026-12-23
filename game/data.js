@@ -36,6 +36,7 @@ const GOALS = {
   gap: 'GAP',
   hours: 72, // of overwatch that must be reported to camp, in all
   check: 360, // between calls from whoever is watching
+  pack: { food: 4, batt: 2 }, // the least that people sent from camp to keep watch take along: days of food each, and batteries
   near: 1600, // how close to the gap a repeater counts
   repLife: 7200, // how long a repeater runs on one battery
   smash: 0.012, // chance a minute that soldiers standing by a hidden repeater notice it

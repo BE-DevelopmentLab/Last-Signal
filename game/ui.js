@@ -585,7 +585,11 @@ function openMenu(sx, sy, p) {
     if (rep) its.push(['battery', "Change the repeater's battery", 'Takes one battery they carry']);
     if (near && near.id === GOALS.town) its.push(['signs', 'Look for signs of a resistance', 'Three hours, asking quietly. By day someone may talk']);
     if (dist(at, PLACE[GOALS.gap]) < GOALS.near)
-      its.push(['overwatch', 'Keep overwatch from here', 'They stay hidden and call every six hours, until you call them off']);
+      its.push([
+        'overwatch',
+        'Keep overwatch from here',
+        `They stay hidden and call every six hours, until you call them off. From camp they pack ${GOALS.pack.food} days of food`,
+      ]);
     if (town && town.known) {
       const s = town.seen;
       its.push(
@@ -663,6 +667,12 @@ function openMenu(sx, sy, p) {
                     !(near && ['peak', 'hide'].includes(near.kind))
                   ? p
                   : at;
+      // A long watch needs more than a day's food, so they pack it unless the player chose more
+      if (o === 'overwatch')
+        for (const t of ts.filter(atCamp)) {
+          t.kit.food = Math.max(t.kit.food, GOALS.pack.food);
+          t.kit.batt = Math.max(t.kit.batt, GOALS.pack.batt);
+        }
       giveAll(
         ts,
         (t, i) => [

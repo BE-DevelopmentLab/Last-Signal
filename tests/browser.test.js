@@ -201,7 +201,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('14-harlow');
   await ev(() => {
     __ls.UI.speed = 1;
-    G.t = 1440 * 10 + 300;
+    Object.assign(G.goal, { contact: 1, res: 1, look: { FLAGPOND: { day: 1, night: 1 }, TRUCKSTOP: { day: 1, night: 1 } } });
+    G.goal.watch.mins = GOALS.hours * 60;
     G.camp.food = 99;
   });
   await ev(() => {

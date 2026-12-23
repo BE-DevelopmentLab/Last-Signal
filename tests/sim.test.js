@@ -65,6 +65,11 @@ const bots = {
     // a repeater that went quiet is replaced by the other two
     const g_ = G.goal,
       wait = A && A.tasks.some(k => k.kind === 'overwatch');
+    // the watch is done but the truck stop was only seen by day, or by night
+    if (wait && !A.hunt && L.goalList()[4].done && !m.last) {
+      m.last = 1;
+      go(A, ...[1, 2, 3].map(() => ['observe', PLACE.TRUCKSTOP]));
+    }
     if (free(B) && wait && c.reps && (g_.watch.missed || G.t - Math.max(g_.watch.last, m.rp || 0) > 700)) {
       m.rp = G.t;
       B.kit = { food: 1, batt: 1, meds: 0, ammo: 0 };
@@ -100,7 +105,7 @@ const bots = {
         if (!night) go(A, ['signs', T], ['signs', T]);
       } else if ((c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night && c.food >= 8) {
         if (A.radio !== 'ham') L.giveRadio(A, 'ham');
-        A.policy = 'report';
+        A.policy = 'silent'; // check-ins go out all the same
         A.kit = { food: 5, batt: 2, meds: 0, ammo: 0 };
         if (c.reps) L.pack(A, 'rep', true);
         const plan = [
