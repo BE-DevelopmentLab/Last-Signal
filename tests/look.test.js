@@ -102,14 +102,14 @@ const errs = [];
         V.fpitch = 0.62;
         V.fD = 120;
       }),
-    harlow: () =>
+    flagpond: () =>
       ev(() => {
         const q = PLACE.FLAGPOND;
         go(q.x + 45, q.y + 75);
         V.fpitch = 0.6;
         V.fD = 190;
       }),
-    'harlow-close': () =>
+    'flagpond-close': () =>
       ev(() => {
         const q = PLACE.FLAGPOND;
         go(q.x - 30, q.y + 45);
@@ -180,7 +180,7 @@ const errs = [];
       }),
     recon: () =>
       ev(() => {
-        const q = PLACE.PINEFORK;
+        const q = PLACE.RICEBEND;
         go(q.x + 60, q.y + 260);
         V.fpitch = 0.45;
         V.fD = 430;
@@ -201,7 +201,7 @@ const errs = [];
         V.fD = 150;
       }),
   };
-  const want = (process.argv[3] || 'map,map-far,foot-camp,foot-woods,foot-tilt,harlow,farm,road,night').split(',');
+  const want = (process.argv[3] || 'map,map-far,foot-camp,foot-woods,foot-tilt,flagpond,farm,road,night').split(',');
   await p.click('#tn');
   await ev(() => {
     G.t = 10 * 60;

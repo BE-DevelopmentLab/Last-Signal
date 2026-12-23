@@ -191,8 +191,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('x');
   await ev(() => {
     const t = UI.field;
-    t.x = PLACE.CUTLER.x + 20;
-    t.y = PLACE.CUTLER.y + 70;
+    t.x = PLACE.RICECREEK.x + 20;
+    t.y = PLACE.RICECREEK.y + 70;
     F.men.forEach((m, i) => {
       m.x = t.x + i * 6;
       m.y = t.y + i * 3;

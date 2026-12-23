@@ -49,11 +49,12 @@ const GOALS = {
   enough: 2, // signs, or trust, before someone in town says where the resistance meets
   trust: 40,
   talk: 0.15, // chance, by day, that someone tells the soldiers who was asking
-  signs: [
-    'A chalk mark on the tobacco barn, low down and fresh. Someone redraws it.',
-    'A cache under the floor of a dead trailer: tins, bandages and a box of rifle rounds, all dusted off.',
-    'A wire antenna strung under the eaves and painted to match. Somebody here is listening.',
-  ],
+  // what each of the resistance's SIGNS in world.js looks like to someone who finds it
+  signs: {
+    CHALK: 'A chalk mark on the tobacco barn, low down and fresh. Someone redraws it.',
+    CACHE: 'A cache behind a farmhouse: tins, bandages and a box of rifle rounds, all dusted off.',
+    ANTENNA: 'A wire antenna behind a trailer, covered and painted to match. Somebody here is listening.',
+  },
 };
 // Channels, listening and tricks on the air. Times in minutes unless it says otherwise
 const ONAIR = {
@@ -263,9 +264,30 @@ const LP_RX = -125,
   LP_ANT = 9,
   ENEMY_TX = 40;
 const PEOPLE = [
-  { id: 'ruth', name: 'Ruth Calloway', skill: 'scout', weapon: 'rifle', kit: 'Binoculars, snares', bio: 'Hunting guide. Knows every hollow on the west side.' },
-  { id: 'dean', name: 'Dean Marsh', skill: 'soldier', weapon: 'ar15', kit: 'Field dressing, wire cutters', bio: 'Infantry, two tours. Sleeps badly.' },
-  { id: 'eli', name: 'Eli Stroud', skill: 'engineer', weapon: 'shotgun', kit: 'Tool roll, wire, tape', bio: 'Kept the county school buses running.' },
+  {
+    id: 'ruth',
+    name: 'Ruth Calloway',
+    skill: 'scout',
+    weapon: 'rifle',
+    kit: 'Binoculars, snares',
+    bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
+  },
+  {
+    id: 'dean',
+    name: 'Dean Marsh',
+    skill: 'soldier',
+    weapon: 'ar15',
+    kit: 'Field dressing, wire cutters',
+    bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
+  },
+  {
+    id: 'eli',
+    name: 'Eli Stroud',
+    skill: 'engineer',
+    weapon: 'shotgun',
+    kit: 'Tool roll, wire, tape',
+    bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
+  },
   { id: 'nora', name: 'Nora Voss', skill: 'medic', weapon: 'pistol', kit: 'Trauma bag', bio: 'Emergency room nurse from Roanoke.' },
   {
     id: 'jude',
@@ -337,9 +359,9 @@ const SKILL = {
 // Where everything stands, in metres east (x) and south (y) of the map's north-west corner. The towns other than Flag Pond are invented
 const PLACE_DEFS = [
   { id: 'FLAGPOND', name: 'Flag Pond', kind: 'town', x: 3560, y: 2080, n: 11, church: true },
-  { id: 'PINEFORK', name: 'Pine Fork', kind: 'town', x: 3710, y: 6800, n: 9 },
-  { id: 'CUTLER', name: 'Cutler', kind: 'town', x: 2950, y: 5040, n: 5, church: true },
-  { id: 'LAUREL', name: 'Laurel Camp', kind: 'town', x: 5630, y: 4550, n: 4 },
+  { id: 'RICEBEND', name: 'Rice Bend', kind: 'town', x: 3710, y: 6800, n: 9 },
+  { id: 'RICECREEK', name: 'Rice Creek', kind: 'town', x: 2950, y: 5040, n: 5, church: true },
+  { id: 'HIGGINS', name: 'Higgins Creek', kind: 'town', x: 5630, y: 4550, n: 4 },
   { id: 'BRIDGE', name: 'Sams Creek Bridge', kind: 'checkpoint', x: 4130, y: 4420, n: 2 },
   { id: 'TRUCKSTOP', name: 'I-26 Truck Stop', kind: 'checkpoint', x: 3440, y: 8620, n: 2 },
   { id: 'GAP', name: 'Sams Gap', kind: 'sight', x: 3270, y: 9020, n: 0 },
@@ -397,9 +419,9 @@ const STRUCT = {
 // homes: how the houses of a town are mixed. They line its roads
 const LAYOUT = {
   FLAGPOND: { homes: ['church', 'post', 'tobacco', 'farmA', 'trailer', 'farmB', 'farmA', 'farmB', 'trailer', 'farmA', 'farmB', 'farmA', 'trailer', 'farmB'] },
-  PINEFORK: { homes: ['farmB', 'farmA', 'trailer', 'farmA', 'tobacco', 'farmB', 'trailer', 'farmA', 'farmB', 'trailer'] },
-  CUTLER: { homes: ['church', 'farmA', 'farmB', 'tobacco', 'farmA', 'trailer', 'farmB'] },
-  LAUREL: { homes: ['trailer', 'farmA', 'trailer', 'shed'] },
+  RICEBEND: { homes: ['farmB', 'farmA', 'trailer', 'farmA', 'tobacco', 'farmB', 'trailer', 'farmA', 'farmB', 'trailer'] },
+  RICECREEK: { homes: ['church', 'farmA', 'farmB', 'tobacco', 'farmA', 'trailer', 'farmB'] },
+  HIGGINS: { homes: ['trailer', 'farmA', 'trailer', 'shed'] },
   BRIDGE: { main: 'shed' },
   TRUCKSTOP: { main: 'weigh' },
   SCHOOL: { main: 'school' },
@@ -424,7 +446,7 @@ const CAMP_AT = { x: 1840, y: 5000 };
 const BALD = 1560; // metres above the sea where the woods give way to grass
 const CONTACT_DEFS = [
   { id: 'MERCER', voice: 'Mercer', who: 'a man with a slow drawl', place: 'FLAGPOND', freq: 146.52 },
-  { id: 'DOC', voice: 'Doc Abel', who: 'an older woman, precise', place: 'PINEFORK', freq: 146.55 },
+  { id: 'DOC', voice: 'Doc Abel', who: 'an older woman, precise', place: 'RICEBEND', freq: 146.55 },
   { id: 'WREN', voice: 'Wren', who: 'young, talks fast', place: 'QUARRY', freq: 147.09 },
 ];
 // Costs in parts and batteries

@@ -9,22 +9,16 @@ function fitGoals(g, old) {
   if (g.goal && g.goal.five) return;
   delete g.link;
   g.known.reps = g.known.reps || [];
-  g.goal = { five: 1, signs: 0, cell: null, res: 0, look: {}, watch: { mins: 0, last: 0, who: null }, said: {} };
-  const home = (kind, name) => {
-      const b = BUILT.find(q => q.at === GOALS.town && q.kind === kind);
-      return b && { x: b.x, y: b.y, name };
-    },
-    post = home('post') || PLACE[GOALS.town];
+  g.goal = { five: 1, signs: 0, cell: null, res: 0, look: {}, marks: [], watch: { mins: 0, last: 0, who: null }, said: {} };
   g.cell = {
-    ...pick(
-      [home('church', 'the cellar under the church'), home('tobacco', 'the loft of the tobacco barn')]
-        .filter(Boolean)
-        .concat({ ...PLACE.SCHOOL, name: 'the boiler room of the old school' }),
-    ),
-    signs: GOALS.signs.slice().sort(() => R() - 0.5),
+    x: SIGNS.CELLAR.x,
+    y: SIGNS.CELLAR.y,
+    name: 'the cellar behind the farmhouse',
+    signs: Object.keys(GOALS.signs).sort(() => R() - 0.5),
     found: 0,
     met: false,
   };
+  const post = SIGNS.GUARDED;
   // dark: they are there only after dark
   g.holds = [
     { id: 'the truck stop', at: GOALS.stop, x: PLACE[GOALS.stop].x, y: PLACE[GOALS.stop].y, full: 8 + ri(5), change: 17 + ri(4) },
@@ -80,6 +74,7 @@ function goalList() {
 // Called for each part of a report that bears on an objective, once it reaches camp
 function goalHeard(o, t, when) {
   const g = G.goal;
+  for (const id of o.marks || []) if (!g.marks.includes(id)) g.marks.push(id);
   if (o.k === 'sign') g.signs++;
   else if (o.k === 'cell') g.cell = o.cell;
   else if (o.k === 'res') g.res = G.t;
@@ -153,13 +148,13 @@ function goalLook(k) {
         ? n
           ? `After dark an army truck pulls up at the post office. ${n} soldiers sleep there, and one walks the road all night.`
           : 'The post office is dark. The soldiers who slept there have not been replaced.'
-        : 'Curfew notices on the post office door, and a ration line with someone taking names. No soldiers by day, but there are fresh truck tracks behind the building.'
+        : 'Curfew notices by the church, and a ration line at the store with someone taking names. No soldiers by day, but there are fresh truck tracks beside the post office.'
       : night
         ? n
           ? `Floodlights on a generator, ${Math.ceil(n / 2)} on guard and the rest asleep. The guard changes at ${h.change}:00, and for ten minutes nobody watches the trees.`
           : 'No lights and nobody on guard.'
         : `${n ? n + ' soldiers' : 'Nobody'} at the inspection building${n ? ', and the barrier is down' : ''}. About ${2 + (h.full % 4)} army trucks an hour, most of them going to Asheville.`;
-  return { text, goal: { k: 'look', id, night } };
+  return { text, goal: { k: 'look', id, night, marks: id !== GOALS.town ? [] : !night ? ['NOTICES', 'RATIONS'] : n ? ['GUARDED', 'PARKED'] : [] } };
 }
 // Soldiers at a post they never leave. They do not chase anyone: they call a patrol
 function holdStep(t, dt) {
@@ -320,7 +315,15 @@ const GOAL_TASK = {
     const s = R() < GOALS.find + (isLocal(t) ? GOALS.locals.find : 0) ? c.signs.shift() : null;
     if (s) {
       c.found++;
-      observe(t, { kind: 'fact', tone: 'good', x: k.x, y: k.y, say: 'SIGNS OF FRIENDS AT', goal: { k: 'sign' }, text: s });
+      observe(t, {
+        kind: 'fact',
+        tone: 'good',
+        x: SIGNS[s].x,
+        y: SIGNS[s].y,
+        say: 'SIGNS OF FRIENDS AT',
+        goal: { k: 'sign', marks: [s] },
+        text: GOALS.signs[s],
+      });
     } else
       observe(t, {
         kind: 'fact',

@@ -42,7 +42,8 @@ const bots = {
       }
     }
     if (!c.job) {
-      if (!c.reps && !G.teams.some(t => t.bag.rep)) L.build('repeater');
+      if (c.cond < 40) L.build('service');
+      else if (!c.reps && !G.teams.some(t => t.bag.rep)) L.build('repeater');
       else if (c.radios.ham < 1 && !G.teams.some(t => t.radio === 'ham')) L.build('ham');
     }
     if (m.talk && L.campRadio() && G.t > (m.nx || 0)) {
@@ -54,6 +55,13 @@ const bots = {
     }
     const free = t => t && atCamp(t) && !t.tasks.length && !c.move;
     const st = id => G.stock[id] && Object.values(G.stock[id]).some(v => v > 0);
+    // Nora lives off the woods close to camp
+    const N = mine('nora');
+    if (N && N !== A && N !== B && free(N) && !L.isNight() && L.hour() < 14) {
+      N.kit = { food: 0, batt: 0, meds: 0, ammo: 0 };
+      m.f = (m.f || 0) + 1;
+      go(N, ['forage', { x: c.x + Math.cos(m.f * 1.7) * 700, y: c.y + Math.sin(m.f * 1.7) * 700 }]);
+    }
     // a repeater that went quiet is replaced by the other two
     const g_ = G.goal,
       wait = A && A.tasks.some(k => k.kind === 'overwatch');
@@ -81,20 +89,26 @@ const bots = {
         night = L.isNight(),
         T = PLACE.FLAGPOND,
         S = PLACE.TRUCKSTOP;
-      if (!g.contact) {
-        if (!night) go(A, ['meet', T], ['signs', T]);
-      } else if (!look('FLAGPOND').day && !night) go(A, ['observe', T], ['signs', T]);
-      else if (g.cell && !g.res) go(A, ['cell', g.cell], ...(look('FLAGPOND').night ? [] : [['observe', T]]));
-      else if (!g.res && !night) go(A, ['signs', T]);
-      else if (!look('FLAGPOND').night && L.hour() > 15) go(A, ['observe', T]);
-      else if ((!look('TRUCKSTOP').day || !look('TRUCKSTOP').night) && L.hour() > 7.5 && L.hour() < 15) go(A, ['observe', S], ['observe', S], ['observe', S]);
-      else if (g.res && (c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night) {
+      if (!g.contact || !look('FLAGPOND').day || !look('FLAGPOND').night) {
+        if (L.hour() < 13 && !night) {
+          A.kit = { food: 2, batt: 0, meds: 0, ammo: 0 };
+          go(A, ...(g.contact ? [] : [['meet', T]]), ['signs', T], ['observe', T], ['signs', T], ['observe', T]);
+        }
+      } else if (g.cell && !g.res) {
+        if (L.hour() > 14) go(A, ['cell', g.cell]);
+      } else if (!g.res) {
+        if (!night) go(A, ['signs', T], ['signs', T]);
+      } else if ((c.reps || G.known.reps.length) && (A.radio === 'ham' || c.radios.ham) && !night && c.food >= 8) {
         if (A.radio !== 'ham') L.giveRadio(A, 'ham');
         A.policy = 'report';
-        A.kit = { food: 4, batt: 2, meds: 0, ammo: 0 };
+        A.kit = { food: 5, batt: 2, meds: 0, ammo: 0 };
         if (c.reps) L.pack(A, 'rep', true);
-        if (A.bag.rep) order(A, { kind: 'repeater', x: PLACE.GAPHILL.x, y: PLACE.GAPHILL.y, how: 'hidden' });
-        order(A, { kind: 'overwatch', x: PLACE.LOOKOUT.x, y: PLACE.LOOKOUT.y, how: 'hidden' }, { queue: true });
+        const plan = [
+          ...(A.bag.rep ? [['repeater', PLACE.GAPHILL]] : []),
+          ...(look('TRUCKSTOP').night ? [] : [1, 2, 3].map(() => ['observe', S])),
+          ['overwatch', PLACE.LOOKOUT],
+        ];
+        plan.forEach((k, i) => order(A, { kind: k[0], x: k[1].x, y: k[1].y, how: 'hidden' }, { queue: i > 0 }));
       }
     }
   },
@@ -119,14 +133,14 @@ const bots = {
       m.nora = 1;
       N.policy = 'silent';
       order(N, [
-        { kind: 'meet', ...xy('CUTLER') },
-        { kind: 'station', ...xy('CUTLER') },
+        { kind: 'meet', ...xy('RICECREEK') },
+        { kind: 'station', ...xy('RICECREEK') },
       ]);
     }
     const n = G.teams.find(t => t.people.includes('nora'));
     if (n && n.station && L.day() >= 4 && !m.rec) {
       m.rec = 1;
-      order(n, [{ kind: 'recruit', ...xy('CUTLER') }, { kind: 'return' }], { byRunner: 1 });
+      order(n, [{ kind: 'recruit', ...xy('RICECREEK') }, { kind: 'return' }], { byRunner: 1 });
     }
     G.maxg = Math.max(G.maxg || 0, ...G.teams.map(t => t.people.length));
   },

@@ -37,7 +37,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - You control the original six and nobody else. Volunteers from towns follow the one who recruited them; if that person is lost, they go home.
 - One of your six can lead 4 volunteers (Dean, the soldier, 6). Volunteers cost 15 trust each. Someone living in a town earns 18 trust a day, a medic 35.
 - What your people do in a town: a medic treats wounds, an engineer finds parts and gets a radio working, a radio operator makes the town a relay, a soldier trains better fighters, a scout reports patrols.
-- Four places can become allies: Flag Pond, Pine Fork, Cutler and Laurel Camp. Only the first two count for the link.
+- Four places can become allies: Flag Pond, Rice Bend, Rice Creek and Higgins Creek. Only the first two count for the link.
 - The military set works at half a watt or 5 W. Repairing it (4 parts) brings back 20 W. The set reaches walkie-talkies as well as ham radios.
 - Every order to someone away from camp still needs the radio, a runner, or one of your people within 160 m who has a radio.
 - All six people start loyal. Secret informers in camp are not in this version.

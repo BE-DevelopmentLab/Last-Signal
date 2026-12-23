@@ -91,11 +91,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('4b-menu');
   await p.click('#menu [data-o=scavenge]');
   console.log('orders', await ev(() => JSON.stringify(teamOf('RUTH').tasks)));
-  // Nora goes to Cutler alone; the operator leaves the tent and comes back
+  // Nora goes to Rice Creek alone; the operator leaves the tent and comes back
   await p.keyboard.press('4');
   console.log('key 4', await ev(() => __ls.UI.sel.join()));
-  await cam('CUTLER', 4600);
-  q = await at('proj(PLACE.CUTLER.x,PLACE.CUTLER.y)');
+  await cam('RICECREEK', 4600);
+  q = await at('proj(PLACE.RICECREEK.x,PLACE.RICECREEK.y)');
   await p.mouse.click(q[0], q[1], { button: 'right' });
   await ev(() => {
     document.getElementById('mback').checked = false;
@@ -114,9 +114,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   console.log('nora', await ev(() => JSON.stringify([teamOf('NORA').obs.map(o => o.text), G.towns[2]])));
   await ev(() => {
     const n = teamOf('NORA');
-    order(n, [{ kind: 'station', x: PLACE.CUTLER.x, y: PLACE.CUTLER.y }], { byRunner: 1 });
+    order(n, [{ kind: 'station', x: PLACE.RICECREEK.x, y: PLACE.RICECREEK.y }], { byRunner: 1 });
     __ls.advance(2880);
-    order(n, [{ kind: 'recruit', x: PLACE.CUTLER.x, y: PLACE.CUTLER.y }, { kind: 'return' }], { byRunner: 1 });
+    order(n, [{ kind: 'recruit', x: PLACE.RICECREEK.x, y: PLACE.RICECREEK.y }, { kind: 'return' }], { byRunner: 1 });
     __ls.advance(300);
   });
   await cam('camp', 1100);

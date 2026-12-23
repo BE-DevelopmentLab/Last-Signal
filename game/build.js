@@ -317,7 +317,11 @@ function building(name, { state = '', color = '', standIn, lights = state ? 0 : 
         for (const i of [-1, 1])
           for (const k of [-1, 1]) {
             // four panes, with the bars left dark between them
-            const at = (u, v) => [x + Math.cos(a) * (i * w * 0.25 + u * w * 0.22), z + k * h * 0.25 + v * h * 0.225, -y - Math.sin(a) * (i * w * 0.25 + u * w * 0.22)];
+            const at = (u, v) => [
+              x + Math.cos(a) * (i * w * 0.25 + u * w * 0.22),
+              z + k * h * 0.25 + v * h * 0.225,
+              -y - Math.sin(a) * (i * w * 0.25 + u * w * 0.22),
+            ];
             P_.push(...at(-1, -1), ...at(1, -1), ...at(1, 1), ...at(-1, -1), ...at(1, 1), ...at(-1, 1));
           }
       }
@@ -334,7 +338,8 @@ function building(name, { state = '', color = '', standIn, lights = state ? 0 : 
 }
 // Lamplight adds to the picture under it, so by day it is black and does nothing. look.js brings it up at dusk
 const lampMat = () =>
-  RL.mat.lamp || (RL.mat.lamp = new THREE.MeshBasicMaterial({ color: '#000000', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  RL.mat.lamp ||
+  (RL.mat.lamp = new THREE.MeshBasicMaterial({ color: '#000000', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
 function drawnVehicle(kind, color) {
   const tk = new THREE.Group(),
     paint = surf('rust', color),

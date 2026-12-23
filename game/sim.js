@@ -172,9 +172,12 @@ function newGame(seed) {
       truth(`${d.voice} was the liar: an enemy operator talking from a listening post, not from ${PLACE[d.place].name}.`);
     }
   }
-  G.towns = ['FLAGPOND', 'PINEFORK', 'CUTLER', 'LAUREL'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
+  G.towns = ['FLAGPOND', 'RICEBEND', 'RICECREEK', 'HIGGINS'].map(id => ({ id, ally: false, radio: false, known: false, trust: 0, pool: PLACE[id].n }));
   fitGoals(G);
-  log('info', 'Dawn. Six of you, a beat-up military radio, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.');
+  log(
+    'info',
+    'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
+  );
   log('info', 'Jude: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
   return G;
 }
@@ -192,12 +195,22 @@ function fitGame(g) {
   if (g.goal) fitGoals(g, true);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
-// place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. Harlow became Flag Pond
+// place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
+const RENAMED = {
+  HARLOW: 'FLAGPOND',
+  PINEFORK: 'RICEBEND',
+  CUTLER: 'RICECREEK',
+  LAUREL: 'HIGGINS',
+  Harlow: 'Flag Pond',
+  'Pine Fork': 'Rice Bend',
+  Cutler: 'Rice Creek',
+  'Laurel Camp': 'Higgins Creek',
+};
 const OLD_MAP = [
   ['FLAGPOND', 5143, 1150],
-  ['PINEFORK', 2988, 6900],
-  ['CUTLER', 3141, 5150],
-  ['LAUREL', 5486, 2900],
+  ['RICEBEND', 2988, 6900],
+  ['RICECREEK', 3141, 5150],
+  ['HIGGINS', 5486, 2900],
   ['BRIDGE', 3809, 4180],
   ['SCHOOL', 5059, 2250],
   ['CLINIC', 3950, 5700],
@@ -244,10 +257,12 @@ function moveGame(g) {
         if (k === 'path')
           o.path = []; // they find a new way
         else walk(o[k], k);
-        if (k === 'HARLOW') {
-          o.FLAGPOND = o.HARLOW;
-          delete o.HARLOW;
-        } else if (typeof o[k] === 'string' && name !== 'people') o[k] = o[k].replace(/\bHARLOW\b/g, 'FLAGPOND').replace(/\bHarlow\b/g, 'Flag Pond');
+        if (typeof o[k] === 'string' && name !== 'people')
+          o[k] = o[k].replace(/\b(HARLOW|PINEFORK|CUTLER|LAUREL|Harlow|Pine Fork|Cutler|Laurel Camp)\b/g, w => RENAMED[w]);
+        if (Object.hasOwn(RENAMED, k)) {
+          o[RENAMED[k]] = o[k];
+          delete o[k];
+        }
       }
     };
   walk(g);
@@ -2400,7 +2415,7 @@ function doTask(t, k, dt) {
           say: 'MET FRIENDS AT',
           x: k.x,
           y: k.y,
-          text: `${pl.name} is ${pl.id === 'LAUREL' ? 'a camp of families hiding in the trees' : 'a handful of houses'}. They will hear us out. Help them and some may follow us.`,
+          text: `${pl.name} is ${pl.id === 'HIGGINS' ? 'a camp of families hiding in the trees' : 'a handful of houses'}. They will hear us out. Help them and some may follow us.`,
         });
         tell();
         tryReport(t);

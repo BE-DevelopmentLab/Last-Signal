@@ -34,7 +34,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
     all = G.patrols.flatMap(p => L.roundOf(p)),
     p = G.patrols[0],
     b = L.roundOf(p),
-    n = Object.values(PLACE).filter(q => q.kind !== 'peak').length;
+    n = Object.values(PLACE).filter(q => q.kind !== 'peak' && q.kind !== 'hide').length;
   check('every place is on exactly one round', all.length === n + 2, `${all.length} stops`);
   check('people can learn how often a patrol comes', L.roundAt(b[0]) >= 2 && L.roundAt({ x: 50, y: 50 }) === 0, `every ${L.roundAt(b[0])} h`);
 }
