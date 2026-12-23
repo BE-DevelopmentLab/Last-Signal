@@ -30,6 +30,7 @@ function goWith(t) {
   UI.hover = null;
   UI.camp = false;
   UI.field = t;
+  UI.kit = false;
   fEnter(t);
   if (LITTER.brass) LITTER.brass.list.length = LITTER.blood.list.length = 0;
   V.fx3 = 9e4; // the first picture starts on them
@@ -218,7 +219,9 @@ const bePerson = id => {
   fieldHud();
 };
 function fieldKey(k) {
-  if (k === 'v' || k === 'escape') leaveField();
+  if (k === 'k') openKit();
+  else if (k === 'escape' && UI.kit) openKit(false);
+  else if (k === 'v' || k === 'escape') leaveField();
   else if (k === 'f') runNow();
   else if (k === 'q') fireTogether();
   else if (k === 'r') {
@@ -389,7 +392,8 @@ function fieldActs(t) {
   if (post) a.push(['observe', 'Watch the post']);
   else if (pl && !atCamp(t)) a.push(['observe', 'Watch from hiding']);
   if (t.bag.rep) a.push(['repeater', 'Place the repeater']);
-  if (t.bag.decoy) a.push(['decoy', 'Place the decoy']);
+  if (t.bag.decoy) a.push(['decoy', 'Place the decoy here']);
+  if ([...G.decoys, ...G.repeaters].some(q => dist(q, t) < 60)) a.push(['takeup', `Pick up the ${G.decoys.some(q => dist(q, t) < 60) ? 'decoy' : 'repeater'}`]);
   if (t.radio === 'ham' && !atCamp(t)) a.push(['relay', 'Relay from here']);
   const q = cacheNear(t, 200),
     mate = G.teams.find(u => u !== t && !atCamp(u) && dist(u, t) < 200);
@@ -456,7 +460,22 @@ function fieldAct(o) {
         o === 'observe' && post
           ? post
           : /^friends/.test(o) ||
-              ['relay', 'repeater', 'decoy', 'return', 'cell', 'overwatch', 'battery', 'stash', 'fetch', 'forage', 'resupply', 'shed', 'arm'].includes(o)
+              [
+                'relay',
+                'repeater',
+                'decoy',
+                'return',
+                'cell',
+                'overwatch',
+                'battery',
+                'takeup',
+                'stash',
+                'fetch',
+                'forage',
+                'resupply',
+                'shed',
+                'arm',
+              ].includes(o)
             ? t
             : pl || t;
     t.tasks = [
@@ -487,6 +506,7 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'map') leaveField();
   else if (d.a === 'far') lookFar();
   else if (d.a === 'volley') fireTogether();
+  else if (d.a === 'kit') openKit();
   else if (d.a === 'aim') aimHigh();
   else if (d.a === 'run') runNow();
   else if (d.a === 'stay') {
@@ -523,6 +543,7 @@ function fieldHud() {
         give: 45,
         repeater: 40,
         decoy: ONAIR.decoy.place,
+        takeup: CARRY.takeUp,
         listen: ONAIR.listen,
       }[k.kind],
     down = F.men.find(m => m.down && !m.held),
@@ -560,7 +581,7 @@ function fieldHud() {
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="aim" class="${F.aimAt === 'head' ? 'on' : ''}">Aim: ${F.aimAt} (N)</button><button data-a="far" class="${recon() ? 'on' : ''}">${recon() ? 'View back (X)' : 'Look further (B)'}</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="aim" class="${F.aimAt === 'head' ? 'on' : ''}">Aim: ${F.aimAt} (N)</button><button data-a="far" class="${recon() ? 'on' : ''}">${recon() ? 'View back (X)' : 'Look further (B)'}</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
@@ -920,7 +941,7 @@ function drawField() {
     putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, { dead: true, role: b.role, vest: b.vest && !(b.empty && b.kit && !b.kit.vest) });
   for (const m of F.men) {
     const p = P(m.id);
-    putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t) });
+    putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck });
   }
   for (const f of F.foes)
     if (!f.dead && (f.seen || F.s - (f.seenT ?? -9) < 0.6))
@@ -952,7 +973,7 @@ function drawField() {
     q.people.forEach((i, n) => {
       const s = slot(n, 0),
         p = P(i);
-      putPerson(p.skill, p.weapon, { x: x + s.x, y: y + s.y, h: headTo({ x, y }, G.camp), v: 0, low: q.hide > G.t }, 0, { vest: p.armor > 0 });
+      putPerson(p.skill, p.weapon, { x: x + s.x, y: y + s.y, h: headTo({ x, y }, G.camp), v: 0, low: q.hide > G.t }, 0, { vest: p.armor > 0, ruck: p.ruck });
     });
   }
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;

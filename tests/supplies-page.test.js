@@ -58,10 +58,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const change = (sel, v) => p.selectOption(sel, v);
   await ev(() => __ls.drawLeft(true));
   await p.click('[data-kit-open]');
-  await change('[data-kit=food]', '3');
-  await change('[data-kit=batt]', '2');
+  for (const k of ['food', 'food', 'batt', 'batt']) await p.click(`[data-more=${k}]`);
   await change('[data-want]', 'food');
-  check('packing is chosen in the panel', await ev(() => teamOf('ELI').kit.food === 3 && teamOf('ELI').kit.batt === 2 && teamOf('ELI').want === 'food'));
+  check('packing is chosen in the panel', await ev(() => P('eli').pack.food === 3 && P('eli').pack.batt === 2 && teamOf('ELI').want === 'food'));
   await ev(() => (__ls.drawLeft(true), (document.getElementById('left').scrollTop = 560)));
   await shot('s1-pack');
   // the camp panel
@@ -115,7 +114,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await runTo(30, "()=>!teamOf('ELI').tasks.length");
   await ev(() => deliver(teamOf('ELI')));
   check('the cache is on the map', await ev(() => G.known.caches.length === 1 && G.known.caches[0].has.food > 0));
-  await ev(() => (teamOf('NORA').kit = { food: 4, batt: 1, meds: 1, ammo: 0 }));
+  await ev(() => setKit(teamOf('NORA'), { food: 4, batt: 1, meds: 1 }));
   const at = await ev(() => ({ x: teamOf('ELI').rep.x, y: teamOf('ELI').rep.y }));
   await menu('NORA', at, 'resupply');
   check('a resupply trip from the menu', await runTo(900, "()=>teamOf('ELI').carry.meds===1"), await ev(() => JSON.stringify(teamOf('ELI').carry)));
@@ -178,7 +177,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => {
       const s = JSON.parse(JSON.stringify(G));
       fitGame(s);
-      return s.camp.fire && s.teams.every(t => t.kit);
+      return s.camp.fire && s.people.every(q => q.pack);
     }),
   );
   console.log('errors', errs);

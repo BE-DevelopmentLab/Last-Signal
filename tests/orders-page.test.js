@@ -217,7 +217,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-kit-open]');
   await shot('o9-small');
   await p.setViewportSize({ width: 390, height: 780 });
-  await p.click('[data-kit-open]');
+  await shot('o9-phone-kit');
+  await p.click('[data-kit-close]');
   await shot('o10-phone');
   await p.click('#bMore');
   await shot('o11-phone-more');
