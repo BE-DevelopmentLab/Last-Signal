@@ -1386,3 +1386,168 @@ select[data-want] {
     margin: 0 auto;
   }
 }
+/* The story intro: scenes, subtitles and lessons (intro.js) */
+#film {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+#film[hidden],
+#say[hidden],
+#coach[hidden] {
+  display: none;
+}
+#filmFade,
+#blink {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s;
+}
+#blink {
+  z-index: 6;
+}
+#film.black {
+  background: #000;
+}
+#film .bar {
+  position: relative;
+  background: #000;
+  min-height: 9vh;
+  padding: 12px 28px;
+}
+#film .low {
+  min-height: 19vh;
+  text-align: center;
+}
+#filmPlace {
+  color: var(--dim);
+  letter-spacing: 0.04em;
+}
+#filmTitle {
+  position: relative;
+  text-align: center;
+  font-size: clamp(28px, 4.4vw, 52px);
+  font-weight: 600;
+}
+#filmTitle .last {
+  font-size: clamp(48px, 10vw, 128px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--acc);
+}
+#filmSay {
+  max-width: 820px;
+  margin: 0 auto;
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.45;
+  min-height: 3em;
+}
+#filmSay b,
+#say b {
+  color: var(--acc);
+}
+#filmAsk button {
+  font-size: 17px;
+  padding: 10px 20px;
+  margin: 6px;
+}
+#film .skips {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.film #fhud,
+.film #fmap,
+.film #room,
+.intro #top,
+.intro #left,
+.intro #right,
+.intro #orders,
+.intro #toast,
+.intro #air,
+.intro #ftouch,
+.intro #fmen,
+.intro #ford,
+.intro #facts,
+.intro #fstat button,
+.intro #tabs,
+.intro .strip,
+.intro #knobs .row:nth-child(n + 2) {
+  display: none !important;
+}
+#say {
+  position: fixed;
+  left: 50%;
+  bottom: 9vh;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(720px, 92vw);
+  background: #101816e0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  z-index: 7;
+}
+#say .big {
+  font-size: 16px;
+  padding: 10px 18px;
+  margin: 10px 4px 0;
+}
+#say .row {
+  justify-content: center;
+}
+#coach {
+  position: fixed;
+  z-index: 7;
+  left: 50%;
+  top: 74px;
+  transform: translateX(-50%);
+  width: min(380px, 92vw);
+  background: #1d2826;
+  border: 1px solid var(--acc);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+}
+.intro #coach {
+  left: 16px;
+  top: 16px;
+  transform: none;
+}
+#coach > b {
+  font-size: 18px;
+}
+#coach p {
+  margin: 6px 0;
+  font-size: 14.5px;
+}
+#coach .row {
+  margin-top: 8px;
+}
+#coach .keys {
+  margin-top: 6px;
+}
+kbd {
+  display: inline-block;
+  font:
+    600 13px 'Overpass Mono',
+    monospace;
+  background: var(--p2);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin: 2px 1px;
+}

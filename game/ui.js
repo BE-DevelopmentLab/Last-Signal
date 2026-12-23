@@ -151,7 +151,7 @@ function setSpeed(s) {
 }
 const save = () => {
   try {
-    if (G && !G.over && !UI.title) localStorage.setItem(SAVE, JSON.stringify(G));
+    if (G && !G.over && !UI.title && !UI.intro) localStorage.setItem(SAVE, JSON.stringify(G));
   } catch (e) {
     /* storage may be off */
   }
@@ -1084,6 +1084,10 @@ addEventListener('keydown', e => {
     return;
   }
   if (e.ctrlKey || e.metaKey) return;
+  if (introKey(k)) {
+    e.preventDefault();
+    return;
+  }
   const S_ = sels();
   if (k === ' ') {
     e.preventDefault();
@@ -1856,13 +1860,14 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="tn">New game</button><h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button><button class="big" id="tn">New game, skip the intro</button><p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about ten minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p><h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);
         resetUI();
         hideTitle();
       };
+    $('ti').onclick = startIntro;
     $('tn').onclick = begin;
   }
 }
@@ -1962,10 +1967,15 @@ function frame(now) {
   last = now;
   V.dt = dt; // the picture moves by the same time step as the people in it
   if (UI.title && !G.over) V.yaw += dt * 0.025;
+  else if (FILM.on) filmStep(dt);
   else if (UI.room) tentKeys(dt);
   else if (UI.field) fieldKeys(dt);
   else camKeys(dt);
-  if (UI.speed && !UI.title) {
+  if (UI.intro) {
+    // time stands still in the story: only people on foot move
+    introStep(dt);
+    if (UI.field && !UI.room && !FILM.on) fieldTick(dt);
+  } else if (UI.speed && !UI.title) {
     const n0 = G.logN;
     if (UI.field && !UI.room) fieldTick(dt);
     advance(dt * (UI.field ? fieldRate() : UI.speed * TUNE.minPerSec));
@@ -1987,6 +1997,7 @@ function frame(now) {
     drawTop();
     drawLog();
     drawLeft();
+    guideStep();
     if (UI.room) drawRoom(false);
   }
   if (now > airT) $('air').hidden = true;

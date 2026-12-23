@@ -82,6 +82,22 @@
     <div id="ftouch"><button id="faim">Aim</button><button id="ffire">Fire</button></div>
     <canvas id="fmap" width="340" height="340" hidden></canvas>
     <div id="air" hidden></div>
+    <aside id="coach" aria-live="polite" hidden></aside>
+    <div id="say" role="status" hidden></div>
+    <div id="blink"></div>
+    <section id="film" aria-label="Scene" hidden>
+      <div id="filmFade"></div>
+      <div class="bar"><span id="filmPlace"></span></div>
+      <div id="filmTitle"></div>
+      <div class="bar low">
+        <div id="filmSay" aria-live="polite"></div>
+        <div id="filmAsk"></div>
+        <div class="skips">
+          <span class="dim small">Click or Space goes on</span><button data-film="skip" class="small">Skip scene</button
+          ><button data-film="all" class="small">Skip the intro</button>
+        </div>
+      </div>
+    </section>
     <section id="title">
       <div class="card" id="titleCard">
         <h1>Last Signal</h1>
@@ -121,6 +137,7 @@
     <script src="neighborsview.js"></script>
     <script src="kitview.js"></script>
     <script src="tent.js"></script>
+    <script src="intro.js"></script>
     <script>
       boot();
     </script>

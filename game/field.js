@@ -27,6 +27,16 @@ function goWith(t) {
   if (V.flat) $('bFlat').click();
   if (V.reach) $('bReach').click();
   $('menu').hidden = true;
+  stepOut(t);
+  toast(
+    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    9000,
+  );
+  holdMouse();
+  fieldHud();
+}
+// From the map to the ground, for a player or for a scene
+function stepOut(t) {
   UI.wp = [];
   UI.hover = null;
   UI.camp = false;
@@ -48,12 +58,6 @@ function goWith(t) {
   LU.uFoot.value = 1;
   pacer = 1;
   if (UI.speed !== 1) setSpeed(1); // walking starts at walking pace, however fast the map was running
-  toast(
-    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
-    9000,
-  );
-  holdMouse();
-  fieldHud();
 }
 function leaveField(why) {
   const t = UI.field;
@@ -910,6 +914,7 @@ function lamps(t, nt) {
       if (p.mode !== 'ambush')
         for (const f of F.foes) if (f.p === p.id && !f.dead && f.i % 2 === 0 && f.seen) lampAt(f.x, f.y, 5, 95, f.ah ?? f.h, 0.9, 1.1, [1.1, 1, 0.8]);
   }
+  if (FILM.on) filmLamps();
   for (let i = lampN; i < LAMPS; i++) LU.uB.value[i].w = 0;
   LU.uN.value = lampN > 1 || (nt && F.lamp) ? lampN : 0;
   let n = 0;
@@ -1037,15 +1042,26 @@ function drawField() {
         putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), A[i], dt, { vest: true, role: R_[i] });
     }
   drawDog(t, dt);
-  drawNeighbors(dt);
+  if (UI.intro) drawDeer(dt);
+  if (FILM.on) filmCast(rdt);
+  else drawNeighbors(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   litterStep();
   renderScene(cam3, L);
+  if (FILM.on) {
+    octx.clearRect(0, 0, V.W, V.H);
+    return;
+  }
   drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
+  if (UI.intro) introMarks(octx);
 }
 // Puts the view behind the right shoulder of whoever you lead, or at their eyes with binoculars or a scope. Walls, vehicles and rises push it closer
 function fieldCam(L, rdt) {
+  if (FILM.on) {
+    filmCam();
+    return;
+  }
   const car = F.ride,
     eye1 = V.glass || scoped(),
     gun = car ? FIELD.car : V.ads ? FIELD.gunUp : { dist: V.fD, ...FIELD.over },
