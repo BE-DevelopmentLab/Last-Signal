@@ -37,5 +37,5 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 `npm install` once, then:
 
 - `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/radio.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`: click through the real page
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs

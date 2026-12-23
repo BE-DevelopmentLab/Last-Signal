@@ -64,6 +64,8 @@ function fEnter(t) {
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
+    face: 0, // the way the group is walking: people keep their places behind this, not behind where you look
+    go: { x: 0, y: 0 }, // your own pace, which builds up and dies away over a step or so
   });
   t.drive = { x: 0, y: 0, gait: 'careful' };
   stemsNear(t);
@@ -244,11 +246,17 @@ function walk(m, dx, dy, sp, dt) {
     if (Math.abs(ex) > r || Math.abs(ey) > r) continue;
     const e = Math.hypot(ex, ey) || 0.01;
     if (e < r) {
-      x = q[0] + (ex / e) * r;
-      y = q[1] + (ey / e) * r;
-      if (Math.hypot(x - m.x, y - m.y) < v * dt * 0.4) {
-        x += -dy * v * dt * 0.7;
-        y += dx * v * dt * 0.7;
+      // round the trunk on the side they already lean to, never slower than half pace
+      const nx = ex / e,
+        ny = ey / e,
+        lean = nx * dy - ny * dx;
+      if (Math.abs(lean) > 0.15 || !m.side) m.side = lean < 0 ? -1 : 1;
+      x = q[0] + nx * r;
+      y = q[1] + ny * r;
+      const short = v * dt * 0.5 - Math.hypot(x - m.x, y - m.y);
+      if (short > 0) {
+        x += -ny * m.side * short;
+        y += nx * m.side * short;
       }
     }
   }
@@ -298,6 +306,31 @@ const goTo = (m, q, sp, dt, stop = 2) => {
   walk(m, q.x - m.x, q.y - m.y, Math.min(sp, d * 3), dt);
   return false;
 };
+// To a place that moves, such as one in a group. Once there they stand until the place has really moved,
+// and they give up on one they cannot get to, instead of starting and stopping on the spot
+function keepUp(m, q, sp, dt, stop) {
+  const d = dist(m, q);
+  if (m.halt && dist(q, m.halt) < 2.5) {
+    m.v = 0;
+    return true;
+  }
+  m.halt = null;
+  if (!m.goal || dist(q, m.goal) > 2 || d < m.near - 0.4) {
+    m.goal = { x: q.x, y: q.y };
+    m.near = d;
+    m.nearT = F.s;
+  }
+  if (d < stop || (d < 30 && F.s - m.nearT > 0.8)) {
+    m.halt = { x: q.x, y: q.y };
+    m.goal = null;
+    m.pace = m.v = 0;
+    return true;
+  }
+  const want = Math.min(sp, d * 3);
+  m.pace = Math.min(want, (m.pace || 0) + sp * 6 * dt);
+  walk(m, q.x - m.x, q.y - m.y, m.pace, dt);
+  return false;
+}
 function coverNear(q, from, rad) {
   let b = null,
     bd = rad;
@@ -882,14 +915,23 @@ function fStep(dt) {
     spd = m => FIELD.walk * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
   carryStep(flee);
   L.low = (v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
-  if (moving) walk(L, v.x, v.y, spd(L), dt);
+  const x0 = L.x,
+    y0 = L.y,
+    ease = 1 - Math.exp(-dt * 16),
+    n = Math.hypot(v.x, v.y) || 1;
+  F.go.x += (v.x / n - F.go.x) * ease;
+  F.go.y += (v.y / n - F.go.y) * ease;
+  const pace = Math.hypot(F.go.x, F.go.y);
+  if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else if (flee) {
     const q = wayOut(L),
       pal = !L.carry && F.men.filter(o => o.down && !o.held && dist(o, L) < 45 && !F.men.some(n => n !== L && up(n) && n.aid === o.id))[0];
     if (pal) goTo(L, pal, FIELD.walk * 1.5, dt, 3);
     else walk(L, q.x, q.y, FIELD.walk * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
   } else if (t.tasks.length && t.path.length) goTo(L, t, FIELD.walk * 3, dt, 0.5);
+  else if (pace > 0.08 && !F.strip && !t.tasks.length) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else L.v = 0;
+  if (L.v > 2) F.face += wrap(headTo({ x: x0, y: y0 }, L) - F.face) * (1 - Math.exp(-dt * 4));
   if (moving || flee || !t.tasks.length) {
     t.x = L.x;
     t.y = L.y;
@@ -939,10 +981,10 @@ function fStep(dt) {
       to = m.post;
     } else {
       m.post = null;
-      const s = slot(k, L.h),
+      const s = slot(k, F.face),
         base = moving || flee || !hot ? s : slot(k, headTo(L, foe || F.aim));
       to = { x: L.x + base.x, y: L.y + base.y };
-      stop = moving || flee ? 2 : 5;
+      stop = moving || flee ? 0.4 : 3;
       if (hot && !moving && !flee && foe) {
         if (!m.cov || F.s > m.covT) {
           m.covT = F.s + 4;
@@ -953,7 +995,7 @@ function fStep(dt) {
       } else m.cov = null;
     }
     if (F.s - (m.shotT ?? -9) < 0.35 && dist(m, to) < 40) m.v = 0;
-    else goTo(m, to, sp, dt, stop);
+    else keepUp(m, to, sp, dt, stop);
     if (foe && (hot || F.rule !== 'stealth')) m.ah = headTo(m, foe);
     else m.ah = whole ? headTo(m, F.aim) : m.v > 1 ? m.h : L.h;
     if (m.v < 1) m.h += wrap(m.ah - m.h) * (1 - Math.exp(-dt * 9));
@@ -1204,8 +1246,8 @@ function foesStep(dt) {
     }
     if (p.mode === 'raid') continue;
     if (p.truck) patrolTruck(p, dt);
-    ensureFoes(p);
     if (p.path[0]) p.fh = headTo(p, p.path[0]);
+    ensureFoes(p);
     const L = F.foes.filter(f => f.p === p.id && !f.dead);
     let best = 0,
       at = null,
@@ -1246,7 +1288,10 @@ function foesStep(dt) {
           }
         }
         if (f.seen && !foeLit(f)) f.seen = false;
-        if (f.seen) f.spot = true;
+        if (f.seen) {
+          f.spot = true;
+          f.seenT = F.s;
+        }
         if (f.tg) f.note = 1 - bd / spotRange(p, f.tg, f);
       }
       if (!p.fight) {
@@ -1264,7 +1309,7 @@ function foesStep(dt) {
           goTo(f, { x: p.x + f.beat.x, y: p.y + f.beat.y }, FIELD.walk * 0.45, dt, 1.5);
         } else {
           const s = (['search', 'tosearch'].includes(p.mode) ? inLine : slot)(f.i, p.fh || 0);
-          goTo(f, { x: p.x + s.x, y: p.y + s.y }, FIELD.walk * 1.6, dt, 1.5);
+          keepUp(f, { x: p.x + s.x, y: p.y + s.y }, FIELD.walk * 1.6, dt, 0.8);
         }
         if (!isWary(p) && p.path.length === 0 && f.v < 1 && Math.random() < dt * 0.3) f.look = Math.random() * 6.28;
         if (!isWary(p) && f.v < 1 && f.look != null) f.h += wrap(f.look - f.h) * dt * 3;

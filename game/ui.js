@@ -1652,6 +1652,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  V.dt = dt; // the picture moves by the same time step as the people in it
   if (UI.title && !G.over) V.yaw += dt * 0.025;
   else if (UI.room) tentKeys(dt);
   else if (UI.field) fieldKeys(dt);
