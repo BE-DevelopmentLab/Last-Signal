@@ -71,6 +71,18 @@ The campaign crosses several regions: first the valley at Flag Pond, then toward
 
 5.  **Transmit.** Hold the station while the message goes out and every enemy in range closes in.
 
+### Objectives for the first map: Flag Pond
+
+1.  Make contact with Flag Pond.
+
+2.  Determine if there is a resistance.
+
+3.  Recon for an enemy presence in Flag Pond.
+
+4.  Recon the truck stop at I-26.
+
+5.  Set up a radio repeater near the gap, to keep continued overwatch of the I-26 gap and the truck stop.
+
 ### What the carrier can do depends on you
 
 | What you learned            | What it makes possible             |
@@ -473,6 +485,8 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - The first valley is at Flag Pond, Tennessee, near Sams Gap, on a slightly bigger map
 
+- The five objectives for the Flag Pond map
+
 - The campaign has several regions: the valley, toward Asheville, then near the coast
 
 - The player is an unseen leader at camp, separate from the six
@@ -528,6 +542,8 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 ### Open questions
 
 - [ ] How long should a game day last in real minutes?
+
+- [ ] Do the Flag Pond objectives replace the first playable’s goal of linking two settlements within 10 days?
 
 - [ ] Is losing the camp the end of the game, or can survivors start again?
 
