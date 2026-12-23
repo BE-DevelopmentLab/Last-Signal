@@ -1,17 +1,4 @@
 // Every surface texture in the game, drawn in code once at the start. Nothing is loaded from outside.
-const vn = (x, y) => {
-  const i = Math.floor(x),
-    j = Math.floor(y),
-    a = x - i,
-    b = y - j,
-    h = (p, q) => {
-      const s = Math.sin(p * 127.1 + q * 311.7) * 43758.5453;
-      return s - Math.floor(s);
-    },
-    u = a * a * (3 - 2 * a),
-    v = b * b * (3 - 2 * b);
-  return lerp(lerp(h(i, j), h(i + 1, j), u), lerp(h(i, j + 1), h(i + 1, j + 1), u), v);
-};
 const cvs = (w, h, f) => {
   const c = document.createElement('canvas');
   c.width = w;

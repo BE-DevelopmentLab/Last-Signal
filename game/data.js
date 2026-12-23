@@ -29,6 +29,38 @@ const TUNE = {
   solveEvery: 120, // how often the enemy works on its pile
   claimRadius: 420,
 };
+// Seeing, hiding, being chased and reports. Distances in map metres
+const STEALTH = {
+  brush: { lie: 0.4, crawl: 0.6, stand: 0.88, screen: 0.1 }, // in thick brush, how far off you can be seen, as a share: lying still, moving low, upright. screen: taken off for each patch of brush in front of someone who is low
+  mapBrush: 0.6, // the same for a group that stops in thick brush, on the map
+  hear: { fast: 80, careful: 28, hidden: 9 }, // how far off a standing soldier hears someone moving
+  nose: 60, // how close a dog smells you, however well you are hidden
+  near: 9, // nobody is hidden closer than this
+  // when a patrol half notices something. Seconds
+  wary: 0.4, // how sure they must be, 1 being certain, before they stop and look
+  slow: 0.1, // how fast they become certain at the very edge of what they can see. It was 0.18
+  heard: 0.7, // how sure noise alone can make them
+  look: [10, 15],
+  lookMost: 28,
+  bored: 18,
+  vague: 11, // how far off they may be about the place
+  line: 19, // metres between soldiers searching in a line
+  // being chased on the map
+  run: [0.008, 0.02], // chance a minute that they lose people who just keep running, out of their sight: in the open, and added in thick woods
+  guess: 100, // how far out they are when they guess where you went
+  empty: 0.14, // chance a minute that they give up when they reach that place and you are lying hidden near it
+  house: 0.1, // chance a minute of losing them while hidden among friends
+  houseReach: 2600,
+  houseBlame: 0.35, // chance that soldiers come back and search that town
+  cover: { mins: 25, reach: 450, left: 0.25 }, // covering tracks: how long it takes, how far back it reaches, how much is left to find
+  // what a look is worth
+  farthest: 1500,
+  sure: 0.72, // how good a look must be to count soldiers exactly
+  miscount: 1, // how far out a count can be, at worst, as a share of them
+  letter: [0.62, 0.36], // average view needed for a report graded A, and B
+  together: 4320, // minutes within which two sources count as saying the same thing
+  old: [2880, 5760], // ages at which a report's number gets one worse
+};
 // The five objectives of this map. Places are ids from PLACE_DEFS. Times in minutes, distances in metres
 const GOALS = {
   town: 'FLAGPOND',
@@ -56,6 +88,107 @@ const GOALS = {
     CACHE: 'A cache behind a farmhouse: tins, bandages and a box of rifle rounds, all dusted off.',
     ANTENNA: 'A wire antenna behind a trailer, covered and painted to match. Somebody here is listening.',
   },
+};
+// The people of the valley. Times in minutes, chances from 0 to 1, trust and mood from 0 to 100. The rules are in folk.js
+const FOLK = {
+  town: {
+    ask: 0.25, // chance each morning that a town which knows you needs something
+    wait: 4320, // how long it waits for it
+    met: 30, // extra trust for bringing all of it
+    failed: 8, // trust lost for leaving a town waiting
+    fade: 2, // trust lost each day that nobody visits, after fadeAfter, down to fadeTo
+    fadeAfter: 5760,
+    fadeTo: 40,
+    wary: 20, // under this somebody tells the soldiers about you, with chance talk each morning you are there
+    talk: 0.2,
+    friendly: 50, // from this a town warns you of soldiers within eyes metres, at most once every quiet minutes
+    eyes: 900,
+    quiet: 1440,
+    lost: 6, // for each of its volunteers killed or taken
+  },
+  // hunter: 1 food a day. mechanic: 1 part every other day at camp. nurse: wounds heal faster. veteran: fights like a trained soldier. farmhand: carries 3 more
+  trades: ['hunter', 'mechanic', 'nurse', 'veteran', 'farmhand', 'farmhand', 'neighbor', 'neighbor'],
+  nurse: 1.4,
+  farmhand: 3,
+  informer: {
+    sent: [0.2, 0.1, 0.04], // chance that a volunteer was sent by the enemy, from a town that is listening, friendly, or with you. Never two at once
+    night: 0.5, // chance each night at camp that they leave word
+    camp: 3, // how many times before that word is where the camp is
+    away: 0.2, // chance each night away that they leave a trail
+    sign: 0.6, // chance that somebody notices them gone
+    alarm: 0.03, // the same for someone who only could not sleep
+    read: 0.75, // how often a long talk gives the right impression
+    confess: 0.45, // chance each morning under guard
+    wronged: 15, // trust their town loses in you if they were loyal
+  },
+  mood: { start: 65, back: 3, rest: 2, hungry: 7, wound: 4, dead: -16, taken: -10, quit: 12, floor: 0.75 }, // floor: the least someone at breaking point is worth
+  car: 7, // times walking speed
+  look: 0.35, // how far the UN and the deputies spot people, against a patrol
+  among: 0.3, // and the same for people standing about in a town, or watching from hiding
+  un: {
+    men: 4,
+    first: [1, 2], // days before the first visit
+    every: [2, 3.5],
+    stay: 330,
+    wait: 2160, // how long your people wait for the truck
+    sway: 4,
+    food: [4, 2], // for the group, and for each person in it
+    meds: 2,
+    // Anyone unarmed and without gear is fed, unless one of these is so (Brad)
+    distrust: 10, // a town that knows you and trusts you less than this points you out
+    taken: { gear: 0.35, known: 0.5 }, // chance that someone is taken out of the line for carrying gear, or for being notorious. Otherwise they are turned away
+    killed: 18, // trust lost in every town
+  },
+  // How well the soldiers know each of your people, from 0 to 100
+  fame: {
+    known: 50, // from here someone is notorious
+    seen: 8, // each time a patrol, the UN or a deputy reports them
+    kill: 4, // for each soldier put down by the group they were in
+    law: 25, // for each deputy or UN soldier
+    named: 20, // for all of the six when someone is made to talk
+    fade: 3, // a day
+    friend: 0.5, // how much of it is on the UN's list once a deputy is on your side
+  },
+  shed: 10, // minutes to hide weapons and gear, or to collect them
+  plain: 0.6, // how far off people with no weapons or gear are picked out by day, unless they are notorious
+  police: {
+    friend: 0.35, // chance that each pair of deputies is on your side. Most work with the UN (Brad)
+    day: [7, 19],
+    first: [1, 2.5], // days before each pair's first round
+    every: [0.8, 2.4], // days between rounds
+    round: ['FLAGPOND', 'HIGGINS', 'FLAGPOND', 'RICECREEK', 'RICEBEND', 'RICECREEK'],
+    stay: [50, 130],
+    wait: 2000,
+    shy: 0.3, // chance that one who is against you drives on first and reports later
+    word: 0.85, // how often towns are right about them
+    arrest: 0.55,
+    tip: 0.7, // chance that a friend hears of an order in time
+    killed: 10,
+    killedFriend: 25,
+  },
+  deputies: ['Deputy Yates', 'Deputy Holcomb'],
+  // The resistance in Flag Pond, once you have met them. cost: what each favor adds to their risk
+  cell: {
+    members: 4,
+    cost: { spread: 30, eyes: 25, join: 15, shelter: 20 },
+    calm: 6, // risk that fades each day
+    caught: 0.35, // chance each morning, at a risk of 100, that one of them is taken
+    turn: 0.5, // chance that whoever is taken gives up the rest
+    rest: 2880, // between favors
+    eyes: 4320,
+    shelter: 1440,
+    trust: 9, // in Flag Pond, each of the three days they talk to their neighbors
+    spot: 0.45, // chance of noticing that they have been taken before walking in
+    spotLocal: 0.85,
+  },
+  // asked of a voice on the radio: what a local says, and a guess
+  local: [
+    ['Old Mrs. Tipton, till her hip went. Then nobody.', 'The Johnson family, I think. It was a long time ago.'],
+    ['Never was run. You left money in the coffee can.', 'A company from the city owned it.'],
+    ['Buck did. He would sell you bait and a biscuit out of the same case.', 'Some old man. Everybody called him Pop.'],
+  ],
+  localTrue: 0.85,
+  localLiar: 0.2,
 };
 // Channels, listening and tricks on the air. Times in minutes unless it says otherwise
 const ONAIR = {
@@ -168,6 +301,7 @@ const GUNS = {
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
   m110: { ammo: 'r308', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
   svd: { ammo: 'r54', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };
 // The same guns in soldiers' hands: how fast and how well they shoot with them. slow: walking speed with it. tripod: comes on a truck and is fired from beside it. Nobody can carry it off. pins: rounds passing close spoil the other side's aim
 const FOE_GUNS = {
@@ -314,6 +448,7 @@ const WEAPONS = {
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 24, use: 6 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12 },
+  none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0 },
 };
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {

@@ -28,7 +28,8 @@ check(
 );
 check(
   'people and supplies are the same',
-  JSON.stringify(g.people) === JSON.stringify(was.people) && ['food', 'batt', 'parts', 'meds', 'ammo'].every(k => g.camp[k] === was.camp[k]),
+  was.people.every((p, i) => Object.keys(p).every(k => JSON.stringify(g.people[i][k]) === JSON.stringify(p[k]))) &&
+    ['food', 'batt', 'parts', 'meds', 'ammo'].every(k => g.camp[k] === was.camp[k]),
 );
 const at = JSON.stringify([g.camp, g.teams]);
 L.fitGame(g);
