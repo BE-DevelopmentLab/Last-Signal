@@ -459,7 +459,8 @@ function drawnPost() {
   weld(o);
   return o;
 }
-function repSite() {
+const repSite = () => lateModel('repeaterbox', () => building('repeaterbox', { lights: 1 }), drawnRepeater);
+function drawnRepeater() {
   const o = new THREE.Group(),
     blk = flat('#232426');
   beam(o, V3(0, 0, 0), V3(0, 28, 0), 0.3, surf('bark'));
