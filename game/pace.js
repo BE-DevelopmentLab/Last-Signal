@@ -1,6 +1,7 @@
 // How you reach your people when things go wrong: the PACE plan. Primary is the radio, alternate a runner, contingency to wait,
 // emergency the cell phone. Nothing here touches the screen. The numbers are in PACE in data.js
 function fitPace(g) {
+  g.trips = g.trips || []; // written reports, see reports.js
   g.held = g.held || []; // orders waiting at camp until somebody can be reached
   g.en.phones = g.en.phones || []; // calls the enemy has placed, and who is on the way there
 }

@@ -1524,6 +1524,7 @@ function group(ts) {
   for (const t of ts.slice(1)) {
     a.people.push(...t.people);
     a.obs.push(...t.obs);
+    joinTrips(a, t);
     for (const k in t.carry) a.carry[k] += t.carry[k];
     if (a.took) for (const k in t.took || {}) a.took[k] = (a.took[k] || 0) + t.took[k];
     for (const k in t.bag) a.bag[k] = (a.bag[k] || 0) + t.bag[k];
@@ -1573,6 +1574,7 @@ function split(t, ids) {
     n.sched = [...(t.sched || [])];
     n.safe = t.safe;
     n.away = !atCamp(t);
+    n.trip = copyTrip(t);
     n.seen = { ...t.seen };
     if (t.bag.frs) {
       t.bag.frs--;
@@ -1665,7 +1667,8 @@ function heard(t, note) {
   t.planT = G.t;
 }
 
-function deliver(t, face) {
+// quiet: it is all in their written report, so it is not read out line by line
+function deliver(t, face, quiet) {
   // hand over everything the team has seen
   const last = {};
   for (const e of t.obs) if (e.kind === 'enemy' && e.tone === 'warn') last[e.id] = e;
@@ -1702,17 +1705,19 @@ function deliver(t, face) {
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
     if (e.folk) folkHeard(e.folk, t, e.t);
-    if (e.text) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
+    if (e.text && !quiet) log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
   }
   regrade();
   heard(t, face ? 'At camp' : 'Reported in');
 }
 function observe(t, e) {
   t.obs.push({ t: G.t, ...e });
+  tripNote(t, t.obs[t.obs.length - 1]);
 }
 function tryReport(t, force) {
   // sends what the team knows, if it is allowed to and can reach camp
   if (atCamp(t)) {
+    if (t.away) return; // just walking in: comeHome() has them write it down
     if (t.obs.length) deliver(t, true);
     else heard(t, 'At camp');
     return;
@@ -1932,7 +1937,7 @@ function unload(t) {
     got.push('an FRS handheld');
     t.bag.foundf = 0;
   }
-  if (got.length) log('good', `${t.id} is back with ${got.join(', ')}.`, G.camp);
+  return got;
 }
 
 const seesFoe = (t, p) => {
@@ -1977,8 +1982,7 @@ function teamStep(t, dt) {
     if (t.away) {
       t.away = false;
       armUp(t);
-      unload(t);
-      tryReport(t);
+      comeHome(t);
     }
     if (t.charge < 90 && G.camp.batt >= 1 && t.radio) {
       G.camp.batt -= (100 - t.charge) / 100;
@@ -1987,7 +1991,10 @@ function teamStep(t, dt) {
     if (!t.tasks.length && G.gear.some(g => g.camp)) armUp(t);
     if (!t.tasks.length && !t.hunt) heard(t, 'At camp');
   } else {
-    if (!t.away) loadUp(t);
+    if (!t.away) {
+      loadUp(t);
+      startTrip(t);
+    }
     t.away = true;
   }
   supplyStep(t);
@@ -2292,8 +2299,7 @@ function doTask(t, k, dt) {
       const u = teamOf(k.to);
       if (u && dist(u, t) < 380) {
         order(u, k.task, { byRunner: true, queue: k.queue });
-        t.obs.push(...u.obs);
-        u.obs = [];
+        carryNews(t, u);
         observe(t, { kind: 'fact', text: `Found ${u.id} and passed on the order.`, tone: 'good' });
         u.key = t.key;
         u.sched = [...(t.sched || [])];
@@ -2702,6 +2708,7 @@ function hurt(t, ch) {
 function drop(t, p, st) {
   p.st = st;
   t.people = t.people.filter(i => i !== p.id);
+  if (t.away) tripOf(t).lost.push(first(p.id));
   if (G.camp.operator === p.id) G.camp.operator = null;
   p.keys = [t.key, ...(t.sched || [])];
   p.safe = t.safe || '';

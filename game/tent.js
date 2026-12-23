@@ -214,11 +214,11 @@ function initTent() {
     lines(
       c,
       'Field reports',
-      G.reports.length
-        ? G.reports
-            .slice(-7)
-            .reverse()
-            .flatMap(q => [q.name + ' ' + q.grade, '  ' + ago(q.t)])
+      G.reports.length + G.trips.length
+        ? [...G.reports.map(q => [q.t, q.name + ' ' + q.grade]), ...G.trips.map(q => [q.t, q.who.join(', ') + ' back'])]
+            .sort((p, q) => q[0] - p[0])
+            .slice(0, 7)
+            .flatMap(q => [q[1], '  ' + ago(q[0])])
         : ['None yet.'],
       14,
     ),

@@ -544,9 +544,9 @@ const panelClick = e => {
     w = first(t.people[0]) + ' is in the radio tent.';
   } else if (d.now === 'scatter') {
     const p = teamPath(t);
-    if (p) {
+    if (p || atCamp(t)) {
       t.split = true;
-      transmit(p.slice(0, -1), t.id + ' SCATTER', { key: t.key });
+      if (!atCamp(t)) transmit(p.slice(0, -1), t.id + ' SCATTER', { key: t.key });
     } else w = 'They cannot hear you.';
   } else if (d.now)
     giveAll(
@@ -606,6 +606,13 @@ $('log').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const l = G.log[b.dataset.l];
+  if (l && l.trip) {
+    UI.trip = l.trip;
+    UI.tripTop = G.trips[G.trips.length - 1].id;
+    showRoom(true);
+    if (UI.room) focusTent('intel');
+    return;
+  }
   if (l && l.x) {
     V.tx = V.fx = l.x;
     V.ty = V.fy = l.y;
@@ -1484,7 +1491,8 @@ function drawPane(force) {
     }
   } else {
     h =
-      '<p>Reports your people have filed. The letter says how well it was seen, from A. The number falls toward 1 as other sources agree, and climbs again as the report gets old.</p>' +
+      tripList() +
+      '<h3>Places watched</h3><p class="small dim">The letter says how well it was seen, from A. The number falls toward 1 as other sources agree, and climbs again as the report gets old.</p>' +
       (G.reports.length
         ? G.reports
             .slice()
@@ -1500,6 +1508,25 @@ function drawPane(force) {
   UI.paneKey = h;
   $('pane').innerHTML = h;
   previews();
+}
+// What teams wrote down when they came home. The newest is open, until you open another
+function tripList() {
+  if (!G.trips.length) return '<h3>Written reports</h3><p class="dim">None yet. Teams write down everything that happened when they are back at camp.</p>';
+  const top = G.trips[G.trips.length - 1].id;
+  if (UI.tripTop !== top) UI.trip = UI.tripTop = top;
+  const at = q => `<time>D${day(q)} ${clock(q)}</time>`;
+  return `<h3>Written reports</h3>${G.trips
+    .slice()
+    .reverse()
+    .map(r => {
+      const on = r.id === UI.trip;
+      return `<div class="con trip"><button data-trip="${r.id}" aria-expanded="${on}"><b>${esc(r.who.join(', '))}</b><span class="small dim">Day ${day(r.from)} ${clock(r.from)} to day ${day(r.t)} ${clock(r.t)}</span></button>${
+        on
+          ? `${r.orders ? `<div class="lb">${at(r.from)}Left camp. Orders: ${esc(r.orders)}.</div>` : ''}${r.notes.map(n => `<div class="lb k-${n.tone}">${at(n.t)}${esc(n.text)}</div>`).join('')}<div class="lb">${at(r.t)}Back at camp${r.got ? ` with ${esc(r.got)}` : ', carrying nothing new'}.${r.hurt.length ? ` <span class="k-bad">Wounded: ${esc(r.hurt.join(', '))}.</span>` : ''}${r.lost.length ? ` <span class="k-bad">Did not come back: ${esc(r.lost.join(', '))}.</span>` : ''}</div>`
+          : ''
+      }</div>`;
+    })
+    .join('')}`;
 }
 // Someone who was captured is on the air and says they got away
 function callBox() {
@@ -1590,7 +1617,8 @@ $('pane').addEventListener('click', e => {
   const s = b.dataset,
     d = UI.draft;
   let w = null;
-  if (s.a === 'rand') d.key = randKey(d.cipher);
+  if (s.trip) UI.trip = UI.trip === +s.trip ? 0 : +s.trip;
+  else if (s.a === 'rand') d.key = randKey(d.cipher);
   else if (s.a === 'make' || s.a === 'later') {
     const key = d.cipher === 'shift' ? String(+d.key) : d.key.toUpperCase().trim();
     w = badKey(d.cipher, key);
