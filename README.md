@@ -117,6 +117,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Watching changes nothing: the test plays the same game with and without it and compares. Orders still need what your people know, so a post has to be scouted before it can be attacked.
 - Test: `node tests/watch-page.test.js <folder>`.
 
+**Sound (Dec 23, 2026):** every sound is worked out in code; there are no recordings, so there is no license to keep. `game/sounds.js` makes them, `game/hear.js` decides what is heard, numbers are in `SOUND` in `data.js`. Brad has not confirmed these choices yet.
+
+- On foot you hear with the ears of whoever leads: from the left or right, duller behind you and through walls, and later when far off. Soldiers out of sight can be heard.
+- Your own steps are as loud as the hiding rules make them: soft when sneaking, loud when running, louder at night. They change with the ground: leaves, grass, gravel, pavement, boards, water, and brush.
+- Soldiers' steps carry about 27 m and their talk about 46 m. They shout when a fight starts. Lying in ambush they make no sound. A tracking dog that is after you barks, heard to 200 m.
+- Engines when they move, the generator of a listening post, explosions with an echo off the hills, rounds going past, reloading, axes and hammers in town, and voices when neighbors talk. The voices have no words.
+- Wind, dry leaves, creeks, crickets by night, crows, chickadees and owls. Birds and insects fall silent for 45 seconds after a shot. Over the map and in the tent all this is quieter.
+- More, then Sound, goes from on to low to off, and is remembered.
+- Tests: `node tests/sounds.test.js`, `node tests/sound-page.test.js <folder>`.
+
 **Kit and rucks (Dec 23, 2026):** what each person has on them. Rules are in `game/kit.js`, the screen in `game/kitview.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; Brad has not confirmed the numbers yet.
 
 - Clicking a name shows that person's specialty under it.
