@@ -289,11 +289,11 @@ const CAR_TINT = {
   '#5f6b5c': '#8a9e80',
   'pickup#a3b0a8': '',
   'pickup#8a5a4c': '#d3a58f',
-  '#6d7058': '#94806c', // the wrecked convoy
 };
-function vehicle(kind, color) {
+// state: kept, worn (''), junk, or hit for one that was shot up and burnt. Only the Blender ones show it
+function vehicle(kind, color, state = kind === 'truck' ? 'kept' : '') {
   if (BLENDER) {
-    const o = model(kind).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]).g;
+    const o = model(kind + state).tinted(CAR_TINT[kind + color] ?? CAR_TINT[color]).g;
     o.children[0].scale.setScalar(5.25);
     return o;
   }
@@ -427,7 +427,9 @@ const RUSTY = ['#a3b0a8', '#a89a80', '#8a5a4c', '#7d8a94', '#b0aca0', '#5f6b5c']
 function wreck(g, x, y, ry, kind = 'sedan', color) {
   // left where it stopped, tilted with the ground
   if (riverD(x, y) < 60) return;
-  const o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6]);
+  const n = Math.abs(Math.round(x * 7 + y * 13)) % 10,
+    state = kind === 'truck' ? 'hit' : n < 4 ? 'kept' : n < 9 ? '' : 'junk', // the war ended eight months ago: few have rusted through
+    o = vehicle(kind, color || RUSTY[Math.abs(Math.round(x + y)) % 6], state);
   sit(o, x, y, ry);
   g.add(o);
   solid(o, x, y, kind === 'truck' ? 36 : 29, 10.6, 10, ry, 'car');
@@ -1107,7 +1109,7 @@ function campBuild() {
   }
   line(-7, 49, 0, 7, 49, 0, tw, 0.25, black);
   line(0, 47, 0, 0, 57, 0, tw, 0.25, black);
-  const tk = vehicle('pickup', '#a3b0a8');
+  const tk = vehicle('pickup', '#a3b0a8', 'junk'); // your own, and old before the war
   tk.position.set(-58, -0.5, 36);
   tk.scale.setScalar(CAR_LIFE / 0.8); // the camp is drawn at 0.8 when on foot
   tk.rotation.y = 2.45;

@@ -487,7 +487,7 @@ def stage(target, dist, az=35, el=22, res=(1100, 800), path='shot.png', lens=50,
     bpy.ops.render.render(write_still=True)
 
 
-def glb(path, objs, size, quality=88, **k):
+def glb(path, objs, size, quality=88, kind='JPEG', **k):
     """size: the pictures are shrunk to this first, and the shine and small dent pictures to half of it."""
     for im in bpy.data.images:
         n = size // 2 if '_orm' in im.name or ('_normal' in im.name and size < 2048) else size
@@ -495,7 +495,7 @@ def glb(path, objs, size, quality=88, **k):
             im.scale(n, n)
     only(*objs)
     bpy.ops.export_scene.gltf(
-        filepath=path, export_format='GLB', use_selection=True, export_image_format='JPEG', export_jpeg_quality=quality, export_yup=True, **k
+        filepath=path, export_format='GLB', use_selection=True, export_image_format=kind, export_image_quality=quality, export_yup=True, **k
     )
     print('GLB', path, os.path.getsize(path) // 1024, 'KB')
 

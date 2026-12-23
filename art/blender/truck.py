@@ -1,10 +1,11 @@
-"""The six-wheeled army truck with a canvas cover. +x is the front. Add the word fast after the folder for a quick draft."""
+"""The six-wheeled army truck with a canvas cover. +x is the front. After the folder: kept (the army looks after its own)
+or hit (the wrecked convoy), and fast for a quick draft."""
 import os, sys, math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from car import *
 
-PAINT = paint('#565b40', '#646949', '#777a59', '#474c37', rusty=-0.055, low=0.4)
+PAINT = paint('#565b40', '#646949', '#777a59', '#474c37', rusty=-0.14, low=0.4)
 GLASS = glass(0.55)
 CANVAS = plain('canvas', '#686a49', '#77784f', 0.97, 0, 5, 0.3, 0.3)
 BOARD = plain('board', '#565a3f', '#6a6b4a', 0.9, 0, 9, 0.45)
@@ -54,9 +55,10 @@ def dent(c, r, depth):
     truck = truck + depth * np.exp(-(((g.x - c[0]) / r[0]) ** 2 + ((g.y - c[1]) / r[1]) ** 2 + ((g.z - c[2]) / r[2]) ** 2))
 
 
-dent((3.3, 0.9, 1.2), (0.25, 0.25, 0.15), 0.035)
-dent((1.4, -0.98, 1.2), (0.3, 0.2, 0.2), 0.018)
-dent((2.7, 0.15, 1.6), (0.3, 0.3, 0.1), 0.014)
+if HIT:
+    dent((3.3, 0.9, 1.2), (0.3, 0.3, 0.2), 0.1)
+    dent((1.4, -0.98, 1.2), (0.3, 0.2, 0.25), 0.04)
+    dent((2.7, 0.15, 1.6), (0.35, 0.35, 0.12), 0.05)
 dense = g.mesh(truck, 'cab', PAINT)
 H.append(dense)
 L.append(thin(dense, 4600))
@@ -72,6 +74,10 @@ d = poly2(g.y, g.z, arch) + sag + fold
 cover = both(d, np.maximum(-3.42 - g.x, g.x - 0.68), 0.04)
 cover = cut(cover, np.maximum(d + 0.045, g.x - 0.62))
 cover = np.maximum(cover, 1.7 + 0.015 * np.sin(g.x * 7) - g.z)
+if HIT:  # burnt through
+    for c, r in (((-1.0, 0.9, 2.5), 0.42), ((-2.2, -0.7, 2.75), 0.5), ((0.1, -0.95, 2.2), 0.33), ((-2.9, 0.95, 2.15), 0.28), ((-1.4, -1.05, 2.1), 0.2)):
+        rag = 0.07 * np.sin(g.x * 17 + 3 * np.sin(g.y * 9)) + 0.05 * np.sin(g.z * 23 + g.x * 11) + 0.05 * np.sin(g.y * 19)
+        cover = cut(cover, np.sqrt((g.x - c[0]) ** 2 + (g.y - c[1]) ** 2 + (g.z - c[2]) ** 2) - r + rag)
 dense = g.mesh(cover, 'cover', CANVAS)
 H.append(dense)
 L.append(thin(dense, 3000))
@@ -99,7 +105,8 @@ for c, h, a in (((-2.7, 0.45, 1.46), (0.38, 0.3, 0.25), 0.1), ((-2.85, -0.45, 1.
 
 # ---- Glass, seats ----
 for s in (-1, 1):
-    pane([(2.03, s * 0.03, 1.65), (2.03, s * 0.88, 1.65), (1.8, s * 0.83, 2.22), (1.8, s * 0.03, 2.22)][::s], GLASS)
+    if s < 0 or not HIT:  # the other half is shot out
+        pane([(2.03, s * 0.03, 1.65), (2.03, s * 0.88, 1.65), (1.8, s * 0.83, 2.22), (1.8, s * 0.03, 2.22)][::s], GLASS)
     pane([(1.03, s * 0.945, 1.58), (1.96, s * 0.945, 1.58), (1.71, s * 0.9, 2.2), (1.03, s * 0.9, 2.2)], GLASS)
 pane([(0.88, 0.45, 1.66), (0.88, -0.45, 1.66), (0.88, -0.45, 2.1), (0.88, 0.45, 2.1)], GLASS)
 add(cube(SEAT, (1.25, 0, 1.25), (0.28, 0.85, 0.09), bevel=0.04))
@@ -150,10 +157,17 @@ for s in (-1, 1):
     add(tube(DARK, (2.05, s * 0.4, 1.68), (1.9, s * 0.4 + 0.2, 2.02), 0.008, 4))
 add(tube(DARK, (1.0, 0.85, 2.3), (0.85, 0.88, 3.35), 0.007, 4))
 
-tyre = wheel(size=1.3, wide=1.0)
+tyre, flat = wheel(size=1.3), wheel(True, 1.3)
 for x, a in ((FX, 0.3), (-1.1, 1.1), (-2.2, 0.8)):
-    put((x, 0.88, WZ), (a, 0, Q), tyre)
+    gone = HIT and x != -1.1
+    put((x, 0.88, WZ - 0.085 * gone), (0 if gone else a, 0, Q), flat if gone else tyre)
     put((x, -0.88, WZ), (a + 0.5, 0, -Q), tyre)
-for o in tyre:
+for o in tyre + flat:
     bpy.data.objects.remove(o)
-finish('truck', join(H, 'truck_dense'), join(L, 'truck'), 13, 1.3)
+high, low = join(H, 'truck_dense'), join(L, 'truck')
+for o in (high, low):  # leans on its flat tyres
+    for v in o.data.vertices:
+        if v.co.z > 0.62 and HIT:
+            v.co.z -= 0.07 * min(1, max(0, (v.co.y + 0.9) / 1.8))
+    o.data.update()
+finish('truck', high, low, 13, 1.3)

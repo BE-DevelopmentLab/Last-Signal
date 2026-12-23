@@ -1,5 +1,5 @@
-"""The abandoned family car, a square one from the eighties. +x is the front. Add the word fast after the folder for a quick draft.
-The paint is pale and grey so that the game can tint it."""
+"""The abandoned family car, a square one from the eighties. +x is the front. After the folder: kept, worn or junk, and
+fast for a quick draft. The paint is pale and grey so that the game can tint it."""
 import os, sys, math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,21 +63,23 @@ def dent(c, r, depth):
     car = car + depth * np.exp(-(((g.x - c[0]) / r[0]) ** 2 + ((g.y - c[1]) / r[1]) ** 2 + ((g.z - c[2]) / r[2]) ** 2))
 
 
-dent((2.45, -0.75, 0.75), (0.3, 0.28, 0.16), 0.06)  # a knock on the front corner
-dent((-0.75, 0.87, 0.62), (0.28, 0.2, 0.12), 0.024)
-dent((-2.2, -0.86, 0.7), (0.3, 0.2, 0.12), 0.026)
-dent((1.7, 0.2, 0.9), (0.35, 0.35, 0.1), 0.014)
-dent((-0.3, -0.1, 1.42), (0.35, 0.3, 0.1), 0.02)
+if not KEPT:
+    dent((-0.75, 0.87, 0.62), (0.28, 0.2, 0.12), 0.024)
+    dent((-2.2, -0.86, 0.7), (0.3, 0.2, 0.12), 0.026)
+if JUNK:
+    dent((2.45, -0.75, 0.75), (0.3, 0.28, 0.16), 0.06)  # a knock on the front corner
+    dent((1.7, 0.2, 0.9), (0.35, 0.35, 0.1), 0.014)
+    dent((-0.3, -0.1, 1.42), (0.35, 0.3, 0.1), 0.02)
 dense = g.mesh(car, 'body', PAINT)
 H.append(dense)
 L.append(thin(dense, 5200))
 
-# ---- Glass. One back window is broken out ----
+# ---- Glass. One back window of the junk one is broken out ----
 pane([(1.07, -0.78, 0.9), (1.07, 0.78, 0.9), (0.37, 0.635, 1.36), (0.37, -0.635, 1.36)], GLASS)
 pane([(-1.66, 0.77, 0.925), (-1.66, -0.77, 0.925), (-1.02, -0.63, 1.355), (-1.02, 0.63, 1.355)], GLASS)
 for s in (-1, 1):
     pane([(-0.32, s * 0.785, 0.9), (1.0, s * 0.785, 0.9), (0.36, s * 0.655, 1.35), (-0.32, s * 0.655, 1.35)], GLASS)
-    if s < 0:
+    if s < 0 or not JUNK:
         pane([(-1.47, s * 0.785, 0.9), (-0.34, s * 0.785, 0.9), (-0.34, s * 0.655, 1.35), (-0.94, s * 0.655, 1.35)], GLASS)
 for x in (0.05, -0.95):
     add(cube(SEAT, (x, 0, 0.55), (0.25, 0.66, 0.09), bevel=0.04))
@@ -90,35 +92,36 @@ add(cube(DARK, (0, 0, 0.33), (2.3, 0.64, 0.05), bevel=0))
 for x in (FX, RX):
     add(tube(DARK, (x, -0.72, WZ), (x, 0.72, WZ), 0.04, 6))
 add(cube(CHROME, (2.58, 0, 0.47), (0.055, 0.88, 0.07), bevel=0.02, seg=2))
-add(cube(CHROME, (-2.6, 0, 0.47), (0.055, 0.88, 0.07), (0.05, 0, 0.015), 0.02, 2))  # hangs a little
+add(cube(CHROME, (-2.6, 0, 0.47), (0.055, 0.88, 0.07), (0.05 * JUNK, 0, 0.015 * JUNK), 0.02, 2))  # hangs a little
 add(cube(DARK, (2.64, 0, 0.47), (0.004, 0.86, 0.022), bevel=0))
 add(cube(LAMP, (-2.548, 0, 0.7), (0.006, 0.2, 0.06), bevel=0))
 add(cube(DARK, (2.475, 0, 0.64), (0.012, 0.75, 0.08), bevel=0))
 for i in range(4):
     add(cube(CHROME, (2.494, 0, 0.585 + i * 0.036), (0.01, 0.42, 0.007), bevel=0))
 for s in (-1, 1):
-    add(cube(LAMP if s > 0 else DARK, (2.495, s * 0.56, 0.64), (0.014, 0.115, 0.066), bevel=0.01))
+    add(cube(LAMP if s > 0 or not JUNK else DARK, (2.495, s * 0.56, 0.64), (0.014, 0.115, 0.066), bevel=0.01))
     add(cube(AMBER, (2.485, s * 0.72, 0.64), (0.016, 0.035, 0.066), bevel=0.006))
     add(cube(RED, (-2.525, s * 0.58, 0.7), (0.02, 0.19, 0.07), bevel=0.008))
     for x in (-0.18, -0.92):
         add(cube(CHROME, (x, s * 0.868, 0.8), (0.07, 0.012, 0.012), bevel=0.004))
     add(cube(DARK, (-0.05, s * 0.882, 0.56), (1.0, 0.008, 0.018), bevel=0))  # rubbing strip
     add(tube(DARK, (1.09, s * 0.33, 0.915), (0.82, s * 0.33 + 0.3, 1.09), 0.007, 4))
-add(cube(DARK, (0.78, 0.92, 0.98), (0.03, 0.075, 0.05), (0, 0, -0.12), 0.014))  # the other mirror is missing
+for s in (1,) if JUNK else (1, -1):
+    add(cube(DARK, (0.78, s * 0.92, 0.98), (0.03, 0.075, 0.05), (0, 0, -0.12 * s), 0.014))
 add(tube(STEEL, (-1.6, -0.45, 0.28), (-2.6, -0.5, 0.28), 0.024, 7))
 
 good, bad = wheel(size=0.82, wide=0.85, knobbly=False), wheel(True, 0.82, 0.85, False)
 put((FX, 0.75, WZ), (0.4, 0, Q), good)
 put((FX, -0.75, WZ), (1.1, 0, -Q), good)
 put((RX, 0.75, WZ), (0.7, 0, Q), good)
-put((RX, -0.75, WZ - 0.055), (0, 0, -Q), bad)
+put((RX, -0.75, WZ - 0.055 * JUNK), (0, 0, -Q), bad if JUNK else good)
 for o in good + bad:
     bpy.data.objects.remove(o)
 
 high, low = join(H, 'sedan_dense'), join(L, 'sedan')
 for o in (high, low):  # settles onto the flat tyre
     for v in o.data.vertices:
-        if v.co.z > 0.4:
+        if v.co.z > 0.4 and JUNK:
             v.co.z -= 0.04 * min(1, max(0, (1.5 - v.co.x) / 3)) * min(1, max(0, (0.75 - v.co.y) / 1.5))
     o.data.update()
 finish('sedan', high, low, 8.8, 0.6)
