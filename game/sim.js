@@ -273,7 +273,11 @@ function moveGame(g) {
   g.bheat = new Array(100).fill(0);
   g.map = 2;
   g.moved = true;
-  g.log.push({ t: g.t, kind: 'info', text: 'This game was saved before the map became Flag Pond, Tennessee. Your camp, people and supplies are the same, on new ground.' });
+  g.log.push({
+    t: g.t,
+    kind: 'info',
+    text: 'This game was saved before the map became Flag Pond, Tennessee. Your camp, people and supplies are the same, on new ground.',
+  });
   g.logN++;
 }
 // The same for a game saved before keys had channels
