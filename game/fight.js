@@ -612,7 +612,7 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.lp ? 'the guards of a listening post' : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
@@ -708,7 +708,7 @@ const sentry = i => {
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
   F.guards = F.guards.filter(p => p.fight || (dist(p, L) < 420 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
-  for (const lp of G.posts)
+  for (const lp of G.posts.concat(liveHolds()))
     if (lp.guards > 0 && dist(lp, L) < 360 && !F.guards.some(p => p.lp === lp))
       F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: 'coalition' });
 }
