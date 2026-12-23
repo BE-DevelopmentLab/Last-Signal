@@ -29,6 +29,12 @@ const F = {
   guards: [],
   wary: {},
   burn: 0,
+  ride: null, // the vehicle they are in. deed: what takes a moment to do. rooms: what this search of a building found so far
+  deed: null,
+  ransack: false,
+  rooms: {},
+  caught: [], // soldiers who gave up
+  booms: [],
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
 };
@@ -65,19 +71,29 @@ function fEnter(t) {
     searched: 0,
     guards: [],
     burn: 0,
+    ride: (t.truck && truckOf(t)) || null,
+    deed: null,
+    ransack: false,
+    rooms: {},
+    caught: [],
+    booms: [],
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
     face: 0, // the way the group is walking: people keep their places behind this, not behind where you look
     go: { x: 0, y: 0 }, // your own pace, which builds up and dies away over a step or so
   });
-  t.drive = { x: 0, y: 0, gait: 'careful' };
+  t.drive = { x: 0, y: 0, gait: 'careful', ride: !!F.ride };
+  syncHouses();
   stemsNear(t);
   syncMen();
 }
 function fLeave() {
   const t = F.t;
-  if (t) sumHaul();
+  if (t) {
+    sumHaul();
+    handsLeave();
+  }
   for (const p of G.patrols) {
     delete p.fight;
     delete p.pause;
@@ -190,6 +206,7 @@ function stemsNear(t) {
 }
 const inWall = (x, y, pad) =>
   SOLIDS.find(b => {
+    if (b.tr && F.ride && b.tr === F.ride.id) return false; // the one they are sitting in
     const dx = x - b.x,
       dy = y - b.y;
     if (Math.abs(dx) > 90 || Math.abs(dy) > 90) return false;
@@ -207,9 +224,11 @@ function stepOut(m) {
       if (!inWall(x, y, 3) && riverD(x, y) > RIVER_W) return void Object.assign(m, { x, y });
     }
 }
-function wallHit(x, y, dx, dy, range, only) {
+// see: only what blocks the view, so not tables and beds
+function wallHit(x, y, dx, dy, range, only, see) {
   let best = range;
   for (const b of only ? [only] : SOLIDS) {
+    if ((see && b.low) || (b.tr && F.ride && b.tr === F.ride.id)) continue;
     if (Math.abs(b.x - x) > range + 90 || Math.abs(b.y - y) > range + 90) continue;
     const c = Math.cos(b.r),
       s = Math.sin(b.r),
@@ -238,7 +257,7 @@ function wallHit(x, y, dx, dy, range, only) {
 }
 const clearLine = (a, b) => {
   const d = dist(a, b);
-  return d < 1 || (wallHit(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d) >= d - 0.1 && (d < 45 || canSee(a, b, 4)));
+  return d < 1 || (wallHit(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, null, true) >= d - 0.1 && (d < 45 || canSee(a, b, 4)));
 };
 // Your people have an id, soldiers do not
 const gunOf = m => (m.id ? GUNS[P(m.id).weapon] : FOE_GUNS[m.gun]);
@@ -332,6 +351,7 @@ function wayRound(m, dx, dy, d) {
 }
 const goTo = (m, q, sp, dt, stop = 2) => {
   const d = dist(m, q);
+  if (d >= stop && OPEN.length && (m.id || squadOf(m)?.fight)) q = viaDoor(m, q);
   if (d < stop) {
     m.v = 0;
     return true;
@@ -343,6 +363,10 @@ const goTo = (m, q, sp, dt, stop = 2) => {
 // and they give up on one they cannot get to, instead of starting and stopping on the spot
 function keepUp(m, q, sp, dt, stop) {
   const d = dist(m, q);
+  if (m.id && OPEN.length && viaDoor(m, q) !== q) {
+    m.halt = m.goal = null;
+    return goTo(m, q, sp, dt, stop);
+  }
   if (m.halt && dist(q, m.halt) < 2.5) {
     m.v = 0;
     return true;
@@ -709,6 +733,8 @@ function endFight(p) {
       say: 'CLEAR AT',
       text: `We put ${gone} of them down near ${locName(t)}.${L.length ? ' The rest pulled back.' : ''}`,
     });
+  giveUps(p, gone);
+  L.splice(0, L.length, ...F.foes.filter(f => f.p === p.id && !f.dead));
   p.n = L.length;
   keepRoles(p);
   F.sprung = false;
@@ -834,7 +860,7 @@ function comeBack(L) {
     fh: headTo(at, a),
     n: Math.min(8, p.n + Math.round(lerp(...FIELD.helpSize, Math.random()))),
   });
-  if (at.road && Math.random() < FIELD.helpTruck) {
+  if (at.road && Math.random() < FIELD.helpTruck * wheels()) {
     G.trucks = G.trucks.filter(q => q.owner !== p.id);
     newTruck(at, p.id);
     p.truck = true;
@@ -844,7 +870,7 @@ function comeBack(L) {
 function moreSoldiers(p) {
   const L = lead(),
     at = helpFrom(p);
-  if (at.road && Math.random() < FIELD.helpTruck) newTruck(at, p.id);
+  if (at.road && Math.random() < FIELD.helpTruck * wheels()) newTruck(at, p.id);
   const n = Math.round(lerp(...FIELD.helpSize, Math.random())),
     i0 = Math.max(0, ...F.foes.filter(f => f.p === p.id).map(f => f.i)) + 1;
   for (let i = 0; i < n; i++) {
@@ -951,7 +977,7 @@ function fStep(dt) {
     flee = F.flee && hot,
     spd = m => FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
   carryStep(flee);
-  L.low = (v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
+  L.low = (!F.ride && v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
   const x0 = L.x,
     y0 = L.y,
     ease = 1 - Math.exp(-dt * 16),
@@ -964,15 +990,17 @@ function fStep(dt) {
   // sights: there is a pointer or a thumb to aim with
   for (const m of F.men) m.eyes = null;
   if (F.sights && !flee && (v.gait !== 'fast' || fired)) L.eyes = L.ah ?? null;
-  if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
+  if (F.ride) rideStep(dt);
+  else if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else if (flee) {
     const q = wayOut(L),
       pal = !L.carry && F.men.filter(o => o.down && !o.held && dist(o, L) < 45 && !F.men.some(n => n !== L && up(n) && n.aid === o.id))[0];
     if (pal) goTo(L, pal, FIELD.ours * 1.5, dt, 3);
     else walk(L, q.x, q.y, FIELD.ours * gs.fast * (P(L.id).wound ? 0.7 : 1) * (L.carry ? FIELD.carry : 1), dt);
   } else if (t.tasks.length && t.path.length) goTo(L, t, FIELD.ours * 3, dt, 0.5);
-  else if (pace > 0.08 && !F.strip && !t.tasks.length) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
+  else if (pace > 0.08 && !F.strip && !F.ransack && !t.tasks.length) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else L.v = 0;
+  if (!F.t || !G.teams.includes(t) || !lead()) return;
   if (L.v > 2) F.face += wrap(headTo({ x: x0, y: y0 }, L) - F.face) * (1 - Math.exp(-dt * 4));
   if (moving || flee || !t.tasks.length) {
     t.x = L.x;
@@ -989,7 +1017,7 @@ function fStep(dt) {
     hurtMen = F.men.filter(m => m.down || m.bleed);
   let k = 0;
   for (const m of F.men) {
-    if (m === L || m.down) continue;
+    if (m === L || m.down || F.ride) continue;
     k++;
     const back = flee && !m.carry && F.men.length > 2 && (F.s + k * 2.2) % 4.4 < 1.5 && dist(m, L) < 75; // they take turns to stop and shoot
     m.cover = back;
@@ -1018,6 +1046,7 @@ function fStep(dt) {
       if (goTo(m, b, FIELD.ours * 1.3, dt, 4)) search(m, b, dt);
       continue;
     }
+    if (F.ransack && !hot && !moving && houseAt(L) && ransackStep(m, houseAt(L), dt)) continue;
     if (F.stay && !flee && dist(m, L) < 170) {
       if (!m.post) m.post = { x: m.x, y: m.y };
       to = m.post;
@@ -1026,6 +1055,7 @@ function fStep(dt) {
       const s = slot(k, F.face),
         base = moving || flee || !hot ? s : slot(k, headTo(L, foe || F.aim));
       to = { x: L.x + base.x, y: L.y + base.y };
+      if (OPEN.length) to = besideIn(L, to, k);
       stop = moving || flee ? 0.4 : 3;
       if (hot && !moving && !flee && foe) {
         if (!m.cov || F.s > m.covT) {
@@ -1052,6 +1082,7 @@ function fStep(dt) {
     if (!F.men.some(m => up(m) && bodyFor(m, L))) stripDone();
   }
   burnStep(L, moving, dt);
+  handsStep(L, moving, dt);
   // firing: you, then everyone else by their orders
   if (F.trigger && (GUNS[P(L.id).weapon].auto || !F.held)) {
     if (whole) {
@@ -1225,7 +1256,7 @@ function sumHaul() {
 }
 const truckNear = () => {
   const L = lead();
-  return L && G.trucks.find(q => dist(q, L) < 45 && (!q.owner || !F.foes.some(f => f.p === q.owner && !f.dead && dist(f, q) < 70)));
+  return L && !F.ride && G.trucks.find(q => dist(q, L) < 45 && !q.dead && (!q.owner || !F.foes.some(f => f.p === q.owner && !f.dead && dist(f, q) < 70)));
 };
 // Drive off in a truck, out of a fight if need be
 function driveOff() {

@@ -26,6 +26,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Patrols, tracks, raids, reprisals | "How the enemy thinks" in `sim.js`, numbers in `ENEMY` in `data.js` |
 | Brush, hiding, noise, being chased, how good a look or a report is | `stealth.js`, numbers in `STEALTH` in `data.js` |
 | Moving and fighting on foot | `fight.js` (rules), `field.js` (controls and camera) |
+| On foot: going into and searching buildings, searching people, prisoners, charges, sabotage, driving | `hands.js` (rules), `rooms.js` (the insides, labels), numbers and the plan of each inside in `HANDS`, `CHARGE`, `VEHICLES`, `THINGS` and `INSIDE` in `data.js` |
 | The lie of the land: heights, creeks, roads | `valley.js` (made by `tools/valley/make.py` from US Geological Survey data), `world.js` |
 | Where places and buildings stand | `PLACE_DEFS`, `LAYOUT` and `STRUCT` in `data.js`, `BUILT` in `world.js` |
 | The commander map, the list of people, the order bar, picked paths | `ui.js` (`drawLeft`, `orderBar`, `AIMS`, `choices`), `view.js`, `findPath` in `world.js` |
@@ -39,8 +40,8 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
-- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
+- `node tests/ballistics.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/pace.test.js`, `node tests/radio.test.js`, `node tests/reports.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
 - `node tests/orders-page.test.js shots`: the order bar and picked paths, in the real page

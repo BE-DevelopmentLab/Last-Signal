@@ -318,10 +318,11 @@ function syncTrucks(s) {
       at = driver && !UI.field ? showPos(driver) : t;
     let q = truckPool[t.id];
     if (!q) {
-      q = truckPool[t.id] = { o: vehicle('truck', '#5c6147') };
+      q = truckPool[t.id] = { o: vehicle(t.kind || 'truck', t.kind ? t.color : '#5c6147', t.state) };
       scene.add(q.o);
       solid(q.o, t.x, t.y, 36, 10.6, 15, 0, 'car');
       q.wall = SOLIDS[SOLIDS.length - 1];
+      q.wall.tr = t.id;
     }
     // on the road it faces the way it is seen to go, which is only where you think it is
     if (!driver || UI.field) q.was = q.h = null;
@@ -333,10 +334,32 @@ function syncTrucks(s) {
     sit(q.o, at.x, at.y, (q.h ?? (t.h || 0)) - Math.PI / 2);
     q.o.scale.setScalar(UI.field ? CAR_LIFE : s);
     // walls are only for the spot it stands on, and only up close
-    Object.assign(q.wall, { x: t.x, y: t.y, w: 18 * CAR_LIFE, d: 5.6 * CAR_LIFE, h: 15 * CAR_LIFE, r: (t.h || 0) - Math.PI / 2 });
+    Object.assign(q.wall, trBox(t), { h: 15 * CAR_LIFE });
     q.o.visible = t.known;
   }
 }
+// Cars that were driven off or burnt, and what is left of the burnt ones
+let handsKey = '';
+const wreckPool = [];
+function syncHands() {
+  const key = G.seed + '|' + Object.keys(G.cars).length + '|' + Object.values(G.cars).join() + '|' + G.wrecks.length + '|' + Object.keys(G.rooms).join();
+  if (key === handsKey) return;
+  handsKey = key;
+  syncCars();
+  syncHouses();
+  for (const q of wreckPool.splice(0)) {
+    scene.remove(q.o);
+    SOLIDS.splice(SOLIDS.indexOf(q), 1);
+  }
+  for (const w of G.wrecks) {
+    const o = vehicle(w.kind, w.kind === 'truck' ? '#6d7058' : '#5f6b5c', { truck: 'hit', pickup: 'junk', sedan: 'junk' }[w.kind]);
+    sit(o, w.x, w.y, w.h - Math.PI / 2);
+    scene.add(o);
+    solid(o, w.x, w.y, 1, 1, 10, 0, 'car');
+    wreckPool.push(Object.assign(SOLIDS[SOLIDS.length - 1], trBox(w)));
+  }
+}
+const sentence = s => s[0].toUpperCase() + s.slice(1);
 // The UN's aid truck and the armored carrier that follows it, wherever your people last saw them
 let aid;
 function syncAid(s) {
@@ -417,6 +440,7 @@ function sync3D() {
     o.scale.setScalar(UI.field ? 1 : s); // life size up close, so its sandbags stand where bullets meet them
   }
   for (const k in postPool) postPool[k].visible = G.known.posts.some(p => p.id === k) || seen.some(p => p.id === k);
+  syncHands();
   syncTrucks(UI.field ? 1 : s);
   syncAid(UI.field ? 1 : s);
   for (const r of G.known.reps || []) {
@@ -800,7 +824,7 @@ function drawMarks(c, pr, sel, paper) {
   for (const p of G.trucks) {
     if (!p.known || G.teams.some(t => t.truck === p.id)) continue;
     const q = mark(p, '#6fd08c', '', 5);
-    if (q) label(`Truck, ${Math.max(1, Math.round(p.fuel / 1000))} km of fuel`, q.x, q.y + 19, ink, 12);
+    if (q) label(`${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.max(1, Math.round(p.fuel / 1000))} km of fuel`, q.x, q.y + 19, ink, 12);
   }
   for (const p of G.known.plans) {
     if (G.t - p.t > 420) continue;

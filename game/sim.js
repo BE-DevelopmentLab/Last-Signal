@@ -176,6 +176,7 @@ function newGame(seed) {
   fitGoals(G);
   fitFolk(G);
   fitPace(G);
+  fitHands(G);
   log(
     'info',
     'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -197,6 +198,7 @@ function fitGame(g) {
   if (g.goal) fitGoals(g, true);
   if (g.goal) fitFolk(g);
   if (g.en) fitPace(g);
+  if (g.camp && g.stock) fitHands(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -1741,7 +1743,7 @@ const carrying = t => t.carry.food + t.carry.batt + t.carry.parts + t.carry.meds
 const dressed = t => !!t.uni && (t.bag.uni || 0) >= t.people.length; // everyone is in a captured uniform
 // Gear weighs too, except uniforms being worn
 const loadOf = t => carrying(t) + Object.keys(GEAR).reduce((s, k) => s + (t.bag[k] || 0) * GEAR[k].load, 0) - (dressed(t) ? t.people.length : 0),
-  capOf = t => t.people.length * 7 + tradesOf(t, 'farmhand') * FOLK.farmhand + (t.truck ? TRUCK.load : 0),
+  capOf = t => t.people.length * 7 + tradesOf(t, 'farmhand') * FOLK.farmhand + (t.truck ? VEHICLES[truckOf(t)?.kind || 'truck'].load : 0),
   gearWords = (k, n) => `${n} ${n > 1 ? GEAR[k].many : GEAR[k].name}`;
 
 // ---------- Who is in a patrol ----------
@@ -1956,7 +1958,7 @@ const seesFoe = (t, p) => {
 function driveStep(t, dt) {
   const v = t.drive;
   if (!v.x && !v.y) return false;
-  if (t.truck) parkTruck(t);
+  if (t.truck && !v.ride) parkTruck(t);
   t.tasks = [];
   t.path = [];
   t.work = 0;
@@ -2054,7 +2056,7 @@ function teamStep(t, dt) {
   for (const q of G.trucks)
     if (!q.known && !q.owner && near(t, q, 350) && canSee(t, q)) {
       q.known = true;
-      observe(t, { kind: 'fact', tone: 'good', x: q.x, y: q.y, say: 'TRUCK AT', text: `An empty army truck at ${locName(q)}.` });
+      observe(t, { kind: 'fact', tone: 'good', x: q.x, y: q.y, say: 'TRUCK AT', text: `An empty ${rideName(q)} at ${locName(q)}.` });
     }
   for (const p of G.posts)
     if (!t.seen[p.id] && near(t, p, 1000) && canSee(t, p)) {
@@ -2143,7 +2145,7 @@ function teamStep(t, dt) {
         parkTruck(t);
         return;
       }
-      if (ROAD[pIdx(t.x, t.y)]) left *= TRAVEL.drive.speed;
+      if (ROAD[pIdx(t.x, t.y)]) left *= TRAVEL.drive.speed * VEHICLES[tr.kind || 'truck'].speed;
       tr.fuel -= left;
       if (R() < dt * 0.1) heat(t, 4);
     }
@@ -2208,7 +2210,7 @@ function doTask(t, k, dt) {
   const pl = placeNear(k, 200);
   switch (k.kind) {
     case 'truck': {
-      const tr = G.trucks.find(q => q.id === k.id && !q.owner && dist(q, t) < 80);
+      const tr = G.trucks.find(q => q.id === k.id && !q.owner && !q.dead && dist(q, t) < 80);
       observe(
         t,
         tr && boardTruck(t, tr)
@@ -2338,6 +2340,12 @@ function doTask(t, k, dt) {
           haul[i] = (haul[i] || 0) + 1;
         }
       if (loadWords(haul)) got.push(loadWords(haul));
+      let sticks = 0;
+      for (; s.charge > 0 && loadOf(t) + GEAR.charge.load <= cap; sticks++) {
+        s.charge--;
+        t.bag.charge = (t.bag.charge || 0) + 1;
+      }
+      if (sticks) got.push(gearWords('charge', sticks));
       if (s.scanner) {
         s.scanner = 0;
         t.bag.scanner = 1;
@@ -3348,6 +3356,7 @@ function campStep(dt) {
       c.ant = 'yagi';
     } else if (id === 'repeater') c.reps++;
     else if (id === 'decoy') c.decoys++;
+    else if (id === 'charge') c.gear.charge++;
     else if (campBuilt(id));
     else c.radios.ham++;
     log('good', `Workshop: ${BUILDS[id].name.toLowerCase()} finished.`, c);
@@ -3484,6 +3493,15 @@ function pack(t, item, on) {
     } else if (!on && t.bag.rep) {
       t.bag.rep--;
       G.camp.reps++;
+    }
+  }
+  if (item === 'charge') {
+    if (on && G.camp.gear.charge > 0) {
+      G.camp.gear.charge--;
+      t.bag.charge = (t.bag.charge || 0) + 1;
+    } else if (!on && t.bag.charge) {
+      G.camp.gear.charge += t.bag.charge;
+      t.bag.charge = 0;
     }
   }
   if (item === 'decoy') {

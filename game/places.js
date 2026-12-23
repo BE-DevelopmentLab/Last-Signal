@@ -351,7 +351,7 @@ function placer(turn = 0, x0 = 0, y0 = 0) {
 }
 function sound(b, i) {
   // stands one building, on a footing deep enough for the slope
-  const boarded = /^(farmA|farmB|trailer)$/.test(b.kind) && (b.at === 'ORCHARD' || (i * 7919 + 13) % 10 < 3),
+  const boarded = boardedUp(b, i),
     s = STRUCT[b.kind],
     c = Math.cos(b.r),
     q = Math.sin(b.r),
@@ -370,7 +370,10 @@ function sound(b, i) {
   o.rotation.y = b.r;
   scene.add(o);
   b.h = y;
-  if (!s.open) solid(o, b.x, b.y, b.w * 2, b.d * 2, s.h * M, b.r, s.m || 'wood');
+  if (!s.open) {
+    solid(o, b.x, b.y, b.w * 2, b.d * 2, s.h * M, b.r, s.m || 'wood');
+    SOLIDS[SOLIDS.length - 1].built = i; // hands.js finds it by this when someone opens the door
+  }
   footing(o, b, y - Math.min(...hs));
 }
 function footing(o, b, drop) {

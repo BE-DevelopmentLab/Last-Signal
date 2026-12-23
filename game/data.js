@@ -34,7 +34,7 @@ const TUNE = {
 const STEALTH = {
   brush: { lie: 0.4, crawl: 0.6, stand: 0.88, screen: 0.1 }, // in thick brush, how far off you can be seen, as a share: lying still, moving low, upright. screen: taken off for each patch of brush in front of someone who is low
   mapBrush: 0.6, // the same for a group that stops in thick brush, on the map
-  hear: { fast: 80, careful: 28, hidden: 9 }, // how far off a standing soldier hears someone moving
+  hear: { fast: 80, careful: 28, hidden: 9, drive: 170 }, // how far off a standing soldier hears someone moving
   nose: 60, // how close a dog smells you, however well you are hidden
   near: 9, // nobody is hidden closer than this
   // when a patrol half notices something. Seconds
@@ -400,9 +400,293 @@ const GEAR = {
   rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
   shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
   pistol: { name: 'pistol', many: 'pistols', load: 0 },
+  charge: { name: 'explosive charge', many: 'explosive charges', load: 2 }, // placed on foot, see CHARGE
 };
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
 const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
+// What people do with their hands on foot: doors, drawers, prisoners, charges and driving. The rules are in hands.js.
+// Times in seconds, distances in map metres. handy: how much faster an engineer or a soldier cuts wires and sets charges
+const HANDS = {
+  reach: 9, // from the edge of a thing
+  door: 14,
+  pry: 5, // to get the boards off a door
+  look: 2.6, // to go through a cupboard
+  frisk: 3,
+  sab: 6,
+  start: 9, // to get a car going that has stood for months
+  handy: 0.6,
+  home: 5, // trust lost with a town for each thing taken from someone's home
+  rude: 3, // and for searching someone who had nothing to hide
+  found: 0.6, // chance that a cupboard in an empty house holds anything
+  lived: 0.75, // the same in a home people live in
+  papers: 0.6, // chance that a desk of theirs, or a soldier who gave up, tells you something
+  hush: 14400, // minutes a town's informer stays quiet once found out
+  yield: 0.55, // chance that a hurt or lone soldier gives up when the rest pull back
+  told: [60, 180], // minutes before soldiers come looking, once a prisoner has been found
+  noWheels: 0.2, // share of their help that has to walk, for each army truck put out of action
+};
+const CHARGE = {
+  set: 6, // to place one
+  wire: 450, // how far off it can still be set off
+  safe: 48, // nobody of yours may be closer than this
+  kill: 34, // everyone nearer than this is dead, unless brick or stone is in between
+  hurt: 95, // and nobody further off is hurt
+  wreck: 34, // for vehicles
+  hear: 700,
+  town: 15, // trust lost for each neighbor hurt
+};
+// Things that can be driven. load: how much more the group can carry. speed: against an army truck. off: the share of it left off the road
+const VEHICLES = {
+  truck: { name: 'army truck', load: 40, seats: 8, speed: 1, off: 0.45, turn: 1.1, l: 36, w: 10.6 },
+  pickup: { name: 'pickup', load: 20, seats: 6, speed: 1.2, off: 0.5, turn: 1.6, l: 29, w: 10.6 },
+  sedan: { name: 'car', load: 8, seats: 5, speed: 1.3, off: 0.25, turn: 1.7, l: 29, w: 10.6 },
+  van: { name: 'van', load: 24, seats: 6, speed: 1.1, off: 0.25, turn: 1.4, l: 30, w: 10.5 },
+  bus: { name: 'school bus', load: 30, seats: 20, speed: 0.8, off: 0.2, turn: 0.9, l: 56, w: 12.6 },
+  tractor: { name: 'tractor', load: 4, seats: 2, speed: 0.4, off: 0.8, turn: 1.6, l: 18, w: 10.5 },
+  atv: { name: 'four-wheeler', load: 4, seats: 2, speed: 0.9, off: 0.75, turn: 2.2, l: 10.5, w: 6 },
+};
+// What stands inside. [width, depth, height] in metres, what it is called when it can be searched, and low if people see over it
+const THINGS = {
+  cupboard: { size: [1.5, 0.5, 2], name: 'cupboard' },
+  shelves: { size: [2, 0.5, 2], name: 'shelves' },
+  chest: { size: [1.1, 0.5, 1], name: 'drawers', low: 1 },
+  bed: { size: [1.4, 2, 0.55], name: 'bed', low: 1 },
+  desk: { size: [1.5, 0.7, 0.8], name: 'desk', low: 1 },
+  table: { size: [1.5, 0.9, 0.78], name: 'table', low: 1 },
+  bench: { size: [2.2, 0.7, 0.95], name: 'workbench', low: 1 },
+  crate: { size: [1.1, 1, 0.9], name: 'crate', low: 1 },
+  locker: { size: [1.2, 0.5, 1.9], name: 'lockers' },
+  safe: { size: [0.7, 0.6, 1.1], name: 'strongbox', low: 1 },
+  bales: { size: [1.7, 1, 1.3], name: 'hay bales', low: 1 },
+  stove: { size: [0.8, 0.65, 0.95], low: 1 },
+  pew: { size: [2.5, 0.5, 0.95], low: 1 },
+};
+// The insides. All in metres from the middle, across and to the front, as in STRUCT. door: how far across the front door is, and its width.
+// rooms: inner walls as [which way they run apart, where, middle of the gap, width of the gap]. 'v' is a wall right across, 'u' one from front to back
+// spots: things to search, as [thing, across, front, quarter turns]. more: things that only stand there
+const INSIDE = {
+  farmA: {
+    door: [0, 1.4],
+    rooms: [['v', -0.2, -0.2, 1.5]],
+    spots: [
+      ['cupboard', -3.3, 1.9, 1],
+      ['table', 2.2, 2.3, 0],
+      ['chest', 2.6, -3.5, 0],
+      ['bed', -2.7, -2.6, 0],
+    ],
+    more: [['stove', 3.2, 0.5, 3]],
+  },
+  farmB: {
+    door: [0, 1.4],
+    rooms: [['u', 1.7, 0.2, 1.5]],
+    spots: [
+      ['cupboard', -2.6, -3.25, 0],
+      ['table', -2.4, 1.5, 0],
+      ['chest', 4.5, 1.9, 3],
+      ['bed', 3.7, -2.4, 0],
+    ],
+    more: [['stove', -4.4, 0, 1]],
+  },
+  trailer: {
+    door: [-1.2, 1.3],
+    rooms: [['u', 2.6, 0.4, 1.3]],
+    spots: [
+      ['cupboard', -4.6, -1.65, 0],
+      ['table', -5, 1.2, 0],
+      ['chest', 4.1, -1.65, 0],
+      ['bed', 5.9, -0.8, 1],
+    ],
+    more: [['stove', -2.9, -1.6, 0]],
+  },
+  school: {
+    door: [0, 2],
+    rooms: [
+      ['u', -3.4, 2.6, 2],
+      ['u', 3.4, 2.6, 2],
+    ],
+    spots: [
+      ['desk', -8.6, -5.4, 0],
+      ['shelves', -13.4, 0, 1],
+      ['desk', 8.6, -5.4, 0],
+      ['shelves', 13.4, 0, 3],
+      ['locker', -2.8, -2, 1],
+      ['cupboard', 1, -6.5, 0],
+    ],
+    more: [
+      ['table', -10.6, -2, 0],
+      ['table', -6.6, -2, 0],
+      ['table', -10.6, 1.4, 0],
+      ['table', -6.6, 1.4, 0],
+      ['table', 10.6, -2, 0],
+      ['table', 6.6, -2, 0],
+      ['table', 10.6, 1.4, 0],
+      ['table', 6.6, 1.4, 0],
+    ],
+  },
+  store: {
+    door: [0, 2],
+    rooms: [],
+    spots: [
+      ['shelves', -2.6, -1, 1],
+      ['shelves', 2.6, -1, 1],
+      ['desk', -3.4, 3.8, 0],
+      ['shelves', -2.4, -6.1, 0],
+      ['cupboard', 2.6, -6.1, 0],
+    ],
+    more: [
+      ['shelves', -2.6, 1.2, 1],
+      ['shelves', 2.6, 1.2, 1],
+      ['crate', 4.6, 4.6, 0],
+    ],
+  },
+  church: {
+    door: [0, 2],
+    rooms: [],
+    spots: [
+      ['table', 0, -5.2, 0],
+      ['cupboard', -3.2, -7, 0],
+      ['chest', 3.2, -7, 0],
+    ],
+    more: [
+      ['pew', -2.3, 3.4, 0],
+      ['pew', 2.3, 3.4, 0],
+      ['pew', -2.3, 1.2, 0],
+      ['pew', 2.3, 1.2, 0],
+      ['pew', -2.3, -1, 0],
+      ['pew', 2.3, -1, 0],
+    ],
+  },
+  tobacco: {
+    door: [0.3, 1.9],
+    rooms: [],
+    spots: [
+      ['crate', -3.5, -4, 0],
+      ['bales', 3, -4.3, 0],
+      ['shelves', -4.2, 1, 1],
+    ],
+    more: [['bales', 3.4, 0.5, 1]],
+  },
+  redbarn: {
+    door: [0, 3.4],
+    rooms: [],
+    spots: [
+      ['bench', -4.8, -1, 1],
+      ['crate', 4.3, -6.6, 0],
+      ['bales', -3.6, -6.8, 0],
+    ],
+    more: [
+      ['bales', 4.6, 2.6, 1],
+      ['bales', 4.6, 0.6, 1],
+      ['crate', -4.6, 4.5, 0],
+    ],
+  },
+  post: {
+    door: [0, 1.5],
+    rooms: [['v', -1, 0, 1.5]],
+    spots: [
+      ['desk', -2.3, 1.4, 0],
+      ['locker', 3.6, 1.8, 3],
+      ['safe', 3.2, -4.5, 0],
+      ['shelves', -3.6, -3, 1],
+    ],
+    papers: ['desk', 'safe'],
+  },
+  clinic: {
+    door: [0, 2],
+    rooms: [['v', 0.4, 0, 1.8]],
+    spots: [
+      ['desk', 3.6, 4.4, 0],
+      ['cupboard', -5.6, 4, 1],
+      ['cupboard', -3.6, -7.6, 0],
+      ['shelves', 5.6, -3.6, 3],
+      ['chest', 2.6, -7.6, 0],
+    ],
+    more: [
+      ['bed', -4.9, -3, 0],
+      ['bed', -2.2, -3, 0],
+    ],
+  },
+  garage: {
+    door: [2.6, 1.5],
+    rooms: [['u', 1.1, 0.2, 2]],
+    spots: [
+      ['bench', -3.6, -4.5, 0],
+      ['shelves', -5.6, 0.4, 1],
+      ['desk', 4, -3, 0],
+      ['locker', 5.6, 1.4, 3],
+    ],
+    more: [['crate', -4.8, 3.6, 0]],
+  },
+  station: {
+    door: [3.3, 1.5],
+    rooms: [['u', 1.3, 0.4, 2]],
+    spots: [
+      ['locker', -6.6, 0, 1],
+      ['locker', -6.6, 3.4, 1],
+      ['shelves', -3, -7.1, 0],
+      ['cupboard', 4, -7.1, 0],
+      ['desk', 5, -2, 0],
+    ],
+  },
+  hamshack: {
+    door: [-0.8, 1.3],
+    rooms: [],
+    spots: [
+      ['desk', 0.7, -2.5, 0],
+      ['shelves', 1.9, 0.2, 3],
+      ['chest', -1.6, -2.6, 0],
+    ],
+  },
+  shed: {
+    door: [0, 1.5],
+    rooms: [],
+    spots: [
+      ['bench', -0.4, -2.5, 0],
+      ['crate', 2.2, -0.4, 0],
+      ['shelves', -2.6, 0.4, 1],
+    ],
+  },
+  weigh: {
+    door: [3.4, 1.5],
+    rooms: [['u', 1.2, 0.3, 1.6]],
+    spots: [
+      ['desk', 4.4, -1.9, 0],
+      ['locker', 6.6, 1, 3],
+      ['desk', -3.4, -1.2, 0],
+      ['safe', -6.4, -2.9, 0],
+    ],
+    papers: ['desk', 'safe'],
+  },
+};
+// What turns up in places with no stock of their own, as [thing, weight]
+const FINDS = {
+  empty: [
+    ['food', 45],
+    ['parts', 20],
+    ['batt', 14],
+    ['meds', 10],
+    ['ammo', 11],
+  ],
+  lived: [
+    ['food', 70],
+    ['batt', 12],
+    ['meds', 12],
+    ['ammo', 6],
+  ],
+  shed: [
+    ['parts', 60],
+    ['food', 12],
+    ['batt', 16],
+    ['ammo', 12],
+  ],
+  army: [
+    ['ammo', 40],
+    ['meds', 18],
+    ['food', 20],
+    ['batt', 14],
+    ['charge', 8],
+  ],
+};
 // What the team does with its weapons when you are not firing for them, and how it moves
 const RULES = {
   stealth: { name: 'Stealth', gait: 'hidden', text: 'Slow and low. Nobody fires unless they are seen.' },
@@ -642,6 +926,7 @@ const BUILDS = {
     batt: 1,
     text: 'Leave it far from camp. For two days it sends noise that sounds like us, and draws patrols to it.',
   },
+  charge: { name: 'Explosive charge', parts: 3, batt: 1, text: 'Carry it on foot, place it, get clear and set it off. For trucks, posts and people.' },
   ham: { name: 'Repair a ham handheld', parts: 5, batt: 1, text: 'One more radio for a team or a settlement.' },
   service: { name: 'Service the military set', parts: 1, batt: 0, time: 60, text: 'It wears out as it is used. Neglect it and it reaches less, then dies.' },
   cells: { name: 'Rebuild batteries', parts: 3, batt: 0, text: 'Two good batteries out of dead ones.' },
@@ -696,6 +981,7 @@ const COVER = {
   // heavy is .50 BMG. Only thick trees, sandbags, brick and steel stop it (Brad)
   door: { heavy: 0.98, rifle: 0.88, small: 0.7 }, // car doors, glass and seats
   wood: { heavy: 0.95, rifle: 0.8, small: 0.5 }, // both walls of a frame house or barn
+  board: { heavy: 0.97, rifle: 0.9, small: 0.7 }, // one wall of a house, a door or furniture, once you are inside
   tree: { heavy: 0.8, rifle: 0, small: 0 }, // a trunk up to THICK
   engine: { heavy: 0.5, rifle: 0, small: 0 },
   hard: { heavy: 0, rifle: 0, small: 0 }, // thick trees, sandbags, brick, stone and steel
