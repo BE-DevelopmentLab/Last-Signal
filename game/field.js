@@ -231,7 +231,7 @@ function fieldKey(k) {
     fieldHud();
   } else if (k === 'c') {
     const o = Object.keys(RULES);
-    setRule(o[(o.indexOf(F.rule) + 1) % 3]);
+    setRule(o[(o.indexOf(F.rule) + 1) % o.length]);
   } else if (k === 'h') {
     F.stay = !F.stay;
     fieldHud();
@@ -704,7 +704,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.R.rotation.x = lerp(-S_ * sw, -0.35 - S_ * sw * 0.4, lo);
   g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
-  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > 16 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0));
+  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0));
   g.top.position.y = 7.6;
   const tw = m.ah != null && (m.v || 0) > 1 && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
   g.top.rotation.y = soft('stw', tw, 12);
