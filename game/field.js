@@ -1034,6 +1034,7 @@ function drawField() {
   fT = now;
   V.dt = null;
   sync3D();
+  homeOnly(true);
   dyn.visible = false;
   FG.visible = true;
   campGrp.scale.set(0.8, 0.8, 0.8);
@@ -1128,10 +1129,12 @@ function drawField() {
   drawDog(t, dt);
   if (UI.intro) drawDeer(dt);
   if (FILM.on) filmCast(rdt);
-  else drawNeighbors(dt);
+  else if (!STAGE) drawNeighbors(dt);
+  if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   litterStep();
   renderScene(cam3, L);
+  homeOnly(false);
   if (FILM.on) {
     octx.clearRect(0, 0, V.W, V.H);
     return;
@@ -1198,7 +1201,7 @@ function fieldCam(L, rdt) {
     P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: H.y + V.sU, z: H.z + Math.sin(yaw) * V.sS }),
     B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
     open = clearTo(P1, B),
-    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), thingsBehind(P1, d, V.sD, yaw));
+    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), STAGE && F.ride ? homeBack(V.sD) : thingsBehind(P1, d, V.sD, yaw));
   // it comes closer at once, and goes back out gently
   V.back = snap || eye1 || far < V.back ? far : Math.min(far, V.back + rdt * 14);
   const P2 = { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back };
@@ -1422,7 +1425,7 @@ function fieldMarks(c, t, L, nt, whole) {
   }
   // the nearest name wins where two would overlap, and nobody sees the valley through a wall
   const named = [];
-  for (const p of houseAt(L) ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
+  for (const p of houseAt(L) || STAGE ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
     const m = dist(p, L);
     if (m > 70 && m < 1500) {
       const q = at(p.x, p.y, 24);
@@ -1545,7 +1548,7 @@ function fieldMarks(c, t, L, nt, whole) {
       c.stroke();
     }
   for (const p of G.trucks)
-    if (p.known && p !== F.ride && dist(p, L) < 600) {
+    if (p.known && p !== F.ride && dist(p, L) < 600 && !STAGE) {
       const q = at(p.x, p.y, 14);
       if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
         halo(c, `${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);

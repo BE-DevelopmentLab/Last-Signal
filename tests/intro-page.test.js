@@ -104,17 +104,19 @@ const ok = (n, v, x = '') => {
   await ready();
   await tools();
 
-  // an older game stays as it is until the real one begins
+  // picked up where home-page.test.js leaves off
   await ev(() => {
     newGame(7);
     G.t = 5000;
     localStorage.setItem(SAVE, JSON.stringify(G));
     showTitle('start');
   });
-  ok('the first page offers the saved game, the story, and a plain game', await ev(() => !!($('tc') && $('ti') && $('tn'))));
   await p.screenshot({ path: `${out}/title.jpg`, type: 'jpeg', quality: 82 });
-  await p.click('#ti');
-  ok('the story opens with a scene', await ev(() => FILM.on && UI.intro));
+  await ev(() => {
+    startIntro();
+    beHero('emily');
+    afterHome();
+  });
   const said = await ev(() => {
     const t = [];
     let last = '';
@@ -124,28 +126,26 @@ const ok = (n, v, x = '') => {
     }
     return t;
   });
-  ok('it plays by itself to the first choice', said.length >= 11, said.length);
-  ok('and waits there', await ev(() => (run(15), FILM.on && !!$('filmAsk').querySelector('button'))));
+  ok('the years between play by themselves to the first choice', said.length >= 8, said.length);
+  ok('and wait there', await ev(() => (run(15), FILM.on && !!$('filmAsk').querySelector('button'))));
   await ev(() => save());
   ok('nothing is saved meanwhile', (await ev(() => JSON.parse(localStorage.getItem(SAVE)).t)) === 5000);
-  for (const [i, n] of [
-    [1, 'town'],
-    [3, 'patrol'],
-    [5, 'camp'],
-  ]) {
-    await ev(i => {
-      playFilm(OPENING());
-      FILM.i = i - 1;
-      nextShot();
-      FILM.s = FILM.secs * 0.6;
-    }, i);
-    await shot('film-' + n);
-  }
+  const shots = await ev(() => BRIDGE().map(q => !!q.cam));
+  for (let i = 1; i < shots.length; i++)
+    if (shots[i]) {
+      await ev(i => {
+        playFilm(BRIDGE());
+        FILM.i = i - 1;
+        nextShot();
+        FILM.s = FILM.secs * 0.6;
+      }, i);
+      await shot('film-' + i);
+    }
   await p.keyboard.press('Escape');
   await p.keyboard.press('Space');
 
   // the hunt
-  ok('the scene hands over to Ruth, with Dean beside her', await ev(() => !FILM.on && F.who === 'ruth' && F.men.length === 2));
+  ok('the scene hands over to Emily, with Brad beside her', await ev(() => !FILM.on && F.who === 'emily' && F.men.length === 2));
   ok('the first lesson is looking round', (await ev(() => step_())) === 'Look round');
   await p.keyboard.press('v');
   ok('the story cannot be left by accident', await ev(() => !!UI.field));
@@ -262,17 +262,14 @@ const ok = (n, v, x = '') => {
   });
   ok('it breaks off, and there is a choice', !!(await p.$('[data-do=quiet]')));
   await p.click('[data-do=call]');
-  ok('Jude stops you calling back', /No!/.test(await ev(() => $('say').textContent)));
+  ok('Jake stops you calling back', /No!/.test(await ev(() => $('say').textContent)));
   await p.waitForFunction(() => FILM.on);
   await ev(() => {
     FILM.s = 2;
   });
   await shot('last-signal');
   await p.keyboard.press('Escape');
-  await shot('council');
-  await p.click('#filmAsk button');
-  await p.keyboard.press('Escape');
-  await p.keyboard.press('Space');
+  await ev(() => FILM.on && endFilm());
 
   // the real game, and its lessons
   ok(
@@ -283,7 +280,7 @@ const ok = (n, v, x = '') => {
   ok('lesson: the map', /Look over/.test(await lesson()));
   await shot('map');
   await ev(() => (V.tx += 100));
-  ok('lesson: picking people', /Pick Ruth/.test(await lesson()));
+  ok('lesson: picking people', /Pick Emily/.test(await lesson()));
   await p.keyboard.press('1');
   await p.keyboard.press('Shift+3');
   ok('lesson: a group', /one group/.test(await lesson()), await ev(() => UI.sel));
@@ -301,7 +298,7 @@ const ok = (n, v, x = '') => {
   ok('lesson: Flag Pond', /Flag Pond/.test(await lesson()));
   await shot('send');
   await ev(() => order(pairOf(), [{ kind: 'meet', x: PLACE.FLAGPOND.x, y: PLACE.FLAGPOND.y, place: 'FLAGPOND' }]));
-  ok('lesson: the radio tent', /Jude/.test(await lesson()), await ev(() => JSON.stringify([pairOf().tasks, pairOf().plan])));
+  ok('lesson: the radio tent', /Jake/.test(await lesson()), await ev(() => JSON.stringify([pairOf().tasks, pairOf().plan])));
   await p.keyboard.press('r');
   ok('lesson: a better key', /key/.test(await lesson()));
   await ev(() => focusTent('code'));
@@ -322,6 +319,12 @@ const ok = (n, v, x = '') => {
   await ready();
   await tools();
   await p.click('#ti');
+  await p.click('[data-cast=all]');
+  ok('it can be skipped before it starts', await ev(() => !UI.intro && $('cast').hidden && G.t === 450));
+  await ev(() => showTitle('start'));
+  await p.click('#ti');
+  await p.keyboard.press('2');
+  ok('a number picks a character', await ev(() => HERO.id === 'derek' && FILM.on));
   await ev(() => run(1));
   await p.click('[data-film=all]');
   ok(

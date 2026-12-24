@@ -163,6 +163,7 @@ const stemReset = () => {
   F.cell = '';
 };
 function stemCell(i, j) {
+  if (STAGE) return [];
   // everything with a trunk in one 100 m square
   const key = i + ',' + j;
   let L = stemCells.get(key);

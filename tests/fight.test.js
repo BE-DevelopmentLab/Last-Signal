@@ -6,7 +6,7 @@ const L = require('./load.js')(
 );
 const runs = +process.argv[2] || 12,
   only = process.argv[3] || '',
-  SIX = ['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'],
+  SIX = ['EMILY', 'BRAD', 'DEREK', 'AMANDA', 'JAKE', 'RACHEL'],
   cases = [
     { name: 'six stand and fight', who: SIX, rule: 'attack' },
     { name: 'six ambush', who: SIX, rule: 'ambush' },
@@ -22,11 +22,11 @@ const runs = +process.argv[2] || 12,
     { name: 'six ambush, armed', who: SIX, rule: 'ambush', gear: true },
     { name: 'six stand, armed', who: SIX, rule: 'attack', gear: true },
     { name: 'six stealth at night', who: SIX, rule: 'stealth', h: 23 },
-    { name: 'two stand and fight', who: ['RUTH', 'DEAN'], rule: 'attack' },
-    { name: 'two ambush', who: ['RUTH', 'DEAN'], rule: 'ambush' },
-    { name: 'two ambush, run at 3 s', who: ['RUTH', 'DEAN'], rule: 'ambush', run: 3 },
-    { name: 'two ambush three', who: ['RUTH', 'DEAN'], rule: 'ambush', n: 3 },
-    { name: 'Nora alone', who: ['NORA'], rule: 'attack' },
+    { name: 'two stand and fight', who: ['EMILY', 'BRAD'], rule: 'attack' },
+    { name: 'two ambush', who: ['EMILY', 'BRAD'], rule: 'ambush' },
+    { name: 'two ambush, run at 3 s', who: ['EMILY', 'BRAD'], rule: 'ambush', run: 3 },
+    { name: 'two ambush three', who: ['EMILY', 'BRAD'], rule: 'ambush', n: 3 },
+    { name: 'Amanda alone', who: ['AMANDA'], rule: 'attack' },
     { name: 'six ambush post guards', who: SIX, rule: 'ambush', post: true },
   ];
 // Who is in a patrol, and what they leave behind
@@ -56,11 +56,11 @@ const runs = +process.argv[2] || 12,
 // Patrol: upright, at a walk quicker than a soldier's, with weapons quiet until a fight starts
 {
   const G = L.newGame(5),
-    t = L.teamOf('RUTH'),
+    t = L.teamOf('EMILY'),
     p = G.patrols[0],
     bad = [],
     q = L.ROADS.flat().find(o => L.woodAt(o.x, o.y) < 0.1 && L.woodAt(o.x + 60, o.y) < 0.1 && L.riverD(o.x, o.y) > 200);
-  L.group([t, L.teamOf('DEAN')]);
+  L.group([t, L.teamOf('BRAD')]);
   G.t = 14 * 60;
   for (const o of G.patrols) Object.assign(o, { x: 100, y: 100, path: [], mode: 'rest', until: 1e9, truck: false });
   Object.assign(t, { x: q.x, y: q.y });

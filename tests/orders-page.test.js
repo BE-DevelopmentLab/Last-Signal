@@ -58,9 +58,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const tasks = id => ev(`teamOf('${id}').tasks.map(k=>k.kind).join()`);
   await shot('o1-start');
   check('nobody picked, no order bar', await p.locator('#orders').isHidden());
-  await p.click('[data-team=RUTH]');
+  await p.click('[data-team=EMILY]');
   await shot('o2-picked');
-  check('the bar shows who is picked', /Ruth Calloway.*At camp/s.test(await p.textContent('#orders')));
+  check('the bar shows who is picked', /Emily Calloway.*At camp/s.test(await p.textContent('#orders')));
   const clear = await ev(() => {
     const r = q => document.querySelector(q).getBoundingClientRect(),
       o = r('#orders');
@@ -72,16 +72,16 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-aim=scavenge]');
   let q = await at('PLACE.STORE.x+900,PLACE.STORE.y+700');
   await p.mouse.click(q[0], q[1]);
-  check('a wrong place is refused, and the order still waits', (await tasks('RUTH')) === '' && (await ev(() => __ls.UI.aim)) === 'scavenge');
+  check('a wrong place is refused, and the order still waits', (await tasks('EMILY')) === '' && (await ev(() => __ls.UI.aim)) === 'scavenge');
   await shot('o3-search');
   q = await at('PLACE.STORE.x,PLACE.STORE.y');
   await p.mouse.click(q[0], q[1]);
-  check('search, then come home', (await tasks('RUTH')) === 'scavenge,return', await tasks('RUTH'));
+  check('search, then come home', (await tasks('EMILY')) === 'scavenge,return', await tasks('EMILY'));
   await p.click('[data-aim=scavenge]');
   await p.keyboard.press('Escape');
-  check('Escape drops the order and keeps the person', await ev(() => !__ls.UI.aim && __ls.UI.sel[0] === 'RUTH'));
+  check('Escape drops the order and keeps the person', await ev(() => !__ls.UI.aim && __ls.UI.sel[0] === 'EMILY'));
   // right-click sends them, and they stay there
-  await p.click('[data-team=ELI]');
+  await p.click('[data-team=DEREK]');
   await cam(4000, 3600, 2600);
   const open = await ev(() => {
     for (let i = 0; i < 900; i++) {
@@ -92,9 +92,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }
   });
   await p.mouse.click(open.x, open.y, { button: 'right' });
-  check('right-click sends them', (await tasks('ELI')) === 'move', await tasks('ELI'));
+  check('right-click sends them', (await tasks('DEREK')) === 'move', await tasks('DEREK'));
   // Shift and right-click: the path goes where it was clicked
-  await p.click('[data-team=DEAN]');
+  await p.click('[data-team=BRAD]');
   const pts = await ev(() => {
     const c = G.camp,
       L = [
@@ -115,9 +115,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('undo takes one back', await ev(() => __ls.UI.wp.length === 2));
   await p.mouse.click(pts[2].s.x, pts[2].s.y, { button: 'right', modifiers: [] });
   if (await p.locator('#menu').isVisible()) await p.click('#menu [data-o=move]');
-  check('the last right-click sends them along it', (await tasks('DEAN')) === 'move,move,move', await tasks('DEAN'));
+  check('the last right-click sends them along it', (await tasks('BRAD')) === 'move,move,move', await tasks('BRAD'));
   const off = await ev(() => {
-    const t = teamOf('DEAN'),
+    const t = teamOf('BRAD'),
       L = [{ x: t.x, y: t.y }, ...t.tasks.map(k => ({ x: k.x, y: k.y }))],
       far = p =>
         Math.min(
@@ -137,7 +137,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   check('and they keep to it', off[0] < 160 && off[1] === 0, off.join());
   // the same with the button, for a trackpad or a finger
-  await p.click('[data-team=NORA]');
+  await p.click('[data-team=AMANDA]');
   await p.click('[data-aim=path]');
   await cam(pts[0].x, pts[1].y + 200, 3400);
   for (const w of pts.slice(0, 2)) {
@@ -145,34 +145,34 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await p.mouse.click(q[0], q[1]);
   }
   await p.click('[data-path=send]');
-  check('Pick a path works with the left button', (await tasks('NORA')) === 'move,move', await tasks('NORA'));
+  check('Pick a path works with the left button', (await tasks('AMANDA')) === 'move,move', await tasks('AMANDA'));
   // a path, then a job at the end of it
-  await p.click('[data-team=SAM]');
+  await p.click('[data-team=RACHEL]');
   await p.click('[data-aim=path]');
   q = await at(`${pts[0].x},${pts[0].y}`);
   await p.mouse.click(q[0], q[1]);
   await p.click('[data-aim=observe]');
   q = await at(`${pts[1].x},${pts[1].y}`);
   await p.mouse.click(q[0], q[1]);
-  check('a path can end in a job', (await tasks('SAM')) === 'move,observe,return', await tasks('SAM'));
+  check('a path can end in a job', (await tasks('RACHEL')) === 'move,observe,return', await tasks('RACHEL'));
   // someone who is away: hold them, by radio
   await ev(() => {
-    const t = teamOf('NORA');
+    const t = teamOf('AMANDA');
     t.radio = 'ham';
     t.charge = 9;
-    G.camp.operator = 'jude';
+    G.camp.operator = 'jake';
   });
-  await p.click('[data-team=NORA]');
+  await p.click('[data-team=AMANDA]');
   await shot('o5-away');
   await p.click('[data-now=halt]');
-  check('hold here', /halt/.test(await tasks('NORA')) || (await tasks('NORA')) === '', await tasks('NORA'));
+  check('hold here', /halt/.test(await tasks('AMANDA')) || (await tasks('AMANDA')) === '', await tasks('AMANDA'));
   // out of radio reach: the PACE plan, once game/pace.js is in, sends a runner by itself. Without it the notice offers one
   await ev(() => {
-    const t = teamOf('NORA');
+    const t = teamOf('AMANDA');
     t.radio = null;
     t.x += 900;
     heard(t, 'test');
-    for (const id of ['RUTH', 'ELI', 'DEAN', 'SAM']) {
+    for (const id of ['EMILY', 'DEREK', 'BRAD', 'RACHEL']) {
       const q = teamOf(id);
       Object.assign(q, { x: G.camp.x, y: G.camp.y, away: false, tasks: [], path: [], hide: 0, hunt: null });
       heard(q, 'At camp');
@@ -196,7 +196,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     check('the phone button calls them and stops the clock', await ev(() => G.en.phones.length === 1 && __ls.UI.speed === 0), await p.textContent('#toast'));
   }
   await ev(() => {
-    teamOf('NORA').radio = 'ham';
+    teamOf('AMANDA').radio = 'ham';
   });
   // Other shows everything
   await p.click('[data-aim=menu]');
@@ -205,7 +205,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('o6-other');
   check('Other lists the rare orders', await p.locator('#menu [data-o=rally]').isVisible());
   await p.click('#menu [data-o=rally]');
-  check('a rally point', await ev(() => !!teamOf('NORA').rally));
+  check('a rally point', await ev(() => !!teamOf('AMANDA').rally));
   await p.click('[data-camp]');
   await shot('o7-camp');
   await p.click('#bLog');
@@ -213,7 +213,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('o8-news');
   check('a click opens an objective', /Meet them in person/.test(await p.textContent('#goal')));
   await p.setViewportSize({ width: 1000, height: 700 });
-  await p.click('[data-team=NORA]');
+  await p.click('[data-team=AMANDA]');
   await p.click('[data-kit-open]');
   await shot('o9-small');
   await p.setViewportSize({ width: 390, height: 780 });

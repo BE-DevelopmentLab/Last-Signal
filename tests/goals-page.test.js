@@ -85,18 +85,18 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   };
   const done = i => p.evaluate(i => goalList()[i].done, i),
     morning = () => ev(() => (G.t = Math.ceil(G.t / 1440) * 1440 + 480));
-  await menu('RUTH', 'PLACE.FLAGPOND', 'meet');
+  await menu('EMILY', 'PLACE.FLAGPOND', 'meet');
   await ev(() => __ls.advance(700));
   check('contact is made', await done(0));
   for (let i = 0; i < 8 && !(await ev(() => !!G.goal.cell)); i++) {
     await morning();
-    await menu('RUTH', 'PLACE.FLAGPOND', 'signs');
+    await menu('EMILY', 'PLACE.FLAGPOND', 'signs');
     await ev(() => __ls.advance(800));
   }
   check('a place to meet is on the map', await ev(() => !!G.goal.cell && G.goal.marks.length > 0), await ev(() => G.goal.marks.join()));
   await ev(() => Object.assign(__ls.V, { tx: G.goal.cell.x, ty: G.goal.cell.y, D: 900 }));
   await shot('g2-signs');
-  await menu('RUTH', 'G.goal.cell', 'cell', 700);
+  await menu('EMILY', 'G.goal.cell', 'cell', 700);
   await ev(() => __ls.advance(2000));
   check('the resistance is found', await done(1));
   await p.click('#bFlat');
@@ -104,20 +104,20 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('#bFlat');
   await morning();
   await ev(() => {
-    giveRadio(teamOf('RUTH'), 'ham');
-    pack(teamOf('ELI'), 'rep', true);
+    giveRadio(teamOf('EMILY'), 'ham');
+    pack(teamOf('DEREK'), 'rep', true);
   });
-  await menu('ELI', 'PLACE.GAPHILL', 'repeater');
-  await menu('RUTH', 'PLACE.LOOKOUT', 'overwatch');
-  check('the watcher packs for a long stay', await ev(() => P('ruth').pack.food >= GOALS.pack.food));
+  await menu('DEREK', 'PLACE.GAPHILL', 'repeater');
+  await menu('EMILY', 'PLACE.LOOKOUT', 'overwatch');
+  check('the watcher packs for a long stay', await ev(() => P('emily').pack.food >= GOALS.pack.food));
   await ev(() => __ls.advance(1100));
   check('check-ins count', await ev(() => G.goal.watch.mins > 300), await ev(() => goalList()[4].note));
   await ev(() => Object.assign(__ls.V, { tx: PLACE.LOOKOUT.x + 250, ty: PLACE.LOOKOUT.y, D: 1500 }));
   await shot('g4-watch');
-  await ev(() => goWith(teamOf('RUTH')));
+  await ev(() => goWith(teamOf('EMILY')));
   await shot('g5-hide-on-foot');
   await ev(() => leaveField());
-  await menu('ELI', 'G.known.reps[0]', 'battery', 700);
+  await menu('DEREK', 'G.known.reps[0]', 'battery', 700);
   check('no errors on the page', !errs.length, errs.join(' | '));
   await b.close();
   srv.close();

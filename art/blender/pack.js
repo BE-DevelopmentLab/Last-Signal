@@ -1,12 +1,17 @@
 // Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js, game/models-trees.js and game/models-fleet.js (fetched once the title is up),
 // so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
+// To change or add a few and leave the rest: node art/blender/pack.js <folder> rachel ranch
 const fs = require('fs'),
   path = require('path'),
   zlib = require('zlib'),
   from = process.argv[2],
-  CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit'],
+  CARS = ['pickup', 'pickupkept', 'pickupjunk', 'sedan', 'sedankept', 'sedanjunk', 'truckkept', 'truckhit', 'f150kept'],
   FLEET = ['bus', 'van', 'semi', 'boxtrailer', 'tractor', 'atvkept', 'untruckkept', 'apckept'], // these keep only their colour, as buildings do
+  only = process.argv.slice(3),
   BUILDINGS = [
+    'ranch',
+    'colonial',
+    'cape',
     'farmA',
     'farmAboarded',
     'farmB',
@@ -77,8 +82,8 @@ const fs = require('fs'),
     'crate',
     'sandbarrel',
     'cone',
-  ].filter(n => fs.existsSync(path.join(from, n + '_game.glb'))),
-  PEOPLE = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
+  ].filter(n => only.length || fs.existsSync(path.join(from, n + '_game.glb'))),
+  PEOPLE = ['emily', 'brad', 'derek', 'amanda', 'jake', 'rachel', 'foe', 'un', 'police', 'gear', 'volrifle', 'volshotgun', 'volpistol', 'volnone', 'volnone2'];
 // Stores each shape as steps from one corner to the next, in the order the triangles use them, because small steps compress well.
 // Positions keep 14 bits, places on the picture 13, facings and bone weights 8. `unpackMesh` in models.js is the way back
 function tight(file, plain) {
@@ -196,11 +201,21 @@ function tight(file, plain) {
   const all = Buffer.concat([size, head, ...out]);
   return `'${all.length} ${zlib.deflateRawSync(all, { level: 9 }).toString('base64')}'`;
 }
-const write = (file, names, open, close, plain) =>
-  fs.writeFileSync(
-    path.join(__dirname, '../../game', file),
-    `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\n${open}\n${names.map(n => `  ${n}: ${tight(path.join(from, n + '_game.glb'), plain)},`).join('\n')}\n${close}\n`,
-  );
+const write = (file, names, open, close, plain) => {
+  const to = path.join(__dirname, '../../game', file),
+    line = n => `  ${n}: ${tight(path.join(from, n + '_game.glb'), plain)},`;
+  if (only.length) {
+    const L = fs.readFileSync(to, 'utf8').split('\n');
+    for (const n of names.filter(q => only.includes(q))) {
+      const i = L.findIndex(l => l.startsWith(`  ${n}: `));
+      if (i < 0) L.splice(L.lastIndexOf(close), 0, line(n));
+      else L[i] = line(n);
+    }
+    fs.writeFileSync(to, L.join('\n'));
+    return;
+  }
+  fs.writeFileSync(to, `// Made by art/blender/pack.js from the Blender models. Do not edit by hand.\n${open}\n${names.map(line).join('\n')}\n${close}\n`);
+};
 write('models-data.js', PEOPLE, 'const MODEL_DATA = {', '};');
 write('models-cars.js', CARS, 'Object.assign(MODEL_DATA, {', '});');
 write('models-buildings.js', BUILDINGS, 'Object.assign(MODEL_DATA, {', '});');

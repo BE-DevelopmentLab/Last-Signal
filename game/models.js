@@ -3,12 +3,12 @@
 const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
   // the model for each trade. Where there are two, people take turns. Anyone not listed is drawn in code
   MODEL_WHO = {
-    scout: 'ruth',
-    soldier: 'dean',
-    engineer: 'eli',
-    medic: 'nora',
-    'radio operator': 'jude',
-    cryptographer: 'sam',
+    scout: 'emily',
+    soldier: 'brad',
+    engineer: 'derek',
+    medic: 'amanda',
+    'radio operator': 'jake',
+    cryptographer: 'rachel',
     foe: 'foe',
     un: 'un',
     police: 'police',
@@ -16,25 +16,25 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
   // whose grip goes with each weapon. The weapon comes from them too, unless it is one of MODEL_KIT, which are in the gear model
   MODEL_GUN = {
-    ar15: 'dean',
+    ar15: 'brad',
     ak: 'foe',
-    rifle: 'ruth',
-    shotgun: 'eli',
-    pistol: 'nora',
+    rifle: 'emily',
+    shotgun: 'derek',
+    pistol: 'amanda',
     none: 'volnone',
-    m4: 'dean',
-    m110: 'dean',
+    m4: 'brad',
+    m110: 'brad',
     rpk: 'foe',
     pkm: 'foe',
     m249: 'foe',
     svd: 'foe',
-    dshk: 'nora',
-    m2: 'nora',
+    dshk: 'amanda',
+    m2: 'amanda',
   },
   MODEL_KIT = ['m4', 'm110', 'rpk', 'pkm', 'm249', 'svd', 'dshk', 'm2'],
   // what marks a soldier's job
   MODEL_ROLE = { radio: ['set'], gunner: ['rounds'], leader: ['band', 'maps'], medic: ['cross'] },
-  MODEL_HAS = { ruth: 'rifle', dean: 'ar15', eli: 'shotgun', nora: 'pistol', jude: 'pistol', sam: 'rifle', foe: 'ak', un: 'none', police: 'none' },
+  MODEL_HAS = { emily: 'rifle', brad: 'ar15', derek: 'shotgun', amanda: 'pistol', jake: 'pistol', rachel: 'rifle', foe: 'ak', un: 'none', police: 'none' },
   MUZZLE = {
     ar15: 9.5,
     ak: 9.3,
@@ -390,7 +390,7 @@ function model(name) {
     const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
       keep = [];
     for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
-    if (!only && ['eli', 'nora', 'jude'].includes(name)) {
+    if (!only && ['derek', 'amanda', 'jake'].includes(name)) {
       const under = [...box.values()].filter(isRuck);
       return (cuts[key] = clearBack(a, keep, under, find));
     }
@@ -492,7 +492,7 @@ function modelPerson(name, kind, weapon, o) {
   // a ruck of their own comes with the model. Someone without one gets an ordinary one, and someone who left it at camp has a bare back
   if (o.ruck === false && !o.uni) by[name].geometry = model(name).ruck(name, false);
   else if (o.ruck && (o.uni || !model(own).ruck(own, true).index.count)) {
-    const from = model(own).ruck(own, true).index.count ? own : 'dean';
+    const from = model(own).ruck(own, true).index.count ? own : 'brad';
     body.add(model(from).lend(from, by, 'ruck'));
   }
   for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));

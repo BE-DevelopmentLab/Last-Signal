@@ -38,7 +38,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     window.requestAnimationFrame = () => 0;
     window.clock = performance.now();
     performance.now = () => window.clock;
-    group(['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'].map(teamOf));
+    group(['EMILY', 'BRAD', 'DEREK', 'AMANDA', 'JAKE', 'RACHEL'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 9 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false });

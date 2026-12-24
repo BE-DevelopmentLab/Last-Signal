@@ -1022,7 +1022,7 @@ function folkStep(dt, was) {
   wrongedWatch();
   cellEyes();
 }
-// Something only a local would know. Ruth and Eli can judge the answer
+// Something only a local would know. Emily and Derek can judge the answer
 function askLocal(c) {
   const q = pick(FOLK.local),
     right = R() < (c.liar ? FOLK.localLiar : FOLK.localTrue);

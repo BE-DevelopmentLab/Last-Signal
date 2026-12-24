@@ -114,7 +114,7 @@ const GOALS = {
   notice: 0.012, // chance a minute that a sentry spots someone close by
   search: 180, // how long looking for signs takes
   find: 0.65, // chance that it turns one up
-  locals: { who: ['ruth', 'eli'], find: 0.25, trust: 10, talk: 0.3 }, // they know people here (Brad). More signs, more trust at the first meeting, and talk is multiplied by this
+  locals: { who: ['emily', 'derek'], find: 0.25, trust: 10, talk: 0.3 }, // they know people here (Brad). More signs, more trust at the first meeting, and talk is multiplied by this
   enough: 2, // signs, or trust, before someone in town says where the resistance meets
   trust: 40,
   talk: 0.15, // chance, by day, that someone tells the soldiers who was asking
@@ -662,6 +662,7 @@ const VEHICLES = {
   van: { name: 'van', load: 24, seats: 6, speed: 1.1, off: 0.25, turn: 1.4, l: 30, w: 10.5 },
   bus: { name: 'school bus', load: 30, seats: 20, speed: 0.8, off: 0.2, turn: 0.9, l: 56, w: 12.6 },
   tractor: { name: 'tractor', load: 4, seats: 2, speed: 0.4, off: 0.8, turn: 1.6, l: 18, w: 10.5 },
+  f150: { name: 'F-150', load: 20, seats: 5, speed: 1.35, off: 0.55, turn: 1.6, l: 31, w: 10.8 },
   atv: { name: 'four-wheeler', load: 4, seats: 2, speed: 0.9, off: 0.75, turn: 2.2, l: 10.5, w: 6 },
 };
 // What stands inside. [width, depth, height] in metres, what it is called when it can be searched, and low if people see over it
@@ -679,6 +680,11 @@ const THINGS = {
   bales: { size: [1.7, 1, 1.3], name: 'hay bales', low: 1 },
   stove: { size: [0.8, 0.65, 0.95], low: 1 },
   pew: { size: [2.5, 0.5, 0.95], low: 1 },
+  sofa: { size: [2.2, 0.95, 0.85], low: 1 },
+  tv: { size: [1.8, 0.45, 1.35], low: 1 },
+  fridge: { size: [0.85, 0.75, 1.8] },
+  counter: { size: [2.2, 0.65, 0.92], low: 1 },
+  rack: { size: [1.7, 0.55, 1.85], name: 'gun cabinet' },
 };
 // The insides. All in metres from the middle, across and to the front, as in STRUCT. door: how far across the front door is, and its width.
 // rooms: inner walls as [which way they run apart, where, middle of the gap, width of the gap]. 'v' is a wall right across, 'u' one from front to back
@@ -876,6 +882,47 @@ const INSIDE = {
     ],
     papers: ['desk', 'safe'],
   },
+  // the house of the intro, from the bedroom through the storeroom to the garage. open: other openings in the front. panes: windows, as [wall, middle, width]
+  ranch: {
+    door: [-3, 1],
+    open: [[8.5, 4.9]],
+    paint: '#cfc9ba',
+    rooms: [
+      ['u', -7, 1.5, 1.3],
+      ['u', 0.5, -2.2, 1.3],
+      ['u', 5, -2.2, 1.3],
+    ],
+    spots: [],
+    more: [
+      ['bed', -10.4, -3, 0],
+      ['chest', -11.5, 1.4, 1],
+      ['cupboard', -8.6, 4.1, 2],
+      ['tv', -4.6, -4.1, 0],
+      ['sofa', -4.6, 0.6, 2],
+      ['table', -5.8, 3.4, 0],
+      ['counter', -1.5, -4.05, 0],
+      ['fridge', 0, -3.95, 0],
+      ['shelves', 1.7, 4.1, 2],
+      ['shelves', 3.9, 4.1, 2],
+      ['rack', 4.6, 0.9, 3],
+      ['bench', 0.95, 1.1, 1],
+      ['crate', 3.9, -3.8, 0],
+      ['shelves', 1.8, -4.1, 0],
+      ['bench', 11.5, -0.6, 3],
+      ['shelves', 6.4, -4.1, 0],
+      ['shelves', 10.6, -4.1, 0],
+    ],
+    panes: [
+      ['front', -10.4, 1],
+      ['front', -8.4, 1],
+      ['front', -5.6, 1.9],
+      ['front', -0.6, 1],
+      ['front', 2.7, 1],
+      ['back', -7.5, 1],
+      ['back', -10, 1],
+      ['back', 3, 1],
+    ],
+  },
 };
 // What turns up in places with no stock of their own, as [thing, weight]
 const FINDS = {
@@ -925,8 +972,8 @@ const LP_RX = -125,
   ENEMY_TX = 40;
 const PEOPLE = [
   {
-    id: 'ruth',
-    name: 'Ruth Calloway',
+    id: 'emily',
+    name: 'Emily Calloway',
     skill: 'scout',
     weapon: 'rifle',
     kit: 'Binoculars, snares',
@@ -934,8 +981,8 @@ const PEOPLE = [
     bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
   },
   {
-    id: 'dean',
-    name: 'Dean Marsh',
+    id: 'brad',
+    name: 'Brad Marsh',
     skill: 'soldier',
     weapon: 'ar15',
     kit: 'Field dressing, wire cutters',
@@ -943,8 +990,8 @@ const PEOPLE = [
     bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
   },
   {
-    id: 'eli',
-    name: 'Eli Stroud',
+    id: 'derek',
+    name: 'Derek Stroud',
     skill: 'engineer',
     weapon: 'shotgun',
     kit: 'Tool roll, wire, tape',
@@ -952,8 +999,8 @@ const PEOPLE = [
     bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
   },
   {
-    id: 'nora',
-    name: 'Nora Voss',
+    id: 'amanda',
+    name: 'Amanda Voss',
     skill: 'medic',
     weapon: 'pistol',
     kit: 'Trauma bag',
@@ -961,8 +1008,8 @@ const PEOPLE = [
     bio: 'Emergency room nurse from Roanoke.',
   },
   {
-    id: 'jude',
-    name: 'Jude Ashby',
+    id: 'jake',
+    name: 'Jake Ashby',
     skill: 'radio operator',
     weapon: 'pistol',
     kit: 'Wire antenna, Morse key',
@@ -970,8 +1017,8 @@ const PEOPLE = [
     bio: 'Ham licence at eleven. Fast with a Morse key.',
   },
   {
-    id: 'sam',
-    name: 'Sam Okafor',
+    id: 'rachel',
+    name: 'Rachel Okafor',
     skill: 'cryptographer',
     weapon: 'rifle',
     kit: 'Notebooks, code wheel',
@@ -1006,6 +1053,23 @@ const CARRY = {
   slow: 0.007, // share of their pace lost for each pound above that
   most: 0.4, // and the most they lose
   takeUp: 10, // minutes to pick up a decoy or a repeater
+};
+// What else stands in the storeroom of the intro, beside what the game itself uses: [name, spaces, pounds, what whoever packs it says]
+const HOME_GEAR = {
+  sleeping: ['Sleeping bag', 2, 4, 'It gets cold up there.'],
+  tentbag: ['Tent', 2, 5, 'A roof, wherever we stop.'],
+  tarpbag: ['Tarp', 1, 2, 'Half a tent, at half the weight.'],
+  stove: ['Camp stove', 1, 2, 'Hot food, with hardly any smoke.'],
+  filter: ['Water filter', 1, 1, 'Any creek is drinking water with this. Best pound in here.'],
+  water: ['Two gallons of water', 2, 17, 'Seventeen pounds. There is water where we are going.'],
+  cans: ['Box of canned food', 2, 15, 'A lot to eat, and a lot to carry.'],
+  coat: ['Winter coat', 1, 3, 'I will want this at three in the morning.'],
+  rope: ['Rope', 1, 4, 'Somebody always needs rope.'],
+  axe: ['Hatchet', 1, 3, 'Firewood, and more besides.'],
+  maps: ['Paper maps', 1, 1, 'A phone is no map without a signal.'],
+  crank: ['Hand-crank radio', 1, 2, 'It hears the news, and needs no socket.'],
+  laptop: ['Laptop', 1, 5, 'If this is what I think it is, there will be nowhere to plug it in.'],
+  album: ['Photo album', 1, 4, 'I know. But I will not get these back.'],
 };
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {
@@ -1091,6 +1155,9 @@ const STRUCT = {
   farmA: { w: 7.5, d: 8, h: 6, porch: 2, look: 'house' },
   farmB: { w: 10, d: 7.5, h: 6.5, porch: 2, look: 'house' },
   trailer: { w: 14, d: 4.3, h: 3.8, porch: 1.2, look: 'trailer' },
+  ranch: { w: 24, d: 9, h: 5, look: 'house' }, // these three only in the intro
+  colonial: { w: 18.6, d: 8.4, h: 8, look: 'house' },
+  cape: { w: 12, d: 8, h: 6.5, look: 'house' },
   school: { w: 28, d: 14, h: 8, porch: 2, look: 'brick', m: 'hard' },
   store: { w: 11, d: 13, h: 6, porch: 2.5, look: 'store' },
   pumps: { w: 4, d: 1.2, h: 2, look: 'pumps', m: 'car' },

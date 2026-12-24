@@ -20,9 +20,9 @@ const quiet = G => {
   for (const p of G.patrols) Object.assign(p, { out: 1e9, x: -9000, y: -9000 });
 };
 const said = (G, re) => G.log.some(l => re.test(l.text));
-// Sam is away at a place, as if sent there, with or without a radio
+// Rachel is away at a place, as if sent there, with or without a radio
 const away = (G, at, radio = null) => {
-  const t = L.teamOf('SAM');
+  const t = L.teamOf('RACHEL');
   L.order(t, { kind: 'move', x: at.x, y: at.y, how: 'careful' });
   Object.assign(t, { x: at.x, y: at.y, radio, tasks: [], path: [], away: true });
   return t;
@@ -61,7 +61,7 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
   const G = L.newGame(3);
   quiet(G);
   const t = away(G, near(G));
-  for (const q of G.teams) if (q !== t && !q.people.includes('jude')) q.people.forEach(i => (G.people.find(p => p.id === i).wound = 9e9));
+  for (const q of G.teams) if (q !== t && !q.people.includes('jake')) q.people.forEach(i => (G.people.find(p => p.id === i).wound = 9e9));
   const r = L.paceOrder(t, go);
   check('contingency: with nobody to send, the order waits', r.by === 'wait' && !!L.heldFor(t));
   run(G, 60);
@@ -81,7 +81,7 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
   check('the bar offers the phone only without the radio', /data-pace="phone"/.test(bar) && !/data-pace/.test(L.paceBar(t, true)), bar);
   G.teams.find(r => r.tasks.some(k => k.kind === 'deliver')).tasks[0].to = 'NOBODY';
   t.tasks = [];
-  L.heldFor(t) || G.held.push({ who: 'sam', tasks: [go], queue: false, t: G.t });
+  L.heldFor(t) || G.held.push({ who: 'rachel', tasks: [go], queue: false, t: G.t });
   check('a call hands over the order that was waiting', /order/.test(L.paceAct(t, 'phone')) && t.tasks.length === 1 && !L.heldFor(t));
   const r = L.paceOrder(t, { kind: 'return' }, { how: 'phone' });
   check('an order can be sent by phone on purpose', r.by === 'phone' && t.tasks[0].kind === 'return');
@@ -96,7 +96,7 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
   run(G, 12);
   check('then they cover their tracks and head home hidden', t.tasks.map(k => k.kind).join() === 'cover,return' && t.tasks[1].how === 'hidden');
   run(G, 60);
-  const mine = G.tracks.filter(k => k.id === 'SAM');
+  const mine = G.tracks.filter(k => k.id === 'RACHEL');
   check('and leave hardly a trail', dist(t, at) > 100 && mine.length > 0 && mine.every(k => k.s <= 0.22), mine.map(k => k.s) + '');
   const g = JSON.stringify(G);
   check('they get home', run(G, 400, () => L.atCamp(t)) && JSON.parse(g).teams.length === G.teams.length);
@@ -109,7 +109,7 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
   L.phoneCall(t);
   L.paceOrder(t, go, { queue: true });
   check('an order that reaches them replaces the walk home', t.tasks.length === 1 && t.tasks[0].kind === 'move');
-  const u = L.teamOf('ELI');
+  const u = L.teamOf('DEREK');
   Object.assign(u, { x: G.camp.x + 1500, y: G.camp.y, radio: null, away: true, tasks: [{ kind: 'overwatch', x: G.camp.x + 1500, y: G.camp.y, there: true }] });
   run(G, 300);
   check('someone with a task stays at it', u.tasks[0] && u.tasks[0].kind === 'overwatch');
@@ -119,7 +119,7 @@ const go = { kind: 'move', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' };
     t = away(G, PLACE.STORE),
     h = G.en.heat[L.hc(t)],
     a = G.en.alert;
-  check('no phone call from camp to camp', !L.phoneCall(L.teamOf('RUTH')).ok);
+  check('no phone call from camp to camp', !L.phoneCall(L.teamOf('EMILY')).ok);
   const r = L.phoneCall(t);
   check('emergency: the phone reaches them without a radio', r.ok && L.paceNow(t, false) === 'phone');
   check('it raises heat there, and alert', G.en.heat[L.hc(t)] >= h + PACE.phone.heat && G.en.alert > a);

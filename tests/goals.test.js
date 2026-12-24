@@ -28,7 +28,7 @@ const put = (t, p) => Object.assign(t, { x: p.x, y: p.y, away: true, tasks: [], 
 const give = (t, kind, p, x = {}) => (t.tasks = [{ kind, x: p.x, y: p.y, how: 'hidden', ...x }]);
 const at = (G, h) => (G.t = Math.floor(G.t / 1440) * 1440 + h * 60);
 // A repeater on Gap Hill and someone with a ham handheld on the ledge
-const watcher = (G, id = 'RUTH', rep = true) => {
+const watcher = (G, id = 'EMILY', rep = true) => {
   const t = L.teamOf(id);
   t.radio = 'ham';
   t.charge = 100;
@@ -59,7 +59,7 @@ const watcher = (G, id = 'RUTH', rep = true) => {
 {
   const G = L.newGame(8);
   quiet(G);
-  const t = L.teamOf('NORA');
+  const t = L.teamOf('AMANDA');
   t.policy = 'silent';
   put(t, PLACE.FLAGPOND);
   give(t, 'meet', PLACE.FLAGPOND);
@@ -76,7 +76,7 @@ for (const [id, place] of [
 ]) {
   const G = L.newGame(9);
   quiet(G);
-  const t = L.teamOf('RUTH'),
+  const t = L.teamOf('EMILY'),
     look = h => {
       at(G, h);
       put(t, PLACE[place]);
@@ -94,7 +94,7 @@ for (const [id, place] of [
   const G = L.newGame(10);
   quiet(G);
   at(G, 9);
-  const t = L.teamOf('RUTH');
+  const t = L.teamOf('EMILY');
   let n = 0;
   put(t, { x: PLACE.FLAGPOND.x - 20, y: PLACE.FLAGPOND.y });
   while (!G.cell.told && n++ < 12) {
@@ -121,7 +121,7 @@ for (const [id, place] of [
   quiet(G);
   c.heard = true;
   G.claims.push({ id: 1, con: c.id, t: G.t, kind: 'cell', x: PLACE.ORCHARD.x, y: PLACE.ORCHARD.y, place: 'ORCHARD', text: '', verdict: null });
-  const t = L.teamOf('SAM');
+  const t = L.teamOf('RACHEL');
   put(t, PLACE.ORCHARD);
   run(G, 2);
   put(t, G.camp);
@@ -142,7 +142,7 @@ for (const [id, place] of [
 {
   const G = L.newGame(12);
   quiet(G);
-  watcher(G, 'RUTH', false);
+  watcher(G, 'EMILY', false);
   run(G, 800);
   check('without a repeater near the gap no hours count', G.goal.watch.mins === 0);
 }
@@ -151,7 +151,7 @@ for (const [id, place] of [
   quiet(G);
   watcher(G);
   G.repeaters[0].life = 60;
-  const t = L.teamOf('ELI');
+  const t = L.teamOf('DEREK');
   put(t, PLACE.GAPHILL);
   t.carry.batt = 2;
   give(t, 'battery', PLACE.GAPHILL);
@@ -199,7 +199,7 @@ for (const [id, place] of [
         G.people[0].st,
         G.goal.watch.mins / 60,
         G.truth
-          .filter(l => /RUTH|repeater|camp/i.test(l.text))
+          .filter(l => /EMILY|repeater|camp/i.test(l.text))
           .slice(-3)
           .map(l => l.text),
       );

@@ -1,4 +1,5 @@
-// The story intro, which also teaches the game. Three layers:
+// The story intro, which also teaches the game. It goes: choose who you are; the phone; packing and driving away (the stage is in home.js);
+// the war, told short; the hunt; the call on the radio; the real game. Three layers:
 // FILM plays scenes: a camera, people and subtitles. Any scene can use it: playFilm(shots, whatNext).
 // The hunt and the night at the radio are played, one small lesson at a time.
 // The guide is the last lessons, on the map of the real game. How far it has come is in G.guide, so it is saved.
@@ -15,7 +16,7 @@ function hum(what, loud = 0, secs = 1.5) {
         const g = AC.createGain();
         g.gain.value = 0;
         f.connect(g);
-        g.connect(AC.destination);
+        g.connect(soundOut());
         return g;
       },
       noise = (type, freq) => {
@@ -78,6 +79,7 @@ function nextShot() {
     endFilm();
     return;
   }
+  FILM.buzz = false;
   Object.assign(FILM, { s: 0, line: -1, lineS: 0, secs: Math.max(q.secs || 0, (q.wait || 0.6) + (q.lines || []).reduce((s, l) => s + sayTime(l[1]), 0)) });
   if (q.hour != null) G.t = q.hour * 60;
   const t = UI.field;
@@ -234,21 +236,25 @@ const castAt = (who, x, y, tx, ty, dt, o = {}) => {
 FILM.own = {};
 
 // ---- The words and pictures ----
-const NIGHT_LAMP = [1.25, 0.78, 0.36],
-  COLD_LAMP = [1.0, 1.05, 1.15];
-const OPENING = () => {
+// What happened between the drive and the hunt
+const BRIDGE = () => {
   const C = G.camp,
     file = [],
     road = PATROL_ROAD.slice().reverse(),
-    P0 = PLACE.FLAGPOND,
-    T = PLACE.TRUCKSTOP;
+    P0 = PLACE.FLAGPOND;
   return [
     {
       lines: [
-        ['', 'It began in early 2027. China took Taiwan. Russia broke Ukraine. North Korea crossed into the South.'],
-        ['', 'Then the lights went out across America, and stayed out for six months.'],
+        ['', 'Waterfall was the word the six of you had agreed on. Whoever knew first would send it, and everyone would drive for the hills above Flag Pond.'],
+        ['', 'Thirty-six hours later the lights went out across America, and stayed out for six months.'],
+        ['', 'China had taken Taiwan. Russia broke Ukraine. North Korea crossed into the South. Then they came here.'],
       ],
       wind: 0.2,
+    },
+    {
+      title: 'Three and a half years later',
+      secs: 3.5,
+      wind: 0.4,
     },
     {
       place: 'Flag Pond, Tennessee',
@@ -258,31 +264,12 @@ const OPENING = () => {
       see: [P0.x, P0.y, 10],
       fov: 42,
       lines: [
-        ['', 'UN peacekeepers came to bring back the power and restore order.'],
-        ['', 'Under martial law they took our rights away, one amendment at a time. That was when we ran.'],
-      ],
-    },
-    {
-      hour: 5.2,
-      cam: [T.x - 230, T.y + 150, 34],
-      cam2: [T.x - 130, T.y + 170, 26],
-      see: [T.x, T.y, 8],
-      fov: 40,
-      lines: [
-        ['', 'Chinese, Russian and North Korean troops landed in the west, and then in the east.'],
+        ['', 'UN peacekeepers came to bring back the power. Under martial law they took our rights away, one amendment at a time.'],
         ['', 'On February 25, 2030, what was left of the government signed the surrender. The war was over.'],
       ],
-      lamps: s => {
-        for (const [x, y] of [
-          [-60, 40],
-          [20, -30],
-          [70, 50],
-        ])
-          lampAt(T.x + x, T.y + y, 26, 190, 0, -1, 1.7, COLD_LAMP);
-      },
     },
     {
-      place: 'Eight months later',
+      place: 'Rice Creek Road',
       hour: 9.6,
       cam: [road[1][0] + 70, road[1][1] - 60, 9],
       cam2: [road[1][0] + 52, road[1][1] - 74, 8],
@@ -311,7 +298,7 @@ const OPENING = () => {
       fov: 42,
       cast: (s, dt) => fireside(dt),
       lines: [
-        ['', 'There are six of them, and there is you. They look to you to decide.'],
+        ['', 'All six of you made it to the hills. You are still here.'],
         ['', 'You stayed alive by staying quiet. That worked until the food ran low.'],
       ],
     },
@@ -319,15 +306,18 @@ const OPENING = () => {
       title: 'October 24, 2030',
       wind: 0.6,
       lines: [
-        ['', 'Food for three days. Ruth and Dean go out for a deer, above Rice Creek Road.'],
-        ['', 'You are with Ruth.'],
+        [
+          '',
+          `There is food for three days. You take ${HERO.id === 'rachel' || HERO.id === 'emily' ? 'your' : 'the'} hunting rifle, and go out for a deer with ${first(mateOf())}.`,
+        ],
+        ['', 'Above Rice Creek Road, before dark.'],
       ],
-      ask: [['Go with Ruth', () => hunt()]],
+      ask: [['Go hunting', () => hunt()]],
     },
   ];
 };
 // The six round the fire
-function fireside(dt, who = ['ruth', 'dean', 'eli', 'nora', 'jude', 'sam']) {
+function fireside(dt, who = ['emily', 'brad', 'derek', 'amanda', 'jake', 'rachel']) {
   who.forEach((id, i) => {
     const a = i * 1.047 + 0.4,
       r = 15 + (i % 2) * 3;
@@ -341,10 +331,10 @@ const AFTER_HUNT = got => [
     drone: 0.3,
     lines: [
       [
-        'Dean',
+        first(mateOf()),
         got ? 'We left the deer. We can go back for it tomorrow, if they do not find it first.' : 'No deer, but nobody followed us home. I will take that.',
       ],
-      ['Jude', 'Boss? You awake? Come to the radio tent. I am picking something up.'],
+      [first(opOf()), `${first(HERO.id)}? You awake? Come to the radio tent. I am picking something up.`],
     ],
     ask: [['Go to the radio tent', () => nightRadio()]],
   },
@@ -355,70 +345,306 @@ const FLEET_CALL = [
   ['Voice', 'They are blind out there. They need to know what is waiting on land. How many, where, what they carry.'],
   ['Voice', 'If you can count soldiers, count them. If you can reach the coast, bring it. Do not call on this channel, they are liste…'],
 ];
-const COUNCIL = () => {
-  const C = G.camp,
-    L = (hour, a, z, see, lines, more) => ({
-      hour,
-      cam: [C.x + a[0], C.y + a[1], z],
-      cam2: [C.x + a[0] * 0.86, C.y + a[1] * 0.86, z * 0.95],
-      see: [C.x + see[0], C.y + see[1], 6],
-      fov: 36,
-      cast: (s, dt) => fireside(dt),
-      lamps: () => lampAt(C.x, C.y, 9, 95, 0, -1, 1.8, NIGHT_LAMP),
-      lines,
-      wind: 0.35,
-      drone: 0.25,
-      ...more,
-    });
-  return [
-    { title: '<span class="last">LAST SIGNAL</span>', secs: 4.5, drone: 1, wind: 0.2, cutOut: true },
-    L(
-      5.2,
-      [52, 38],
-      14,
-      [0, 0],
-      [
-        ['Jude', 'That is all there was. The other side went quiet in the middle of a word.'],
-        ['Nora', 'So we do not know if it is true.'],
-        ['Sam', 'We know they stopped it. Nobody jams a lie that hurts nobody.'],
-      ],
-    ),
-    L(
-      5.3,
-      [36, 34],
-      12,
-      [-9, -5],
-      [
-        ['Dean', 'If a fleet is coming, it needs eyes. We have eight months of watching them.'],
-        ['Eli', 'Six of us, against a valley full of soldiers.'],
-        ['Ruth', 'It does not have to be six. Eli and I know people in Flag Pond. Start there.'],
-        ['Dean', 'Boss? It is your call.'],
-      ],
-      {
-        ask: [
-          ['We go carefully. Watch first, trust slowly.', () => decide(0)],
-          ['We start today. The fleet will not wait.', () => decide(1)],
-        ],
-      },
-    ),
-  ];
-};
-const ANSWER = k => [
+// The end of the story, and the start of the game
+const FINALE = () => [
+  { title: '<span class="last">LAST SIGNAL</span>', secs: 4.5, drone: 1, wind: 0.2, cutOut: true },
   {
-    hour: 7.1,
-    cam: [G.camp.x + 44, G.camp.y + 32, 11],
-    cam2: [G.camp.x + 55, G.camp.y + 40, 15],
-    see: [G.camp.x, G.camp.y, 6],
-    fov: 38,
-    cast: (s, dt) => fireside(dt),
-    lamps: () => lampAt(G.camp.x, G.camp.y, 9, 95, 0, -1, 1.4, NIGHT_LAMP),
+    title: 'October 25, 2030',
+    secs: 6,
     lines: [
-      k ? ['Nora', 'Then I pack bandages for everyone.'] : ['Dean', 'Good. The careful ones came home, where I served.'],
-      ['Jude', 'I will keep the radio warm. Be short on the air. Every word tells them where we are.'],
+      ['', 'A fleet is coming, and it cannot see. There are six of you, one old radio, and a valley full of soldiers.'],
+      ['', 'It starts here.'],
     ],
   },
-  { title: 'October 25, 2030', lines: [['', 'The first day.']], ask: [['Begin', () => realGame()]] },
 ];
+
+// ---- Choosing who you are ----
+const CAST = ['brad', 'derek', 'jake', 'emily', 'amanda', 'rachel'];
+function pickHero() {
+  UI.cast = true;
+  $('cast').hidden = false;
+  $('castCards').innerHTML = CAST.map(id => PEOPLE.find(p => p.id === id))
+    .map(
+      (p, i) =>
+        `<button data-hero="${p.id}"><canvas width="300" height="430" aria-hidden="true"></canvas><b>${esc(first(p.id))}</b><i>${esc(cap1(p.skill))}</i><span>${esc(p.bio)}</span><span class="dim">${esc(SKILL[p.skill])}.</span><kbd>${i + 1}</kbd></button>`,
+    )
+    .join('');
+  UI.castAt = performance.now();
+  UI.castN = 0;
+}
+// Their pictures arrive a moment after the shapes, so each is taken a few times
+function castPictures(now) {
+  if (!UI.cast || !RL.skins || (UI.castN > 5 && now - UI.castAt > 6000)) return;
+  const all = $('castCards').querySelectorAll('canvas'),
+    i = UI.castN++ % 6,
+    p = P(CAST[i]);
+  personPicture(all[i], realPerson(p.skill, 'none', { ruck: false }), 0.35, 25);
+}
+function beHero(id) {
+  HERO.id = id;
+  UI.cast = false;
+  $('cast').hidden = true;
+  // only the one you play is at home
+  G.teams = G.teams.filter(t => t.people.includes(id));
+  const t = G.teams[0],
+    p = P(id);
+  Object.assign(p, { weapon: 'none', ammo: 0, ruck: false, armor: 0 });
+  p.pack = { food: 0, batt: 0, meds: 0, ammo: 0 };
+  t.radio = null;
+  for (const k in t.bag) t.bag[k] = 0;
+  enterHome();
+  const at = homeSpot(-4.6, -1.4);
+  t.x = at.x;
+  t.y = at.y;
+  playFilm(PHONE_CALL(), atHome);
+}
+
+// ---- Thirty-six hours before ----
+const PHONE_CALL = () => {
+  const from = first(HERO.id === 'derek' ? 'emily' : 'derek'),
+    you = first(HERO.id),
+    eye = homeSpot(-4.6, -0.4),
+    tv = homeSpot(-4.4, -4),
+    down = homeSpot(-4.5, -2.4),
+    pov = { cam: [eye.x, eye.y, 6.6], fov: 50, hour: 16.8, drone: 0, wind: 0, steady: true, lamps: null };
+  return [
+    { title: '36 hours before the blackout', secs: 4.5, wind: 0, drone: 0.2 },
+    {
+      place: 'Valley Township, Pennsylvania',
+      hour: 16.8,
+      cam: [...homeAt(-150, 215), 62],
+      cam2: [...homeAt(-60, 175), 44],
+      see: [...homeAt(130, -20), 6],
+      fov: 46,
+      secs: 7,
+      drone: 0,
+      wind: 0.4,
+    },
+    {
+      ...pov,
+      see: [tv.x, tv.y, 5.6],
+      see2: [down.x, down.y, 4.4],
+      secs: 6.5,
+      pan: 2.6,
+      cutOut: true,
+      cast: s => {
+        if (s > 0.9 && !FILM.buzz) {
+          FILM.buzz = true;
+          phoneBuzz();
+        }
+        phoneInHand(clamp((s - 1.5) / 1.1, 0, 1), s < 1.2 ? 0 : s < 4.6 ? 2 : 3, from, HERO.id, s);
+      },
+    },
+    {
+      ...pov,
+      see: [down.x, down.y, 4.4],
+      cut: true,
+      fov: 36,
+      cutOut: true,
+      secs: 4.5,
+      cast: s => phoneInHand(clamp(1 - (s - 3.3) / 0.8, 0, 1), 3, from, HERO.id, s + 6.5),
+      lines: [[you, 'Oh shit. We have to go.']],
+    },
+  ];
+};
+// What is worth knowing about each gun, for whoever takes it
+const GUN_WORDS = {
+  rifle: 'Heavy bullet, and a scope. One careful shot, from far away. It will go through most armor. Slow to load again.',
+  ar15: 'Light, quick, thirty in the magazine. Good to two or three hundred meters. A hard plate stops it.',
+  shotgun: 'Nothing hits harder across a room. Past sixty meters the shot has spread and slowed too much.',
+  pistol: 'Two pounds, and it stays on the belt. But it is for close up, and any vest stops it.',
+};
+function openStores() {
+  if (UI.kit) return;
+  openKit(true);
+  freeMouse();
+}
+function atHome() {
+  const t = G.teams[0],
+    p = P(HERO.id),
+    you = first(HERO.id),
+    pt = (u, v) => homeSpot(u, v),
+    road = (x, y) => {
+      const q = homeAt(x, y);
+      return { x: q[0], y: q[1] };
+    };
+  if (PHONE.g) PHONE.g.visible = false;
+  setAfoot(t);
+  document.body.classList.add('athome');
+  F.who = HERO.id;
+  G.t = 16.8 * 60;
+  const start = pt(-4.6, -1.5);
+  Object.assign(me(), { x: start.x, y: start.y, h: Math.PI / 2 });
+  Object.assign(t, start);
+  V.fyaw = Math.PI * 0.62;
+  V.fpitch = 0.08;
+  V.fx3 = 9e4;
+  UI.sneak = false;
+  UI.gunSaid = null;
+  holdMouse();
+  hum('drone', 0.12);
+  const wheel = () => F.ride && Math.abs(F.ride.v || 0);
+  runSteps([
+    {
+      text: 'Go to the storeroom',
+      keys: 'W A S D Mouse',
+      why: 'The mouse turns your view, and W walks where you look. The storeroom is through the door past the kitchen.',
+      to: pt(1.6, -2.2),
+      near: 7,
+      say: [you, 'Ruck. Weapon. Food. Then the truck.'],
+    },
+    {
+      text: 'Take the ruck from the bench',
+      keys: 'E',
+      why: 'Everything you carry takes up spaces. Your pockets hold two. A ruck holds six more, and weighs five pounds itself.',
+      to: pt(1.9, 1.1),
+      near: 7,
+      use: () => {
+        wearRuck(t, p, true);
+        nextStep();
+      },
+      label: 'Take the ruck',
+    },
+    {
+      text: 'Open the gun cabinet',
+      keys: 'E',
+      why: 'You can take one long gun or the pistol. Compare them before you choose.',
+      to: pt(3.7, 0.9),
+      near: 7,
+      use: () => {
+        nextStep();
+        openStores();
+      },
+      label: 'Open the gun cabinet',
+    },
+    {
+      text: 'Choose a weapon',
+      guns: true,
+      why: 'A bullet slows down and falls as it flies. The curve shows how far it falls below your aim, and the numbers what it has left. What stops it depends on the bullet: soft vests stop pistols, hard plates stop most rifles, and brick stops nearly everything. Click one to take it. You can change your mind.',
+      keep: true,
+      start: () => openStores(),
+      also: () => {
+        if (p.weapon !== 'none' && UI.gunSaid !== p.weapon) {
+          UI.gunSaid = p.weapon;
+          say(you, GUN_WORDS[p.weapon], 9);
+        }
+        return p.weapon !== 'none';
+      },
+      done: () => IN.gunOk,
+      ok: 'I will take this one',
+      can: () => p.weapon !== 'none',
+      onOk: () => (IN.gunOk = true),
+    },
+    {
+      text: 'Pack for the road',
+      why: 'At least two days of food, one medicine, and spare ammunition. Click things in the stores to pack them, and click them on your side to put them back. Small things go in your pockets, where you reach them quickly. The rest goes in the ruck.',
+      keep: true,
+      list: () => [
+        [p.pack.food >= 2, 'Two days of food'],
+        [p.pack.meds >= 1, 'One medicine'],
+        [p.pack.ammo > usualAmmo(p.weapon), `One more ${WEAPONS[p.weapon].pack ? WEAPONS[p.weapon].pack[0] : 'magazine'} than your belt holds`],
+      ],
+      done: () => p.pack.food >= 2 && p.pack.meds >= 1 && p.pack.ammo > usualAmmo(p.weapon),
+    },
+    {
+      text: 'Mind the weight',
+      why: 'Up to thirty pounds slow nobody down. Every pound above that costs you speed, on every mile. What else is worth it? Armor is eighteen pounds, and stops what would kill you. Water is heavy, and a filter is not.',
+      keep: true,
+      list: () => {
+        const lb = Math.round(wornPounds(p) + sharedPounds(t)),
+          slow = Math.round((1 - burden(t)) * 100);
+        return [[!slow, slow ? `${lb} pounds: you walk ${slow}% slower` : `${lb} pounds: no slower than with nothing`]];
+      },
+      ok: 'I am packed',
+      onOk: () => {
+        openKit(false);
+        holdMouse();
+        me().mag = Math.min(p.ammo, GUNS[p.weapon].mag);
+        nextStep();
+        const slow = burden(t) < 0.93;
+        say(you, slow ? 'Heavy. I will feel every mile of this. Truck.' : 'That will do. Truck.');
+      },
+      done: () => false,
+    },
+    {
+      text: 'Go to the garage',
+      keys: 'W A S D',
+      why: 'Through the other door of the storeroom. The truck is ready to go.',
+      to: pt(6.6, -1.2),
+      near: 8,
+    },
+    {
+      text: 'Get in the truck',
+      keys: 'E',
+      to: pt(7.2, 0.6),
+      near: 13,
+      use: () => {
+        const no = getIn(HOME.truck);
+        if (no) return void say(you, no);
+        V.fyaw = wrap(Math.PI - HOME.truck.h);
+        V.fx3 = 9e4;
+        HOME.door.go = true;
+        nextStep();
+      },
+      label: 'Get in the F-150',
+    },
+    {
+      text: 'Drive out of the garage',
+      keys: 'W',
+      why: 'W is the gas, S the brake, and backward once you stand still. The door is opening.',
+      to: road(RANCH[0] + 42.5, -34),
+      near: 20,
+      say: [you, 'Come on, come on.'],
+      done: () => HOME.door.up >= 1 && nearTo([HOME.x + RANCH[0] + 42.5, HOME.y - 34], 22),
+    },
+    {
+      text: 'Turn left into the street',
+      keys: 'W + A',
+      why: 'A and D steer. Turning is easier at low speed: let go of W before a bend. On the lawn the truck is slower than on the road.',
+      to: road(250, 0),
+      near: 34,
+    },
+    {
+      text: 'Follow the street down to the stop sign',
+      keys: 'W A D',
+      why: 'The speed is in kilometers an hour, at the bottom. The view swings round behind the truck by itself, and the mouse looks to the side.',
+      to: road(724, 742),
+      near: 60,
+      say: [you, 'Nobody else knows yet. Look at them.'],
+    },
+    {
+      text: 'Stop at the sign',
+      keys: 'S',
+      why: 'An engine is heard from far away, and a crash is heard further. Later, driving slowly may save your life.',
+      to: road(724, 742),
+      near: 75,
+      also: () => wheel() < 4,
+      no: 'Brake. S.',
+      hold: 0.3,
+    },
+    {
+      text: 'Turn right, and leave Valley Township',
+      keys: 'W + D',
+      why: 'Take the main road west.',
+      to: road(330, 800),
+      near: 45,
+      say: [you, 'Ten hours to the mountains, if the roads stay open.'],
+    },
+    { text: '', start: () => afterHome() },
+  ]);
+}
+function afterHome() {
+  IN = null;
+  coach(null);
+  $('blink').style.cssText = 'transition:none;opacity:1';
+  leaveField(' ');
+  toastT = 0;
+  leaveHome();
+  document.body.classList.remove('athome');
+  storyGame();
+  playFilm(BRIDGE());
+  blink();
+}
 
 // ---- The hunt ----
 // Rice Creek Road below the camp, and the ways above it
@@ -429,8 +655,12 @@ const PATROL_ROAD = [
     [1740, 5850],
   ],
   HUNT = { start: [1850, 5190], run: [1885, 5330], sneak: [1916, 5504], deer: [1878, 5633], hide: [1969, 5612], patrolSpeed: 13, near: 16 };
+// Who the player is, who goes hunting with them, and who has the night at the radio
+const HERO = { id: 'emily' },
+  mateOf = () => (HERO.id === 'brad' ? 'emily' : 'brad'),
+  opOf = () => (HERO.id === 'jake' ? 'rachel' : 'jake');
 let IN = null; // the lesson now: {steps, i, s, ...}
-const me = () => F.men.find(m => m.id === 'ruth') || F.men[0],
+const me = () => F.men.find(m => m.id === HERO.id) || F.men[0],
   nearTo = (p, r) => !!me() && Math.hypot(me().x - p[0], me().y - p[1]) < r;
 function say(who, words, secs = sayTime(words)) {
   $('say').innerHTML = `<b>${esc(who)}</b> ${esc(words)}`;
@@ -445,7 +675,14 @@ const caps = k =>
 function coach(q, n, of) {
   $('coach').hidden = !q;
   if (!q) return;
-  const h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${esc(q.why)}</p>` : ''}<div class="row"><button data-in="next" class="small">Skip this${UI.intro ? ' (N)' : ''}</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button></div>`;
+  const list = q.list
+      ? `<ul>${q
+          .list()
+          .map(([ok, w]) => `<li class="${ok ? 'k-good' : ''}">${ok ? '✓' : '○'} ${esc(w)}</li>`)
+          .join('')}</ul>`
+      : '',
+    go = q.ok ? `<button data-in="ok" class="on" ${q.can && !q.can() ? 'disabled' : ''}>${esc(q.ok)}</button>` : '',
+    h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${esc(q.why)}</p>` : ''}${list}<div class="row">${go}<button data-in="next" class="small">Skip this${UI.intro ? ' (N)' : ''}</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button></div>`;
   if ($('coach').now !== h) $('coach').innerHTML = $('coach').now = h;
 }
 function runSteps(steps) {
@@ -464,13 +701,17 @@ function nextStep() {
 }
 function hunt() {
   endScene();
-  const t = pairUp('ruth', 'dean');
+  const mate = first(mateOf()),
+    you = first(HERO.id),
+    p = P(HERO.id);
+  if (p.weapon !== 'rifle') arm(p, 'rifle', 20);
+  const t = pairUp(HERO.id, mateOf());
   goWith(t);
   toastT = 0;
   t.x = HUNT.start[0];
   t.y = HUNT.start[1];
   fEnter(t);
-  F.who = 'ruth';
+  F.who = HERO.id;
   G.t = 15.8 * 60;
   V.fyaw = Math.atan2(HUNT.run[0] - t.x, -(HUNT.run[1] - t.y)) - 0.7; // not quite the way to go, so there is a reason to look round
   V.fx3 = 9e4;
@@ -486,7 +727,7 @@ function hunt() {
       text: 'Look round',
       keys: 'Mouse',
       why: 'Arrow keys work too.',
-      say: ['Dean', 'Quiet morning, quiet evening. I do not like quiet. Which way, Ruth?'],
+      say: [mate, `Quiet morning, quiet evening. I do not like quiet. Which way, ${you}?`],
       start: () => (yaw0 = V.fyaw),
       done: () => Math.abs(wrap(V.fyaw - yaw0)) > 0.5,
     },
@@ -494,22 +735,22 @@ function hunt() {
       text: 'Walk to the mark',
       keys: 'W A S D',
       to: point(HUNT.start.map((v, i) => lerp(v, HUNT.run[i], 0.45))),
-      say: ['Ruth', 'Downhill. They come to the creek before dark.'],
+      say: [you, 'Downhill. They come to the creek before dark.'],
     },
     {
       text: 'Run to the next one',
       keys: 'Shift + W',
       why: 'Running is quick, and heard from far away.',
       to: point(HUNT.run),
-      say: ['Ruth', 'Hurry while we are high up. Nobody hears us here.'],
+      say: [you, 'Hurry while we are high up. Nobody hears us here.'],
     },
     {
       text: 'Sneak the last part',
       keys: 'Z',
       why: 'Sneaking is slow, low and quiet. Press Z again to stand up.',
       to: point(HUNT.sneak),
-      say: ['Ruth', 'Now slowly. Get down, and stay out of the open.'],
-      near: 8, // from here nothing stands between Ruth and the deer
+      say: [you, 'Now slowly. Get down, and stay out of the open.'],
+      near: 8, // from here nothing stands between you and the deer
       also: () => UI.sneak,
       no: 'You are standing up. Press Z to sneak.',
     },
@@ -520,7 +761,7 @@ function hunt() {
       shoot: true,
       start: () => Object.assign(DEER, { at: { x: HUNT.deer[0], y: HUNT.deer[1], h: 1.1 }, mood: 'graze', s: 0 }),
       mark: () => DEER.at && DEER.mood !== 'gone' && DEER.at,
-      say: ['Ruth', 'There, by the water. Hold your breath.'],
+      say: [you, 'There, by the water. Hold your breath.'],
       done: () => DEER.mood === 'gone' || DEER.mood === 'down',
     },
     {
@@ -532,7 +773,7 @@ function hunt() {
         UI.got = DEER.mood === 'down';
         IN.wait = true;
         say(
-          'Dean',
+          mate,
           UI.got
             ? 'Good shot. And everyone in the valley heard it. Leave it. Get to the brush, now.'
             : 'It is gone. And everyone in the valley heard that. Get to the brush, now.',
@@ -549,14 +790,14 @@ function hunt() {
       also: () => V.glass && lookAtPatrol(0.12),
       hold: 2,
       mark: patrolMark,
-      say: ['Dean', 'There, on the road. Stay down.'],
+      say: [mate, 'There, on the road. Stay down.'],
     },
     {
       text: 'Hold your sights on one, and do not shoot',
       keys: 'Right_mouse',
       why: 'Press B to put the binoculars away first.',
       start: () => {
-        say('Ruth', 'Six of them. The one with the antenna can call for more. I have a clear shot.');
+        say(you, 'Six of them. The one with the antenna can call for more. I have a clear shot.');
       },
       also: () => V.ads && !V.glass && lookAtPatrol(0.07),
       hold: 1.6,
@@ -566,7 +807,7 @@ function hunt() {
       text: 'Let them pass',
       keys: 'Z',
       why: 'If you must fight, hit from cover and run before the others come. If the count is against you, let them walk.',
-      say: ['Dean', 'Not today. Two of us and that many of them. We fire once and they hunt us all night. Let them go.'],
+      say: [mate, 'Not today. Two of us and that many of them. We fire once and they hunt us all night. Let them go.'],
       done: () => IN.s > 8 && (!IN.patrol || IN.patrol.d > IN.patrol.full),
     },
     { text: '', start: () => afterHunt() },
@@ -574,7 +815,7 @@ function hunt() {
   IN.onFire = () => {
     if (performance.now() - said < 4000 || (IN.s < 1.5 && !IN.patrol)) return;
     said = performance.now();
-    say('Dean', IN.patrol ? 'Do not. Not with that many of them.' : 'Save it. A shot is heard for miles.');
+    say(mate, IN.patrol ? 'Do not. Not with that many of them.' : 'Save it. A shot is heard for miles.');
   };
 }
 function pairUp(...ids) {
@@ -630,7 +871,9 @@ function introStep(dt) {
     if (IN.onFire) IN.onFire();
   }
   if (IN.patrol) movePatrol(dt);
+  if (STAGE) homeStep(dt);
   if (UI.field) deerStep(dt, q);
+  if (q.list || q.can) coach(q, IN.i + 1, IN.steps.length); // these change as you go
   if (!UI.speed && UI.field) return;
   IN.s += dt;
   let ok = true;
@@ -638,9 +881,10 @@ function introStep(dt) {
   const also = !q.also || q.also();
   if (q.no && ok && !also && IN.s > 1 && performance.now() > (IN.noT || 0)) {
     IN.noT = performance.now() + 6000;
-    say('Ruth', q.no);
+    say(first(HERO.id), q.no);
   }
   if (q.done) ok = q.done();
+  else if (q.use) ok = false; // E does it
   ok = ok && also;
   IN.held = ok ? IN.held + dt : 0;
   if (ok && IN.held >= (q.hold || 0) && IN.s > 0.4) nextStep();
@@ -656,11 +900,11 @@ function movePatrol(dt) {
     t.x = HUNT.hide[0];
     t.y = HUNT.hide[1];
     fEnter(t);
-    F.who = 'ruth';
+    F.who = HERO.id;
     UI.sneak = true;
     V.glass = false;
     blink();
-    say('Dean', 'They would have seen us there. Once more: down, in the brush, and still.');
+    say(first(mateOf()), 'They would have seen us there. Once more: down, in the brush, and still.');
     while (IN.steps[IN.i].start !== patrolComes) IN.i--;
     IN.i--;
     nextStep();
@@ -691,10 +935,10 @@ function introMarks(c) {
   const m = proj(p.x, p.y, q.to ? 14 : 15),
     x = m.x,
     y = m.y,
-    d = Math.round(Math.hypot(p.x - me().x, p.y - me().y));
+    d = Math.hypot(p.x - me().x, p.y - me().y);
   if (q.mark && (V.ads || V.glass)) return;
   if (!m.ok || x < 20 || x > V.W - 20 || y < 20 || y > V.H - 20) {
-    edge(c, p, me(), d + ' m', '#ff7a3d', 13);
+    edge(c, p, me(), Math.round(d / LIFE) + ' m', '#ff7a3d', 13);
     return;
   }
   c.fillStyle = '#ff7a3d';
@@ -707,7 +951,7 @@ function introMarks(c) {
   c.closePath();
   c.fill();
   c.stroke();
-  halo(c, d + ' m', x, y - 20, '#ffc7a6', 13);
+  halo(c, q.label && d < q.near + 2 ? 'E: ' + q.label : Math.round(d / LIFE) + ' m', x, y - 20, '#ffc7a6', 13);
 }
 
 // ---- The deer ----
@@ -781,7 +1025,7 @@ function deerStep(dt, q) {
       D.at.h = Math.atan2(D.at.x - me().x, D.at.y - me().y);
     } else {
       Object.assign(D, { mood: 'look', s: 0 });
-      say('Ruth', 'Missed. It has not gone yet. Again, slowly.');
+      say(first(HERO.id), 'Missed. It has not gone yet. Again, slowly.');
     }
   }
   if (D.mood === 'run') {
@@ -826,7 +1070,7 @@ function nightRadio() {
       text: 'Look round the tent',
       keys: 'Drag',
       why: 'Hold the mouse button and move. A and D turn too.',
-      say: ['Jude', 'Mind the wire. It has been hissing all night, and then this.'],
+      say: [first(opOf()), 'Mind the wire. It has been hissing all night, and then this.'],
       start: () => (yaw0 = TV.yaw),
       done: () => Math.abs(TV.yaw - yaw0) > 0.25,
     },
@@ -840,7 +1084,7 @@ function nightRadio() {
       text: 'Find the voice',
       keys: 'Drag_the_dial',
       why: 'Move the red line along the dial, or press − and +. The hiss thins out as you come closer.',
-      say: ['Jude', 'It is weak. Somewhere above 147. Slowly.'],
+      say: [first(opOf()), 'It is weak. Somewhere above 147. Slowly.'],
       radio: true,
       start: () => hum('drone', 0.15),
       also: () => {
@@ -884,7 +1128,7 @@ function cutOff() {
   coach(null);
   hum('hiss', 1, 0.05);
   $('say').innerHTML =
-    '<b>Jude</b> It is gone. They are on it. Boss, do we answer?<div class="row"><button class="big on" data-do="quiet">Stay silent</button><button class="big" data-do="call">Reach for the microphone</button></div>';
+    `<b>${first(opOf())}</b> It is gone. They are on it. Do we answer?<div class="row"><button class="big on" data-do="quiet">Stay silent</button><button class="big" data-do="call">Reach for the microphone</button></div>`;
   $('say').hidden = false;
   $('say').until = 1 / 0;
 }
@@ -892,7 +1136,7 @@ function callChoice(call) {
   $('say').innerHTML = '';
   IN = null;
   say(
-    'Jude',
+    first(opOf()),
     call
       ? 'No! Every call we make, they take a bearing on it. Two or three of those, and they know which hill we are on.'
       : 'Good. Every call we make, they take a bearing on it. Two or three of those, and they know which hill we are on.',
@@ -901,17 +1145,13 @@ function callChoice(call) {
   const go = () => {
     if (!UI.intro || FILM.on) return;
     $('say').hidden = true;
-    playFilm(COUNCIL());
+    playFilm(FINALE(), realGame);
   };
   UI.introT = setTimeout(go, window.__still ? 0 : 6500);
 }
-function decide(k) {
-  UI.way = k;
-  playFilm(ANSWER(k));
-}
-
 // ---- Start and end ----
-function startIntro() {
+function storyGame() {
+  // a game of its own for each part of the story, empty of soldiers
   newGame(2030);
   UI.intro = true; // from here on nothing is saved until the real game begins
   resetUI();
@@ -924,10 +1164,17 @@ function startIntro() {
   HUNT.home = home;
   if (V.flat) $('bFlat').click();
   setSpeed(1);
-  playFilm(OPENING());
+}
+function startIntro() {
+  storyGame();
+  pickHero();
 }
 function closeIntro() {
   clearTimeout(UI.introT);
+  UI.cast = false;
+  $('cast').hidden = true;
+  if (UI.kit) openKit(false);
+  if (PHONE.g) PHONE.g.visible = false;
   IN = null;
   FILM.next = null;
   endFilm();
@@ -938,6 +1185,8 @@ function closeIntro() {
   drawDeer(0);
   if (UI.room) showRoom(false);
   if (UI.field) leaveField(' ');
+  leaveHome();
+  document.body.classList.remove('athome');
   UI.intro = false;
   document.body.classList.remove('intro');
 }
@@ -955,9 +1204,16 @@ $('film').addEventListener('click', e => {
   else if (b.dataset.film === 'all') realGame();
   else if (b.dataset.ask) FILM.shots[FILM.i].ask[+b.dataset.ask][1]();
 });
+$('cast').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.hero) beHero(b.dataset.hero);
+  else realGame();
+});
 $('coach').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.in === 'ok') return IN.steps[IN.i].onOk();
   if (!UI.intro) {
     if (b.dataset.in === 'all') G.guide = null;
     else G.guide.i++;
@@ -972,15 +1228,33 @@ $('say').addEventListener('click', e => {
 function skipStep() {
   // a lesson skipped still leaves the story where it would have been
   const q = IN.steps[IN.i];
-  if (q.to && UI.field) {
+  if (UI.kit && !(IN.steps[IN.i + 1] || {}).keep) openKit(false);
+  if (STAGE && q.text === 'Choose a weapon' && P(HERO.id).weapon === 'none') giveWeapon(UI.field, P(HERO.id), 'rifle');
+  if (q.to && F.ride) {
+    // the truck comes along
+    const T = F.ride;
+    HOME.door.go = true;
+    HOME.door.up = Math.max(HOME.door.up, 0.99);
+    const [x, y] = [q.to.x - HOME.x, q.to.y - HOME.y],
+      on = (IN.steps[IN.i + 1] || {}).to;
+    Object.assign(T, { x: q.to.x, y: q.to.y, v: 0 });
+    T.h = y < -10 ? 0 : on ? (x > 600 && y > 700 ? 0 : Math.atan2(on.x - q.to.x, y < 10 ? 0 : on.y - q.to.y)) : -Math.PI / 2;
+    for (const m of F.men) Object.assign(m, { x: T.x, y: T.y });
+    UI.field.x = T.x;
+    UI.field.y = T.y;
+    V.fyaw = wrap(Math.PI - T.h);
+    V.fx3 = 9e4;
+    blink();
+  } else if (q.to && UI.field) {
     const t = UI.field;
     t.x = q.to.x;
     t.y = q.to.y;
     fEnter(t);
-    F.who = 'ruth';
+    F.who = HERO.id;
     V.fx3 = 9e4;
     blink();
   }
+  if (q.use) return q.use();
   if (q.shoot) DEER.mood = 'gone';
   if (q.text.startsWith('Sit')) focusTent('radio');
   nextStep();
@@ -988,6 +1262,10 @@ function skipStep() {
 // Keys: a scene takes them all, a lesson leaves only those it teaches
 function introKey(k) {
   if (!UI.intro) return false;
+  if (UI.cast) {
+    if (+k >= 1 && +k <= 6) beHero(CAST[+k - 1]);
+    return true;
+  }
   if (FILM.on) {
     if (k === ' ' || k === 'enter') {
       const b = $('filmAsk').querySelector('button');
@@ -1000,14 +1278,27 @@ function introKey(k) {
     if (IN && IN.steps[IN.i] && !IN.steps[IN.i].quiet) skipStep();
     return true;
   }
+  if (UI.kit) {
+    // with the stores open only the lesson and its button matter
+    if (k === 'k' || k === 'escape') {
+      const q = IN && IN.steps[IN.i];
+      if (q && q.keep) say(first(HERO.id), 'Not yet. First I pack.');
+    }
+    return true;
+  }
+  if (STAGE && k === 'e') {
+    const q = IN && IN.steps[IN.i];
+    if (q && q.use && nearTo([q.to.x, q.to.y], q.near + 2)) q.use();
+    return true;
+  }
   if (UI.room) return !['a', 'd', 'w', 's', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k);
   return !['w', 'a', 's', 'd', 'shift', 'z', 'b', 'x', 'r', '+', '-', '=', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', ',', '.'].includes(k);
 }
 
 // ---- The first lessons on the map, in the real game ----
 const pairOf = () => {
-  const a = G.teams.find(t => t.people.includes('ruth')),
-    b = G.teams.find(t => t.people.includes('eli'));
+  const a = G.teams.find(t => t.people.includes('emily')),
+    b = G.teams.find(t => t.people.includes('derek'));
   return a && a === b ? a : null;
 };
 const GUIDE = [
@@ -1019,10 +1310,10 @@ const GUIDE = [
     done: o => Math.hypot(V.tx - o[0], V.ty - o[1]) > 60 || Math.abs(V.D - o[2]) > 60 || Math.abs(V.yaw - o[3]) > 0.3,
   },
   {
-    text: 'Pick Ruth and Eli',
+    text: 'Pick Emily and Derek',
     keys: '1 Shift + 3',
     why: 'They know people in Flag Pond. Click a name on the left, then hold Shift and click the other.',
-    done: () => !!pairOf() || ['ruth', 'eli'].every(id => sels().some(t => t.people.includes(id))),
+    done: () => !!pairOf() || ['emily', 'derek'].every(id => sels().some(t => t.people.includes(id))),
   },
   { text: 'Put them in one group', keys: 'G', why: 'A group walks together. Small groups are harder to see.', done: () => !!pairOf() },
   {
@@ -1041,7 +1332,7 @@ const GUIDE = [
     done: () => (pairOf()?.tasks || []).some(k => k.kind === 'meet') || (pairOf()?.plan || []).some(k => k.kind === 'meet'),
   },
   {
-    text: 'Visit Jude in the radio tent',
+    text: 'Visit Jake in the radio tent',
     keys: 'R',
     why: 'Calls arrive there. The enemy hears them too, so keep them short.',
     done: () => UI.room,

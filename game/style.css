@@ -1665,3 +1665,163 @@ p.demo {
   border-left: 3px solid var(--acc);
   background: var(--p2);
 }
+
+/* Choosing who you are in the story */
+#cast {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: #0b100f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  overflow: auto;
+}
+#cast[hidden] {
+  display: none;
+}
+#cast h2 {
+  font-size: clamp(26px, 3.4vw, 42px);
+  margin: 0;
+}
+#cast p {
+  margin: 0 0 8px;
+}
+#castCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 12px;
+  width: min(1280px, 100%);
+}
+#castCards button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  padding: 0 12px 14px;
+  background: #1d2826;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: normal;
+  height: auto;
+}
+#castCards button:hover,
+#castCards button:focus-visible {
+  border-color: var(--acc);
+  background: #24332f;
+}
+#castCards canvas {
+  width: calc(100% + 24px);
+  margin: 0 -12px 6px;
+  background: #26332f;
+}
+#castCards b {
+  font-size: 21px;
+}
+#castCards i {
+  font-style: normal;
+  color: var(--acc);
+}
+#castCards kbd {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.athome #fmap,
+.athome #fodds {
+  display: none !important;
+}
+#coach ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  font-size: 15px;
+}
+.intro #kit {
+  left: auto;
+  right: 12px;
+  transform: none;
+  top: 12px;
+  max-height: calc(100% - 24px);
+  width: min(900px, calc(100vw - 420px));
+}
+.kshoot {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.kshoot summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.kshoot table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.kshoot th {
+  font-weight: 400;
+  color: var(--dim);
+  text-align: left;
+}
+.kshoot th,
+.kshoot td {
+  padding: 3px 6px 3px 0;
+  vertical-align: middle;
+}
+.kshoot td button {
+  width: 100%;
+  text-align: left;
+}
+.kshoot tr.on td {
+  color: #fff;
+  background: #ffffff10;
+}
+.kshoot svg {
+  width: 100%;
+  max-width: 420px;
+}
+.kshoot text {
+  font-size: 9px;
+  fill: #a9b8b2;
+}
+.intro .kshoot {
+  grid-column: 1 / -1;
+  display: grid;
+  margin: 0;
+}
+.intro .kshoot td {
+  white-space: nowrap;
+}
+#kit .kshoot svg {
+  width: 100%;
+  height: auto;
+  stroke-width: 1;
+}
+#kit .kshoot text {
+  stroke: none;
+}
+.intro .kshoot svg {
+  max-height: 170px;
+  max-width: none;
+  justify-self: center;
+}
+.intro #kit [data-kit-close],
+.intro .klook p,
+.intro .klook h3 {
+  display: none;
+}
+.intro:has(#kit:not([hidden])) #say {
+  left: 14px;
+  bottom: 14px;
+  transform: none;
+  width: min(360px, 92vw);
+  text-align: left;
+}

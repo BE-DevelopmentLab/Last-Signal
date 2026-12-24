@@ -261,7 +261,7 @@ const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
   // ---- What happens round whoever leads ----
   const ears = { t: null, s: 0, seen: new WeakSet(), squads: new WeakMap(), guns: new WeakMap(), trucks: new WeakMap(), said: new WeakMap(), call: 6 };
   const span_ = ([a, b]) => lerp(a, b, Math.random()),
-    womans = m => (m.sex ? m.sex === 'w' : ['ruth', 'nora'].includes(m.id));
+    womans = m => (m.sex ? m.sex === 'w' : ['emily', 'amanda', 'rachel'].includes(m.id));
   function listen() {
     const L = lead() || F.men[0];
     EAR.m = L;

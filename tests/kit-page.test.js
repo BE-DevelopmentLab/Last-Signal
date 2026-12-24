@@ -70,10 +70,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
 
   // a name says what the person is good at
-  await pick('JUDE');
+  await pick('JAKE');
   const under = () => ev(() => [...document.querySelectorAll('#who .spec')].map(q => q.innerText));
   check('a clicked name shows the specialty', (await under()).length === 1 && /^Radio operator\. /i.test((await under())[0]), JSON.stringify(await under()));
-  await pick('DEAN');
+  await pick('BRAD');
   check('only the picked person shows it', (await under()).length === 1, JSON.stringify(await under()));
 
   // the Kit screen
@@ -81,7 +81,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await look();
   const text = () => ev(() => $('kit').innerText);
   check('an AR-15 is packed in magazines of 30', /30 to a magazine/.test(await text()));
-  await shot('kit-dean');
+  await shot('kit-brad');
   check(
     'the person is drawn',
     await ev(() => {
@@ -101,13 +101,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('clicking the stores packs one', now.ammo === was.ammo + 1 && now.batt === was.batt + 1, JSON.stringify([was, now]));
   await p.click('[data-less="batt"]');
   check('clicking it on the person puts it back', (await holds()).batt === was.batt);
-  await pick('JUDE');
+  await pick('JAKE');
   check('a pistol is packed in magazines of 15', /15 to a magazine/.test(await text()));
   const gun = await ev(() => G.teams.map(t => [t.id, P(t.people[0]).weapon]).find(q => q[1] === 'shotgun')[0]);
   await pick(gun);
   check('a shotgun is packed in boxes of 20', /20 to a box/.test(await text()));
   await shot('kit-shotgun');
-  await pick('DEAN');
+  await pick('BRAD');
   const room = () => ev(() => roomOn(P(KIT.who))),
     before = await room();
   await p.click('[data-ruck="0"]');
@@ -120,15 +120,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-vest]');
   check('armor adds pouches', (await room()) === before + (await ev(() => CARRY.vest)));
   await ev(() => {
-    const q = P('dean');
-    for (let i = 0; i < 9; i++) packOne(teamOf('DEAN'), q, 'ammo', 1);
+    const q = P('brad');
+    for (let i = 0; i < 9; i++) packOne(teamOf('BRAD'), q, 'ammo', 1);
   });
   await look();
   check('a heavy load slows them down', /% slower/.test(await text()), (await text()).match(/\d+ pounds[^]*?(slower|pace)/)?.[0].replace(/\n/g, ' '));
   await shot('kit-loaded');
 
   // explosive charges: one more with each click, and all back when no more can go in
-  await pick('NORA');
+  await pick('AMANDA');
   await ev(() => (G.camp.gear.charge = 2));
   await look();
   const bangs = () => ev(() => [kitTeam().bag.charge || 0, G.camp.gear.charge]);
@@ -140,7 +140,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-gear="charge"]');
   check('and the next puts them back', String(await bangs()) === '0,2', String(await bangs()));
   await ev(() => (G.camp.gear.charge = 0));
-  await pick('DEAN');
+  await pick('BRAD');
 
   // the decoy repeater, from the workshop to any spot on the map
   check('there is no decoy to place yet', !(await p.$('[data-aim="decoy"]')) && !!(await p.$('[data-build="decoy"]')));
@@ -156,8 +156,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('decoy-aim');
   await p.mouse.click(at.s.x, at.s.y);
   const plan = await ev(() => ({
-    plan: teamOf('DEAN').plan.map(k => [k.kind, Math.round(k.x), Math.round(k.y)]),
-    bag: teamOf('DEAN').bag.decoy,
+    plan: teamOf('BRAD').plan.map(k => [k.kind, Math.round(k.x), Math.round(k.y)]),
+    bag: teamOf('BRAD').bag.decoy,
     left: G.camp.decoys,
   }));
   check(
@@ -174,17 +174,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => JSON.stringify(G.decoys)),
   );
   await ev(() => {
-    const t = teamOf('DEAN');
+    const t = teamOf('BRAD');
     order(t, [{ kind: 'takeup', x: G.decoys[0].x, y: G.decoys[0].y, id: G.decoys[0].id }], { byRunner: true });
     for (let i = 0; i < 400 && G.decoys.length; i++) step(0.5);
   });
-  check('and can be picked up again', await ev(() => !G.decoys.length && teamOf('DEAN').bag.decoy === 1));
+  check('and can be picked up again', await ev(() => !G.decoys.length && teamOf('BRAD').bag.decoy === 1));
 
   // the same screen on foot
   await ev(() => {
-    const t = teamOf('DEAN');
+    const t = teamOf('BRAD');
     FIELD.anyTime = true;
-    __ls.UI.sel = ['DEAN'];
+    __ls.UI.sel = ['BRAD'];
     goWith(t);
   });
   await p.keyboard.press('k');

@@ -26,7 +26,7 @@ const out = (G, id, dx, x = {}) => Object.assign(L.teamOf(id), { x: G.camp.x + d
 const text = r => r.notes.map(n => n.text).join(' | ');
 {
   const G = fresh(),
-    t = L.teamOf('SAM');
+    t = L.teamOf('RACHEL');
   t.policy = 'silent';
   G.stock.STORE = { food: 3 };
   L.order(t, [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' }, { kind: 'return' }]);
@@ -39,12 +39,12 @@ const text = r => r.notes.map(n => n.text).join(' | ');
   const r = G.trips[0];
   check(
     'and hand in a report',
-    G.trips.length === 1 && r.who.join() === 'Sam' && /Country Store/.test(r.orders) && /Searched Country Store/.test(text(r)),
+    G.trips.length === 1 && r.who.join() === 'Rachel' && /Country Store/.test(r.orders) && /Searched Country Store/.test(text(r)),
     r && r.orders,
   );
   check('it says what they brought', /3 food/.test(r.got), r.got);
   check('nothing went on the air', G.sent === sent);
-  const lines = G.log.filter(l => /^SAM/.test(l.text));
+  const lines = G.log.filter(l => /^RACHEL/.test(l.text));
   check('camp gets one line that leads to it', lines.length === 1 && lines[0].trip === r.id, lines.map(l => l.text) + '');
   check('and still learns what they know', !!G.known.places.STORE);
   run(G, 60);
@@ -52,7 +52,7 @@ const text = r => r.notes.map(n => n.text).join(' | ');
 }
 {
   const G = fresh(),
-    t = out(G, 'DEAN', 300, { radio: 'ham' });
+    t = out(G, 'BRAD', 300, { radio: 'ham' });
   L.step(0.5);
   L.observe(t, { kind: 'fact', text: 'Sent by radio.' });
   L.tryReport(t);
@@ -69,21 +69,21 @@ const text = r => r.notes.map(n => n.text).join(' | ');
 }
 {
   const G = fresh(),
-    a = out(G, 'RUTH', 1500),
-    b = out(G, 'ELI', 1500);
+    a = out(G, 'EMILY', 1500),
+    b = out(G, 'DEREK', 1500);
   L.step(0.5);
-  L.observe(a, { kind: 'fact', text: 'Ruth saw this.' });
-  L.observe(b, { kind: 'fact', text: 'Eli saw this.' });
+  L.observe(a, { kind: 'fact', text: 'Emily saw this.' });
+  L.observe(b, { kind: 'fact', text: 'Derek saw this.' });
   a.radio = 'ham';
   a.charge = 100;
   Object.assign(a, { x: G.camp.x + 250 });
   Object.assign(b, { x: G.camp.x + 250 });
   const w = L.group([a, b]);
-  check('two groups join their notes', !w && /Ruth saw/.test(a.trip.notes.map(n => n.text)) && /Eli saw/.test(a.trip.notes.map(n => n.text)), w || '');
-  L.drop(a, L.P('eli'), 'captured');
+  check('two groups join their notes', !w && /Emily saw/.test(a.trip.notes.map(n => n.text)) && /Derek saw/.test(a.trip.notes.map(n => n.text)), w || '');
+  L.drop(a, L.P('derek'), 'captured');
   Object.assign(a, { x: G.camp.x, y: G.camp.y });
   L.step(0.5);
-  check('the report says who did not come back', G.trips[0].lost.join() === 'Eli' && /captured/.test(text(G.trips[0])));
+  check('the report says who did not come back', G.trips[0].lost.join() === 'Derek' && /captured/.test(text(G.trips[0])));
   const g = JSON.parse(JSON.stringify(G));
   delete g.trips;
   L.fitGame(g);

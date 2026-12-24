@@ -101,7 +101,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       }, thick);
 
   // Brush, on foot
-  await ev(() => pickTeams(['SAM']));
+  await ev(() => pickTeams(['RACHEL']));
   await p.keyboard.press('v');
   await stand(false);
   await p.keyboard.press('Tab');
@@ -154,9 +154,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 
   // Chased, on the map
   await ev(() => {
-    const t = teamOf('RUTH'),
+    const t = teamOf('EMILY'),
       q = G.patrols[0];
-    G.camp.operator = 'jude';
+    G.camp.operator = 'jake';
     Object.assign(t, { radio: 'ham', charge: 100, away: true });
     for (let a = 0; a < 6.2; a += 0.2) {
       Object.assign(t, { x: G.camp.x + Math.cos(a) * 600, y: G.camp.y + Math.sin(a) * 600 });
@@ -165,23 +165,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     Object.assign(q, { out: 0, x: t.x + 300, y: t.y, n: 6, mode: 'route', path: [] });
     startHunt(q, t);
     Object.assign(V, { tx: t.x, ty: t.y, D: 1700 });
-    pickTeams(['RUTH']);
+    pickTeams(['EMILY']);
   });
   await shot('s4-chased');
-  check('someone being chased can be told what to do', (await ev(() => !!teamPath(teamOf('RUTH')))) && (await p.$$('[data-chase]')).length === 3);
+  check('someone being chased can be told what to do', (await ev(() => !!teamPath(teamOf('EMILY')))) && (await p.$$('[data-chase]')).length === 3);
   await p.click('[data-chase=ground]');
-  check('they are told to go to ground', await ev(() => teamOf('RUTH').tasks[0].kind === 'hide'));
+  check('they are told to go to ground', await ev(() => teamOf('EMILY').tasks[0].kind === 'hide'));
 
   // Covering tracks, then a report and the reasons for its grade
   await ev(() => {
     Object.assign(G.patrols[0], { out: 1e9, x: -9000, y: -9000, hunt: null, mode: 'rest' });
-    Object.assign(teamOf('RUTH'), { hunt: null, run: false, tasks: [], hide: 0 });
+    Object.assign(teamOf('EMILY'), { hunt: null, run: false, tasks: [], hide: 0 });
   });
   await shot('s5-calm');
   await p.click('[data-now=cover]');
-  check('they can be told to cover their tracks', await ev(() => teamOf('RUTH').tasks[0].kind === 'cover'));
+  check('they can be told to cover their tracks', await ev(() => teamOf('EMILY').tasks[0].kind === 'cover'));
   await ev(() => {
-    const t = teamOf('RUTH');
+    const t = teamOf('EMILY');
     t.tasks = [{ kind: 'observe', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' }];
     const s = hidePoint(t.tasks[0], t);
     Object.assign(t, { x: s.x, y: s.y, path: [], obs: [], work: 0 });

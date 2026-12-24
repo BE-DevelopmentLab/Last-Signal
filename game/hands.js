@@ -88,8 +88,12 @@ function openHouse(h) {
         inner: [u0, v0, u1, v1],
       });
     };
-  wall(-w, d, du - dw / 2, d);
-  wall(du + dw / 2, d, w, d);
+  let from = -w; // the front, less the door and any other opening
+  for (const [u, gap] of [[du, dw], ...(plan.open || [])].sort((a, b) => a[0] - b[0])) {
+    wall(from, d, u - gap / 2, d);
+    from = u + gap / 2;
+  }
+  wall(from, d, w, d);
   wall(-w, -d, w, -d);
   wall(-w, -d, -w, d);
   wall(w, -d, w, d);

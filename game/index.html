@@ -87,6 +87,12 @@
     <aside id="coach" aria-live="polite" hidden></aside>
     <div id="say" role="status" hidden></div>
     <div id="blink"></div>
+    <section id="cast" aria-label="Choose your character" hidden>
+      <h2>Who are you?</h2>
+      <p class="dim">You play this person through the story. In the game that follows, you lead all six.</p>
+      <div id="castCards"></div>
+      <button data-cast="all" class="small">Skip the intro</button>
+    </section>
     <section id="film" aria-label="Scene" hidden>
       <div id="filmFade"></div>
       <div class="bar"><span id="filmPlace"></span></div>
@@ -144,6 +150,7 @@
     <script src="neighborsview.js"></script>
     <script src="kitview.js"></script>
     <script src="tent.js"></script>
+    <script src="home.js"></script>
     <script src="intro.js"></script>
     <script>
       boot();

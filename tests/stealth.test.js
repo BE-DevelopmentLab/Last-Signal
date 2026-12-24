@@ -39,7 +39,7 @@ const noon = 12 * 60,
   check('it is always in the same place', L.brushAt(q.x, q.y) === (L.newGame(6), L.brushAt(q.x, q.y)));
 }
 // On foot: one person at q, and a patrol of six at a distance, walking past
-const foot = (q, { low = true, gap = 110, sec = 14, gait = 'hidden', move = 0, dog = 0, pass = true, t0 = noon, who = 'SAM' } = {}) => {
+const foot = (q, { low = true, gap = 110, sec = 14, gait = 'hidden', move = 0, dog = 0, pass = true, t0 = noon, who = 'RACHEL' } = {}) => {
   const G = L.newGame(7),
     t = L.teamOf(who),
     [p] = only(G, 'JADE');
@@ -100,7 +100,7 @@ const rate = (n, f) => {
 // On the map
 {
   const G = L.newGame(9),
-    t = L.teamOf('SAM'),
+    t = L.teamOf('RACHEL'),
     a = find(thick),
     b = find(q => bare(q) && [14, -14].every(d => L.brushAt(q.x + d, q.y) + L.brushAt(q.x, q.y + d) < 0.1));
   G.t = noon;
@@ -114,10 +114,10 @@ const rate = (n, f) => {
       sent = 0;
     for (let i = 1; i <= 60; i++) {
       const G = L.newGame(i * 77),
-        t = L.teamOf('SAM'),
+        t = L.teamOf('RACHEL'),
         [p] = only(G, 'JADE');
       G.t = noon;
-      G.camp.operator = 'jude';
+      G.camp.operator = 'jake';
       const q = how === 'house' ? { x: PLACE.RICEBEND.x + 700, y: PLACE.RICEBEND.y } : find(o => L.woodAt(o.x, o.y) > 0.4 && !L.wetAt(o.x, o.y), i * 40);
       Object.assign(t, { x: q.x, y: q.y, radio: 'ham', charge: 100 });
       Object.assign(p, { x: q.x + 260, y: q.y + 60, n: 6, dog: dog ? 1e9 : 0, path: [] });
@@ -166,7 +166,7 @@ const rate = (n, f) => {
 }
 {
   const G = L.newGame(4),
-    t = L.teamOf('SAM');
+    t = L.teamOf('RACHEL');
   Object.assign(t, { x: 5000, y: 5000 });
   for (let i = 0; i < 6; i++) {
     t.x += 95;
@@ -180,8 +180,8 @@ const rate = (n, f) => {
 {
   const G = L.newGame(8),
     [p] = only(G, 'JADE'),
-    scout = L.teamOf('RUTH'),
-    sam = L.teamOf('SAM');
+    scout = L.teamOf('EMILY'),
+    rachel = L.teamOf('RACHEL');
   p.n = 7;
   const err = (t, d, h) => {
     G.t = h * 60;
@@ -192,8 +192,8 @@ const rate = (n, f) => {
     return s / 200;
   };
   const near = err(scout, 250, 12),
-    far = err(sam, 800, 12),
-    dark = err(sam, 400, 23);
+    far = err(rachel, 800, 12),
+    dark = err(rachel, 400, 23);
   check(
     'counts are exact up close and guesses far off or in the dark',
     near === 0 && far > 0.4 && dark > 0.4,
@@ -213,8 +213,8 @@ const rate = (n, f) => {
     const o = t.obs.find(q => q.report);
     return { G, t, r: o && o.report };
   };
-  const night = watch('SAM', 23),
-    day = watch('RUTH', 10); // last, because its game goes on below
+  const night = watch('RACHEL', 23),
+    day = watch('EMILY', 10); // last, because its game goes on below
   check(
     'a scout by day sees better than others by night',
     day.r && night.r && day.r.grade[0] < night.r.grade[0],
@@ -223,7 +223,7 @@ const rate = (n, f) => {
   const { G, r } = day;
   G.reports.push(r);
   const first = r.grade;
-  G.reports.push({ ...r, id: 999, team: 'ELI' });
+  G.reports.push({ ...r, id: 999, team: 'DEREK' });
   L.regrade();
   const second = r.grade;
   G.t += 3000;

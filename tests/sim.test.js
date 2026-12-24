@@ -21,12 +21,12 @@ const bots = {
     const c = G.camp;
     if (!m.g) {
       m.g = 1;
-      L.group([teamOf('RUTH'), teamOf('DEAN')]);
-      L.group([teamOf('ELI'), teamOf('SAM')]);
+      L.group([teamOf('EMILY'), teamOf('BRAD')]);
+      L.group([teamOf('DEREK'), teamOf('RACHEL')]);
     }
     const mine = (...n) => G.teams.find(t => n.some(i => t.people.includes(i)) && !t.people.includes(c.operator)),
-      A = mine('ruth', 'dean');
-    let B = mine('eli', 'sam');
+      A = mine('emily', 'brad');
+    let B = mine('derek', 'rachel');
     if (A === B) B = null;
     if (!c.operator) {
       const o = G.teams.find(t => L.isIdle(t) && t !== A && t !== B);
@@ -55,8 +55,8 @@ const bots = {
     }
     const free = t => t && atCamp(t) && !t.tasks.length && !c.move;
     const st = id => G.stock[id] && Object.values(G.stock[id]).some(v => v > 0);
-    // Nora lives off the woods close to camp
-    const N = mine('nora');
+    // Amanda lives off the woods close to camp
+    const N = mine('amanda');
     if (N && N !== A && N !== B && free(N) && !L.isNight() && L.hour() < 14) {
       L.setKit(N, { food: 0, batt: 0, meds: 0, ammo: 0 });
       m.f = (m.f || 0) + 1;
@@ -87,7 +87,7 @@ const bots = {
       const id = w.find(i => st(i) && i !== m.la);
       if (id) go(B, ['scavenge', PLACE[id]]);
     }
-    // Ruth and Dean work through the objectives: one trip for each, then the repeater and the watch
+    // Emily and Brad work through the objectives: one trip for each, then the repeater and the watch
     if (free(A)) {
       const g = G.goal,
         look = i => g.look[i] || {},
@@ -133,16 +133,16 @@ const bots = {
   },
   leader(G, m) {
     bots.careful(G, m);
-    const N = teamOf('NORA');
-    if (N && L.isIdle(N) && !m.nora && !L.isNight()) {
-      m.nora = 1;
+    const N = teamOf('AMANDA');
+    if (N && L.isIdle(N) && !m.amanda && !L.isNight()) {
+      m.amanda = 1;
       N.policy = 'silent';
       order(N, [
         { kind: 'meet', ...xy('RICECREEK') },
         { kind: 'station', ...xy('RICECREEK') },
       ]);
     }
-    const n = G.teams.find(t => t.people.includes('nora'));
+    const n = G.teams.find(t => t.people.includes('amanda'));
     if (n && n.station && L.day() >= 4 && !m.rec) {
       m.rec = 1;
       order(n, [{ kind: 'recruit', ...xy('RICECREEK') }, { kind: 'return' }], { byRunner: 1 });

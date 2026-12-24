@@ -42,7 +42,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   // someone walks past the patrol's route an hour earlier; does it notice?
   const go = hidden => (G, i) => {
     const [p] = only(G, 'JADE'),
-      t = L.teamOf('SAM');
+      t = L.teamOf('RACHEL');
     Object.assign(t, { x: PLACE.GARAGE.x + 300, y: PLACE.GARAGE.y - 700, policy: 'silent' });
     L.order(t, { kind: 'move', x: PLACE.CONVOY.x + 600, y: PLACE.CONVOY.y - 500, how: hidden ? 'hidden' : 'careful' }, { byRunner: true });
     Object.assign(p, { x: -9000, y: -9000, out: 1e9 });
@@ -62,7 +62,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
     [p] = only(G, 'JADE');
   p.mode = 'rest';
   p.until = 1e9;
-  const t = L.teamOf('ELI');
+  const t = L.teamOf('DEREK');
   Object.assign(t, { x: 4000, y: 3000 });
   L.startHunt(p, t);
   p.from = { x: 4000, y: 3000 };
@@ -74,7 +74,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   const n = many(20, G => {
     G.en.alert = 40;
     const [p] = [G.patrols[0]],
-      t = L.teamOf('DEAN');
+      t = L.teamOf('BRAD');
     Object.assign(t, { x: 4200, y: 3600 });
     Object.assign(p, { x: 4200, y: 3300, path: [] });
     for (const q of G.patrols.slice(1)) Object.assign(q, { x: 4600, y: 4600, path: [], mode: 'rest', until: 1e9 });
@@ -132,7 +132,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   o.ally = true;
   o.trust = 50;
   o.pool = 5;
-  const t = L.teamOf('NORA');
+  const t = L.teamOf('AMANDA');
   Object.assign(t, { station: 'FLAGPOND', x: PLACE.FLAGPOND.x, y: PLACE.FLAGPOND.y });
   L.patrolLost(G.patrols[2], { x: PLACE.FLAGPOND.x + 300, y: PLACE.FLAGPOND.y });
   G.posts.forEach(p => (p.down = 0));

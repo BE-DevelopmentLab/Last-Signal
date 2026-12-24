@@ -65,15 +65,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.mouse.up();
   console.log('box', await ev(() => __ls.UI.sel.join()));
   await shot('3b-selected');
-  let q = await at("onScreen(teamOf('RUTH'))");
+  let q = await at("onScreen(teamOf('EMILY'))");
   await p.mouse.click(q[0], q[1]);
-  q = await at("onScreen(teamOf('DEAN'))");
+  q = await at("onScreen(teamOf('BRAD'))");
   await p.keyboard.down('Shift');
   await p.mouse.click(q[0], q[1]);
   await p.keyboard.up('Shift');
   console.log('picked', await ev(() => __ls.UI.sel.join()));
   await p.click('[data-now=group]');
-  console.log('group', await ev(() => teamOf('RUTH').people.join()));
+  console.log('group', await ev(() => teamOf('EMILY').people.join()));
   await p.click('[data-kit-open]');
   await p.selectOption('[data-radio]', 'frs');
   await p.click('[data-kit-close]');
@@ -92,8 +92,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.mouse.click(st[0], st[1], { button: 'right' });
   await shot('4b-menu');
   await p.click('#menu [data-o=scavenge]');
-  console.log('orders', await ev(() => JSON.stringify(teamOf('RUTH').tasks)));
-  // Nora goes to Rice Creek alone; the operator leaves the tent and comes back
+  console.log('orders', await ev(() => JSON.stringify(teamOf('EMILY').tasks)));
+  // Amanda goes to Rice Creek alone; the operator leaves the tent and comes back
   await p.keyboard.press('4');
   console.log('key 4', await ev(() => __ls.UI.sel.join()));
   await cam('RICECREEK', 4600);
@@ -109,13 +109,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       x.y = 100;
       x.path = [];
       x.mode = 'rest';
-      x.until = x.out = 1e9; // really gone, so that orders cannot send them after Nora
+      x.until = x.out = 1e9; // really gone, so that orders cannot send them after Amanda
     }
     __ls.advance(240);
   });
-  console.log('nora', await ev(() => JSON.stringify([teamOf('NORA').obs.map(o => o.text), G.towns[2]])));
+  console.log('amanda', await ev(() => JSON.stringify([teamOf('AMANDA').obs.map(o => o.text), G.towns[2]])));
   await ev(() => {
-    const n = teamOf('NORA');
+    const n = teamOf('AMANDA');
     order(n, [{ kind: 'station', x: PLACE.RICECREEK.x, y: PLACE.RICECREEK.y }], { byRunner: 1 });
     __ls.advance(2880);
     order(n, [{ kind: 'recruit', x: PLACE.RICECREEK.x, y: PLACE.RICECREEK.y }, { kind: 'return' }], { byRunner: 1 });
@@ -124,19 +124,19 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await cam('camp', 1100);
   await p.keyboard.press('4');
   await shot('5-volunteers');
-  console.log('nora group', await ev(() => names(teamOf('NORA')) + ' | food ' + G.camp.food));
+  console.log('amanda group', await ev(() => names(teamOf('AMANDA')) + ' | food ' + G.camp.food));
   console.log(
     'empty tent',
     await ev(() => {
-      const t = teamOf('JUDE');
+      const t = teamOf('JAKE');
       order(t, { kind: 'move', x: t.x + 300, y: t.y });
       return [campRadio(), G.camp.operator];
     }),
   );
   await ev(() => {
-    order(teamOf('JUDE'), { kind: 'return' }, { byRunner: 1 });
+    order(teamOf('JAKE'), { kind: 'return' }, { byRunner: 1 });
     __ls.advance(60);
-    G.camp.operator = 'jude';
+    G.camp.operator = 'jake';
   });
   await ev(() => {
     __ls.UI.sel = [];
@@ -180,7 +180,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await shot('11-solved');
   }
   await p.click('[data-t=code]');
-  await p.fill('#mt', 'ELI MOVE QUARRY');
+  await p.fill('#mt', 'DEREK MOVE QUARRY');
   await p.click('[data-a=send]');
   await p.click('[data-a=test]');
   await p.waitForTimeout(3000);
@@ -241,7 +241,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p2.waitForSelector('#tn');
   await p2.click('#tn');
   await p2.evaluate(() => {
-    const t = teamOf('ELI');
+    const t = teamOf('DEREK');
     order(t, { kind: 'scavenge', x: PLACE.HAMSHACK.x, y: PLACE.HAMSHACK.y });
     order(t, { kind: 'return' }, { queue: true });
   });

@@ -26,7 +26,9 @@ It should feel like a thinking game with a fun side: real codes, realistic radio
 
 It is October 25, 2030. The war began in early 2027 and ended eight months ago, on February 25, 2030, when what was left of the government surrendered under UN supervision. The fighters in the Rockies never accepted it. Chinese, Russian and North Korean forces occupy the major cities, partly under the guise of UN peacekeepers. You are the unseen leader of six people near Flag Pond, Tennessee, with a damaged military radio and a rumor: a US carrier group and its Marines are sailing for Virginia Beach or North Carolina. Raleigh is in Russian hands, and Asheville is rumored to have fallen to the Chinese. North Korean troops patrol the valley for the Chinese command there.
 
-The game uses real-world locations. The radio came from a National Guard unit that wrecked and left it behind. Two of the six, Ruth and Eli, are locals who know some people in Flag Pond and Asheville.
+The game uses real-world locations. The radio came from a National Guard unit that wrecked and left it behind. Two of the six, Emily and Derek, are locals who know some people in Flag Pond and Asheville.
+
+The story opens 36 hours before the blackout in early 2027, in Valley Township, Pennsylvania. The player chooses one of the six, gets a one-word message, "waterfall", packs a ruck and drives away. It then skips to October 24, 2030, for a deer hunt that becomes a scouting trip, and ends with a radio message about the carrier group. The game begins the next morning.
 
 The full story, with what is decided and what is still open, is in the [Last Signal storyline](https://claude.ai/artifact/HkDNmUMLJgU31Vab6JCHAg).
 
@@ -503,7 +505,7 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 
 - Real-world locations
 
-- Ruth and Eli are locals who know people in Flag Pond and Asheville; Dean is 38; the radio came from a wrecked National Guard unit
+- Emily and Derek are locals who know people in Flag Pond and Asheville; Brad is 38; the radio came from a wrecked National Guard unit
 
 - China, Russia and North Korea are the invaders; North Korean troops hold the first valley for the Chinese in Asheville
 

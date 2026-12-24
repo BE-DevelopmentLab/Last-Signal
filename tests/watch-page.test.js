@@ -61,7 +61,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       newGame(77);
       const paint = ren.render;
       ren.render = () => {}; // everything but the painting itself, which is slow without a graphics card
-      const t = teamOf('RUTH');
+      const t = teamOf('EMILY');
       order(t, [{ kind: 'move', x: 3700, y: 8400, how: 'fast' }, { kind: 'return' }], { face: true });
       for (let i = 0; i < 48; i++) {
         advance(60);
@@ -103,17 +103,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     newGame(5);
     resetUI();
     Object.assign(V, { tx: 5000, ty: 5000, D: 9500, pitch: 1.1, yaw: 0 });
-    order(teamOf('ELI'), [{ kind: 'move', x: 3700, y: 4300, how: 'fast' }], { face: true });
+    order(teamOf('DEREK'), [{ kind: 'move', x: 3700, y: 4300, how: 'fast' }], { face: true });
     advance(60);
   });
   w = await words();
   check('every patrol is on the map', await ev(L => G.patrols.every(q => L.some(s => s.startsWith(q.id))), w));
   check('and both posts', w.filter(s => /^Listening post/.test(s)).length === 2);
   await shot('w2-map');
-  check('your people are drawn where they are', await ev(() => dist(showPos(teamOf('ELI')), teamOf('ELI')) < 1));
+  check('your people are drawn where they are', await ev(() => dist(showPos(teamOf('DEREK')), teamOf('DEREK')) < 1));
   // a chase, an order and a raid
   await ev(() => {
-    const t = teamOf('ELI'),
+    const t = teamOf('DEREK'),
       q = G.patrols[0];
     Object.assign(q, { x: t.x + 260, y: t.y, path: [] });
     startHunt(q, t);
@@ -122,7 +122,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     Object.assign(V, { tx: t.x, ty: t.y, D: 2600 });
   });
   await shot('w3-chase');
-  check('the panel tells of the chase', /JADE: chasing ELI/.test(await p.textContent('#watch')), await ev(() => G.patrols[0].mode));
+  check('the panel tells of the chase', /JADE: chasing DEREK/.test(await p.textContent('#watch')), await ev(() => G.patrols[0].mode));
   check('and of the order', /ordered to search near/.test(await p.textContent('#watch')));
   // staying with a patrol
   await p.click('[data-f=OPAL]');
@@ -164,7 +164,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-w=show]');
   // on foot
   await ev(() => {
-    const t = teamOf('ELI'),
+    const t = teamOf('DEREK'),
       o = G.patrols[1];
     Object.assign(G.patrols[0], { x: 9000, y: 9000, mode: 'rest', path: [], hunt: null, until: G.t + 500 });
     Object.assign(t, { tasks: [], path: [], hide: 0, hunt: null, radio: 'ham', charge: 9 });

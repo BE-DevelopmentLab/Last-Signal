@@ -63,7 +63,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   };
   await p.click('#tn');
   await ev(() => {
-    group(['DEAN', 'RUTH', 'NORA', 'SAM'].map(teamOf));
+    group(['BRAD', 'EMILY', 'AMANDA', 'RACHEL'].map(teamOf));
     for (const q of G.patrols) {
       q.x = 60;
       q.y = 60;
@@ -102,7 +102,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       m.y = q.y + i * 4;
     });
     F.cell = '';
-    F.who = 'dean';
+    F.who = 'brad';
     G.t = 9 * 60;
     const e = G.patrols[0];
     e.x = q.x + 70 * Math.sin(V.fyaw) + 20;
@@ -210,7 +210,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('v');
   console.log('left', await ev(() => !UI.field));
   await ev(() => {
-    G.camp.operator = 'jude';
+    G.camp.operator = 'jake';
     G.camp.scanner = true;
     G.t = 1440 + 15 * 60;
     advance(3);
@@ -300,7 +300,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p2.waitForTimeout(5000);
   await p2.mouse.up();
   await p2.keyboard.up('w');
-  console.log('live', await p2.evaluate(() => JSON.stringify([UI.field.id, Math.round(dist(lead(), G.camp)), P('dean').ammo, Math.round(G.t)])));
+  console.log('live', await p2.evaluate(() => JSON.stringify([UI.field.id, Math.round(dist(lead(), G.camp)), P('brad').ammo, Math.round(G.t)])));
   await p2.keyboard.press('v');
   await p2.keyboard.press('r');
   await p2.waitForTimeout(1500);

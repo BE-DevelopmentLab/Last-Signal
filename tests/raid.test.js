@@ -95,12 +95,12 @@ const late = t => {
   // groups, radios and whoever was in the tent come out of it as they went in
   const G = raid(17),
     c = G.camp;
-  L.group([L.teamOf('RUTH'), L.teamOf('DEAN')]);
-  L.giveRadio(L.teamOf('RUTH'), 'frs');
-  c.operator = 'jude';
+  L.group([L.teamOf('EMILY'), L.teamOf('BRAD')]);
+  L.giveRadio(L.teamOf('EMILY'), 'frs');
+  c.operator = 'jake';
   const o = G.towns[0],
     v = [1, 2].map(() => L.volunteer(o, true));
-  L.teamOf('SAM').people.push(...v.map(p => p.id));
+  L.teamOf('RACHEL').people.push(...v.map(p => p.id));
   const old = { ...c };
   Object.assign(c, { food: 30, ammo: 9, reps: 1 });
   c.gear.vest = 2;
@@ -112,11 +112,11 @@ const late = t => {
   check('six fight, the others go ahead', r.ahead.length === 2);
   check(
     'the groups are as before',
-    G.teams.length === 5 && with_('ruth').people.includes('dean') && with_('sam').people.includes(v[0].id),
+    G.teams.length === 5 && with_('emily').people.includes('brad') && with_('rachel').people.includes(v[0].id),
     G.teams.map(t => t.people.join('+')).join(' '),
   );
-  check('the walkie-talkie is back with them', with_('ruth').radio === 'frs' && !with_('sam').radio);
-  check('the radio operator is back at the set', c.operator === 'jude');
+  check('the walkie-talkie is back with them', with_('emily').radio === 'frs' && !with_('rachel').radio);
+  check('the radio operator is back at the set', c.operator === 'jake');
   check('what was left is gone', c.gear.vest === 0 && c.food >= 10 && c.food < 60 && !c.mast, `${c.food} food`);
   const f = c.move && c.move.path[c.move.path.length - 1];
   run(300, () => !c.move);

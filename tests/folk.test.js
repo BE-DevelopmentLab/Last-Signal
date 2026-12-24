@@ -36,7 +36,7 @@ const start = seed => {
   return G;
 };
 const ally = (G, id, trust = 60) => Object.assign(L.townOf(id), { ally: true, known: true, trust, seen: { t: G.t, trust } });
-const joins = (G, side, id = 'ELI') => {
+const joins = (G, side, id = 'DEREK') => {
   const p = L.volunteer(ally(G, 'FLAGPOND'), true),
     t = L.teamOf(id);
   t.people.push(p.id);
@@ -114,7 +114,7 @@ const stay = (G, u, p, x = {}) => Object.assign(u, { x: p.x, y: p.y, mode: 'stay
   const G = start(6),
     p = joins(G, 'informer');
   L.holdPerson(p);
-  check('a held volunteer leaves the group', p.st === 'held' && !L.teamOf('ELI').people.includes(p.id));
+  check('a held volunteer leaves the group', p.st === 'held' && !L.teamOf('DEREK').people.includes(p.id));
   for (let i = 0; i < 12; i++) L.volunteerMorning();
   check('an informer under guard admits it', !!p.confessed && said(G, /has admitted it/));
   const q = joins(G, 'true'),
@@ -132,25 +132,25 @@ const stay = (G, u, p, x = {}) => Object.assign(u, { x: p.x, y: p.y, mode: 'stay
 {
   const G = start(7),
     p = joins(G, 'true'),
-    ruth = L.P('ruth'),
-    t = L.teamOf('ELI'),
-    before = ruth.mood,
-    s = L.strength([ruth]);
+    emily = L.P('emily'),
+    t = L.teamOf('DEREK'),
+    before = emily.mood,
+    s = L.strength([emily]);
   put(t, PLACE.QUARRY);
   L.drop(t, p, 'gone');
-  const vol = before - ruth.mood;
-  L.drop(L.teamOf('SAM'), L.P('sam'), 'gone');
-  check('losing people wears on the others, and one of the six most', vol > 0 && before - ruth.mood > vol * 2.5, `${before} to ${ruth.mood}`);
-  ruth.mood = 5;
-  check('someone at breaking point fights worse', L.strength([ruth]) < s * 0.85);
-  const q = joins(G, 'true', 'RUTH');
+  const vol = before - emily.mood;
+  L.drop(L.teamOf('RACHEL'), L.P('rachel'), 'gone');
+  check('losing people wears on the others, and one of the six most', vol > 0 && before - emily.mood > vol * 2.5, `${before} to ${emily.mood}`);
+  emily.mood = 5;
+  check('someone at breaking point fights worse', L.strength([emily]) < s * 0.85);
+  const q = joins(G, 'true', 'EMILY');
   q.mood = 0;
   L.moodMorning();
   check('a volunteer who has had enough goes home', q.st === 'home');
 }
 {
   const G = start(8),
-    t = L.teamOf('ELI'),
+    t = L.teamOf('DEREK'),
     c = L.capOf(t),
     f = G.camp.food;
   const p = joins(G, 'true');
@@ -171,7 +171,7 @@ const stay = (G, u, p, x = {}) => Object.assign(u, { x: p.x, y: p.y, mode: 'stay
   check('and goes home the same day', un.mode === 'off' && un.next > G.t + 1000);
 }
 // In line for UN aid at Rice Bend. ready changes the group first
-const line = (seed, ready = () => {}, who = 'NORA') => {
+const line = (seed, ready = () => {}, who = 'AMANDA') => {
   const G = start(seed),
     t = L.teamOf(who);
   ally(G, 'RICEBEND');
@@ -192,7 +192,7 @@ const many = ready => {
   const a = many(),
     note = q => `${q.fed} fed, ${q.taken} taken of 20`;
   check('the UN always feeds unarmed people with no gear', a.fed === 20 && !a.taken, note(a));
-  const hurt = many((G, t) => (L.P('nora').wound = 2880));
+  const hurt = many((G, t) => (L.P('amanda').wound = 2880));
   check('wounded or not', hurt.fed === 20, note(hurt));
   const alert = many(G => (G.en.alert = 100));
   check('and however alert the valley is', alert.fed === 20, note(alert));
@@ -200,10 +200,10 @@ const many = ready => {
   check('nobody with a weapon or gear is fed, and some are taken', !gun.fed && gun.taken > 2 && gun.taken < 15, note(gun));
   const radio = many((G, t) => (t.radio = 'frs'));
   check('a radio alone is enough to be refused', !radio.fed, note(radio));
-  const known = many((G, t) => (L.P('nora').fame = 60));
+  const known = many((G, t) => (L.P('amanda').fame = 60));
   check('nor anyone notorious', !known.fed && known.taken > 4, note(known));
   const friend = many((G, t) => {
-    L.P('nora').fame = 60;
+    L.P('amanda').fame = 60;
     Object.assign(G.law[1], { friend: true, sworn: true });
   });
   check('unless a friendly deputy keeps them off the list', friend.fed === 20, note(friend));
@@ -218,8 +218,8 @@ const many = ready => {
 {
   // the whole trip, hiding things on the way
   const G = start(12),
-    t = L.teamOf('DEAN'),
-    p = L.P('dean'),
+    t = L.teamOf('BRAD'),
+    p = L.P('brad'),
     o = ally(G, 'RICEBEND'),
     had = { weapon: p.weapon, ammo: p.ammo, radio: t.radio };
   put(t, { x: PLACE.RICEBEND.x + 900, y: PLACE.RICEBEND.y });
@@ -252,7 +252,7 @@ const many = ready => {
 }
 {
   const G = start(13),
-    t = L.teamOf('DEAN');
+    t = L.teamOf('BRAD');
   put(t, PLACE.RICEBEND);
   L.shedGear(t);
   const g = G.gear[0];
@@ -264,28 +264,28 @@ const many = ready => {
   put(t, g);
   give(t, { kind: 'arm' }, g);
   run(G, 60, () => !t.tasks.length);
-  check('and then it is gone', heardOf(t, /What we hid is gone/) && L.P('dean').weapon === 'none');
+  check('and then it is gone', heardOf(t, /What we hid is gone/) && L.P('brad').weapon === 'none');
 }
 {
   // everything left at camp, and a different group coming home first
   const G = start(14),
-    t = L.teamOf('DEAN'),
-    u = L.teamOf('NORA'),
-    w = L.P('dean').weapon;
+    t = L.teamOf('BRAD'),
+    u = L.teamOf('AMANDA'),
+    w = L.P('brad').weapon;
   at(G, 7);
   t.tasks = [{ kind: 'shed', x: G.camp.x, y: G.camp.y }, { kind: 'move', x: G.camp.x + 300, y: G.camp.y }, { kind: 'return' }];
   run(G, 60, () => t.away);
   check('gear can stay at camp', t.away && L.bare(t) && G.gear.length === 1 && t.carry.food > 0 && !t.carry.ammo);
   L.armUp(u);
-  check('nobody else takes it', G.gear.length === 1 && L.P('nora').weapon === 'pistol');
+  check('nobody else takes it', G.gear.length === 1 && L.P('amanda').weapon === 'pistol');
   run(G, 300, () => !t.away);
-  check('and is waiting when they come home', !G.gear.length && L.P('dean').weapon === w);
+  check('and is waiting when they come home', !G.gear.length && L.P('brad').weapon === w);
 }
 {
   const G = start(10),
     d = G.law[1],
-    t = L.teamOf('NORA'),
-    p = joins(G, 'true', 'NORA');
+    t = L.teamOf('AMANDA'),
+    p = joins(G, 'true', 'AMANDA');
   put(t, PLACE.FLAGPOND);
   d.friend = true;
   stay(G, d, PLACE.FLAGPOND);
@@ -302,9 +302,9 @@ const many = ready => {
   for (let s = 0; s < 20; s++) {
     const H = start(300 + s),
       u = H.law[2],
-      q = L.teamOf('NORA');
+      q = L.teamOf('AMANDA');
     u.friend = false;
-    joins(H, 'true', 'NORA');
+    joins(H, 'true', 'AMANDA');
     put(q, PLACE.FLAGPOND);
     stay(H, u, PLACE.FLAGPOND);
     give(q, { kind: 'sound', who: u.id }, PLACE.FLAGPOND);
@@ -327,7 +327,7 @@ const many = ready => {
   const G = start(12),
     c = G.cell,
     o = ally(G, 'FLAGPOND', 50),
-    t = L.teamOf('RUTH');
+    t = L.teamOf('EMILY');
   c.met = true;
   c.members = 4;
   c.risk = 0;
@@ -360,7 +360,7 @@ const many = ready => {
     trap = 0;
   for (let s = 0; s < 30; s++) {
     const H = start(400 + s),
-      q = L.teamOf('SAM');
+      q = L.teamOf('RACHEL');
     Object.assign(H.cell, { met: true, members: 3, turned: true, risk: 0 });
     at(H, 22);
     put(q, H.cell);
