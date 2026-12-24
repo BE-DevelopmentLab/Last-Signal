@@ -116,7 +116,7 @@ const late = t => {
     G.teams.map(t => t.people.join('+')).join(' '),
   );
   check('the walkie-talkie is back with them', with_('emily').radio === 'frs' && !with_('rachel').radio);
-  check('the radio operator is back at the set', c.operator === 'jake');
+  check('the radio operator is back at the set', c.operator === 'rachel');
   check('what was left is gone', c.gear.vest === 0 && c.food >= 10 && c.food < 60 && !c.mast, `${c.food} food`);
   const f = c.move && c.move.path[c.move.path.length - 1];
   run(300, () => !c.move);

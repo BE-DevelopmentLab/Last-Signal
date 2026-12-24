@@ -96,11 +96,11 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
 
 // ---- Shots ----
 const shotTest = (set, n = 1) => {
-  const { p, A, m } = scene('AMANDA', n, [
+  const { p, A, m } = scene('EMILY', n, [
     [0, 60],
     [45, 140],
   ]);
-  const q = P('amanda');
+  const q = P('emily');
   set(q);
   m.mag = 15;
   A[0].bleed = 0;
@@ -122,18 +122,18 @@ check('a pistol shot starts a fight', shotTest(() => {}).hot);
 {
   const r = shotTest(q => Object.assign(q, { weapon: 'bow', ammo: 12 }), 2);
   check('nor with a bow', r.dead && !r.hot, said.join(' / '));
-  check('which uses an arrow', P('amanda').ammo < 12);
+  check('which uses an arrow', P('emily').ammo < 12);
 }
 {
-  const { A, m } = scene('EMILY', 1, [[0, 60]]);
-  P('emily').can = 1;
+  const { A, m } = scene('DEREK', 1, [[0, 60]]);
+  P('derek').can = 1;
   A[0].ar = 100;
   L.shoot(m, aimAt(m, A[0]) + 0.3, null, hold(m, A[0]));
   check('a suppressed rifle is still heard close by', F.hot());
 }
 {
-  const { p, A, m } = scene('AMANDA', 1, [[0, 70]]);
-  Object.assign(P('amanda'), { weapon: 'bow', ammo: 6 });
+  const { p, A, m } = scene('EMILY', 1, [[0, 70]]);
+  Object.assign(P('emily'), { weapon: 'bow', ammo: 6 });
   m.mag = 1;
   L.shoot(m, aimAt(m, A[0]) + 0.12, null, hold(m, A[0]));
   const s = F.shots[F.shots.length - 1];
@@ -141,9 +141,9 @@ check('a pistol shot starts a fight', shotTest(() => {}).hot);
   run(0.1);
   check('an arrow that misses far off is not noticed, and nobody fights', !F.hot() && !A[0].dead, `${p.note}`);
   F.arrows = [{ x: m.x + 2, y: m.y, z: null, h: 0 }];
-  const had = P('amanda').ammo;
+  const had = P('emily').ammo;
   run(0.1);
-  check('a whole arrow can be picked up', P('amanda').ammo === had + 1 && !F.arrows.length);
+  check('a whole arrow can be picked up', P('emily').ammo === had + 1 && !F.arrows.length);
 }
 {
   const { p, A } = scene('BRAD', 2, [
@@ -176,7 +176,7 @@ check('the camp starts with a bow and arrows', gear.bow === 1 && gear.arrows ===
 const ammo = G.camp.ammo;
 check('a bow can be a second weapon', L.giveSecond(t, brad, 'bow') === null && brad.second.ammo === 12 && gear.bow === 0 && gear.arrows === 1);
 check('and takes no bullets', G.camp.ammo === ammo);
-check('nobody gets one that is not there', !!L.giveSecond(L.teamOf('EMILY'), P('emily'), 'bow'));
+check('nobody gets one that is not there', !!L.giveSecond(L.teamOf('DEREK'), P('derek'), 'bow'));
 check('no suppressor, no fitting', !!L.fitCan(t, brad, true) && !brad.can);
 gear.canr = 1;
 L.fitCan(t, brad, true);

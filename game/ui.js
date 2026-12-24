@@ -246,7 +246,7 @@ const specialties = t => {
     trade = p => (p.vol ? p.trade || 'volunteer' : p.skill);
   return `<span class="spec">${
     L.length === 1
-      ? `<em>${esc(cap1(trade(L[0])))}.</em>${core(L[0]) ? ' ' + SKILL[L[0].skill] + '.' : ''}`
+      ? `<em>${esc(cap1(trade(L[0])))}.</em>${core(L[0]) ? ' ' + SKILL[L[0].skill] + '.' : ''}${alsoCan(L[0])}`
       : L.map(p => `${esc(first(p.id))}, <em>${esc(trade(p))}</em>`).join('<br>')
   }</span>`;
 };
@@ -422,6 +422,31 @@ const FOLK_ACT = { talk: sitDown, tale: p => tellStory(p, UI.tale), hold: holdPe
 // A part of the Camp panel that folds away
 const fold = (id, title, body, open) =>
   `<button class="fold" data-fold="${id}" aria-expanded="${!!(UI.open[id] ?? open)}">${title}</button>${(UI.open[id] ?? open) ? body : ''}`;
+// Rachel's lessons: who learns what
+const alsoCan = p =>
+  learned(p).length
+    ? ` Has learned ${learned(p)
+        .map(k => ROLE_DOES[k])
+        .join(', ')}.`
+    : '';
+function lessonPanel() {
+  const T = teacher(),
+    l = G.lesson;
+  if (!T) return '';
+  const L = campPeople().filter(p => rolesFor(p).length);
+  let b;
+  if (l)
+    b = `<p class="small">${esc(l.who === T.id ? `${first(T.id)} is learning ${ROLE_DOES[l.role]}` : `${first(T.id)} is teaching ${first(l.who)} ${ROLE_DOES[l.role]}`)}. About ${Math.max(1, Math.ceil(l.left / 60))} h of lessons left.</p><button data-lesson="stop">Stop</button>`;
+  else if (!L.length)
+    b = `<p class="small dim">${campPeople().includes(T) ? 'Nobody here has anything to learn from' : 'Lessons need'} ${esc(first(T.id))}${campPeople().includes(T) ? '' : ' at camp, and well'}.</p>`;
+  else {
+    const p = L.find(q => q.id === UI.pupil) || L.find(q => q === T) || L[0],
+      R_ = rolesFor(p),
+      k = R_.includes(UI.role) ? UI.role : R_[0];
+    b = `<div class="row"><select data-pupil aria-label="Who learns">${L.map(q => `<option value="${q.id}" ${q === p ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select><select data-role aria-label="What they learn">${R_.map(q => `<option value="${q}" ${q === k ? 'selected' : ''}>${esc(cap1(ROLE_DOES[q]))}</option>`).join('')}</select></div><p class="small dim">${esc(SKILL[k])}. ${lessonHours(p, k)} hours of lessons, by day, with both at camp${G.camp.operator === T.id ? '. It goes at half speed while ' + esc(first(T.id)) + ' has the radio' : ''}.</p><button data-lesson="${p.id}:${k}">Start the lessons</button>`;
+  }
+  return fold('school', `Lessons<span class="st">${l ? 'going on' : 'free'}</span>`, b);
+}
 function campPanel() {
   const c = G.camp;
   let h = `<h3>Radio tent</h3><div class="row"><select data-op aria-label="Who is in the radio tent"><option value="">Nobody. Radio off, nothing heard or sent</option>${campPeople()
@@ -445,7 +470,7 @@ function campPanel() {
             .join('')
     }`,
   );
-  h += folkPanel();
+  h += lessonPanel() + folkPanel();
   const g = Object.keys(GEAR).filter(k => c.gear[k] > 0);
   if (g.length) h += `<h3>Weapons and gear</h3><p class="small">${g.map(k => gearWords(k, c.gear[k])).join(', ')}. Pick someone at camp to hand it out.</p>`;
   return (
@@ -494,7 +519,10 @@ const panelClick = e => {
     UI.aim = null;
     UI.hover = null;
     reachOff();
-  } else if (d.build) w = build(d.build) || `The workshop has started. ${BUILDS[d.build].time ? 'One hour' : 'Three hours'}.`;
+  } else if (d.lesson) {
+    if (d.lesson === 'stop') G.lesson = null;
+    else w = startLesson(...d.lesson.split(':'));
+  } else if (d.build) w = build(d.build) || `The workshop has started. ${workHours(d.build)}.`;
   else if (d.folk) {
     const [a, id] = d.folk.split(':');
     w = FOLK_ACT[a](P(id)) || G.log[G.log.length - 1].text;
@@ -525,6 +553,10 @@ const panelClick = e => {
   if (w) toast(esc(w));
   drawLeft(true);
 };
+const workHours = id => {
+  const h = Math.round((((BUILDS[id].time || 180) * (campHas('mechanic') ? 0.5 : 1)) / 60) * 2) / 2;
+  return h < 1 ? 'Half an hour' : h === 1 ? 'One hour' : h + ' hours';
+};
 const panelChange = e => {
   const d = e.target.dataset,
     t = sels()[0];
@@ -534,6 +566,8 @@ const panelChange = e => {
     G.camp.operator = e.target.value || null;
   } else if ('ration' in d) G.camp.ration = e.target.value;
   else if ('tale' in d) UI.tale = e.target.value;
+  else if ('pupil' in d) UI.pupil = e.target.value;
+  else if ('role' in d) UI.role = e.target.value;
   else if ('fire' in d) G.camp.fire = e.target.checked;
   else if ('radio' in d) giveRadio(t, e.target.value || null);
   else if (d.gun) giveWeapon(t, P(d.gun), e.target.value);

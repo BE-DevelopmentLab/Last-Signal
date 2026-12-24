@@ -50,7 +50,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 
 {
   const G = fresh(),
-    t = L.teamOf('EMILY'),
+    t = L.teamOf('DEREK'),
     f = G.camp.food;
   L.setKit(t, { food: 3 });
   L.order(t, { kind: 'move', ...spot(G, 900) });
@@ -58,11 +58,11 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   check('leaving camp takes the food asked for', t.carry.food === 3 && G.camp.food === f - 3);
   L.order(t, { kind: 'return' }, { byRunner: true });
   run(300, () => !t.away);
-  check('what is not eaten goes back', t.carry.food === 0 && G.camp.food === f && !said(G, /EMILY is back with/));
+  check('what is not eaten goes back', t.carry.food === 0 && G.camp.food === f && !said(G, /DEREK is back with/));
 }
 {
   const G = fresh(),
-    t = L.teamOf('RACHEL');
+    t = L.teamOf('AMANDA');
   put(G, t, spot(G, 1500), { food: 2 });
   t.tasks = [{ kind: 'overwatch', x: t.x, y: t.y, there: true }]; // with nothing to do they would come home
   const d = L.supplyDays(t);
@@ -72,15 +72,15 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   run(1440);
   check('then they go hungry', L.hungry(t) === 1);
   run(1440 * 4);
-  check('and in the end too weak', person(G, 'rachel').wound > 0 && L.teamOf('RACHEL') === t, `${L.hungry(t)} days`);
+  check('and in the end too weak', person(G, 'amanda').wound > 0 && L.teamOf('AMANDA') === t, `${L.hungry(t)} days`);
   check('they stay where they were sent', dist(t, G.camp) > 1000);
 }
 {
   const G = fresh(),
-    t = L.teamOf('JAKE'),
+    t = L.teamOf('RACHEL'),
     u = L.teamOf('BRAD'),
     q = spot(G, 700);
-  G.camp.operator = 'rachel';
+  G.camp.operator = 'amanda';
   L.giveRadio(t, 'frs');
   put(G, t, q, { food: 1, batt: 1 });
   t.tasks = [{ kind: 'overwatch', x: q.x, y: q.y, there: true }];
@@ -92,7 +92,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   check('no food, a hungry morning', L.hungry(t) === 1);
   L.setKit(u, { food: 5, batt: 2, meds: 0, ammo: 0 });
   t.tasks = [];
-  L.order(u, [{ kind: 'resupply', x: q.x, y: q.y, to: 'JAKE' }, { kind: 'return' }]);
+  L.order(u, [{ kind: 'resupply', x: q.x, y: q.y, to: 'RACHEL' }, { kind: 'return' }]);
   run(400, () => t.carry.food > 0);
   check('a resupply trip reaches them', t.carry.batt === 2 && t.carry.food >= 3 && L.hungry(t) === 0, `${t.carry.food} food, ${t.carry.batt} batteries`);
   check('the carrier keeps a day for the way home', u.carry.food === 1);
@@ -101,7 +101,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 }
 {
   const G = fresh(),
-    t = L.teamOf('DEREK'),
+    t = L.teamOf('JAKE'),
     q = spot(G, 1200);
   put(G, t, q, { food: 5, batt: 1 });
   t.tasks = [{ kind: 'stash', x: t.x, y: t.y, there: true }];
@@ -137,10 +137,10 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
         return t.carry.food - f;
       };
     G.t += 120;
-    a += go('EMILY');
-    b += go('EMILY');
+    a += go('DEREK');
+    b += go('DEREK');
     G.picked = [];
-    c += go('AMANDA');
+    c += go('EMILY');
   }
   check('a scout feeds others', a / 12 > 2.5, `${(a / 12).toFixed(1)} food, then ${(b / 12).toFixed(1)} on the same ground`);
   check('the same ground gives less', b < a * 0.75);
@@ -148,7 +148,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 }
 {
   const G = fresh(),
-    t = L.teamOf('DEREK');
+    t = L.teamOf('JAKE');
   G.stock.STORE = { food: 9, batt: 3, meds: 2 };
   put(G, t, PLACE.STORE, { food: 0 });
   t.want = 'food';
@@ -196,7 +196,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   c.food = 20;
   L.eatDay();
   check('a cold camp eats more', need === 7.5 && warm === 6);
-  check('half meals halve the food and slow people', c.food === 17 && L.hungry(L.teamOf('EMILY')) === 1);
+  check('half meals halve the food and slow people', c.food === 17 && L.hungry(L.teamOf('DEREK')) === 1);
   G.t = 23 * 60;
   const glow = L.campGlow();
   check('a fire shows at night', glow > 1 && L.healRate() === 1);
@@ -229,8 +229,8 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 }
 {
   const G = fresh(),
-    b = L.group([L.teamOf('EMILY'), L.teamOf('BRAD'), L.teamOf('DEREK')]),
-    t = L.teamOf('EMILY');
+    b = L.group([L.teamOf('DEREK'), L.teamOf('BRAD'), L.teamOf('JAKE')]),
+    t = L.teamOf('DEREK');
   put(G, t, spot(G, 1200), { food: 2 });
   t.x = G.camp.x + 95;
   t.y = G.camp.y;

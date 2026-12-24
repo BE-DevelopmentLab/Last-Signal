@@ -35,8 +35,8 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     }
     return k / 200;
   };
-  const a = share('RACHEL HOLD', 1),
-    b = share('RACHEL MOVE GRID ONE TWO THREE FOUR THEN RETURN', 3);
+  const a = share('AMANDA HOLD', 1),
+    b = share('AMANDA MOVE GRID ONE TWO THREE FOUR THEN RETURN', 3);
   check('a short message on a new channel is often missed', a > 0.1 && a < 0.65, a);
   check('talk long enough and they find the channel', b > 0.95, b);
   const G = L.newGame(8);
@@ -47,13 +47,13 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
   const G = L.newGame(12);
   quiet(G);
   const k2 = L.newKey('Two', 'keyword', 'QZJXKVB', true),
-    t = L.teamOf('EMILY'),
-    n = L.teamOf('AMANDA');
+    t = L.teamOf('DEREK'),
+    n = L.teamOf('EMILY');
   run(G, 1);
   L.order(t, { kind: 'move', x: 4000, y: 3000 });
   Object.assign(t, { x: 4000, y: 3000, policy: 'silent', path: [], tasks: [{ kind: 'overwatch', x: 4000, y: 3000, there: true }] }); // a post to stay at
   run(G, 1);
-  const k3 = L.newKey('Three', 'keyword', 'PLMOKNI', true); // Emily left without this one
+  const k3 = L.newKey('Three', 'keyword', 'PLMOKNI', true); // Derek left without this one
   run(G, 1440);
   check('everyone moves to the next key together', G.key === k2.id && t.key === k2.id && n.key === k2.id);
   run(G, 1440);
@@ -79,7 +79,7 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     G.camp.scanner = true;
     Object.assign(G.camp, at(lp, q0));
     for (const q of G.teams) Object.assign(q, { x: G.camp.x, y: G.camp.y });
-    const t = L.teamOf('RACHEL');
+    const t = L.teamOf('AMANDA');
     Object.assign(t, { ...at(lp, q1), radio: 'ham', policy: 'silent' });
     L.order(t, { kind: 'listen', x: t.x, y: t.y }, { byRunner: true });
     run(G, 3);
@@ -129,11 +129,11 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     G.safe = 'BRAMBLE';
     L.newKey('Later', 'keyword', 'QZJXKVB', true);
     run(G, 1);
-    const t = L.teamOf('RACHEL');
+    const t = L.teamOf('AMANDA');
     L.order(t, { kind: 'move', x: 4000, y: 3000 });
     t.x = 4000;
     t.y = 3000;
-    L.drop(t, L.P('rachel'), 'captured');
+    L.drop(t, L.P('amanda'), 'captured');
     G.teams = G.teams.filter(q => q !== t);
     if (!run(G, 4000, () => !!G.call)) continue;
     const c = G.call;
@@ -149,7 +149,7 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
     if (!G.call) continue;
     const r = L.answerCall('meet', 'SAWMILL');
     if (!r.ok) continue;
-    if (c.real) met += run(G, 700, () => L.teamOf('RACHEL') && dist(L.teamOf('RACHEL'), PLACE.SAWMILL) < 100);
+    if (c.real) met += run(G, 700, () => L.teamOf('AMANDA') && dist(L.teamOf('AMANDA'), PLACE.SAWMILL) < 100);
     else trap += run(G, 900, () => G.patrols.some(p => p.mode === 'ambush' && dist(p, PLACE.SAWMILL) < 300));
   }
   check('some calls are real and some are bait', real > 15 && bait > 30, `${real} real, ${bait} bait of ${N}`);
@@ -179,10 +179,10 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
 }
 {
   const G = L.newGame(4);
-  const r = L.risk('RACHEL MOVE STORE', { key: 1 });
+  const r = L.risk('AMANDA MOVE STORE', { key: 1 });
   check('you are not told about posts nobody has found', r.ears === 0 && r.found === 0);
   G.known.posts.push(...G.posts.map(p => ({ id: p.id, x: p.x, y: p.y, t: 0 })));
-  const all = L.risk('RACHEL MOVE STORE', { key: 1, from: { ...loud(G), aim: null } });
+  const all = L.risk('AMANDA MOVE STORE', { key: 1, from: { ...loud(G), aim: null } });
   check('and are told once they have been', all.ears >= 1 && all.found === 2);
   // a game saved before this version
   const s = JSON.parse(JSON.stringify(G));

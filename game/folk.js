@@ -826,7 +826,7 @@ const FOLK_TASK = {
     dispatch(t, 300, 'search', rr(8, 25));
     alertUp(ENEMY.up.seen);
     truth(`${u.name} was working for the occupation, and you walked up to them.`);
-    if (R() < FOLK.police.arrest) {
+    if (R() < FOLK.police.arrest * (alive(t).some(p => p.skill === 'police officer') ? FOLK.police.badge : 1)) {
       drop(t, p, 'captured', true);
       if (endGroup(t)) {
         log('bad', `${name} has not come back on the air.`, t.rep);

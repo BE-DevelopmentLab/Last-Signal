@@ -311,7 +311,7 @@ const BRIDGE = () => {
       lines: [
         [
           '',
-          `There is food for three days. You take ${HERO.id === 'rachel' || HERO.id === 'emily' ? 'your' : 'the'} hunting rifle, and go out for a deer with ${first(mateOf())}.`,
+          `There is food for three days. You take ${['derek', 'amanda'].includes(HERO.id) ? 'your' : 'the'} hunting rifle, and go out for a deer with ${first(mateOf())}.`,
         ],
         ['', 'Above Rice Creek Road, before dark.'],
       ],
@@ -661,7 +661,7 @@ const PATROL_ROAD = [
 // Who the player is, who goes hunting with them, and who has the night at the radio
 const HERO = { id: 'emily' },
   mateOf = () => (HERO.id === 'brad' ? 'emily' : 'brad'),
-  opOf = () => (HERO.id === 'jake' ? 'rachel' : 'jake');
+  opOf = () => (HERO.id === 'rachel' ? 'jake' : 'rachel');
 let IN = null; // the lesson now: {steps, i, s, ...}
 const me = () => F.men.find(m => m.id === HERO.id) || F.men[0],
   nearTo = (p, r) => !!me() && Math.hypot(me().x - p[0], me().y - p[1]) < r;

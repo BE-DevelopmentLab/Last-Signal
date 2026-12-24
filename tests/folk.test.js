@@ -277,7 +277,7 @@ const many = ready => {
   run(G, 60, () => t.away);
   check('gear can stay at camp', t.away && L.bare(t) && G.gear.length === 1 && t.carry.food > 0 && !t.carry.ammo);
   L.armUp(u);
-  check('nobody else takes it', G.gear.length === 1 && L.P('amanda').weapon === 'pistol');
+  check('nobody else takes it', G.gear.length === 1 && L.P('amanda').weapon === 'rifle');
   run(G, 300, () => !t.away);
   check('and is waiting when they come home', !G.gear.length && L.P('brad').weapon === w);
 }

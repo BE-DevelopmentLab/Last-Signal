@@ -548,7 +548,17 @@ function shoot(who, a, foe, opt = {}) {
   who.flash = hush ? hush.flash : 190;
   const sp = g.spread * (opt.spread || 1) * (who.v > 3 ? 2.2 : 1) * (p && p.wound ? 1.4 : 1) * (who.sup > F.s ? 1.7 : 1) * (who.arm ? 1.6 : 1);
   const aim = opt.aim || 'chest',
-    skill = foe ? (who.role === 'marksman' ? 'soldier' : 'foe') : p.vol && !p.trained ? 'green' : JUDGE[p.skill] ? p.skill : 'other',
+    skill = foe
+      ? who.role === 'marksman'
+        ? 'soldier'
+        : 'foe'
+      : p.vol && !p.trained
+        ? 'green'
+        : knows(p, 'scout')
+          ? 'scout'
+          : knows(p, 'soldier')
+            ? 'soldier'
+            : 'other',
     far = Math.max(8, (opt.far || 60) * (1 + (Math.random() + Math.random() - 1) * 1.5 * JUDGE[skill])),
     wide = () => (Math.random() + Math.random() - 1) * sp * (g.pellets ? 0.35 : 1),
     b = a + wide(),
@@ -980,7 +990,7 @@ function spotRange(p, m, f) {
   let r = lerp(FIELD.see[0], FIELD.see[1], w) * brushHides(m, f);
   if (isNight()) r *= F.lamp ? 1.25 : 0.42;
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
-  if (P(m.id).skill === 'scout') r *= 0.8;
+  if (knows(P(m.id), 'scout')) r *= 0.8;
   r *= 1 + Math.max(0, F.men.length - 2) * 0.05;
   if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, m.flash ?? 190);
   if (f && f.role === 'marksman') r *= SQUAD.eyes;
@@ -1112,7 +1122,7 @@ function fStep(dt) {
     const pal = hurtMen
       .filter(q => q !== m && !q.held && !m.carry && !(flee && !q.down) && dist(q, m) < 90 && !F.men.some(o => o !== m && o.aid === q.id && up(o)))
       .sort((a, b) => dist(a, m) - dist(b, m))[0];
-    m.aid = pal && (P(m.id).skill === 'medic' || !hot || flee) ? pal.id : null;
+    m.aid = pal && (knows(P(m.id), 'medic') || !hot || flee) ? pal.id : null;
     if (m.aid) {
       if (goTo(m, pal, sp, dt, 3) && !flee) tend(m, pal, dt);
       continue;
@@ -1211,7 +1221,7 @@ function fStep(dt) {
           slow: GUNS[pn.weapon].auto ? 2.6 : pn.weapon === 'pistol' ? 2 : 1.35,
           spread:
             (F.rule === 'ambush' && offGuard(f) ? FIELD.aim.calm : FIELD.aim.hot) *
-            (pn.skill === 'soldier' ? FIELD.aim.trained : pn.vol && !pn.trained ? FIELD.aim.green : 1),
+            (knows(pn, 'soldier') ? FIELD.aim.trained : pn.vol && !pn.trained ? FIELD.aim.green : 1),
         })
       )
         m.cd *= 0.8 + Math.random() * 0.5;
@@ -1291,7 +1301,7 @@ function carryStep(flee) {
   }
 }
 function tend(m, q, dt) {
-  q.patch += dt / (P(m.id).skill === 'medic' ? 1.6 : 3.2);
+  q.patch += dt / (knows(P(m.id), 'medic') ? 1.6 : 3.2);
   q.patchT = F.s;
   if (q.down) q.down = Math.max(q.down, 1.5);
   if (q.patch >= 1) {
@@ -1377,7 +1387,7 @@ function burnStep(L, moving, dt) {
     F.burn = 0;
     return;
   }
-  F.burn += dt / (standing().some(m => ['engineer', 'soldier'].includes(P(m.id).skill)) ? 5 : 9);
+  F.burn += dt / (standing().some(m => knows(P(m.id), 'mechanic', 'soldier')) ? 5 : 9);
   if (F.burn < 1) return;
   F.burn = 0;
   heat(p, 45);

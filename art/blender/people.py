@@ -17,33 +17,33 @@ WHO = {
         pants=('#5f5c45', '#6b6650', CAMO), jacket=('#4c5140', '#5a5d49'), hat='cap', hatc=('#5a5641', '#666149', CAMO), scarf=('#94866a', '#a3967a'),
         rig=True, pack='ruck', packc=('#5d5540', '#4f4936'), rollc=('#4b4f55', '#3f4348'), gun='ar15', gloves=True, beard=1.0, cargo=True,
     ),
-    # a hunting guide: waxed jacket, brimmed hat, field glasses, a light pack with snares
+    # an emergency room nurse, the medic: quilted vest, and a red trauma bag that can be seen from above
     'emily': dict(
-        woman=True, pants=('#5f4f3c', '#6c5b45'), jacket=('#565a3c', '#646745'), hat='brim', hatc=('#5f543f', '#6d614a'), scarf=('#7c4a35', '#8a5840'),
-        pack='slim', packc=('#5a4a35', '#4b3e2d'), rollc=('#5d6048', '#4e513c'), gun='rifle', gloves=True, hair='tail', fur=('#6d5238', '#8a6b49'),
-        skin=('#c69a7e', '#b5866b'), glasses2=True, belt=True, cargo=True, snares=True,
-    ),
-    # kept the school buses running: canvas work coat, jeans, tool belt, a coil of wire
-    'derek': dict(
-        pants=('#46525f', '#54606c'), jacket=('#8a6b42', '#99794d'), hat='beanie', hatc=('#7b4530', '#8a5238'), wide=1.07, jeans=True, beard=1.0,
-        fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#474a4c', '#3b3e40'), rollc=('#7a5a3a', '#694c31'), gun='shotgun',
-        gloves=True, glovec=('#9b8156', '#86704a'), belt=True, tools=True, coil=True,
-    ),
-    # an emergency room nurse: quilted vest, and a red trauma bag that can be seen from above
-    'amanda': dict(
-        woman=True, pants=('#3f444a', '#4b5056'), jacket=('#6f7f86', '#7e8d93'), hat=None, hair='bun', fur=('#2b201b', '#40312a'), skin=('#d0a58c', '#c0917a'),
+        woman=True, pants=('#3f444a', '#4b5056'), jacket=('#6f7f86', '#7e8d93'), hat=None, hair='bun', fur=('#6d5238', '#8a6b49'), skin=('#c69a7e', '#b5866b'),
         vest=('#2f3d48', '#3a4954'), pack='medic', packc=('#8a2f29', '#752621'), gun='pistol', belt=True, holster=True, cargo=True, armband=True,
     ),
-    # licensed at eleven: hooded jacket, headset, a radio on his back
-    'jake': dict(
-        pants=('#5b5648', '#686254'), jacket=('#35495f', '#42566c'), hat=None, hair='short', beard=0.45, wide=0.97, fur=('#5e3520', '#7d482c'), skin=('#cb9f86', '#b98a72'),
-        hood=True, headset=True, pack='radio', packc=('#565c45', '#484d39'), gun='pistol', belt=True, holster=True, jeans=True,
+    # Brad's brother, the scout: waxed jacket, brimmed hat, field glasses, a light pack with snares
+    'derek': dict(
+        pants=('#5f4f3c', '#6c5b45'), jacket=('#565a3c', '#646745'), hat='brim', hatc=('#5f543f', '#6d614a'), scarf=('#7c4a35', '#8a5840'), wide=1.07, beard=1.0,
+        fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5a4a35', '#4b3e2d'), rollc=('#5d6048', '#4e513c'), gun='rifle', gloves=True,
+        glasses2=True, belt=True, cargo=True, snares=True,
     ),
-    # taught mathematics: wool coat, spectacles, a satchel of notebooks
-    'rachel': dict(
+    # the cryptographer: wool coat, scarf, a satchel of notebooks
+    'amanda': dict(
         woman=True, pants=('#4c4438', '#595044'), jacket=('#64434b', '#724f57'), hat='beanie', hatc=('#4a4f57', '#585d65'), scarf=('#8d8672', '#9b947f'), jeans=True,
-        hair='tail', fur=('#241d1a', '#3d312b'), skin=('#7d543e', '#6a4532'), spectacles=True, satchel=('#6b4a2d', '#5a3d25'), pack='roll', packc=('#5d5540', '#4f4936'),
+        hair='tail', fur=('#2b201b', '#40312a'), skin=('#d0a58c', '#c0917a'), satchel=('#6b4a2d', '#5a3d25'), pack='roll', packc=('#5d5540', '#4f4936'),
         rollc=('#4f5a4a', '#434d3f'), gun='rifle', belt=True,
+    ),
+    # the mechanic: canvas work coat, jeans, tool belt, a coil of wire
+    'jake': dict(
+        pants=('#46525f', '#54606c'), jacket=('#8a6b42', '#99794d'), hat='beanie', hatc=('#7b4530', '#8a5238'), wide=0.97, jeans=True, beard=0.45,
+        fur=('#5e3520', '#7d482c'), skin=('#cb9f86', '#b98a72'), pack='slim', packc=('#474a4c', '#3b3e40'), rollc=('#7a5a3a', '#694c31'), gun='shotgun',
+        gloves=True, glovec=('#9b8156', '#86704a'), belt=True, tools=True, coil=True,
+    ),
+    # sister of Brad and Derek, a teacher, at the radio: hooded jacket, spectacles, headset, a radio on her back
+    'rachel': dict(
+        woman=True, pants=('#5b5648', '#686254'), jacket=('#35495f', '#42566c'), hat=None, hair='bun', fur=('#4b3626', '#6e523b'), skin=('#c69b81', '#b4866c'),
+        spectacles=True, hood=True, headset=True, pack='radio', packc=('#565c45', '#484d39'), gun='pistol', belt=True, holster=True, jeans=True,
     ),
     # the ordinary coalition soldier: olive uniform, helmet and goggles, face wrapped, plate vest, a dull red band on the arm
     'foe': dict(
@@ -192,18 +192,17 @@ def face():
     m = Mat('face')
     z, y, x = m.axis(), m.axis(i=1), m.math('ABSOLUTE', m.axis(i=0))
     c = m.mix(m.ramp(m.noise(30, 4), 0.35, 0.65), SKIN[0], SKIN[1])
-    dark = NAME == 'rachel'
-    c = m.mix(m.mul(m.ramp(m.noise(14, 3, seed=2), 0.5, 0.7), 0.3), c, '#4a2c20' if dark else '#a3654f')
+    c = m.mix(m.mul(m.ramp(m.noise(14, 3, seed=2), 0.5, 0.7), 0.3), c, '#a3654f')
     lips = m.mul(m.ramp(m.math('ABSOLUTE', m.add(z, -1.6285)), 0.009, 0.001 if LADY else 0.004), m.ramp(x, 0.024 if LADY else 0.026, 0.008 if LADY else 0.016), m.ramp(y, -0.075, -0.082))
     beard = m.mul(m.ramp(m.add(z, m.mul(m.noise(70, 3), 0.02), m.mul(m.ramp(y, -0.07, 0.0), -0.045)), 1.662, 1.65), m.ramp(y, 0.03, 0.015), m.ramp(z, 1.56, 1.575))
     hair = m.mul(m.ramp(z, 1.62, 1.635), m.ramp(y, 0.012, 0.03))
     fur = m.mix(m.ramp(m.noise(160, 2, stretch=(1, 1, 0.3)), 0.4, 0.6), FUR[0], FUR[1])
     c = m.mix(m.mul(m.math('MAXIMUM', m.mul(beard, on('beard', 0.0)), hair), 0.88), c, fur)
-    c = m.mix(m.mul(lips, 0.75), c, '#5a3630' if dark else '#a8675a' if LADY else '#8d6353')
+    c = m.mix(m.mul(lips, 0.75), c, '#a8675a' if LADY else '#8d6353')
     brow = m.mul(m.ramp(m.math('ABSOLUTE', m.add(z, -1.7075)), 0.007, 0.003), m.ramp(x, 0.05, 0.045), m.ramp(x, 0.012, 0.016), m.ramp(y, -0.07, -0.08))
     c = m.mix(m.mul(brow, 0.7 if LADY else 0.85), c, FUR[0])
-    c = m.mix(m.mul(m.ramp(m.noise(7, 5, seed=6), 0.5, 0.75), 0.15 if LADY else 0.3), c, '#3f2a1e' if dark else '#6b523d')
-    c = m.mix(m.mul(m.ramp(m.ao(0.02), 0.7, 0.2), 0.6), c, '#24140e' if dark else '#3b2219')
+    c = m.mix(m.mul(m.ramp(m.noise(7, 5, seed=6), 0.5, 0.75), 0.15 if LADY else 0.3), c, '#6b523d')
+    c = m.mix(m.mul(m.ramp(m.ao(0.02), 0.7, 0.2), 0.6), c, '#3b2219')
     return m.done(c, 0.62, 0, m.noise(180, 3), 0.15, 0.001)
 
 
@@ -337,7 +336,7 @@ if on('hood'):
 part(g, d, 'jacket', JACKET, 1400, ARMS)
 if on('armband'):
     along = (g.x - SHO[0] - (g.z - SHO[2])) * 0.7071
-    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME == 'amanda' else dyed('band', C['armband']), 130, ['upperarm_l'])
+    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME == 'emily' else dyed('band', C['armband']), 130, ['upperarm_l'])
 if on('vest'):  # quilted
     v = bare - 0.023 - 0.011 * np.abs(np.sin(g.z * math.pi / 0.062)) ** 0.6
     v = np.maximum(np.maximum(v, 0.99 - g.z), np.abs(g.x) - 0.15 * WIDE - 0.045 * step(1.3, 1.18, g.z) - 0.06 * step(1.16, 1.06, g.z))
@@ -502,7 +501,7 @@ for s in S:
     h = smin(h, ball(g, (0.044 * s, -0.06, 1.664), (0.02, 0.02, 0.017)), 0.025)  # cheeks
     h = smax(h, -ball(g, (0.032 * s, -0.098, 1.69), (0.019, 0.016, 0.0125)), 0.012)
 h = smin(h, limb(g, (-0.036, -0.078, 1.709), (0.036, -0.078, 1.709), 0.0055 if LADY else 0.0085, 0.0055 if LADY else 0.0085), 0.016)
-h = smin(h, limb(g, (0, -0.084, 1.7), (0, -0.108, 1.662), 0.0055, 0.0085 if LADY else 0.0125 if NAME == 'rachel' else 0.0105), 0.012)
+h = smin(h, limb(g, (0, -0.084, 1.7), (0, -0.108, 1.662), 0.0055, 0.0085 if LADY else 0.0105), 0.012)
 for s in S:
     h = smin(h, ball(g, (0.0105 * s, -0.096, 1.658), (0.008, 0.011, 0.0075)), 0.006)
     lid2 = np.maximum(np.abs(ball(g, (0.031 * s, -0.0765, 1.689), (0.0145, 0.0145, 0.0145))) - 0.0018, 1.6905 - g.z)

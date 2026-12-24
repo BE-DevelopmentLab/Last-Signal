@@ -493,11 +493,11 @@ const PHONE = { g: null, cv: null, tex: null, key: '' };
 const HANDS_OF = {
   // skin and sleeve
   brad: ['#c39a80', '#4c5140'],
-  derek: ['#c09077', '#8a6b42'],
-  jake: ['#cb9f86', '#35495f'],
-  emily: ['#c69a7e', '#565a3c'],
-  amanda: ['#d0a58c', '#6f7f86'],
-  rachel: ['#7d543e', '#64434b'],
+  derek: ['#c09077', '#565a3c'],
+  jake: ['#cb9f86', '#8a6b42'],
+  emily: ['#c69a7e', '#6f7f86'],
+  amanda: ['#d0a58c', '#64434b'],
+  rachel: ['#c69b81', '#35495f'],
 };
 function phoneScreen(stage, who) {
   // stage: 0 dark, 1 the locked screen, 2 the message on it, 3 the conversation

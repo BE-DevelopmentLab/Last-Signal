@@ -209,7 +209,7 @@ const unaware = (f, L) => !f.dead && !squadOf(f)?.fight && Math.abs(wrap(headTo(
 function knifeNear(L) {
   return F.foes.filter(f => dist(f, L) < QUIET.knife.reach && squadOf(f) && unaware(f, L) && clearLine(L, f)).sort((a, b) => dist(a, L) - dist(b, L));
 }
-const knifeSecs = id => (['soldier', 'scout'].includes(P(id).skill) ? QUIET.knife.skilled : QUIET.knife.secs),
+const knifeSecs = id => (knows(P(id), 'soldier', 'scout') ? QUIET.knife.skilled : QUIET.knife.secs),
   // what the player is told first: whether anyone they can see would notice
   knifeWords = f => {
     const w = witness(f, QUIET.knife.fall);

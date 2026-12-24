@@ -234,6 +234,7 @@ const FOLK = {
   shed: 10, // minutes to hide weapons and gear, or to collect them
   plain: 0.6, // how far off people with no weapons or gear are picked out by day, unless they are notorious
   police: {
+    badge: 0.5, // how much less often they arrest someone out of a group with Brad in it, who was a cop
     friend: 0.35, // chance that each pair of deputies is on your side. Most work with the UN (Brad)
     day: [7, 19],
     first: [1, 2.5], // days before each pair's first round
@@ -537,7 +538,7 @@ const GEAR = {
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
 const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
 // What people do with their hands on foot: doors, drawers, prisoners, charges and driving. The rules are in hands.js.
-// Times in seconds, distances in map metres. handy: how much faster an engineer or a soldier cuts wires and sets charges
+// Times in seconds, distances in map metres. handy: how much faster a mechanic or a soldier cuts wires and sets charges
 const HANDS = {
   reach: 9, // from the edge of a thing
   door: 14,
@@ -547,6 +548,7 @@ const HANDS = {
   sab: 6,
   start: 9, // to get a car going that has stood for months
   handy: 0.6,
+  mechanic: 0.3, // the same for a mechanic with a car, and no battery is needed
   home: 5, // trust lost with a town for each thing taken from someone's home
   rude: 3, // and for searching someone who had nothing to hide
   found: 0.6, // chance that a cupboard in an empty house holds anything
@@ -1021,59 +1023,66 @@ const LP_RX = -125,
   LP_ANT = 9,
   ENEMY_TX = 40;
 const PEOPLE = [
+  // skill: their job. roles: what they can do, see SKILL. Rachel can learn more and teach them (school.js)
   {
     id: 'emily',
     name: 'Emily Marsh',
-    skill: 'scout',
-    weapon: 'rifle',
-    kit: 'Binoculars, snares',
-    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
-    bio: 'Hunting guide, married to Brad. Grew up here: knows every hollow on the west side, and people in Flag Pond and Asheville.',
+    skill: 'medic',
+    roles: ['medic'],
+    weapon: 'pistol',
+    kit: 'Trauma bag',
+    wears: 'Quilted vest over a gray-blue jacket, dark trousers',
+    bio: 'Emergency room nurse, married to Brad. Grew up in these hills, and has people in Flag Pond and Asheville.',
   },
   {
     id: 'brad',
     name: 'Brad Marsh',
-    skill: 'soldier',
+    skill: 'police officer',
+    roles: ['soldier'],
     weapon: 'ar15',
     kit: 'Field dressing, wire cutters',
     wears: 'Field cap, scarf, olive shirt, camouflage trousers',
-    bio: '38. 10th Mountain, two tours in Afghanistan. Brother of Derek and Rachel, married to Emily. Sleeps badly.',
+    bio: '38. A cop, and 10th Mountain before that, with two tours in Afghanistan. Brother of Derek and Rachel, married to Emily. Sleeps badly.',
   },
   {
     id: 'derek',
     name: 'Derek Marsh',
-    skill: 'engineer',
-    weapon: 'shotgun',
-    kit: 'Tool roll, wire, tape',
-    wears: 'Wool cap, canvas work coat, jeans, tool belt',
-    bio: 'Brother of Brad and Rachel, married to Amanda. Kept the county school buses running through the war, and has friends in Flag Pond and Asheville.',
+    skill: 'scout',
+    roles: ['scout'],
+    weapon: 'rifle',
+    kit: 'Binoculars, snares',
+    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
+    bio: 'Brother of Brad and Rachel, married to Amanda. Has hunted these ridges every fall for years, and has friends in Flag Pond and Asheville.',
   },
   {
     id: 'amanda',
     name: 'Amanda Marsh',
-    skill: 'medic',
-    weapon: 'pistol',
-    kit: 'Trauma bag',
-    wears: 'Quilted vest over a gray-blue jacket, dark trousers',
-    bio: 'Emergency room nurse, married to Derek. Has seen worse than you have.',
+    skill: 'cryptographer',
+    roles: ['cryptographer'],
+    weapon: 'rifle',
+    kit: 'Notebooks, code wheel',
+    wears: 'Wool cap, wool coat, scarf, jeans',
+    bio: 'Married to Derek. Does crosswords in pen, and has never met a code she could leave alone.',
   },
   {
     id: 'jake',
     name: 'Jake Ashby',
-    skill: 'radio operator',
-    weapon: 'pistol',
-    kit: 'Wire antenna, Morse key',
-    wears: 'Blue hooded jacket, jeans, headset',
-    bio: 'Married to Rachel. Ham licence at eleven. Fast with a Morse key.',
+    skill: 'mechanic',
+    roles: ['mechanic'],
+    weapon: 'shotgun',
+    kit: 'Tool roll, wire, tape',
+    wears: 'Wool cap, canvas work coat, jeans, tool belt',
+    bio: 'Married to Rachel. If it has an engine or an antenna, he can bring it back.',
   },
   {
     id: 'rachel',
     name: 'Rachel Ashby',
-    skill: 'cryptographer',
-    weapon: 'rifle',
-    kit: 'Notebooks, code wheel',
-    wears: 'Wool cap, wool coat, scarf, jeans, spectacles',
-    bio: 'Sister of Brad and Derek, married to Jake. Taught mathematics. Does crosswords in pen.',
+    skill: 'teacher',
+    roles: ['radio operator'],
+    weapon: 'pistol',
+    kit: 'Wire antenna, Morse key',
+    wears: 'Blue hooded jacket, jeans, headset, spectacles',
+    bio: 'Sister of Brad and Derek, married to Jake. Taught school. Learns anything, and can teach it to anyone. Runs the radio.',
   },
 ];
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
@@ -1177,13 +1186,20 @@ const NAMES = [
   'Opal Justice',
 ];
 const SKILL = {
+  // the jobs whose name is not a role
+  'police officer': 'Steadier in a fight and at sabotage. Deputies think twice before arresting one of their own',
+  teacher: 'Can learn any role, and teach it to the others. Sends Morse from the tent; strings a wire antenna when stopped, which reaches further',
+  // the roles
   scout: 'Sees further, is harder to see, and files better reports',
   soldier: 'Steadier in a fight and at sabotage',
-  engineer: 'Builds with fewer parts; good at sabotage',
+  mechanic: 'Fixes radios and vehicles twice as fast, and better. Builds with fewer parts; good at sabotage',
   medic: 'Treats wounds in the field and heals people faster',
   'radio operator': 'Sends Morse from the tent; strings a wire antenna when stopped, which reaches further',
   cryptographer: 'Tests your codes and works on intercepts faster',
 };
+// What Rachel learns and teaches at camp, in hours of lessons. They are held by day, and go at half speed while either of them has the radio
+const LESSON = { learn: 10, books: 20, teach: 20, most: 2, day: [7, 22], busy: 0.5 }; // books: when nobody at camp can show her. most: roles for anyone but her
+const ROLE_DOES = { scout: 'scouting', soldier: 'fighting', mechanic: 'repairs', medic: 'medicine', 'radio operator': 'the radio', cryptographer: 'codes' };
 // Where everything stands, in metres east (x) and south (y) of the map's north-west corner. The towns other than Flag Pond are invented
 const PLACE_DEFS = [
   { id: 'FLAGPOND', name: 'Flag Pond', kind: 'town', x: 3560, y: 2080, n: 11, church: true },
@@ -1333,10 +1349,10 @@ const BUILDS = {
 // The colour beside each name in the lists
 const SHIRT = {
   scout: '#4f7a3a',
-  soldier: '#5a5f3c',
-  engineer: '#c98a1e',
+  'police officer': '#5a5f3c',
+  mechanic: '#c98a1e',
   medic: '#e9e6dc',
-  'radio operator': '#2f6fa8',
+  teacher: '#2f6fa8',
   cryptographer: '#7a4f91',
   volunteer: '#8b8578',
   foe: '#7e2f28',
