@@ -439,7 +439,7 @@ const PHONE_CALL = () => {
         cutOut: true,
         secs: 4.5,
         cast: s => phoneInHand(clamp(1 - (s - 3.3) / 0.8, 0, 1), 3, HERO.id, s + 6.5),
-        lines: [[you, 'Oh shit. We have to go.']],
+        lines: [[you, 'We need to leave.']],
       },
     ];
   closeReal();
