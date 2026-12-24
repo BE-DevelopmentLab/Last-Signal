@@ -104,12 +104,32 @@ const SOUND = {
   neighbor: { vol: 0.3, reach: 130 },
   bark: { vol: 0.65, reach: 1000, every: [2.5, 7] },
   pant: { vol: 0.3, reach: 95 },
+  // recorded shots: how loud each is next to you, how far they carry before they are only a mutter, and how much comes back off the hills
+  guns: {
+    reach: 1500,
+    echo: 0.4,
+    pistol: 0.55,
+    shotgun: 0.75,
+    ar15: 0.6,
+    m4: 0.6,
+    ak: 0.65,
+    rifle: 0.95,
+    m110: 0.75,
+    svd: 0.8,
+    rpk: 0.75,
+    pkm: 0.8,
+    m249: 0.7,
+    dshk: 1,
+    m2: 1,
+  },
   boom: { vol: 1.1, reach: 6000 },
   whip: { vol: 0.5, near: 14 }, // near: how close a round must pass
   reload: { vol: 0.35, reach: 90 },
+  worked: 0.35, // seconds from a shot to the pump or the bolt
+  loop: 8, // seconds a recorded wind, creek or engine runs before it starts over: LOOP in tools/sound/cut.py
   bow: { vol: 0.4, reach: 60 },
   thud: { vol: 0.4, reach: 190, late: true },
-  can: { vol: 0.5, reach: 330 }, // a shot through a suppressor
+  can: { vol: 0.32, reach: 330 }, // a shot through a suppressor
   fall: { vol: 0.5, reach: 200 },
   work: { vol: 0.5, reach: 420 }, // splitting wood, mending a fence
   engine: { vol: 0.5, reach: 1100, idle: 0.35 },

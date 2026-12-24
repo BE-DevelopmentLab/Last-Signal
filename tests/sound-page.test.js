@@ -37,7 +37,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await p.goto('http://localhost:' + srv.address().port + '/');
   await p.waitForFunction(() => window.__ls);
-  const ev = f => p.evaluate(f);
+  const ev = (f, a) => p.evaluate(f, a);
   let bad = 0;
   const check = (name, ok, note = '') => {
     if (!ok) bad++;
@@ -79,6 +79,26 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('#bSnd');
   await p.click('#bSnd');
   await p.click('#bMore');
+
+  // The recordings: all of them can be played, none starts late, and those that run on are long enough
+  await ev(() => {
+    soundOut();
+    return DESK.ready;
+  });
+  const rec = await ev(() => {
+    const out = { n: 0, bad: [], late: [], short: [] };
+    for (const [name, L] of Object.entries(SOUND_DATA))
+      L.forEach((_, i) => {
+        const b = DESK.rec[name] && DESK.rec[name][i];
+        out.n++;
+        if (!b) return void out.bad.push(name + i);
+        if (b.lead > 0.3) out.late.push(name + i);
+        if (['wind', 'rustle', 'creek', 'crickets', 'fire', 'engine', 'genset'].includes(name) && b.duration < SOUND.loop + 0.4) out.short.push(name);
+      });
+    return out;
+  });
+  check('every recording can be played', rec.n > 100 && !rec.bad.length, rec.n + ' ' + rec.bad.join());
+  check('and none starts late or stops short', !rec.late.length && !rec.short.length, [...rec.late, ...rec.short].join());
 
   // Alone on foot in the woods by day
   await ev(() => {
@@ -166,13 +186,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await patrol({ mode: 'ambush', path: [], until: 1e9, x: await ev(() => UI.field.x + 170) });
   await run(2);
   H = await run(25);
-  check('soldiers lying in ambush are not', !H.some(h => ['man', 'shout'].includes(h.name)) && steps(H).length < 3, [...new Set(H.map(h => h.name))].join());
+  check(
+    'soldiers lying in ambush are not',
+    !H.some(h => ['soldier', 'shout'].includes(h.name)) && steps(H).length < 3,
+    [...new Set(H.map(h => h.name))].join(),
+  );
   await patrol({});
   H = (await Promise.all([run(4)]))[0];
   let words = 0;
   for (let i = 0; i < 8 && !words; i++) {
     await patrol({});
-    words = (await run(5)).filter(h => h.name === 'man').length;
+    words = (await run(5)).filter(h => h.name === 'soldier').length;
   }
   check('soldiers on the march talk now and then', words > 0);
   await patrol({ dog: 1e9, hunt: 'x', x: await ev(() => UI.field.x - 200) });
@@ -183,6 +207,30 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     F.foes = [];
     for (const x of G.patrols) Object.assign(x, { out: 1e9, x: -9000, y: -9000, dog: 0, hunt: null, fight: null });
   });
+
+  // Each gun has its own voice, and is softer and later from far off
+  const shots = await ev(() => {
+    const L = lead(),
+      out = {};
+    for (const w of RANGE.list)
+      if (w !== 'bow') {
+        window.__heard = [];
+        F.sound(w, 0, L);
+        F.sound(w, 600, { x: L.x, y: L.y - 600 });
+        F.sound(w, 0, L, true);
+        out[w] = window.__heard.filter(h => !['pump', 'bolt'].includes(h.name));
+      }
+    DESK.spook = -1e9;
+    return out;
+  });
+  const off = Object.entries(shots).filter(
+    ([w, [a, b, c]]) => a.name !== 'gun_' + w || b.name !== a.name || b.v > a.v * 0.6 || c.name !== (w === 'pistol' ? 'can_pistol' : 'can_rifle') || c.v >= a.v,
+  );
+  check(
+    'every gun has its own recorded shot, softer far off and through a suppressor',
+    !off.length,
+    off.map(o => JSON.stringify(o)).join() || Object.keys(shots).join(),
+  );
 
   // Night: insects, until something explodes
   await ev(() => (G.t = Math.floor(G.t / 1440) * 1440 + 21 * 60));
@@ -295,6 +343,29 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   );
   check('and it hardly ever clips', wav.over < 200, wav.over + ' samples');
   check('no errors on the page', !errs.length, errs.join(' | '));
+
+  // Without the recordings the made-up sounds are heard
+  const p2 = await b.newPage();
+  await p2.route('**/*', r => {
+    const u = r.request().url();
+    if (u.includes('three.min.js')) return r.fulfill({ body: three, contentType: 'text/javascript' });
+    if (u.startsWith('http://localhost') && !/sounds-rec|models-/.test(u)) return r.continue();
+    return r.abort();
+  });
+  await p2.addInitScript(() => (window.__still = true));
+  await p2.goto('http://localhost:' + srv.address().port + '/');
+  await p2.waitForFunction(() => window.__ls);
+  await p2.click('#tn');
+  const plain = await p2.evaluate(async () => {
+    soundOut();
+    await DESK.ready;
+    window.__heard = [];
+    for (const n of ['leaves', 'soldier', 'can_rifle', 'genset', 'pump']) DESK.play(n, { x: 0, y: 0 }, { vol: 1, reach: 1e9 });
+    F.sound('ak', 0, null);
+    return window.__heard.map(h => h.name).join();
+  });
+  check('without the recordings the made-up sounds are heard', plain === 'leaves,soldier,can_rifle,genset,pump,shot', plain);
+
   await b.close();
   srv.close();
   process.exitCode = bad ? 1 : 0;
