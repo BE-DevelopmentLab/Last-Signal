@@ -1,4 +1,5 @@
-// How each sound is made. Nothing here is a recording: every sound is worked out from noise and simple waves, once, the first time it is needed.
+// Sounds worked out from noise and simple waves, once, the first time each is needed. Nothing here is a recording.
+// They are heard until the recordings in sounds-rec.js have arrived, and where there is no recording (the chickadee). A name used in hear.js needs a sound here.
 // No screen and no loudspeaker, so it can be tested without a browser. When they are heard is in hear.js.
 // SOUNDS[name] = { n: how many slightly different versions, loop: it runs on without a seam, make(rate, r) }. r gives numbers from 0 to 1
 const { SOUNDS, soundOf } = (() => {
