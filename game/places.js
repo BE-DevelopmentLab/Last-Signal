@@ -387,7 +387,7 @@ function footing(o, b, drop) {
 // ---- Small things ----
 // A thing with a model from Blender, or `drawn` when there is none. n of them side by side, `step` metres apart, each `wide` times its own width
 const made =
-  (name, drawn, { turn = 0, n = 1, step = 0, wide = 1, size = 1 } = {}) =>
+  (name, drawn, { turn = 0, n = 1, step = 0, wide = 1, size = 1, after } = {}) =>
   o =>
     o.add(
       lateModel(
@@ -400,6 +400,7 @@ const made =
             q.rotation.y = turn;
             q.scale.set(wide * size, size, size);
             g.add(q);
+            if (after) after(q);
           }
           return g;
         },
@@ -649,7 +650,7 @@ const THING = {
     tank: made('proptank', tank),
     mailbox: made('mailbox', mailbox),
     bale: made('haybale', bale),
-    laundry: made('laundry', laundry),
+    laundry: made('laundry', laundry, { after: o => bareLine(o.children[0]) }), // its washing swings: cloth.js
     crate: s => made('crate', crate(s), { size: s / 4 }),
     logs: (n, L) => made('logs', logs(n, L), { wide: L / 30 }),
     lumber: made('lumber', lumber),

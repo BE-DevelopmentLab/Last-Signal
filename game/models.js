@@ -529,6 +529,7 @@ function modelPerson(name, kind, weapon, o) {
   g.top.updateMatrixWorld(true);
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
+  g.who = o.uni ? 'foe' : own;
   g.muz = gun ? gun.muzzle * 10 : MUZZLE[weapon];
   if (gun) g.muzAt = new THREE.Vector3(gun.position.x, gun.position.y, gun.position.z + g.muz);
   g.bones = by; // neighborsview.js puts their arms to work
