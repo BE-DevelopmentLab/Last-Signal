@@ -119,6 +119,9 @@ function kitBelt(p, n, home) {
     };
   return `<div class="krow"><h4>Belt<span class="dim">${n} ${kitWord('mags', n, p)}</span></h4><div class="kslots belt">${Array.from({ length: n }, (_, i) => one(i)).join('') || '<i></i>'}</div></div>`;
 }
+// How it fires, in a word or two
+const HAND_WORKED = { rifle: 'bolt action', shotgun: 'pump action', lever: 'lever action' };
+const gunWorks = w => (w === 'bow' ? 'one at a time' : GUNS[w].select ? 'semi or full auto' : GUNS[w].auto ? 'full auto' : HAND_WORKED[w] || 'semi-auto');
 // The suppressor, wherever there is one that fits: in the stores at camp, or in the group's packs on foot
 const kitHands = (t, sure) => sure && ((atCamp(t) && !t.away) || !!UI.field);
 function kitCan(t, p, sure) {
@@ -161,8 +164,8 @@ function kitPerson(t, p, home, sure) {
     guns.length > 1 && !UI.intro
       ? `<select data-gun="${p.id}" aria-label="Weapon for ${esc(p.name)}">${guns.map(k => `<option value="${k}" ${k === p.weapon ? 'selected' : ''}>${WEAPONS[k].name}${k === p.weapon ? '' : ` (${g[k]})`}</option>`).join('')}</select>`
       : `<b>${w.name}</b>`
-  }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span></div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
-  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? 'Its pouches hold a little more' : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
+  }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span>${p.weapon === 'none' ? '' : `<span class="dim small">${cap1(AMMO[GUNS[p.weapon].ammo].name)}, ${gunWorks(p.weapon)}, ${sightName(p)}</span>`}</div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
+  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? `Its pouches hold ${CARRY.vest} more` : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
   if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
   if (home && !UI.intro) h += kitShoots(p, guns);
   if (gunPer(p)) h += kitBelt(p, belt, home);
@@ -351,7 +354,7 @@ function kitPicture(now) {
     p = P(KIT.who);
   if (!UI.kit || $('kit').hidden || !el || !t || !p || !RL.skins) return false;
   if (!kitS) kitScene();
-  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can },
+  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p) },
     look = lookKey(p.skill, p.weapon, o) + p.id;
   if (look !== KIT.look) {
     KIT.look = look;

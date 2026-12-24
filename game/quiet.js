@@ -43,10 +43,11 @@ function canOff(s, p, w) {
 function swapHands(p) {
   const s = p.second;
   if (!s) return false;
-  p.second = { weapon: p.weapon, ammo: p.ammo, can: p.can || 0, pack: p.pack.ammo };
+  p.second = { weapon: p.weapon, ammo: p.ammo, can: p.can || 0, sight: p.sight, pack: p.pack.ammo };
   p.weapon = s.weapon;
   p.ammo = s.ammo;
   p.can = s.can || 0;
+  p.sight = s.sight || null;
   p.pack.ammo = s.pack;
   return true;
 }
@@ -59,6 +60,7 @@ function giveSecond(t, p, w) {
   if (w && (!QUIET.second.includes(w) || !(s[w] > 0))) return 'There is none to take.';
   if (p.weapon === 'none') return 'Give them a weapon first.';
   if (was) {
+    sightOff(was);
     const [pile, k] = ammoPile(was.weapon, s === t.bag ? t : null);
     s[was.weapon] = (s[was.weapon] || 0) + 1;
     pile[k] = (pile[k] || 0) + Math.floor(was.ammo / WEAPONS[was.weapon].per);

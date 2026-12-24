@@ -267,9 +267,9 @@ function realPerson(kind, weapon, o = {}) {
     st.rotation.x = 0.12;
     m(rbox(0.6, 0.95, 2.6, 0.1), steel, 1, 5.4, 2.6, gun);
     m(rbox(0.62, 0.72, sg ? 3 : 3.6, 0.16), w, 1, 5.3, 5.3, gun);
-    const L = big ? 11 : sg ? 6 : weapon === 'rpk' ? 7.4 : ar ? 5.4 : mg ? 7 : 7.4;
+    const L = big ? 11 : sg || weapon === 'lever' ? 6 : weapon === 'rpk' ? 7.4 : ar ? 5.4 : mg ? 7 : 7.4;
     tube(sg ? 0.22 : 0.15, L, 1, 5.55, 4.4, steel);
-    if (sg) tube(0.2, 4.6, 1, 5.2, 4.4, steel);
+    if (sg || weapon === 'lever') tube(0.2, 4.6, 1, 5.2, 4.4, steel);
     if (ar) {
       const mag = m(rbox(0.42, 1.9, 0.85, 0.08), steel, 1, 4.3, 3.1, gun);
       mag.rotation.x = -0.18;
@@ -450,7 +450,15 @@ function realPerson(kind, weapon, o = {}) {
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
 const lookKey = (kind, weapon, o) =>
-  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.can ? 'S' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role) + (o.who || '');
+  kind +
+  weapon +
+  (o.vest ? 'V' : '') +
+  (o.uni ? 'U' : '') +
+  (o.can ? 'S' : '') +
+  (o.sight || '') +
+  (o.ruck == null ? '' : o.ruck ? 'R' : 'B') +
+  roleLook(o.role) +
+  (o.who || '');
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {
@@ -467,7 +475,7 @@ function mapFigure(kind) {
         ? 'ak'
         : kind === 'volunteer'
           ? 'none'
-          : { scout: 'rifle', cryptographer: 'rifle', 'police officer': 'ar15', mechanic: 'shotgun' }[kind] || 'pistol',
+          : { scout: 'rifle', cryptographer: 'rifle', 'police officer': 'ar15', mechanic: 'lever' }[kind] || 'pistol',
       { vest: kind === 'foe' || kind === 'un', plain: true },
     ),
     root = new THREE.Group();

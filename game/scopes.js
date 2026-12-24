@@ -3,6 +3,13 @@
 // People, drops and the glass share one measure: figures are drawn LIFE times too tall for the map, so a mil is LIFE thousandths of a radian here
 const MIL = LIFE / 1000;
 const RETICLES = {
+  // the ring and dot of a holographic sight: 68 minutes across with a tick on each side, and a dot of one minute
+  holo() {
+    const g = glass();
+    g.ring = { r: 9.9, w: 0.6, tick: 2.6 };
+    g.dots.push([0, 0, 0.29, true]);
+    return g;
+  },
   // lines: [from x, from y, to x, to y, width]. fine: only drawn when a mil is wide enough on the screen to tell the marks apart
   pr1() {
     const g = glass(),
@@ -100,18 +107,18 @@ const RETICLES = {
   },
 };
 function glass() {
-  const g = { lines: [], fines: [], dots: [], posts: [], texts: [], shoe: null };
+  const g = { lines: [], fines: [], dots: [], posts: [], texts: [], shoe: null, ring: null };
   g.line = (...a) => g.lines.push(a);
   g.fine = (...a) => g.fines.push(a);
   g.text = (...a) => g.texts.push(a);
   return g;
 }
-const scopeOf = m => m && SCOPES[GUNS[P(m.id).weapon].scope],
+const scopeOf = m => (m && SCOPES[sightOf(P(m.id))]) || null, // sightOf: kit.js
   // the angle seen up and down at a power. 1x is the ordinary view
   powerFov = p => (Math.atan(Math.tan((FIELD.fov * Math.PI) / 360) / p) * 360) / Math.PI;
 // What was last chosen for each kind of scope: its power, and over: looking past it, from behind the shoulder
 const scopeSet = m => {
-  const k = GUNS[P(m.id).weapon].scope;
+  const k = sightOf(P(m.id));
   return (V.scopes[k] = V.scopes[k] || { p: SCOPES[k].start, over: false });
 };
 // Draws the glass with its middle at X, Y. mil: how many dots on the screen one mil is
@@ -170,6 +177,23 @@ function drawReticle(c, kind, X, Y, r, mil, hit) {
     c.lineWidth = Math.max(1.6, g.shoe.w * mil);
     c.beginPath();
     c.arc(X, Y, Math.max(3.5, g.shoe.r * mil), Math.PI / 2 + g.shoe.gap, Math.PI / 2 - g.shoe.gap + 6.2832);
+    c.stroke();
+  }
+  if (g.ring) {
+    const R = g.ring.r * mil;
+    c.strokeStyle = RED;
+    c.lineWidth = Math.max(1.4, g.ring.w * mil);
+    c.beginPath();
+    c.arc(X, Y, R, 0, 7);
+    for (const [x, y] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      c.moveTo(X + x * R, Y + y * R);
+      c.lineTo(X + x * (R + g.ring.tick * mil), Y + y * (R + g.ring.tick * mil));
+    }
     c.stroke();
   }
   for (const [x, y, s, red] of g.dots) {
