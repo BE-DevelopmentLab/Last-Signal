@@ -182,6 +182,10 @@ function watchMarks({ c, pr, mark, label, line, flat, ink, paper }) {
     const q = pr(k.x, k.y, 10);
     if (q.ok) label(`${CON[k.id].voice} calls from here, and lies`, q.x, q.y + 14, amber, 11);
   }
+  for (const p of G.people) {
+    const q = isHeld(p) && !(G.known.taken[p.id] || {}).at && mark(siteOf(p.cap.site), '#ffd27a', 'dia', 7);
+    if (q) label(`${p.name} is held here`, q.x, q.y - 14, amber, 12.5);
+  }
   if (!G.goal.cell) {
     const q = mark(G.cell, '#6fd08c', '', 5);
     if (q && close) label('The resistance meets here', q.x, q.y + 19, ink, 12);

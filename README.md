@@ -11,6 +11,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `raid.js` | A raid on the camp, fought on foot |
+| `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
 | `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
@@ -59,7 +60,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 - On foot you move the whole team, or be one person and aim and shoot for them. Q has everyone fire with you. Otherwise they follow their orders: Stealth (fire only once seen), Attack (fire at anyone in range) or Ambush (hold until the enemy is close or you fire).
 - The view scrolls out, tilts, and slides up to 420 m from the person you control, for scouting. It shows only soldiers your people can really see.
-- At zero health a person is down for 40 seconds and can be patched up. After that they die. If everyone is down, each is captured or killed.
+- At zero health a person is down for 40 seconds and can be patched up. After that they die. If everyone is down, each is captured or killed. The captured can be rescued, see below.
 - You can join a team at camp or in radio contact, not one that is out of reach.
 - Tests: `node tests/fight.test.js 12` runs firefights without a screen, `node tests/views.test.js <folder>` plays both new views in a browser.
 
@@ -117,7 +118,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - P beside the radio tent packs the military radio first (about 12 seconds for six people), then stores: medicine, batteries, a charge, a repeater, the scanner, ammunition, food, parts.
 - With the radio out and 450 m between you and the camp, and nobody chasing, you have got away. The camp goes up at the fallback. What was not carried is gone, and the raiders may follow your tracks.
 - The fallback is picked in the woods on the far side from the raiders, or set by you: pick Camp and right-click the woods.
-- If soldiers hold the middle of the camp for 12 seconds with none of yours there, it is theirs. If the radio was still there, the game ends, as before. Brad has not decided whether it should.
+- If soldiers hold the middle of the camp for 12 seconds with none of yours there, it is theirs. If the radio was still there, the game ends, as before. Brad decided this (Dec 23, 2026).
 - Hold the camp and you can search the dead, but they come back within the day.
 - An automatic player that only stands and shoots at two squads holds about 3 raids in 10 and loses most of the six. Against three squads it always loses. One that packs the radio at once and runs gets everyone out, with little food.
 - A game closed in the middle of a raid opens again at its start.
@@ -288,3 +289,18 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Whoever is at camp and not with you sits by the fire, cooks, cleans a weapon, splits wood, keeps watch or mans the radio, and has a word for you.
 - Not in yet: people you meet between towns, children and animals.
 - Tests: `node tests/neighbors.test.js` checks the rules, `node tests/neighbors-page.test.js <folder>` plays them in the real page.
+
+**Rescuing the captured (Dec 23, 2026):** Brad decided that captured people can be rescued, that you have 48 game hours or they are lost, and that a large force is then sent to the last camp. This replaces "captured means lost". Rules are in `game/captive.js`, numbers in `RESCUE` in `data.js`. Everything else below is Claude's choice.
+
+- Soldiers walk a prisoner to the nearest listening post that still works, or to the truck stop. The list of people shows how many hours are left once someone at camp knows about the capture.
+- Where they are held comes out in several ways: watching the place, papers and prisoners on foot, decoded enemy traffic, or seeing them on foot. Failing that, two to six hours after they are locked up, a friendly town calls, or the enemy says it on an open channel to draw you in. That needs a working camp radio.
+- To get them out, pick people, press Rescue and click the place. They wait in cover until dark, then go in. Watching the place first, a soldier, a scout and more people help; guards hurt. If it fails, a patrol nearby hunts them, or someone may be wounded.
+- Or go on foot, get past the guards and press E to cut them loose. Burning a post also frees whoever is held there.
+- A rescued person is wounded and has an empty weapon.
+- Within a day a prisoner is made to talk about the keys, as before, and may be used to call you or may get away. They hold out about the camp until the 48 hours are up. Before, a patrol went to search near the camp as soon as they talked.
+- "Last camp" is read as the camp as that person knew it: where it was when they were taken, or where it was moving to. Move it in time and the force finds an empty site, though it may follow your tracks.
+- The force is every patrol that is free, up to four, each brought up to eight soldiers. It gathers and attacks like any raid, so it can be fought on foot. If a raid on another place was planned, that comes afterwards.
+- Someone captured in an older save gets 48 hours from when the save is opened.
+- The careful automatic player wins 28 of 108 games, the same as before. It never tries a rescue, but moves the camp in time.
+- Not in yet: prisoners being moved or freed on the road, and ropes you can see.
+- Tests: `node tests/captive.test.js` checks the rules, `node tests/captive-page.test.js <folder>` plays them in the real page.

@@ -1115,6 +1115,7 @@ function drawField() {
       putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can });
     }
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
+  for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false });
   drawHands(room, dt);
   for (const f of F.foes)
     if (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6))

@@ -339,6 +339,15 @@ function sumRoom(i) {
 const placeOne = h => HOUSES.filter(o => o.b.at === h.b.at).length === 1;
 // Papers of theirs: where a listening post is, or where a patrol is. Returns what they say, or null when they say nothing new
 function papers(t, where) {
+  const c = G.people.find(
+    p => isHeld(p) && !(G.known.taken[p.id] && G.known.taken[p.id].at) && !t.obs.some(e => e.cap && e.cap.some(q => q.id === p.id && q.site)),
+  );
+  if (c) {
+    const s = siteOf(c.cap.site),
+      text = `Word from ${where}: ${c.name} is held at ${siteName(s)}.`;
+    observe(t, { kind: 'fact', x: s.x, y: s.y, tone: 'good', say: 'FRIEND HELD AT', cap: capNews([c]), text });
+    return text;
+  }
   const post = G.posts.filter(p => !t.seen[p.id] && !G.known.posts.some(q => q.id === p.id) && !t.obs.some(e => e.kind === 'post' && e.id === p.id))[0];
   if (post) {
     const text = `A map from ${where} marks a listening post at ${locName(post)}.`;
@@ -778,6 +787,7 @@ function handsNear() {
     if (ok && !hot && q.kind === 'truck') add('sabotage', 'Cut its wires and fuel line', at, d + 1, HANDS.sab * handy(L.id), () => sabotage(q));
   }
   if (hot) return A.sort((a, b) => a.d - b.d);
+  for (const c of F.tied) if (dist(c, L) < 12) add('free', `Cut ${P(c.id).name} loose`, c, 0, RESCUE.cut, () => cutLoose(c));
   for (const c of F.caught || []) if (!c.done && dist(c, L) < 12) add('frisk', 'Search the prisoner', c, dist(c, L), HANDS.frisk, () => friskSoldier(L, c));
   for (const m of peopleNear(L)) {
     const d = dist(m, L);

@@ -178,6 +178,7 @@ function newGame(seed) {
   fitFolk(G);
   fitPace(G);
   fitHands(G);
+  fitCaptives(G);
   log(
     'info',
     'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -200,6 +201,7 @@ function fitGame(g) {
   if (g.goal) fitFolk(g);
   if (g.en) fitPace(g);
   if (g.camp && g.stock) fitHands(g);
+  if (g.holds && g.known) fitCaptives(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -704,6 +706,8 @@ function addIntercept(o, e, src, sec, tx) {
 function reveal(it) {
   const k = G.ekeys[it.k];
   it.out = it.plain;
+  const who = /^CAP-(.*)/.exec(it.pid || '');
+  if (who && P(who[1]).cap) knowTaken(P(who[1]), siteOf(P(who[1]).cap.site));
   if (G.t - it.t < 360) {
     G.known.plans = G.known.plans.filter(p => p.pid !== it.pid);
     G.known.plans.push({ x: it.at.x, y: it.at.y, t: it.t, pid: it.pid, text: it.out, k: it.k });
@@ -1090,10 +1094,8 @@ function raidStep(dt) {
   if (G.t < E.raid || G.patrols.some(p => p.mode === 'raid')) return;
   if (!E.asm) {
     const n = E.alert > ENEMY.allOut ? 3 : 2,
-      L = G.patrols
-        .filter(p => !p.out && !isBusy(p))
-        .sort((a, b) => dist(a, E.camp) - dist(b, E.camp))
-        .slice(0, n);
+      near_ = G.patrols.filter(p => !p.out && !isBusy(p)).sort((a, b) => dist(a, E.camp) - dist(b, E.camp)),
+      L = E.big ? forceOf(near_) : near_.slice(0, n);
     if (!L.length) {
       E.raid = G.t + 120;
       return;
@@ -1144,6 +1146,7 @@ function raidStep(dt) {
   }
   if (G.t < E.asm.go) return;
   G.raid = null;
+  E.big = false;
   for (const p of here) {
     p.mode = 'raid';
     p.path = findPath(p, E.camp, 'foe');
@@ -1718,6 +1721,7 @@ function deliver(t, face, quiet) {
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
     if (e.folk) folkHeard(e.folk, t, e.t);
+    if (e.cap) capHeard(e.cap);
     if (e.text && !quiet) {
       log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
       if (e.find && !e.told) G.log[G.log.length - 1].find = 1;
@@ -2136,6 +2140,7 @@ function teamStep(t, dt) {
   if (!t.path.length && !k.there) {
     let to = k.kind === 'return' ? G.camp : k;
     if (k.kind === 'observe') to = hidePoint(k, t);
+    else if (k.kind === 'rescue' && !k.close) to = hidePoint(k, t);
     else if (k.kind === 'overwatch') to = lookPoint(k);
     if (dist(t, to) < 25) k.there = true;
     else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how, k.picked);
@@ -2426,6 +2431,8 @@ function doTask(t, k, dt) {
           text += real ? ' There is a wire antenna on one roof.' : ' No radio antenna anywhere.';
         }
       }
+      const held = heldAt(siteNear(k));
+      if (held.length) text += ` They are holding ${namesOf(held)} here.`;
       const rep = {
         id: G.nextId++,
         t: G.t,
@@ -2443,6 +2450,7 @@ function doTask(t, k, dt) {
         kind: 'report',
         report: rep,
         goal,
+        cap: held.length ? capNews(held) : undefined,
         x: k.x,
         y: k.y,
         tone: 'good',
@@ -2680,14 +2688,7 @@ function burnPost(t, lp) {
   truth(`${lp.id} was knocked out until day ${day(lp.down)}.`);
   G.known.down = G.known.down || {};
   G.known.down[lp.id] = G.t;
-  for (const p of G.people)
-    if (p.st === 'captured') {
-      p.st = 'ok';
-      p.call = p.real = 0;
-      if (G.call && G.call.p === p.id) G.call = null;
-      t.people.push(p.id);
-      observe(t, { kind: 'fact', tone: 'good', text: `We got ${p.name} out.` });
-    }
+  setFree(t, heldAt(lp));
 }
 function startHunt(p, t) {
   if (caughtWatching(p, t)) return;
@@ -2765,7 +2766,8 @@ function hurt(t, ch) {
     observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is wounded.` });
   }
 }
-function drop(t, p, st) {
+// stop: taken straight to the truck stop
+function drop(t, p, st, stop) {
   p.st = st;
   t.people = t.people.filter(i => i !== p.id);
   if (t.away) tripOf(t).lost.push(first(p.id));
@@ -2776,7 +2778,13 @@ function drop(t, p, st) {
   grieve(p, st);
   if (st === 'captured') {
     p.when = G.t + rr(600, 1400);
-    observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} was captured. Assume they will learn what ${first(p.id)} knows.` });
+    const s = takeAway(p, t, stop);
+    observe(t, {
+      kind: 'fact',
+      tone: 'bad',
+      cap: [{ id: p.id }],
+      text: `${p.name} was captured, and led off to the ${compass(t, s)}. We have ${RESCUE.hours} hours to get them back, before they give away the camp. Assume the enemy will learn our keys sooner.`,
+    });
   } else observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is dead.` });
 }
 function clash(p, t, ours) {
@@ -3191,6 +3199,7 @@ function callStep() {
       if (c.real) {
         p.real = 0;
         p.when = G.t + 600;
+        p.cap.until = Math.max(p.cap.until, p.when);
         truth(`${p.name} really had got away. Nobody came, and they were caught again.`);
       } else truth(`The call from ${p.name} was made with a soldier standing by.`);
     }
@@ -3213,6 +3222,7 @@ function callStep() {
     if (p.tries > 12) {
       p.call = p.tries = p.real = 0;
       p.when = G.t + 600;
+      p.cap.until = Math.max(p.cap.until, p.when);
     }
     return;
   }
@@ -3272,6 +3282,7 @@ function answerCall(what, place) {
   }
   p.st = 'ok';
   p.real = 0;
+  endTaken(p);
   p.wound = 1440;
   p.ammo = 0;
   const t = addTeam(N, [p.id], null, c);
@@ -3442,13 +3453,12 @@ function campStep(dt) {
       );
       // whoever carried the key list gives away every key on it
       const ks = [...new Set(p.keys)].map(keyOf).filter(Boolean);
-      truth(`${p.name} was made to talk. The enemy learned ${ks.map(k => `"${k.name}"`).join(', ')} and roughly where the camp was.`);
+      truth(`${p.name} was made to talk. The enemy learned ${ks.map(k => `"${k.name}"`).join(', ')}.`);
       for (const k of ks) {
         k.burned = k.found = true;
         if (k.cipher !== 'pad') crack(pileOf(k), 'by questioning a prisoner', true);
       }
       if (core(p) && R() < ONAIR.baited) p.call = G.t + rr(...ONAIR.callAfter);
-      dispatch({ x: c.x + rr(-200, 200), y: c.y + rr(-200, 200) }, 320, 'search', 30);
       G.contacts.forEach(q => {
         if (q.liar) q.stole = true;
       });
@@ -3632,6 +3642,8 @@ function step(dt) {
   folkStep(dt, h0);
   contactStep();
   callStep();
+  captiveStep();
+  if (G.over) return;
   jobStep();
   G.acc = (G.acc || 0) + dt;
   if (G.acc >= 5) {

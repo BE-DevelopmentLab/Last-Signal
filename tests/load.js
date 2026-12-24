@@ -16,6 +16,7 @@ const fs = require('fs'),
       'neighbors.js',
       'crossfire.js',
       'raid.js',
+      'captive.js',
       'quiet.js',
     ],
   }; // files that need each other

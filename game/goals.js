@@ -162,6 +162,7 @@ function goalLook(k) {
 // Soldiers at a post they never leave. They do not chase anyone: they call a patrol
 function holdStep(t, dt) {
   if (t.hunt || t.drive || t.hide > G.t || t.station || G.t < (t.warned || 0)) return;
+  if (t.tasks[0] && t.tasks[0].kind === 'rescue' && t.tasks[0].close) return; // the odds of the rescue cover it
   for (const h of liveHolds()) {
     const d = dist(h, t),
       r = d < 700 ? visR(h, t) * (['signs', 'cell'].includes((t.tasks[0] || {}).kind) && t.still ? 0.35 : 1) : 0; // indoors, or among the people who live here

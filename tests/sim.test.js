@@ -41,6 +41,13 @@ const bots = {
         if (!L.moveCamp(q)) break;
       }
     }
+    // whoever was taken knows where this camp is, and tells after 48 hours: be somewhere else by then
+    const k = Object.values(G.known.taken).sort((a, b) => a.until - b.until)[0];
+    if (k && !c.move && k.until !== m.fled && G.t > k.until - 1200) {
+      m.fled = k.until;
+      m.s = -(m.s || -1);
+      for (let i = 0; i < 40; i++) if (!L.moveCamp({ x: c.x + rnd(-900, 900), y: c.y + m.s * rnd(700, 1000) })) break;
+    }
     if (!c.job) {
       if (c.cond < 40) L.build('service');
       else if (!c.reps && !G.teams.some(t => t.bag.rep)) L.build('repeater');
