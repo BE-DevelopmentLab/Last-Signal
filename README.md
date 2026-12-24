@@ -48,13 +48,23 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Listening posts stand in two of four hilltop positions, one north and one south.
 - You control the original six and nobody else. Volunteers from towns follow the one who recruited them; if that person is lost, they go home.
 - One of your six can lead 4 volunteers (Brad, the soldier, 6). Volunteers cost 15 trust each. Someone living in a town earns 18 trust a day, a medic 35.
-- What your people do in a town: a medic treats wounds, an engineer finds parts and gets a radio working, a radio operator makes the town a relay, a soldier trains better fighters, a scout reports patrols.
+- What your people do in a town: a medic treats wounds, a mechanic finds parts and gets a radio working by the next morning, a radio operator makes the town a relay, a soldier trains better fighters, a scout reports patrols.
 - Four places can become allies: Flag Pond, Rice Bend, Rice Creek and Higgins Creek. Only Flag Pond counts for an objective.
 - The military set works at half a watt or 5 W. Repairing it (4 parts) brings back 20 W. The set reaches walkie-talkies as well as ham radios.
 - Every order to someone away from camp still needs the radio, a runner, or one of your people within 160 m who has a radio.
 - All six people are always loyal. A volunteer may not be (see "People and towns" below).
 
 ## Changes
+
+**One family, new jobs (Dec 24, 2026):** Brad: Derek, Brad and Rachel are siblings; Brad is married to Emily, Derek to Amanda, Rachel to Jake. Their jobs, also Brad's: Emily is the medic (an ER nurse), Amanda the cryptographer, Jake the mechanic, Derek the scout, Brad a cop, Rachel a teacher who can learn any role and teach it, and who runs the radio. The details are Claude's choice:
+
+- Surnames: Brad, Emily, Derek and Amanda are Marsh; Jake and Rachel are Ashby. Older saves get the new names and jobs, and keep the weapons people had.
+- What a person can do is `roles` in `PEOPLE`; `skill` is the job. Rules ask `knows(person, role)`.
+- Lessons (Camp panel, `game/school.js`, numbers in `LESSON`): Rachel learns a role in 10 hours from someone at camp who has it, or 20 from books, and teaches a role she has to anyone else in 20. By day only, with both at camp and well, at half speed while either has the radio. Everyone but Rachel can hold two roles, a volunteer one.
+- A mechanic at camp halves the time of everything in the workshop, services the radio to 100%, and gets a dead car running in a third of the time without spending a battery.
+- Brad keeps what a soldier could do (10th Mountain before the police). Deputies who work for the UN arrest someone from his group half as often.
+
+**The waterfall scene (Dec 24, 2026):** Brad asked for it as close to a photograph as possible, with Kyiv falling to Russia on the television and a group chat of the whole family. The living room, the hands and the footage are rendered by our own Blender scripts; `game/waterfall.js` lays them over each other and draws the broadcast and the phone live, and the wheel scrolls back through the chat. The channel, the headlines and the chat's words are Claude's.
 
 **The story from the start (Dec 24, 2026):** the six are now Brad, Derek, Jake, Emily, Amanda and Rachel; older saved games carry on under the new names. The intro asks which of them you are, and starts 36 hours before the blackout in Valley Township, Pennsylvania: a message on the phone, packing a ruck in the storeroom (spaces, weight, weapons and how their bullets fly), and driving off in a blue F-150. It goes on three and a half years later with the hunt, the patrol and the voice from the carrier group, and then the game begins. What is packed at home stays in the story: it does not change the game that follows.
 
@@ -186,7 +196,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - With half a day left they say so, if their radio reaches and they are not told to keep silent. Nobody leaves their post over it. Each hungry day slows and weakens them, and after four they count as wounded.
 - "Take supplies to" sends one group to another. It hands over all but a day of food each and brings back their news. If they are not where you thought, it looks for an hour and a half.
 - A cache can be hidden anywhere. People within 150 m live off it. A patrol that passes close may find it, and you learn that only when someone looks.
-- "Hunt and gather" takes five hours. Emily finds about three food, others about one. The same ground gives less for four days.
+- "Hunt and gather" takes five hours. Derek finds about three food, others about one. The same ground gives less for four days.
 - People searching a place take first what you ask for and say what is left. Looters halve what is left in a place now and then.
 - At camp: a cold night costs a quarter more food and healing is half as fast. A fire fixes both, but patrols notice the camp from 60% further away. A hidden stove (3 parts) has no such cost. Half meals save food and slow everyone.
 - The military set wears out in about ten days of use, faster on high power. Below 30% it reaches less, at zero it is dead. A service costs one part and an hour.
@@ -215,7 +225,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - *Automatic games.* On the finished map the careful player won 10 of 54. Before the map's last changes (a fourth patrol at the truck stop, a moved listening post, smoother ground) it won 19 of 48, as it did under the old goal. The balance still needs work.
 - *Old saves* open and carry on with the same people, stores and camp. If Flag Pond was already an ally, contact is done. Hours of linked radio are dropped, and there is no last day any more.
 
-**People and towns (Dec 23, 2026):** the people of the valley want things, wear out, and are not all what they say. Brad's: the UN gives aid but turns in the resistance, most police work with the UN and some are rumored to help the resistance, and Emily and Derek are locals. The rest is Claude's choice. Rules are in `folk.js`, numbers in `FOLK` in `data.js`.
+**People and towns (Dec 23, 2026):** the people of the valley want things, wear out, and are not all what they say. Brad's: the UN gives aid but turns in the resistance, most police work with the UN and some are rumored to help the resistance, and Emily and Derek know people here. The rest is Claude's choice. Rules are in `folk.js`, numbers in `FOLK` in `data.js`.
 
 - Towns ask for food, medicine or batteries. Bringing it is worth up to 30 trust on top of the gift; leaving them waiting three days costs 8. Trust over 40 fades slowly if nobody visits. From 50, a town with a radio warns you of patrols, which the enemy can hear. Under 20, somebody may report you.
 - Volunteers have trades. Hunters bring food, mechanics find parts, nurses speed healing, veterans fight like trained soldiers, farmhands carry more.

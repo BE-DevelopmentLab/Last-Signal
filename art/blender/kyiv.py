@@ -266,10 +266,10 @@ if WHAT == 'city':
         x, y = random.uniform(-760, 760), random.uniform(1130, 1560)
         w, h = random.uniform(9, 34), random.choice((14, 24, 27, 27, 38, 48)) * random.uniform(0.9, 1.1)
         cube(random.choice(walls), (x, y, ground(x, min(y, 1590)) + h / 2 - 3), (w, 8, h / 2), (0, 0, random.choice((0, 0, 0.3, -0.25))), 0)
-    smoke((-265, 1090, 60), 330, 9, 62, 0.42, 1, 0.075, '#101014', 5)
-    smoke((255, 1180, 66), 380, 11, 76, 0.4, 5, 0.06, '#141418', 4)
-    smoke((70, 1420, 66), 420, 14, 95, 0.36, 9, 0.035, '#1c1c22')
-    for x, y in ((-265, 1080), (255, 1165)):
+    smoke((-168, 1090, 60), 330, 9, 62, 0.42, 1, 0.13, '#101014', 5)
+    smoke((255, 1180, 66), 380, 11, 76, 0.4, 5, 0.1, '#141418', 4)
+    smoke((70, 1420, 66), 420, 14, 95, 0.36, 9, 0.05, '#1c1c22')
+    for x, y in ((-168, 1080), (255, 1165)):
         light('POINT', (x, y - 14, 74), (0, 0, 0), 900000, '#ff7a2a', 8)
     # haze
     bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 900, 180))
@@ -309,12 +309,12 @@ elif WHAT == 'street':
         x += 2 * w
     # the fire has been in one of them
     m = Mat('soot')
-    for q, z in ((-7.5, 14.5), (-4, 18.5), (-11, 18.5)):
+    for q, z in ((-7.5, 10.4), (-4.2, 14.4), (-10.9, 14.4)):
         cube(DARK, (q, 29.92, z), (1.0, 0.12, 1.5), bevel=0)
         cube(glow('fire%d' % int(q), '#ff6a1a', 7), (q, 29.86, z - 0.9), (0.8, 0.05, 0.45), bevel=0.2)
-    smoke((-7, 28, 17), 24, 1.6, 6.5, 0.3, 4, 0.5, '#0e0e10')
-    flag((14.6, 27, 24), 5.6, 3.7, 1)
-    tube(DARK, (14.7, 27, 16), (14.7, 27, 24.4), 0.09, 10)
+    smoke((-7, 28, 12), 24, 1.4, 5.5, 0.3, 4, 0.6, '#0e0e10')
+    flag((14.6, 27, 15.6), 4.8, 3.1, 1)
+    tube(DARK, (14.7, 27, 0), (14.7, 27, 16), 0.09, 10)
     # lamps, bare trees, wires, a burnt car
     for q in (-30, -10, 10, 30):
         tube(DARK, (q, 19.6, 0), (q, 19.6, 9), 0.11, 10, 0.07)
@@ -344,7 +344,7 @@ elif WHAT == 'street':
         cube(RUB, (q, random.uniform(20, 28), s * 0.6 + 0.1), (s, s * 0.8, s * 0.6), [random.uniform(0, 3) for _ in range(3)], 0.02)
     sky([(0.0, '#a9aeb6'), (0.35, '#8b939e'), (0.8, '#737c88')], 1.0)
     light('SUN', (-30, -40, 60), (0, 20, 5), 0.8, '#e8ecf5', 0.5)
-    camera((0, -52, 4.2), (0, 20, 7.2), 24)
+    camera((0, -52, 4.2), (0, 20, 4.2), 32)
 else:
     # one vehicle from the side, going left to right
     ARMY = Mat('army')

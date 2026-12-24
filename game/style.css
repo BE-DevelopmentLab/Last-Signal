@@ -1444,6 +1444,35 @@ select[data-want] {
 #blink {
   z-index: 6;
 }
+#real,
+#rRoom,
+#rPhone {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+#real {
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+#real[hidden],
+#rPhone[hidden] {
+  display: none;
+}
+#rRoom,
+#rPhone {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+#rPhone > canvas {
+  border-radius: 56px;
+}
+#rSheen {
+  background: linear-gradient(118deg, rgba(255, 244, 228, 0.1), rgba(255, 255, 255, 0.02) 34%, transparent 35%);
+  border-radius: 56px;
+}
 #film.black {
   background: #000;
 }

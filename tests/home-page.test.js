@@ -157,18 +157,19 @@ const ok = (n, v, x = '') => {
   await p.screenshot({ path: `${out}/cast.jpg`, type: 'jpeg', quality: 85 });
   // [walls, open houses, food], to see that the valley comes back as it was
   const was = await ev(() => [SOLIDS.length, OPEN.length, Object.keys(GEAR).length]);
+  await p.waitForFunction(() => REAL.ready === 'yes', null, { timeout: 20000 });
   await p.click('[data-hero=rachel]');
   ok('thirty-six hours before', await ev(() => FILM.on && !!STAGE && /36 hours before the blackout/.test($('film').textContent)));
   const said = await ev(() => {
     const t = [];
     let last = '';
-    for (let s = 0; s < 60 && FILM.on; s += 0.25) {
+    for (let s = 0; s < 80 && FILM.on; s += 0.25) {
       run(0.25);
       if (FILM.on && $('filmSay').textContent !== last && (last = $('filmSay').textContent)) t.push(last);
     }
     return t;
   });
-  ok('one line is spoken', said.join() === 'Rachel Oh shit. We have to go.', said);
+  ok('the news, then one line', said.length === 4 && /Russian forces have taken Kyiv/.test(said[2]) && said[3] === 'Rachel Oh shit. We have to go.', said);
   ok('then you stand in the house, alone', await ev(() => F.who === 'rachel' && F.men.length === 1 && P('rachel').weapon === 'none' && !P('rachel').ruck));
   await ev(() => {
     playFilm(PHONE_CALL(), () => {});
@@ -179,15 +180,46 @@ const ok = (n, v, x = '') => {
   await shot('street');
   await ev(() => {
     nextShot();
-    run(3.6);
+    run(5);
   });
-  await shot('phone');
-  ok('the phone is in the hand', await ev(() => !!PHONE.g && PHONE.g.visible));
+  await shot('news');
+  ok('the news is on', await ev(() => !$('real').hidden && $('rPhone').hidden && !!REAL.pic.street));
   await ev(() => {
     nextShot();
-    run(1.5);
+    run(2);
   });
+  await shot('phone');
+  ok('the hand is hers, and Derek has written', await ev(() => !$('rPhone').hidden && REAL.hero === 'rachel' && chatFrom(HERO.id) === 'derek'));
+  await ev(() => run(3));
+  await shot('chat');
+  await ev(() => run(5.5));
   await shot('message');
+  const talk = await ev(() => CAST.map(id => chatOf(id)));
+  ok(
+    'the chat is right for each of the six',
+    talk.every((L, i) => {
+      const last = L[L.length - 1],
+        me_ = ['brad', 'derek', 'jake', 'emily', 'amanda', 'rachel'][i];
+      return (
+        last.what === 'waterfall' &&
+        last.who !== me_ &&
+        L.some(m => m.who === me_) &&
+        new Set(L.map(m => m.who)).size === 6 &&
+        !L.some(m => /MATE|HERO|AWAY/.test(m.who + m.what))
+      );
+    }),
+  );
+  ok('the wheel reads back', await ev(() => (dispatchEvent(new WheelEvent('wheel', { deltaY: -400 })), REAL.pull > 0)));
+  // before the pictures have come, the scene is played in 3D
+  await ev(() => {
+    REAL.ready = 'no';
+    playFilm(PHONE_CALL(), () => {});
+    FILM.i = 1;
+    nextShot();
+    run(3.6);
+  });
+  await shot('plain');
+  ok('without the pictures there is the 3D scene', await ev(() => $('real').hidden && !!PHONE.g && PHONE.g.visible));
   await ev(() => {
     FILM.on = false;
     $('film').hidden = true;
@@ -195,7 +227,7 @@ const ok = (n, v, x = '') => {
     run(0.6);
   });
   await shot('home');
-  ok('the phone is put away', await ev(() => !PHONE.g.visible));
+  ok('the phone is put away', await ev(() => !PHONE.g.visible && $('real').hidden));
 
   // packing
   await ev(() => hike(20));

@@ -499,94 +499,12 @@ const HANDS_OF = {
   amanda: ['#d0a58c', '#64434b'],
   rachel: ['#c69b81', '#35495f'],
 };
-function phoneScreen(stage, who) {
-  // stage: 0 dark, 1 the locked screen, 2 the message on it, 3 the conversation
-  const key = stage + who;
+// The stand-in for the rendered scene in waterfall.js, which also draws what is on the screen
+function phoneScreen(stage) {
+  const key = stage + HERO.id;
   if (PHONE.key === key) return;
   PHONE.key = key;
-  const c = PHONE.cv.getContext('2d'),
-    w = 540,
-    h = 1140,
-    box = (x, y, a, b, r_, fill) => {
-      c.fillStyle = fill;
-      c.beginPath();
-      c.moveTo(x + r_, y);
-      c.arcTo(x + a, y, x + a, y + b, r_);
-      c.arcTo(x + a, y + b, x, y + b, r_);
-      c.arcTo(x, y + b, x, y, r_);
-      c.arcTo(x, y, x + a, y, r_);
-      c.fill();
-    },
-    text = (s, x, y, font, fill, align = 'left') => {
-      c.font = font + ' Overpass, Arial, sans-serif';
-      c.fillStyle = fill;
-      c.textAlign = align;
-      c.fillText(s, x, y);
-    },
-    // a plain speech bubble in blue, drawn here
-    bubble = (x, y, r_) => {
-      box(x - r_, y - r_, r_ * 2, r_ * 2, r_ * 0.45, '#3a76f0');
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(x, y - r_ * 0.04, r_ * 0.56, 0, 7);
-      c.fill();
-      c.beginPath();
-      c.moveTo(x - r_ * 0.55, y + r_ * 0.1);
-      c.lineTo(x - r_ * 0.62, y + r_ * 0.64);
-      c.lineTo(x - r_ * 0.05, y + r_ * 0.5);
-      c.fill();
-    };
-  c.fillStyle = '#07090b';
-  c.fillRect(0, 0, w, h);
-  if (stage === 1 || stage === 2) {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#27425c');
-    g.addColorStop(0.55, '#8a5f50');
-    g.addColorStop(1, '#1c2229');
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1a2126';
-    for (const [y, a, k] of [
-      [760, 46, 0.012],
-      [850, 60, 0.019],
-    ]) {
-      c.beginPath();
-      c.moveTo(0, h);
-      for (let x = 0; x <= w; x += 10) c.lineTo(x, y + Math.sin(x * k + y) * a);
-      c.lineTo(w, h);
-      c.fill();
-      c.fillStyle = '#12181c';
-    }
-    text('4:47', w / 2, 270, '300 150px', '#f3f4f2', 'center');
-  }
-  if (stage === 2) {
-    box(24, 400, w - 48, 170, 34, 'rgba(238,241,243,.94)');
-    bubble(84, 484, 38);
-    text('Signal', 142, 452, '600 26px', '#5c6670');
-    text('now', w - 52, 452, '400 24px', '#7a838b', 'right');
-    text(who, 142, 494, '700 34px', '#14181b');
-    text('waterfall', 142, 538, '400 36px', '#14181b');
-  }
-  if (stage === 3) {
-    c.fillStyle = '#f7f8f9';
-    c.fillRect(0, 0, w, h);
-    text('4:47', 46, 54, '600 28px', '#14181b');
-    text('Signal', w - 46, 54, '600 26px', '#3a76f0', 'right');
-    c.fillStyle = '#e3e6e9';
-    c.fillRect(0, 190, w, 2);
-    c.fillStyle = '#c9d6f3';
-    c.beginPath();
-    c.arc(88, 130, 40, 0, 7);
-    c.fill();
-    text(who[0], 88, 144, '700 42px', '#2b56b8', 'center');
-    text(who, 150, 144, '700 42px', '#14181b');
-    text('Today', w / 2, 270, '500 26px', '#7a838b', 'center');
-    box(30, 320, 330, 112, 40, '#e4e7ea');
-    text('waterfall', 62, 392, '500 56px', '#14181b');
-    text('now', 36, 474, '400 24px', '#7a838b');
-    box(30, h - 118, w - 60, 74, 37, '#e4e7ea');
-    text('Signal message', 70, h - 70, '400 28px', '#8a939b');
-  }
+  drawPhone(PHONE.cv.getContext('2d'), stage, HERO.id);
   PHONE.tex.needsUpdate = true;
 }
 function buildPhone() {
@@ -658,14 +576,14 @@ function buildPhone() {
   FG.add(g);
 }
 // The hand comes up into the view. up: 0 to 1
-function phoneInHand(up, stage, from, who, s) {
+function phoneInHand(up, stage, who, s) {
   if (!PHONE.g) buildPhone();
   const g = PHONE.g,
     [skin, sleeve] = HANDS_OF[who];
   PHONE.skin.color.set(skin);
   PHONE.nail.color.set(skin).lerp(new THREE.Color('#ffe9e0'), 0.35);
   PHONE.cloth.color.set(sleeve);
-  phoneScreen(stage, from);
+  phoneScreen(stage);
   const k = up * up * (3 - 2 * up),
     sway = Math.sin(s * 1.1) * 0.012;
   g.visible = true;

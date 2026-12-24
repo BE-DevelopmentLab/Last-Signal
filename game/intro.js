@@ -75,6 +75,8 @@ function nextShot() {
   FILM.props = [];
   FILM.i++;
   const q = FILM.shots[FILM.i];
+  if (q && q.real) openReal(HERO.id);
+  else closeReal();
   if (!q) {
     endFilm();
     return;
@@ -100,9 +102,9 @@ function nextShot() {
   hum('wind', q.wind ?? 0.5, 3);
   hum('hiss', q.hiss ?? 0);
   $('film').classList.remove('asking');
-  $('film').classList.toggle('black', !q.see);
+  $('film').classList.toggle('black', !q.see && !q.real);
   $('film').classList.toggle('titlecard', !!q.title);
-  $('filmFade').style.opacity = q.see && !q.cut ? 1 : 0;
+  $('filmFade').style.opacity = (q.see || q.real) && !q.cut ? 1 : 0;
   requestAnimationFrame(() => ($('filmFade').style.opacity = 0));
   $('filmTitle').innerHTML = q.title || '';
   $('filmPlace').textContent = q.place || '';
@@ -125,6 +127,7 @@ function askNow(q) {
 }
 function endFilm() {
   if (!FILM.on) return;
+  closeReal();
   for (const o of FILM.props) FG.remove(o);
   Object.assign(FILM, { on: false, asked: null, props: [] });
   document.body.classList.remove('film');
@@ -161,6 +164,7 @@ function filmStep(dt) {
   if (!q) return;
   FILM.s += dt;
   FILM.lineS += dt;
+  if (q.real) q.real(FILM.s);
   const l = (q.lines || [])[FILM.line];
   if (l && FILM.lineS > sayTime(l[1])) nextLine();
   if (!q.ask && FILM.s > FILM.secs - 0.7 && !q.cutOut) $('filmFade').style.opacity = 1;
@@ -364,6 +368,7 @@ const FINALE = () => [
 // ---- Choosing who you are ----
 const CAST = ['brad', 'derek', 'jake', 'emily', 'amanda', 'rachel'];
 function pickHero() {
+  fetchWaterfall();
   UI.cast = true;
   $('cast').hidden = false;
   $('castCards').innerHTML = CAST.map(id => PEOPLE.find(p => p.id === id))
@@ -404,12 +409,40 @@ function beHero(id) {
 
 // ---- Thirty-six hours before ----
 const PHONE_CALL = () => {
-  const from = first(HERO.id === 'derek' ? 'emily' : 'derek'),
-    you = first(HERO.id),
+  const you = first(HERO.id),
     eye = homeSpot(-4.6, -0.4),
     tv = homeSpot(-4.4, -4),
     down = homeSpot(-4.5, -2.4),
-    pov = { cam: [eye.x, eye.y, 6.6], fov: 50, hour: 16.8, drone: 0, wind: 0, steady: true, lamps: null };
+    pov = { cam: [eye.x, eye.y, 6.6], fov: 50, hour: 16.8, drone: 0, wind: 0, steady: true, lamps: null },
+    // seen until the rendered pictures have come: see waterfall.js
+    plain = [
+      {
+        ...pov,
+        see: [tv.x, tv.y, 5.6],
+        see2: [down.x, down.y, 4.4],
+        secs: 6.5,
+        pan: 2.6,
+        cutOut: true,
+        cast: s => {
+          if (s > 0.9 && !FILM.buzz) {
+            FILM.buzz = true;
+            phoneBuzz();
+          }
+          phoneInHand(clamp((s - 1.5) / 1.1, 0, 1), s < 1.2 ? 0 : s < 4.6 ? 2 : 3, HERO.id, s);
+        },
+      },
+      {
+        ...pov,
+        see: [down.x, down.y, 4.4],
+        cut: true,
+        fov: 36,
+        cutOut: true,
+        secs: 4.5,
+        cast: s => phoneInHand(clamp(1 - (s - 3.3) / 0.8, 0, 1), 3, HERO.id, s + 6.5),
+        lines: [[you, 'Oh shit. We have to go.']],
+      },
+    ];
+  closeReal();
   return [
     { title: '36 hours before the blackout', secs: 4.5, wind: 0, drone: 0.2 },
     {
@@ -423,31 +456,7 @@ const PHONE_CALL = () => {
       drone: 0,
       wind: 0.4,
     },
-    {
-      ...pov,
-      see: [tv.x, tv.y, 5.6],
-      see2: [down.x, down.y, 4.4],
-      secs: 6.5,
-      pan: 2.6,
-      cutOut: true,
-      cast: s => {
-        if (s > 0.9 && !FILM.buzz) {
-          FILM.buzz = true;
-          phoneBuzz();
-        }
-        phoneInHand(clamp((s - 1.5) / 1.1, 0, 1), s < 1.2 ? 0 : s < 4.6 ? 2 : 3, from, HERO.id, s);
-      },
-    },
-    {
-      ...pov,
-      see: [down.x, down.y, 4.4],
-      cut: true,
-      fov: 36,
-      cutOut: true,
-      secs: 4.5,
-      cast: s => phoneInHand(clamp(1 - (s - 3.3) / 0.8, 0, 1), 3, from, HERO.id, s + 6.5),
-      lines: [[you, 'Oh shit. We have to go.']],
-    },
+    ...(openReal(HERO.id) ? waterfallShots() : plain),
   ];
 };
 // What is worth knowing about each gun, for whoever takes it

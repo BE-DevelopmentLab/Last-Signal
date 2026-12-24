@@ -1,6 +1,6 @@
 // What is heard, how loud and from where. It only watches: like watch.js it never changes the game and never calls R().
 // On foot you hear with the ears of whoever leads, so soldiers who cannot be seen may still be heard. How each sound is made is in sounds.js, numbers are in SOUND in data.js.
-const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
+const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
   try {
     const v = JSON.parse(localStorage.getItem('last-signal-sound'));
     if ([1, SOUND.low, 0].includes(v)) UI.sound = v;
@@ -464,9 +464,27 @@ const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
     else for (const k of ['engine0', 'engine1', 'engine2', 'genset']) if (DESK.loops[k]) hold(k, 'engine', 0);
     hearAir(dt, now);
   }
+  // Somebody on a television in the room, through a wall of a loudspeaker: gives back how many seconds the words last
+  function tvVoice(loud) {
+    if (!AC || !UI.sound) return 1;
+    mixer();
+    const s = AC.createBufferSource(),
+      f = AC.createBiquadFilter(),
+      g = AC.createGain(),
+      name = Math.random() < 0.8 ? 'woman' : 'man';
+    s.buffer = buffer(name, Math.floor(Math.random() * SOUNDS[name].n));
+    f.type = 'lowpass';
+    f.frequency.value = 1500;
+    g.gain.value = loud;
+    s.connect(f);
+    f.connect(g);
+    g.connect(soundOut());
+    s.start();
+    return s.buffer.duration;
+  }
   // Nothing goes on playing in a tab nobody looks at
   document.addEventListener('visibilitychange', () => {
     if (AC && AC.suspend && AC.resume) document.hidden ? AC.suspend() : AC.resume();
   });
-  return { soundOut, soundNext, soundLabel, hear, DESK };
+  return { soundOut, soundNext, soundLabel, hear, tvVoice, DESK };
 })();
