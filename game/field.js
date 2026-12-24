@@ -10,6 +10,27 @@ let FG = null,
 Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sU: 0, sS: 0, sF: FIELD.fov, sH: 0, fx3: 0, fy3: 0 });
 Object.assign(V, { ads: false, glass: false, panel: false, zs: FIELD.scope[0], zg: FIELD.glass[0], rise: 0 });
 
+// Where people take their places in a raid: near the radio tent, toward the raiders, with nothing in the way of them or of the view behind them
+function raidSpot() {
+  const c = radioTent(),
+    from = G.raid.from,
+    d = dist(from, c),
+    back = { x: ((from.x - c.x) / d) * -FIELD.dist, y: ((from.y - c.y) / d) * -FIELD.dist },
+    things = campGrp.props.children.map(o => ({ x: G.camp.x + o.position.x * 0.8, y: G.camp.y + o.position.z * 0.8 })),
+    room = p => Math.min(24, ...things.map(o => dist(o, p)));
+  let b = c,
+    bs = -1e9;
+  for (let r = 14; r < 36; r += 4)
+    for (let i = 0; i < 24; i++) {
+      const p = { x: c.x + Math.cos(i * 0.2618) * r, y: c.y + Math.sin(i * 0.2618) * r },
+        s = Math.min(room(p), room({ x: p.x + back.x, y: p.y + back.y })) - dist(p, from) * 0.1;
+      if (s > bs) {
+        bs = s;
+        b = p;
+      }
+    }
+  return b;
+}
 function goWith(t) {
   if (t.people.length > FIELD.maxPeople) {
     toast(`Groups of up to ${FIELD.maxPeople} can be led on foot. Split this one first.`);
@@ -23,6 +44,7 @@ function goWith(t) {
     const a = G.teams.indexOf(t) * 1.05 + 0.4;
     t.x = G.camp.x + Math.cos(a) * 20;
     t.y = G.camp.y + Math.sin(a) * 20;
+    if (raidOn()) Object.assign(t, raidSpot());
   }
   if (V.flat) $('bFlat').click();
   if (V.reach) $('bReach').click();
@@ -47,7 +69,7 @@ function setAfoot(t) {
   V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
   V.fD = FIELD.dist;
-  V.fyaw = V.yaw;
+  V.fyaw = raidOn() ? Math.atan2(G.raid.from.x - t.x, t.y - G.raid.from.y) : V.yaw;
   V.ads = V.glass = V.panel = false;
   V.rise = 0;
   keys.clear();
@@ -62,6 +84,10 @@ function setAfoot(t) {
 function leaveField(why) {
   const t = UI.field;
   if (!t) return;
+  if (!why && raidOn()) {
+    toast(G.raid.set ? 'Not yet. Get clear of the camp first.' : 'Not while the camp is under attack. Hold it, or pack the radio (P) and get out.');
+    return;
+  }
   if (!why && F.hot()) {
     toast('Not while they are shooting at you. Win it, or get out of their sight.');
     return;
@@ -119,6 +145,11 @@ function fieldTick(dt) {
     left -= s;
     if (!G.teams.includes(UI.field) || !F.men.length) {
       leaveField('You have lost them.');
+      return;
+    }
+    if (G.over) return;
+    if (G.raid && G.raid.state === 'out') {
+      leaveField('You got away with the radio. Everyone is on the way to the fallback, and the camp goes up there.');
       return;
     }
   }
@@ -315,7 +346,9 @@ function fieldKey(k, e) {
   else if (k === 'v' || k === 'escape') leaveField();
   else if (k === 'f') runNow();
   else if (k === 'q') fireTogether();
-  else if (k === 'r') {
+  else if (k === 'p' && raidOn()) {
+    if (!e || !e.repeat) fieldAct('pack');
+  } else if (k === 'r') {
     const L = lead();
     for (const m of F.who ? [L] : F.men) if (m && up(m)) reload(m);
   } else if (k === 'b') lookFar();
@@ -481,6 +514,8 @@ function fieldActs(t) {
     post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]);
   const tr = truckNear(),
     bodies = F.ride ? 0 : lootNear().length;
+  if (raidOn() && !G.raid.burned && (F.pack || canPack()))
+    a.push(['pack', F.pack ? 'Stop packing (P)' : G.raid.set ? 'Pack stores (P)' : 'Pack the military radio (P)']);
   a.push(...handActs(t));
   if (F.ride) return [...a, ['drive', 'Drive it home']];
   if (tr) a.push(['drive', F.hot() ? 'Drive off' : 'Drive it home']);
@@ -535,6 +570,13 @@ function fieldActs(t) {
 function fieldAct(o) {
   const t = UI.field;
   let w = null;
+  if (o === 'pack') {
+    if (F.pack) F.pack = false;
+    else if (canPack()) F.pack = true;
+    else toast(packers().length ? 'There is nothing more you can carry.' : 'Stand by the radio tent to pack.', 2500);
+    fieldHud();
+    return;
+  }
   if (o.startsWith('do:') || o === 'blow' || o === 'take') {
     if (o === 'blow') {
       w = blow();
@@ -737,7 +779,7 @@ function fieldHud() {
       if ($(id).innerHTML !== h[i]) $(id).innerHTML = h[i];
     });
   }
-  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.deed ? F.deed.at : F.burn;
+  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.deed ? F.deed.at : F.pack ? Math.max(0.01, G.raid.work) : F.burn;
   $('fbar').hidden = !(b || (need && k.there));
   $('fbar').firstChild.style.width = b ? b * 100 + '%' : need ? clamp((t.work / need) * 100, 0, 100) + '%' : 0;
   // the odds, from the soldiers your people have seen
@@ -758,10 +800,24 @@ function fieldHud() {
               ? 'Shoot and run, or let them pass.'
               : 'Let them pass.',
     o2 =
-      (odds ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>` : '') +
+      raidLine(L) +
+      (odds && !(raidOn() && !F.hot())
+        ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>`
+        : '') +
       (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : '');
   od.hidden = !o2;
   if (od.innerHTML !== o2) od.innerHTML = o2;
+}
+// What matters most in a raid on the camp, over the odds
+function raidLine(L) {
+  if (!raidOn() || !L) return '';
+  const r = G.raid,
+    go = `Fallback ${Math.round(dist(L, r.fall) / 10) * 10} m ${compass(L, r.fall)}.`,
+    t = UI.field;
+  if (r.take > 1)
+    return `<b class="k-bad">They are in the camp. ${Math.ceil(RAID.hold - r.take)} s to drive them out${r.set ? '' : ', or the radio is lost and the game with it'}.</b>`;
+  if (!r.set) return `<b class="k-bad">${F.pack ? 'Packing the radio.' : 'The radio is still in the tent. Press P beside it to get it out.'}</b>`;
+  return `<b class="k-good">You have the radio.</b> <span>${F.pack ? `Packing stores: ${loadWords(t.carry) || 'nothing yet'}.` : go}</span>`;
 }
 function drawMini(t) {
   topo = topo || paperMap(1400);
@@ -791,6 +847,11 @@ function drawMini(t) {
     c.stroke();
   };
   dot(G.camp, '#17508f', 8);
+  if (raidOn()) {
+    const a = headTo(L, G.raid.fall),
+      d = Math.min(dist(L, G.raid.fall), 155 / k);
+    dot({ x: L.x + Math.sin(a) * d, y: L.y + Math.cos(a) * d }, '#3f9b5a', 8);
+  }
   for (const m of F.men) if (m !== L) dot(m, '#3c79b5', 5);
   for (const f of F.foes) if ((f.seen || revealed()) && !f.dead) dot(f, '#d3301f', 6);
   c.font = '800 24px Overpass,sans-serif';
@@ -1489,6 +1550,16 @@ function fieldMarks(c, t, L, nt, whole) {
       if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
         halo(c, `${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);
     }
+  if (raidOn()) {
+    const r = G.raid,
+      show = (p, u, text, col) => {
+        const q = at(p.x, p.y, u);
+        if (q.ok && q.x > 40 && q.x < V.W - 40 && q.y > 50 && q.y < V.H - 40) halo(c, text, q.x, q.y, col, 13);
+        else edge(c, p, L, text, col, 13);
+      };
+    if (!r.set) show(radioTent(), 16, `Radio tent, ${Math.round(dist(L, radioTent()) / 5) * 5} m`, '#ffd27a');
+    else show(r.fall, 12, `Fallback, ${Math.round(dist(L, r.fall) / 10) * 10} m`, '#bfe8b4');
+  }
   handMarks(c, L, at);
   neighborMarks(c, L, at);
   compassStrip(c);
@@ -1677,34 +1748,3 @@ function edge(c, p, L, text, col, size) {
   c.restore();
   halo(c, text, x, y + 22, col, size);
 }
-F.sound = (w, d) => {
-  // a crack, a thump and a tail, quieter with distance
-  if (!UI.sound || !AC) return;
-  const n = AC.currentTime,
-    v =
-      clamp(1 - d / 380, 0.08, 1) *
-      ({ pistol: 0.28, ak: 0.3, ar15: 0.3, m4: 0.3, rpk: 0.35, pkm: 0.4, m249: 0.35, m110: 0.5, dshk: 0.8, m2: 0.8, svd: 0.5, rifle: 0.5, shotgun: 0.55 }[w] ||
-        0.3),
-    len = ['rifle', 'svd', 'm110', 'dshk', 'm2', 'shotgun'].includes(w) ? 0.5 : 0.22;
-  const b = (F.nb =
-    F.nb ||
-    (() => {
-      const q = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate),
-        a = q.getChannelData(0);
-      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
-      return q;
-    })());
-  const s = AC.createBufferSource(),
-    f = AC.createBiquadFilter(),
-    g = AC.createGain();
-  s.buffer = b;
-  f.type = 'lowpass';
-  f.frequency.setValueAtTime(clamp(7000 - d * 18, 900, 7000), n);
-  f.frequency.exponentialRampToValueAtTime(320, n + len);
-  g.gain.setValueAtTime(v, n);
-  g.gain.exponentialRampToValueAtTime(0.001, n + len);
-  s.connect(f);
-  f.connect(g);
-  g.connect(AC.destination);
-  s.start(n, Math.random() * 0.05, len + 0.02);
-};

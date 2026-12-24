@@ -70,6 +70,7 @@ function fEnter(t) {
     searched: 0,
     guards: [],
     burn: 0,
+    pack: false, // getting the radio and the stores out in a raid: raid.js
     ride: (t.truck && truckOf(t)) || null,
     deed: null,
     ransack: false,
@@ -105,6 +106,7 @@ function fLeave() {
   F.t = null;
   F.men = [];
   F.foes = [];
+  if (t) raidLeave(t);
 }
 function syncMen() {
   const t = F.t;
@@ -567,7 +569,7 @@ function shoot(who, a, foe, opt = {}) {
     if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
   }
-  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who));
+  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who), who);
   if (!foe) {
     if (hits.size) F.hitT = F.s;
     const first = [...hits][0];
@@ -715,7 +717,7 @@ function alarm(p, why) {
   const t = F.t;
   ensureFoes(p);
   // their radio operator starts calling at once; if that person falls first, no help comes
-  p.fight = { x: p.x, y: p.y, call: F.s + lerp(...FIELD.callAfter, Math.random()), help: 0 };
+  p.fight = { x: p.x, y: p.y, call: p.raid ? 0 : F.s + lerp(...FIELD.callAfter, Math.random()), help: 0 }; // raiders have nobody left to call
   const shock = F.rule === 'ambush' && why !== 'seen',
     guns = FIELD.shockGuns[0] + FIELD.shockGuns[1] * standing().length;
   p.first = F.foes.filter(f => f.p === p.id && !f.dead).length + (p.lost || 0);
@@ -756,6 +758,7 @@ function alarm(p, why) {
 function endFight(p) {
   // dead, driven off, or shaken off
   if (p.town) return posseEnds(p);
+  if (p.raid && !raidBroken(p)) return raidOnward(p);
   // a medic who is still standing saves the ones who would bleed out
   const saved = F.foes.some(f => f.p === p.id && !f.dead && f.role === 'medic');
   for (const f of F.foes) if (!saved && f.p === p.id && !f.dead && f.bleed && f.hp / f.bleed < BODY.spill) killFoe(f, true);
@@ -803,7 +806,8 @@ function endFight(p) {
     delete p.fight;
     endHunt(p, t, true);
   }
-  tell(gone ? (L.length ? `${gone} down. The rest pulled back.` : `All ${gone} of them are down.`) : 'You got away.');
+  if (p.raid) raidQuit(p);
+  else tell(gone ? (L.length ? `${gone} down. The rest pulled back.` : `All ${gone} of them are down.`) : 'You got away.');
   t.grace = G.t + 10;
   tryReport(t);
 }
@@ -1184,6 +1188,7 @@ function fStep(dt) {
         m.cd *= 0.8 + Math.random() * 0.5;
     }
   foesStep(dt);
+  raidFoot(dt);
   F.shots = F.shots.filter(s => F.s - s.t < 0.5);
   if (F.bodies.length > 40) F.bodies.shift();
 }
@@ -1203,12 +1208,18 @@ function wayOut(L) {
   if (!A.length) return { x: Math.sin(L.h), y: Math.cos(L.h) };
   if (F.out && F.s < F.outT) return F.out;
   let bs = -1e9;
+  const home = raidOn() ? headTo(L, G.raid.fall) : null;
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * 6.283,
       d = { x: Math.sin(a), y: Math.cos(a) },
       q = { x: L.x + d.x * 90, y: L.y + d.y * 90 };
     if (!inMap(q) || wetAt(q.x, q.y)) continue;
-    const s = Math.min(...A.map(f => dist(f, q))) + woodAt(q.x, q.y) * 35 + speedAt(L, q) * 90 + (F.out ? (d.x * F.out.x + d.y * F.out.y) * 25 : 0);
+    const s =
+      Math.min(...A.map(f => dist(f, q))) +
+      woodAt(q.x, q.y) * 35 +
+      speedAt(L, q) * 90 +
+      (F.out ? (d.x * F.out.x + d.y * F.out.y) * 25 : 0) +
+      (home == null ? 0 : Math.cos(a - home) * 60);
     if (s > bs) {
       bs = s;
       F.out = d;
@@ -1388,7 +1399,6 @@ function foesStep(dt) {
       p.note = 0;
       continue;
     }
-    if (p.mode === 'raid') continue;
     if (p.truck) patrolTruck(p, dt);
     if (p.path[0]) p.fh = headTo(p, p.path[0]);
     ensureFoes(p);
@@ -1497,7 +1507,7 @@ function foesStep(dt) {
           r = m ? Math.min(ROLES[f.role].stand || FIELD.standOff[third], g.range * 0.7) : 8,
           q = { x: to.x + Math.sin(a) * Math.min(r, dist(f, to)), y: to.y + Math.cos(a) * Math.min(r, dist(f, to)) };
         f.go = (m && coverNear(q, to, 16)) || q;
-        if (!p.fight.came && dist(f.go, p.fight) > FIELD.leash) f.go = null;
+        if (!p.fight.came && !p.raid && dist(f.go, p.fight) > FIELD.leash) f.go = null;
         f.moveT = F.s + 0.8 + Math.random() * 1.6;
       }
       if (f.role === 'medic' && medicStep(f, L, dt)) continue;
@@ -1536,12 +1546,16 @@ function foesStep(dt) {
     if (!p.fight) {
       p.note = clamp(
         (p.note || 0) +
-          (at ? dt * (STEALTH.slow + best * 1.3) * (p.hunt === t.id ? 3 : 1) : ear && p.note < STEALTH.heard ? dt * 0.35 : -dt * (isWary(p) ? 0.06 : 0.3)),
+          (at
+            ? dt * (STEALTH.slow + best * 1.3) * (p.hunt === t.id || p.raid ? 3 : 1)
+            : ear && p.note < STEALTH.heard
+              ? dt * 0.35
+              : -dt * (isWary(p) ? 0.06 : 0.3)),
         0,
         1,
       );
       if (p.mode === 'ambush' && at) p.note = 1;
-      if (!p.law) waryStep(p, L, at || ear);
+      if (!p.law && !p.raid) waryStep(p, L, at || ear);
       if (p.note >= 1 && p.law) {
         // the UN and the deputies do not open fire. They look, and most of them call it in
         p.note = 0;

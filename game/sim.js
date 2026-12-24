@@ -1,7 +1,7 @@
 // The rules. G holds everything as plain data so a game can be saved. What is true lives in
 // G.teams, G.patrols, G.posts and G.en; what the player believes lives in rep, G.known and G.log.
 let G = null;
-const S = { solve: null, onAir: null, onFind: null }; // set by the page: runs the code breaker in the background, hears radio calls, shows what a search found
+const S = { solve: null, onAir: null, onFind: null, raidAsk: false }; // set by the page: runs the code breaker in the background, hears radio calls, shows what a search found, can ask how to meet a raid
 const R = () => {
   G.rs = (G.rs + 0x6d2b79f5) | 0;
   let t = Math.imul(G.rs ^ (G.rs >>> 15), 1 | G.rs);
@@ -1081,6 +1081,7 @@ function reportCamp(p) {
 }
 function raidStep(dt) {
   const E = G.en;
+  if (raidOn()) return;
   if (!E.camp) {
     E.asm = null;
     return;
@@ -1142,6 +1143,7 @@ function raidStep(dt) {
     );
   }
   if (G.t < E.asm.go) return;
+  G.raid = null;
   for (const p of here) {
     p.mode = 'raid';
     p.path = findPath(p, E.camp, 'foe');
@@ -1200,6 +1202,7 @@ function goPatrol(p, at) {
 }
 function patrolStep(p, dt) {
   if (p.fight) return; // fight.js has them
+  if (p.mode === 'raid' && raidNear(p)) return;
   if (p.out) {
     if (G.t < p.out) return;
     p.out = 0;
@@ -1220,6 +1223,7 @@ function patrolStep(p, dt) {
   }
   const night = isNight();
   let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'track' ? 0.85 : p.mode === 'route' ? (night && G.en.alert < ENEMY.dogs ? 0.6 : 0.9) : 1.05);
+  if (p.raid && raidOn()) sp *= RAID.rush;
   if (p.mode === 'tosearch' && p.goal.rush) sp *= p.goal.rush;
   if (p.mode === 'hunt') {
     const t = teamOf(p.hunt);
@@ -1306,7 +1310,7 @@ function patrolStep(p, dt) {
       p.mode = 'rest';
       p.until = G.t + 480;
     } else if (p.mode === 'raid') {
-      raidArrives(p);
+      if (!raidOn()) raidArrives(p);
       return;
     }
   }
@@ -1319,6 +1323,7 @@ function patrolStep(p, dt) {
   findTracks(p, dt);
   if (
     !G.camp.move &&
+    !raidOn() &&
     !isBusy(p) &&
     !G.en.camp &&
     !G.patrols.some(q => q.mode === 'report') &&
@@ -1352,8 +1357,10 @@ function raidArrives(p) {
       q.mode = 'rest';
       q.path = [];
       q.until = G.t + m;
+      q.raid = false;
     };
-  if (dist(G.camp, p) < 420) {
+  if (G.raid && G.raid.state === 'auto') G.raid = null;
+  if (dist(G.camp, p) < RAID.same) {
     const us = strength(campTeams().flatMap(t => alive(t))) * 1.3,
       foe = all.reduce((s, q) => s + q.n, 0) * 0.8;
     if (us < foe * (0.8 + R() * 0.6)) {
@@ -1363,7 +1370,7 @@ function raidArrives(p) {
     for (const t of campTeams()) casualties(t, (foe / (foe + us)) * 0.6, true);
     for (const q of all) q.n = Math.max(2, q.n - 2 - ri(3));
     for (const q of G.patrols) if (q.mode === 'raid') end(q, 120);
-    E.raid = G.t + rr(500, 900);
+    E.raid = G.t + rr(...RAID.again);
     E.camp = { x: G.camp.x, y: G.camp.y };
     log('bad', 'A raid on the camp was beaten off. They know where you are and will be back within the day. Move the camp.', G.camp);
     return;
@@ -2034,7 +2041,7 @@ function teamStep(t, dt) {
       if (t.stance === 'avoid' && !t.hunt && !home && !t.drive) t.hide = Math.max(t.hide, G.t + 25);
       tryReport(t);
     } else if (sees && t.stance === 'avoid' && !t.hunt && !home && !t.drive && d < 480) t.hide = Math.max(t.hide, G.t + 12);
-    if (t.drive || p.mode === 'raid' || p.hunt || t.hunt || t.grace > G.t) continue;
+    if (t.drive || p.mode === 'raid' || p.raid || p.hunt || t.hunt || t.grace > G.t) continue;
     // an ambush is sprung on a patrol that walks into it, and only when it is worth it
     if (t.stance === 'fight' && sees && t.still && d < 160 && p.mode !== 'ambush' && oddsOf(alive(t), foeStrength(p.n, p.army), true) === 'good') {
       clash(p, t, true);
@@ -3439,7 +3446,7 @@ function campStep(dt) {
         if (q.liar) q.stole = true;
       });
     }
-  if (c.move) {
+  if (c.move && !raidOn()) {
     const m = c.move;
     if (G.t < m.pack) return;
     const with_ = campTeams();

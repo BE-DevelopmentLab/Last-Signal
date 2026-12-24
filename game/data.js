@@ -62,6 +62,41 @@ const STEALTH = {
   together: 4320, // minutes within which two sources count as saying the same thing
   old: [2880, 5760], // ages at which a report's number gets one worse
 };
+// What you hear on foot (hear.js). It follows the rules above: your own steps are as loud here as soldiers find them
+const SOUND = {
+  all: 1.3, // how loud everything is
+  low: 0.35, // the quieter setting
+  speed: 1715, // sound, in map metres a second (343 real metres, 5 to the metre)
+  most: 30, // sounds at once
+  behind: 0.6, // how much of the high end is left of what is behind you
+  wall: 0.5, // how loud something is through a wall
+  // vol: how loud next to you. reach: how far off it dies away, in map metres
+  steps: { vol: 0.5, reach: 135, run: 1.35, stride: 5.7 }, // soldiers and townspeople. run: how much further running carries
+  ours: { vol: 0.62, reach: 70, full: 100 }, // full: loudest when soldiers would hear you from this far
+  brush: { vol: 0.5, reach: 110 },
+  talk: { vol: 0.32, reach: 230, every: [7, 20] }, // soldiers on the move, in seconds of real time between words
+  shout: { vol: 0.6, reach: 620, every: [4, 9] },
+  neighbor: { vol: 0.3, reach: 130 },
+  bark: { vol: 0.65, reach: 1000, every: [2.5, 7] },
+  pant: { vol: 0.3, reach: 95 },
+  boom: { vol: 1.1, reach: 6000 },
+  whip: { vol: 0.5, near: 14 }, // near: how close a round must pass
+  reload: { vol: 0.35, reach: 90 },
+  fall: { vol: 0.5, reach: 200 },
+  work: { vol: 0.5, reach: 420 }, // splitting wood, mending a fence
+  engine: { vol: 0.5, reach: 1100, idle: 0.35 },
+  genset: { vol: 0.28, reach: 520 },
+  // all round you
+  wind: 0.11,
+  rustle: 0.075,
+  creek: { vol: 0.24, reach: 330 },
+  crickets: 0.05,
+  fire: { vol: 0.2, reach: 170 },
+  call: { vol: 0.13, every: [10, 34] }, // crows and chickadees by day, owls by night
+  spooked: 45, // seconds that birds and crickets stay silent after a shot or an explosion
+  inside: 0.3, // how much of the outdoors comes through the walls
+  map: 0.4, // and how much is heard over the map
+};
 // The five objectives of this map. Places are ids from PLACE_DEFS. Times in minutes, distances in metres
 const GOALS = {
   town: 'FLAGPOND',
@@ -281,6 +316,25 @@ const ENEMY = {
   sweepAfter: [120, 300],
   sweep: [240, 400],
   sweepTrust: 15,
+};
+// A raid on the camp fought on foot: raid.js. Distances in map metres, times in real seconds unless it says otherwise
+const RAID = {
+  notice: [520, 400], // how far off they are when the camp sees them, by day and by night
+  same: 420, // a raid is on the camp only if it still stands this close to where they think it is
+  flank: [0, 1.9, -1.6], // the way each squad comes in, in radians from the first
+  rush: 1.8, // how much faster than a patrol they come once you are on foot
+  wide: 280, // how far out the squads on the sides turn in
+  tent: [26, -11], // where the radio tent stands at camp, see campBuild() in build.js, which is drawn at 0.8 on foot
+  reach: 45, // how close to it people must be to pack
+  packSet: 72, // for one person to take the military radio down and get it onto a back. Six people take a sixth of that
+  armful: 7, // the same for each thing from the stores
+  load: 5, // how much each person who goes ahead takes
+  camp: 60, // the camp is theirs when one of them is this close to the middle, none of yours is
+  hold: 12, // and it stays so this long
+  clear: 450, // how far from the camp you are away with the radio, with nobody on your heels
+  fall: [900, 1150], // how far off the fallback is when you have not chosen one
+  far: 2500, // and the furthest you can choose
+  again: [500, 900], // minutes until they come back to a camp that held
 };
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {

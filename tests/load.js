@@ -3,7 +3,20 @@ const fs = require('fs'),
   g = __dirname + '/../game/',
   WITH = {
     'world.js': ['valley.js', 'world.js'],
-    'sim.js': ['stealth.js', 'sim.js', 'supplies.js', 'kit.js', 'pace.js', 'reports.js', 'goals.js', 'folk.js', 'hands.js', 'neighbors.js', 'crossfire.js'],
+    'sim.js': [
+      'stealth.js',
+      'sim.js',
+      'supplies.js',
+      'kit.js',
+      'pace.js',
+      'reports.js',
+      'goals.js',
+      'folk.js',
+      'hands.js',
+      'neighbors.js',
+      'crossfire.js',
+      'raid.js',
+    ],
   }; // files that need each other
 module.exports = (files, extra = '') =>
   vm.runInThisContext(

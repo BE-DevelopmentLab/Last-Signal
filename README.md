@@ -10,6 +10,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `stealth.js` | Brush, hiding, noise, being chased, and what a look or a report is worth. Works together with `sim.js` and `fight.js` |
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
+| `raid.js` | A raid on the camp, fought on foot |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
 | `intro.js` | The story intro and tutorial: cut scenes, the hunt, the night at the radio, the first lessons on the map |
@@ -36,7 +37,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 ## Choices made where the design left a gap
 
 - A game day lasts 10 real minutes at 1x speed.
-- Losing the camp ends the game (enough armed people at camp can beat off a raid), but the camp can move first, at the cost of a third of its stores and the raised antenna.
+- Losing the camp with the military radio in it ends the game (a raid can be fought on foot, see below), but the camp can move first, at the cost of a third of its stores and the raised antenna.
 - The map is won by the five objectives (see "The objectives" below). There is no last day.
 - The enemy is told which type of cipher is used, as in the C test. A key counts as broken at 90% of letters.
 - The liar is an enemy operator speaking from a listening post, so bearings can expose them.
@@ -109,6 +110,19 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Not in yet: drones and artillery.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
 
+**Raids you can fight (Dec 23, 2026):** when raiders are about 500 m from the camp, the clock stops and asks: go on foot, or let them fight without you, which is the single comparison of strength from before. Numbers are in `RAID` in `data.js`, and everything here is Claude's choice.
+
+- Everyone at camp fights as one group, your six first, up to six people. Anyone more goes ahead with an armload of stores. Afterwards people are back in their old groups, with their radios.
+- The first squad comes straight on and the others from the sides. A squad that loses sight of you goes on to the camp. Each gives up when about two thirds of it is down.
+- P beside the radio tent packs the military radio first (about 12 seconds for six people), then stores: medicine, batteries, a charge, a repeater, the scanner, ammunition, food, parts.
+- With the radio out and 450 m between you and the camp, and nobody chasing, you have got away. The camp goes up at the fallback. What was not carried is gone, and the raiders may follow your tracks.
+- The fallback is picked in the woods on the far side from the raiders, or set by you: pick Camp and right-click the woods.
+- If soldiers hold the middle of the camp for 12 seconds with none of yours there, it is theirs. If the radio was still there, the game ends, as before. Brad has not decided whether it should.
+- Hold the camp and you can search the dead, but they come back within the day.
+- An automatic player that only stands and shoots at two squads holds about 3 raids in 10 and loses most of the six. Against three squads it always loses. One that packs the radio at once and runs gets everyone out, with little food.
+- A game closed in the middle of a raid opens again at its start.
+- Test: `node tests/raid.test.js 12`, and `node tests/raid-page.test.js shots` in the real page.
+
 **Demo with the whole map shown (Dec 23, 2026):** open the game with `?demo` at the end of the address. It is the same game under the same rules, with its own save. Everything is in `game/watch.js`.
 
 - The map shows every patrol, its strength, what it is doing, the road ahead of it and where it has been, and also the listening posts, soldiers who stay in one place, deputies, the UN, tracks that can still be followed, radio fixes and your own people where they really are. The ring round a patrol is how close your nearest people have to be before it can notice them.
@@ -117,6 +131,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On foot, soldiers out of sight are drawn and named as well.
 - Watching changes nothing: the test plays the same game with and without it and compares. Orders still need what your people know, so a post has to be scouted before it can be attacked.
 - Test: `node tests/watch-page.test.js <folder>`.
+
+**Sound (Dec 23, 2026):** every sound is worked out in code; there are no recordings, so there is no license to keep. `game/sounds.js` makes them, `game/hear.js` decides what is heard, numbers are in `SOUND` in `data.js`. Brad has not confirmed these choices yet.
+
+- On foot you hear with the ears of whoever leads: from the left or right, duller behind you and through walls, and later when far off. Soldiers out of sight can be heard.
+- Your own steps are as loud as the hiding rules make them: soft when sneaking, loud when running, louder at night. They change with the ground: leaves, grass, gravel, pavement, boards, water, and brush.
+- Soldiers' steps carry about 27 m and their talk about 46 m. They shout when a fight starts. Lying in ambush they make no sound. A tracking dog that is after you barks, heard to 200 m.
+- Engines when they move, the generator of a listening post, explosions with an echo off the hills, rounds going past, reloading, axes and hammers in town, and voices when neighbors talk. The voices have no words.
+- Wind, dry leaves, creeks, crickets by night, crows, chickadees and owls. Birds and insects fall silent for 45 seconds after a shot. Over the map and in the tent all this is quieter.
+- More, then Sound, goes from on to low to off, and is remembered.
+- Tests: `node tests/sounds.test.js`, `node tests/sound-page.test.js <folder>`.
 
 **Kit and rucks (Dec 23, 2026):** what each person has on them. Rules are in `game/kit.js`, the screen in `game/kitview.js`, numbers in `CARRY` and `WEAPONS` in `data.js`; Brad has not confirmed the numbers yet.
 
