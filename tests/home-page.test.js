@@ -28,6 +28,7 @@ const ok = (n, v, x = '') => {
     p = await b.newPage({ viewport: { width: 1366, height: 768 } }),
     errs = [];
   p.setDefaultTimeout(8000);
+  p.setDefaultNavigationTimeout(60000); // the models take a while on a slow computer
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => {
     if (/error|warn/.test(m.type()) && !/ERR_|Failed to load|GL Driver|GPU stall/.test(m.text())) errs.push(m.text().slice(0, 400));
@@ -227,6 +228,27 @@ const ok = (n, v, x = '') => {
     run(0.6);
   });
   await shot('home');
+  // looking down pushes the view closer, and never through the ceiling
+  const under = await ev(() => {
+    const L = [],
+      was = V.fpitch,
+      yaw = V.fyaw;
+    for (const D of [FIELD.distMin, FIELD.dist, FIELD.distMax])
+      for (const p of [-0.5, 0, 0.3, 0.6, FIELD.pitchMax])
+        for (let a = 0; a < 6.3; a += 0.7) {
+          Object.assign(V, { fD: D, fpitch: p, fyaw: yaw + a });
+          for (let i = 0; i < 30; i++) fieldCam(lead(), 1 / 30);
+          L.push([cam3.position.y - HOME.h.floor, V.near]);
+        }
+    Object.assign(V, { fD: FIELD.dist, fpitch: 0.55, fyaw: yaw });
+    for (let i = 0; i < 30; i++) fieldCam(lead(), 1 / 30);
+    window.pitch0 = was;
+    return { high: Math.max(...L.map(q => q[0])), low: Math.min(...L.map(q => q[0])), room: ROOM.cut * LIFE };
+  });
+  ok('indoors the view stays under the ceiling', under.high < under.room - 0.9 && under.low > 1, under);
+  ok('and the person stays in it', await ev(() => V.near > 5), await ev(() => V.near));
+  await shot('lookdown');
+  await ev(() => (V.fpitch = pitch0));
   ok('the phone is put away', await ev(() => !PHONE.g.visible && $('real').hidden));
 
   // packing
@@ -286,7 +308,24 @@ const ok = (n, v, x = '') => {
   ok('and you stay there', await ev(() => !!F.ride));
   await ev(() => run(3));
   await shot('truck');
+  await ev(() => {
+    // every picture until the view is outside: under the ceiling
+    window.tops = [];
+    const old = fieldCam;
+    fieldCam = (L, dt) => {
+      old(L, dt);
+      if (F.ride && STAGE && homeAway() < 0) tops.push(cam3.position.y - HOME.h.floor);
+    };
+    cruise([[102, 60]], 0.9, 25);
+  });
+  await shot('truck2');
   await ev(() => cruise([[102, 60]], 20, 25));
+  ok(
+    'the view leaves the garage under its ceiling',
+    await ev(() => tops.length > 5 && Math.max(...tops) < ROOM.cut * LIFE - 0.9),
+    await ev(() => [tops.length, Math.max(...tops)]),
+  );
+  await shot('truck3');
   ok('out of the garage', (await ev(() => step_())) === 'Turn left into the street', await ev(() => [F.ride.x - HOME.x, F.ride.y - HOME.y, F.ride.v]));
   await ev(() =>
     cruise(

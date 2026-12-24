@@ -471,12 +471,11 @@ function homeOnly(on) {
       o.visible = false;
       HOME.hidden.push(o);
     }
-  // the roof is out of the way while you drive out from under it
+  // from the inside until the view is out of the garage
   const out = homeAway() < 0,
     room = ROOM.group.get(HOME.h);
   if (F.ride) HOME.h.shell.o.visible = !out;
   if (room && F.ride) room.visible = out;
-  if (room) room.userData.top.visible = !F.ride;
 }
 
 // ---- The neighbor across the street, who waves ----

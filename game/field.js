@@ -8,7 +8,7 @@ let FG = null,
 // fyaw and fpitch: where you look. fD: how far back the view is. ads: the gun is up. glass: binoculars. panel: the orders are open and the mouse is free.
 // sD, sU, sS, sF: how far back, up and to the side the view is and how wide it sees, following those smoothly
 Object.assign(V, { fyaw: 0.5, fpitch: FIELD.pitch, fD: FIELD.dist, sD: FIELD.dist, sU: 0, sS: 0, sF: FIELD.fov, sH: 0, fx3: 0, fy3: 0 });
-Object.assign(V, { ads: false, glass: false, panel: false, zs: FIELD.scope[0], zg: FIELD.glass[0], rise: 0 });
+Object.assign(V, { ads: false, glass: false, panel: false, za: FIELD.fovAim[0], zg: FIELD.glass[0], rise: 0, riseX: 0, scopes: {}, side: 1, edge: null });
 
 // Where people take their places in a raid: near the radio tent, toward the raiders, with nothing in the way of them or of the view behind them
 function raidSpot() {
@@ -51,7 +51,7 @@ function goWith(t) {
   $('menu').hidden = true;
   setAfoot(t);
   toast(
-    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
   );
   holdMouse();
@@ -68,7 +68,6 @@ function setAfoot(t) {
   if (LITTER.brass) LITTER.brass.list.length = LITTER.blood.list.length = 0;
   V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
-  V.fD = FIELD.dist;
   V.fyaw = raidOn() ? Math.atan2(G.raid.from.x - t.x, t.y - G.raid.from.y) : V.yaw;
   V.ads = V.glass = V.panel = false;
   V.rise = 0;
@@ -233,13 +232,20 @@ function holdMouse() {
   V.panel = false;
   if (!ov.requestPointerLock) V.noLock = true;
   if (V.touch || heldMouse() || V.noLock) return;
-  const no = () => (V.noLock = !V.hadLock);
-  try {
-    const q = ov.requestPointerLock();
-    if (q && q.catch) q.catch(no);
-  } catch (e) {
-    no();
-  }
+  // Only a page that may never hold it goes on without. A refusal because nobody has clicked yet, or too soon after Esc, is asked again at the next click
+  const no = e => {
+      if (e && e.name === 'SecurityError' && !V.hadLock) V.noLock = true;
+    },
+    ask = o => {
+      try {
+        const q = ov.requestPointerLock(o);
+        if (q && q.catch) q.catch(e => (o && e && e.name === 'NotSupportedError' ? ask() : no(e)));
+      } catch (e) {
+        no(e);
+      }
+    };
+  // the mouse as it moves, before Windows speeds it up or puts the pointer back in the middle, which some computers report as a jump
+  ask({ unadjustedMovement: true });
 }
 function freeMouse() {
   V.ads = false;
@@ -247,18 +253,18 @@ function freeMouse() {
   if (heldMouse()) document.exitPointerLock();
 }
 document.addEventListener('pointerlockchange', () => {
+  V.edge = null;
   if (heldMouse()) V.hadLock = true;
   else if (UI.field && F.talk) talkKey('escape');
   else if (UI.field && !busy() && !FILM.on) openPanel(true); // Esc gives the mouse back
 });
-document.addEventListener('pointerlockerror', () => (V.noLock = !V.hadLock));
 function openPanel(on = !V.panel) {
   V.panel = on;
   if (on) freeMouse();
   else holdMouse();
   fieldHud();
 }
-const scoped = () => V.ads && !V.glass && lead() && GUNS[P(lead().id).weapon].scope;
+const scoped = () => V.ads && !V.glass && !!scopeOf(lead()) && !scopeSet(lead()).over;
 function turnView(dx, dy) {
   const k = FIELD.turn * Math.min(1, V.sF / FIELD.fov);
   V.fyaw += dx * k;
@@ -267,8 +273,17 @@ function turnView(dx, dy) {
 }
 function fieldZoom(f) {
   if (V.glass) V.zg = clamp(V.zg * f, FIELD.glass[1], FIELD.glass[2]);
-  else if (scoped()) V.zs = clamp(V.zs * f, FIELD.scope[1], FIELD.scope[2]);
-  else V.fD = clamp(V.fD * f, FIELD.distMin, FIELD.distMax);
+  else if (V.ads) {
+    const q = scopeOf(lead()),
+      s = q && scopeSet(lead()),
+      now = performance.now(),
+      rest = now - (V.zoomT || 0) > 220; // one long turn of the wheel stops at the end of the scope
+    V.zoomT = now;
+    if (!q) V.za = clamp(V.za * f, FIELD.fovAim[1], FIELD.fovAim[2]);
+    else if (s.over) s.over = f > 1 || !rest;
+    else if (f > 1 && s.p <= q.power[0] && rest) s.over = true;
+    else s.p = clamp(s.p / f, q.power[0], q.power[1]);
+  } else V.fD = clamp(V.fD * f, FIELD.distMin, FIELD.distMax);
 }
 function lookFar(on = !V.glass) {
   V.glass = on && !F.ride;
@@ -355,7 +370,7 @@ function fieldKey(k, e) {
     const L = lead();
     for (const m of F.who ? [L] : F.men) if (m && up(m)) reload(m);
   } else if (k === 'b') lookFar();
-  else if (k === 'x') lookFar(false);
+  else if (k === 'x') V.glass ? lookFar(false) : (V.side = -V.side);
   else if (k === 'z') {
     UI.sneak = !UI.sneak;
     fieldHud();
@@ -429,6 +444,10 @@ function mouseButtons(e) {
     V.let = false;
   } else if (!on && V.lb) V.let = true;
   V.lb = on;
+  // the wheel pressed down changes between the scope and the view over the shoulder
+  const mid = !!(e.buttons & 4);
+  if (mid && !V.mb && V.ads && scopeOf(lead())) scopeSet(lead()).over = !scopeSet(lead()).over;
+  V.mb = mid;
   V.ads = !!(e.buttons & 2) && !V.glass && !F.ride;
 }
 function fieldDown(e) {
@@ -455,6 +474,18 @@ function fieldDown(e) {
   mouseButtons(e);
   return true;
 }
+// Turns the view by what the mouse reports. Some mice and drivers now and then report one jump of hundreds of dots: a hand speeds up over several reports
+function lookBy(x, y) {
+  const d = Math.hypot(x, y),
+    was = performance.now() - (V.moveT || 0) < 150 ? V.moveD : 0;
+  V.moveT = performance.now();
+  V.moveD = Math.max(d, was * 0.7);
+  if (d > 150 && d > was * 6 + 60) return;
+  turnView(clamp(x, -300, 300), clamp(y, -300, 300));
+}
+ov.addEventListener('mousedown', e => UI.field && e.button === 1 && e.preventDefault()); // or some browsers start to scroll
+// off the picture, the view must not go on turning
+ov.addEventListener('pointerleave', () => (V.edge = null));
 function fieldMove(e) {
   if (thumb && thumb.id === e.pointerId) {
     turnView((e.clientX - thumb.x0) * 2.2, (e.clientY - thumb.y0) * 2.2);
@@ -472,8 +503,8 @@ function fieldMove(e) {
     return true;
   }
   if (e.pointerType === 'touch' || busy()) return true;
-  turnView(clamp(e.movementX || 0, -300, 300), clamp(e.movementY || 0, -300, 300));
-  const at = (v, n) => (v < 40 ? v / 40 - 1 : v > n - 40 ? 1 - (n - v) / 40 : 0);
+  lookBy(e.movementX || 0, e.movementY || 0);
+  const at = (v, n) => (v < 14 ? -1 : v > n - 14 ? 1 : 0) * 0.6;
   V.edge = V.noLock ? { x: at(e.clientX, V.W), y: at(e.clientY, V.H) } : null;
   if (e.button !== -1 || !e.buttons) mouseButtons(e);
   return true;
@@ -1187,7 +1218,7 @@ function drawField() {
   if (UI.intro) introMarks(octx);
   if (revealed()) watchFoot(octx, t, L);
 }
-// Puts the view behind the right shoulder of whoever you lead, or at their eyes with binoculars or a scope. Walls, vehicles and rises push it closer
+// Puts the view behind a shoulder of whoever you lead, or at their eyes with binoculars or a scope. Walls, vehicles and rises push it closer
 function fieldCam(L, rdt) {
   if (FILM.on) {
     filmCam();
@@ -1195,7 +1226,13 @@ function fieldCam(L, rdt) {
   }
   const car = F.ride,
     eye1 = V.glass || scoped(),
-    gun = car ? FIELD.car : V.ads ? FIELD.gunUp : { dist: V.fD, ...FIELD.over },
+    indoors = !car && !!houseAt(L),
+    k_ = clamp(V.fD / FIELD.dist, 0.7, 1),
+    gun = car
+      ? { ...FIELD.car, dist: FIELD.car.dist * clamp(V.fD / FIELD.dist, ...FIELD.car.zoom) }
+      : V.ads
+        ? { ...FIELD.gunUp, dist: Math.min(FIELD.gunUp.dist, V.fD) }
+        : { dist: indoors ? Math.min(V.fD, FIELD.distIn) : V.fD, up: FIELD.over.up * k_, side: FIELD.over.side * k_ },
     snap = window.__still || Math.hypot(L.x - V.fx3, L.y - V.fy3) > 60,
     // the person moved during this frame too. Counting that keeps them still on the screen when frames take uneven time
     chase = (x, from, to, rate) => {
@@ -1206,9 +1243,9 @@ function fieldCam(L, rdt) {
     foot = hAt(L.x, L.y) + (car ? 0 : L.sw || 0) + (car ? 8 : FIELD.eyes[L.low ? 1 : 0]);
   for (const [k, to] of [
     ['sD', eye1 ? 0 : gun.dist],
-    ['sU', eye1 ? 0 : gun.up],
-    ['sS', eye1 || car ? 0 : gun.side],
-    ['sF', V.glass ? V.zg : scoped() ? V.zs : V.ads ? FIELD.fovAim : FIELD.fov + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0)],
+    ['sU', eye1 ? 0 : gun.up + (L.low && !car ? FIELD.over.low : 0)],
+    ['sS', eye1 || car ? 0 : gun.side * V.side],
+    ['sF', V.glass ? V.zg : scoped() ? powerFov(scopeSet(L).p) : V.ads ? V.za : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0)],
   ])
     V[k] += (to - V[k]) * e;
   V.fx3 = snap ? L.x : chase(V.fx3, V.gx, L.x, 14);
@@ -1223,28 +1260,38 @@ function fieldCam(L, rdt) {
       const g = GUNS[P(L.id).weapon],
         k = FIELD.kick * Math.sqrt(joules(g.ammo, flown(g.ammo, 0).v) * (g.pellets || 1)) * (L.low ? 0.7 : 1);
       V.fpitch -= k;
-      V.fyaw += (Math.random() - 0.5) * k * 0.7;
+      const x = (Math.random() - 0.5) * k * 0.7;
+      V.fyaw += x;
+      V.riseX += x; // to the side it all comes back, or a long fight would slowly turn you
       V.rise += k * 0.6;
     }
     V.kickT = L.shotT;
   }
   const back = V.rise * (1 - Math.exp(-rdt * 7));
   V.rise -= back;
+  const backX = V.riseX * (1 - Math.exp(-rdt * 7));
+  V.riseX -= backX;
+  V.fyaw -= backX;
   V.fpitch = clamp(V.fpitch + back, -FIELD.pitchMax, FIELD.pitchMax);
   // nobody holds a gun quite still. Lying low helps, and walking, wounds and running do not
   V.tired = lerp(V.tired || 0, L.v > FIELD.ours * 1.2 ? 1 : 0, 1 - Math.exp(-rdt * 0.5));
   const sway =
-      window.__still || !(V.ads || V.glass) ? 0 : FIELD.sway * (L.low ? 0.45 : 1) * (L.v > 1 ? 3 : 1) * (P(L.id).wound || L.arm ? 2 : 1) * (1 + 2.5 * V.tired),
+      window.__still || !(V.ads || V.glass) ? 0 : FIELD.sway * (L.low ? 0.3 : 1) * (L.v > 1 ? 3 : 1) * (P(L.id).wound || L.arm ? 2 : 1) * (1 + 2 * V.tired),
     yaw = V.fyaw + sway * (Math.sin(F.s * 0.83) + 0.5 * Math.sin(F.s * 2.1 + 1)),
     pitch = V.fpitch + sway * (Math.sin(F.s * 1.27 + 2) + 0.4 * Math.sin(F.s * 2.9)),
     cp = Math.cos(pitch),
     d = { x: cp * Math.sin(yaw), y: -Math.sin(pitch), z: -cp * Math.cos(yaw) },
     H = { x: V.fx3, y: V.sH, z: V.fy3 },
     // from the head first to the side, then back
-    P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: H.y + V.sU, z: H.z + Math.sin(yaw) * V.sS }),
+    lid = eye1 ? Infinity : lidOver(),
+    P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: Math.min(H.y + V.sU, lid), z: H.z + Math.sin(yaw) * V.sS }),
     B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
     open = clearTo(P1, B),
-    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), STAGE && F.ride ? homeBack(V.sD) : thingsBehind(P1, d, V.sD, yaw));
+    // under a ceiling, looking down brings it closer, but not into the person's back
+    under = d.y < 0 && !car ? Math.max(FIELD.nearIn, (lid - P1.y) / -d.y) : Infinity,
+    far = eye1
+      ? 0
+      : Math.min(under, Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), STAGE && F.ride ? homeBack(V.sD) : thingsBehind(P1, d, V.sD, yaw));
   // it comes closer at once, and goes back out gently
   V.back = snap || eye1 || far < V.back ? far : Math.min(far, V.back + rdt * 14);
   const P2 = { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back };
@@ -1252,7 +1299,7 @@ function fieldCam(L, rdt) {
   const low = hAt(clamp(P2.x, 0, W), clamp(P2.z, 0, W)),
     lift = eye1 ? 0 : Math.max(0, low + 2.6 - P2.y);
   V.lift = snap || eye1 ? lift : (V.lift || 0) + (lift - (V.lift || 0)) * (1 - Math.exp(-rdt * 5));
-  P2.y = eye1 ? P2.y : Math.max(P2.y + V.lift, low + 1.2);
+  P2.y = eye1 ? P2.y : Math.min(lid, Math.max(P2.y + V.lift, low + 1.2));
   V.near = Math.hypot(P2.x - H.x, P2.y - H.y, P2.z - H.z);
   cam3.fov = V.sF;
   cam3.near = 1;
@@ -1305,10 +1352,12 @@ function clearTo(a, b) {
       const t = wallHit(a.x, a.z, (b.x - a.x) / h, (b.z - a.z) / h, h + 1.2, q, true);
       if (t < h + 1.2 && lerp(a.y, b.y, t / h) < hAt(q.x, q.y) + q.h + 1) k = Math.min(k, Math.max(0, t - 1.2) / h);
     }
-  const q = { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) },
-    room = houseAt({ x: q.x, y: q.z });
-  if (room && room.floor != null && houseAt({ x: V.fx3, y: V.fy3 })) q.y = Math.min(q.y, room.floor + ROOM.cut * LIFE - 1.2);
-  return q;
+  return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) };
+}
+// How high the view may be: just under the ceiling of the room, or of the garage at home while the truck backs out
+function lidOver() {
+  const room = STAGE && F.ride ? homeAway() < 0 && HOME.h : !F.ride && houseAt({ x: V.fx3, y: V.fy3 });
+  return room && room.floor != null ? room.floor + ROOM.cut * LIFE - 1.4 : Infinity;
 }
 // How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
 const SHOT = { speed: 650, arrow: 260, streak: 16, flash: 0.05 };
@@ -1670,9 +1719,19 @@ function sights(c, L, at) {
       c.stroke();
     };
   ov.style.cursor = busy() ? 'default' : 'none';
+  if (!busy() && !V.touch && !V.noLock && !heldMouse() && ov.requestPointerLock && !UI.title && !FILM.on)
+    halo(c, 'Click to look round with the mouse', X, V.H * 0.3, '#ffe48a', 14);
+  if (V.edge && (V.edge.x || V.edge.y) && !heldMouse()) {
+    // the page may not hold the mouse: a mark shows why the view goes on turning
+    const x = V.edge.x ? (V.edge.x < 0 ? 26 : V.W - 26) : X,
+      y = V.edge.x ? Y : V.edge.y < 0 ? 60 : V.H - 40;
+    halo(c, V.edge.x ? (V.edge.x < 0 ? '◀' : '▶') : V.edge.y < 0 ? '▲' : '▼', x, y, '#ffe48a', 22);
+  }
   if (scope || V.glass) {
     const r = V.H * 0.46;
-    c.fillStyle = '#050706';
+    const p_ = scope ? scopeSet(L).p : 9;
+    // at 1x, with both eyes open, you still see past the scope
+    c.fillStyle = `rgba(5,7,6,${clamp(0.3 + (p_ - 1) * 0.7, 0.3, 1)})`;
     c.beginPath();
     c.rect(0, 0, V.W, V.H);
     if (scope) c.arc(X, Y, r, 0, 6.2832, true);
@@ -1685,7 +1744,22 @@ function sights(c, L, at) {
       c.closePath();
     }
     c.fill('evenodd');
-    halo(c, `${(Math.tan((FIELD.fov * Math.PI) / 360) / Math.tan((V.sF * Math.PI) / 360)).toFixed(0)}x`, X, Y + r - 14, '#cfd6cf', 12);
+    if (p_ > 2) c.fill('evenodd'); // once more, or a hair of light shows where the browser joins the shape
+    if (scope) {
+      c.strokeStyle = '#050706';
+      c.lineWidth = V.H * 0.022;
+      c.beginPath();
+      c.arc(X, Y, r + V.H * 0.01, 0, 7);
+      c.stroke();
+    }
+    halo(
+      c,
+      scope ? `${p_.toFixed(p_ < 10 ? 1 : 0)}x` : `${(Math.tan((FIELD.fov * Math.PI) / 360) / Math.tan((V.sF * Math.PI) / 360)).toFixed(0)}x`,
+      scope ? X + r * 0.8 : X,
+      scope ? Y + r * 0.86 : Y + r - 14,
+      '#cfd6cf',
+      12,
+    );
   }
   let under = Y + 34;
   const name = f => {
@@ -1705,22 +1779,9 @@ function sights(c, L, at) {
     folk = shot.q?.town ? shot.q : null, // someone who lives here would be hit
     col = folk ? AMBER : hit || (on && !block) ? RED : '#ffffff';
   if (scope) {
-    line(X - V.H * 0.46, Y, X + V.H * 0.46, Y, 'rgba(0,0,0,.85)', 1.3);
-    line(X, Y - V.H * 0.46, X, Y + V.H * 0.46, 'rgba(0,0,0,.85)', 1.3);
-    c.textAlign = 'left';
-    for (const d of [200, 300, 400, 500]) {
-      // where to hold at each distance: the sights are true at 100 m, and the round drops from there
-      const y = Y - ((pathAt(g.ammo, d) * LIFE) / d) * rad;
-      if (y - Y < 7 || y > Y + V.H * 0.42) continue;
-      line(X - 5, y, X + 34, y, 'rgba(0,0,0,.85)', 1.2);
-      halo(c, String(d), X + 38, y + 3, '#e8ece6', 9);
-    }
+    drawReticle(c, g.scope, X, Y, V.H * 0.46, rad * MIL, hit);
     c.textAlign = 'center';
-    under = Y + V.H * 0.33;
-    c.fillStyle = hit ? RED : '#111';
-    c.beginPath();
-    c.arc(X, Y, 2, 0, 7);
-    c.fill();
+    under = Y - V.H * 0.36; // above, because the marks to hold with are below
   } else {
     const px = Math.min(V.H * 0.2, F.wide * rad) + 3 + (L.kick || 0) * 4;
     for (const [k, w] of [
@@ -1765,7 +1826,9 @@ function sights(c, L, at) {
     }
   }
   if (on) {
-    halo(c, name(on), X, under, '#ffffff', 13);
+    // how far the round will have dropped there, in the mils of the glass. The sights are true at 100 m
+    const drop = scope && far > 130 ? (-pathAt(g.ammo, far) / far) * 1000 : 0;
+    halo(c, name(on) + (drop >= 0.1 ? `, hold ${drop.toFixed(1)}` : ''), X, under, '#ffffff', 13);
     under += 16;
   }
   if (folk) {
