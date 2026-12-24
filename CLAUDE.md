@@ -48,6 +48,9 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Ground, woods, grass, water | `land.js`, `textures.js` |
 | Buildings, camp, vehicles, enemy posts | `build.js`, `places.js` (each building, roads, truck stop, overlook) |
 | People's looks | `people.js` |
+| Weapons as they are drawn, and the sights on them | `guns.js`: `GUN_MAKE` (each built from real measurements), `GUN_SIGHT`, `makeGun(weapon, sight)`. The gun in a Blender figure only shows where the hands go |
+| Muzzle flash, smoke, the path of a round, what it does where it lands, holes, empty cases, blood | `shotfx.js`, from what `shoot` in `fight.js` puts in `F.shots`. Every path starts at the drawn barrel (`muzzleOf`) and ends where `bullet` says (`landing`). It must never change the game or call `R()` |
+| How people fall when shot, blown over or run down; getting up again; a jerk when hit | `dying.js`: a body of points and joints, `FALL.by` for each kind of wound, which comes from `hitBy` on whoever was hit. Only a picture, like `shotfx.js` |
 | Sound | `sounds-rec.js` (the recordings; never edit it: `python3 -I tools/sound/cut.py <folder>` fetches them from freesound.org, cuts them and writes it and `tools/sound/CREDITS.md`), `sounds.js` (made-up sounds, heard until the recordings arrive), `hear.js` (when, how loud and from where; it must never change the game or call `R()`), numbers in `SOUND` in `data.js`; Morse and static are `beep` in `ui.js`. Connect anything new to `soundOut()`, not to the loudspeaker |
 | Light, speed, graphics levels | `look.js` |
 | Models made in Blender | `models.js` (loads them), `models-data.js` (people), `models-cars.js`, `models-buildings.js`, `models-trees.js` and `models-fleet.js` (the less common vehicles) (fetched after the title appears), all made by a script. `building()` in `build.js` places a building, `art/blender` (how each is built) |
@@ -60,6 +63,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/quiet-page.test.js shots`, `node tests/raid-page.test.js shots`, `node tests/neighbors-page.test.js shots`, `node tests/captive-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/home-page.test.js shots`: the start of the intro, from choosing who you are to driving away. `node tests/intro-page.test.js shots`: the rest of it
 - `node tests/watch-page.test.js shots`: the demo, and that watching changes nothing
+- `node tests/shots-page.test.js shots`: the path of a round starts at the barrel and ends where it landed, and every kind of fall comes to rest on the ground
 - `node tests/range-page.test.js shots`: every weapon on the firing range, and that the game comes back untouched
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
