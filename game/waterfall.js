@@ -655,7 +655,7 @@ function waterfallShots() {
       cutOut: true,
       drone: 0.35,
       wind: 0,
-      lines: [[you, 'Oh shit. We have to go.']],
+      lines: [[you, 'We need to leave.']],
     },
   ];
 }

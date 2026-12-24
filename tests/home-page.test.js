@@ -170,7 +170,7 @@ const ok = (n, v, x = '') => {
     }
     return t;
   });
-  ok('the news, then one line', said.length === 4 && /Russian forces have taken Kyiv/.test(said[2]) && said[3] === 'Rachel Oh shit. We have to go.', said);
+  ok('the news, then one line', said.length === 4 && /Russian forces have taken Kyiv/.test(said[2]) && said[3] === 'Rachel We need to leave.', said);
   ok('then you stand in the house, alone', await ev(() => F.who === 'rachel' && F.men.length === 1 && P('rachel').weapon === 'none' && !P('rachel').ruck));
   await ev(() => {
     playFilm(PHONE_CALL(), () => {});
