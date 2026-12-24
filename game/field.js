@@ -1686,7 +1686,7 @@ function compassStrip(c) {
 function sightWindow(c, X, Y) {
   const w = V.H * 0.25,
     h = V.H * 0.2,
-    e = V.H * 0.028,
+    e = V.H * 0.02,
     box = (x, y, a, b, r) => c.roundRect(X - x, Y - y, a, b, r);
   c.save();
   c.shadowColor = 'rgba(0,0,0,.5)';

@@ -1133,7 +1133,7 @@ const WEAPONS = {
   svd: { name: 'SVD Dragunov', fire: 1.5, noise: 3000, rounds: 30, use: 8, per: 10, pack: ['magazine', 'magazines'], lb: 10 },
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 8 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
-  lever: { name: 'Lever action rifle', fire: 1, noise: 2300, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
+  lever: { name: 'Lever action rifle', fire: 1.1, noise: 2300, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12, per: 15, pack: ['magazine', 'magazines'], lb: 2 },
   bow: { name: 'Hunting bow', fire: 0.5, noise: 0, rounds: 12, use: 3, per: 6, pack: ['bundle', 'bundles'], lb: 4 },
   none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0, per: 0, lb: 0 },

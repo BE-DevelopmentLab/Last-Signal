@@ -48,7 +48,11 @@ for (const id in B.AMMO)
     [0, 50, 100, 200, 300].map(d => `${d} m: ${Math.round(B.flown(id, d).v)} m/s ${Math.round(B.pathAt(id, d) * 100)} cm`).join(', '),
   );
 // What each level stops when it is new, at 25 m on the chest
-const stops = { 2: ['p9', 'b00'], 3: ['p9', 'b00', 'm44', 'r556', 'r762', 'r308', 'r54', 'arrow'], 4: ['p9', 'b00', 'm44', 'r556', 'r762', 'r308', 'r54', 'r3006', 'arrow'] };
+const stops = {
+  2: ['p9', 'b00'],
+  3: ['p9', 'b00', 'm44', 'r556', 'r762', 'r308', 'r54', 'arrow'],
+  4: ['p9', 'b00', 'm44', 'r556', 'r762', 'r308', 'r54', 'r3006', 'arrow'],
+};
 const hit = (id, lv, left = 1, side = false) => B.strike(id, B.flown(id, 25).v, 0.08, 1.25, { vest: { lv, left }, side });
 for (const lv of [2, 3, 4])
   for (const id in B.AMMO)

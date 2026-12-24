@@ -218,7 +218,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         F.sound(w, 0, L);
         F.sound(w, 600, { x: L.x, y: L.y - 600 });
         F.sound(w, 0, L, true);
-        out[w] = window.__heard.filter(h => !['pump', 'bolt'].includes(h.name));
+        out[w] = window.__heard.filter(h => !['pump', 'bolt', 'lever'].includes(h.name));
       }
     DESK.spook = -1e9;
     return out;
