@@ -262,6 +262,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   check('a coat swings, does not stretch, and stays outside the legs', cloth.worst < 1.45 && cloth.swing > 0.12 && cloth.inside < 0.01, JSON.stringify(cloth));
 
+  const back = await ev(() => {
+    // seen, then out of sight while they walk on, then seen again kneeling
+    const m = { x: level.x, y: level.y, h: 0, v: 0 },
+      draw = () => {
+        peopleN = 0;
+        drapesStart();
+        putPerson('volunteer', 'none', m, 1 / 60, { ruck: false });
+        drapesEnd(1 / 60);
+      };
+    draw();
+    F.s += 2;
+    Object.assign(m, { x: m.x + 14, h: 2, low: true });
+    draw();
+    return Math.max(...LIVING.get(m).feet.map(f => Math.hypot(f.x - m.x, f.y - m.y))) / LIFE;
+  });
+  check('someone who comes back into view has their feet under them', back < 0.6, back.toFixed(2) + ' m from the body');
+
   const cost = await ev(() => {
     const M = [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ x: level.x + i * 6, y: level.y, h: 0, v: 6, dir: 0 })),
       run = who => {

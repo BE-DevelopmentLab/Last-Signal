@@ -18,6 +18,7 @@ const GAIT = {
   kneel: 4.3,
   lean: 0.5, // how much of the true lean for a change of speed is shown
   tuck: 0.12,
+  away: 0.3, // seconds out of sight, after which their feet are no longer where they were
   gone: 25, // map units in one picture: they were moved, and did not walk
 };
 const LIVING = new WeakMap(); // what is kept about each person between pictures. Not on them, because people are saved
@@ -214,10 +215,11 @@ function moveBody(g, m, dt, w) {
     C = Math.cos(psi),
     S = Math.sin(psi),
     mps = w.v / LIFE,
-    fresh = b.new || !dt || Math.hypot(m.x - b.x, m.y - b.y) > GAIT.gone,
+    fresh = b.new || !dt || F.s - b.seen > GAIT.away || Math.hypot(m.x - b.x, m.y - b.y) > GAIT.gone,
     work = w.work,
     sit = work ? (work.sit || 0) * work.k : 0;
   b.new = false;
+  b.seen = F.s;
   b.x = m.x;
   b.y = m.y;
   // ---- which recordings, and how much of each
@@ -374,7 +376,7 @@ function moveBody(g, m, dt, w) {
       }
       if (f.on && !f.step && (!other || !other.step || other.step > 0.8)) {
         const far = Math.hypot(tx - f.x, ty - f.y) / k / 2;
-        if (far > GAIT.shuffle || Math.abs(wrap(psi - f.a)) > GAIT.twist) {
+        if (far > GAIT.shuffle * (1 - 0.65 * kn) || Math.abs(wrap(psi - f.a)) > GAIT.twist) {
           f.step = 0.001;
           f.fx = f.x;
           f.fy = f.y;
