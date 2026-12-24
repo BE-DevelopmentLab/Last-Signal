@@ -386,10 +386,11 @@ function shedGear(t, id = G.nextId++) {
       carry: { batt: c.batt, ammo: c.ammo, parts: c.parts },
     };
   for (const p of alive(t)) {
-    if (p.weapon !== 'none' || p.armor > 0) g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, second: p.second, armor: p.armor || 0, lv: p.lv };
+    if (p.weapon !== 'none' || p.armor > 0)
+      g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, sight: p.sight, second: p.second, armor: p.armor || 0, lv: p.lv };
     p.weapon = 'none';
     p.ammo = p.armor = p.can = 0;
-    p.second = null;
+    p.second = p.sight = null;
   }
   for (const k in t.bag) t.bag[k] = 0;
   t.uni = false;
@@ -418,9 +419,12 @@ function armUp(t) {
         p.weapon = w.weapon;
         p.ammo = w.ammo;
         p.can = w.can || 0;
+        p.sight = w.sight || sightFor(w.weapon);
         p.second = w.second || null;
       } else {
         if (w.weapon !== 'none') spare.push(w.weapon);
+        sightOff(w);
+        if (w.second) sightOff(w.second);
         if (w.can) t.bag[canFor(w.weapon)] = (t.bag[canFor(w.weapon)] || 0) + 1;
         if (w.second) t.bag[w.second.weapon] = (t.bag[w.second.weapon] || 0) + 1;
       }

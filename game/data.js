@@ -110,6 +110,7 @@ const SOUND = {
     echo: 0.4,
     pistol: 0.55,
     shotgun: 0.75,
+    lever: 0.75,
     ar15: 0.6,
     m4: 0.6,
     ak: 0.65,
@@ -457,24 +458,28 @@ const FIELD = {
 };
 // Rifle scopes, with their least and most power and the one they start at. The reticles are in scopes.js, and GUNS says which gun has which
 const SCOPES = {
-  pr1: { name: '1-6x, PR1-MIL', power: [1, 6], start: 2 },
-  cmr: { name: '2-10x, CMR-MIL', power: [2, 10], start: 4 },
-  pr2: { name: '3.6-18x, PR2-MIL', power: [3.6, 18], start: 8 },
+  holo: { name: 'Holographic sight', short: 'holographic sight', power: [1, 1], start: 1, window: true }, // a red ring and dot in a square window
+  pr1: { name: '1-6x scope, PR1-MIL', short: '1-6x scope', power: [1, 6], start: 2 },
+  cmr: { name: '2-10x scope, CMR-MIL', short: '2-10x scope', power: [2, 10], start: 4 },
+  pr2: { name: '3-18x scope, PR2-MIL', short: '3-18x scope', power: [3.6, 18], start: 8 },
 };
 // Shooting on foot. spread in radians, cd and reload in seconds, range in metres
+// scope: the one that is always on it, from SCOPES. sights: comes with any one of these (Brad). Without either it has iron sights. select: can be set to one shot at a time (J)
+// pace: how much slower your people fire it by themselves, 1.35 if not given
 // ammo: the round it fires, from AMMO below. range: how far your people will shoot by themselves; the bullet itself flies on
 const GUNS = {
-  ar15: { ammo: 'r556', scope: 'pr1', range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
+  ar15: { ammo: 'r556', sights: ['holo', 'pr1'], range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, pace: 3 },
   ak: { ammo: 'r762', range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
   rifle: { ammo: 'r3006', scope: 'cmr', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
   shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
-  pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 15, reload: 1.6, spread: 0.028 },
-  m4: { ammo: 'r556', scope: 'pr1', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
+  lever: { ammo: 'm44', range: 110, cd: 0.75, mag: 10, reload: 4.2, spread: 0.014 },
+  pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 15, reload: 1.6, spread: 0.028, pace: 2 },
+  m4: { ammo: 'r556', sights: ['holo', 'pr1'], range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true, select: true, pace: 3 },
   rpk: { ammo: 'r762', range: 160, cd: 0.12, mag: 75, reload: 4, spread: 0.03, auto: true, slow: 0.9, pins: true },
   pkm: { ammo: 'r54', range: 170, cd: 0.1, mag: 100, reload: 7, spread: 0.04, auto: true, slow: 0.8, pins: true },
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
   m110: { ammo: 'r308', scope: 'pr2', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
-  svd: { ammo: 'r54', scope: 'cmr', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  svd: { ammo: 'r54', scope: 'pr2', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
   bow: { ammo: 'arrow', range: 75, cd: 0.4, mag: 1, reload: 1.8, spread: 0.014 }, // reload: taking the next arrow and drawing it
   none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };
@@ -557,6 +562,7 @@ const GEAR = {
   ar15: { name: 'AR-15', many: 'AR-15s', load: 1 },
   rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
   shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
+  lever: { name: 'lever action rifle', many: 'lever action rifles', load: 1 },
   pistol: { name: 'pistol', many: 'pistols', load: 0 },
   bow: { name: 'hunting bow', many: 'hunting bows', load: 1 },
   arrows: { name: 'bundle of arrows', many: 'bundles of arrows', load: 0.5 }, // ammunition for the bow, six to a bundle
@@ -1098,7 +1104,7 @@ const PEOPLE = [
     name: 'Jake Ashby',
     skill: 'mechanic',
     roles: ['mechanic'],
-    weapon: 'shotgun',
+    weapon: 'lever',
     kit: 'Tool roll, wire, tape',
     wears: 'Wool cap, canvas work coat, jeans, tool belt',
     bio: 'Married to Rachel. If it has an engine or an antenna, he can bring it back.',
@@ -1127,6 +1133,7 @@ const WEAPONS = {
   svd: { name: 'SVD Dragunov', fire: 1.5, noise: 3000, rounds: 30, use: 8, per: 10, pack: ['magazine', 'magazines'], lb: 10 },
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 8 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
+  lever: { name: 'Lever action rifle', fire: 1.1, noise: 2300, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12, per: 15, pack: ['magazine', 'magazines'], lb: 2 },
   bow: { name: 'Hunting bow', fire: 0.5, noise: 0, rounds: 12, use: 3, per: 6, pack: ['bundle', 'bundles'], lb: 4 },
   none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0, per: 0, lb: 0 },
@@ -1134,7 +1141,7 @@ const WEAPONS = {
 // What people can carry. pockets, vest and ruck: spaces in each. What they usually carry for their gun is on the belt and takes none
 const CARRY = {
   pockets: 2,
-  vest: 2,
+  vest: 3,
   ruck: 6,
   space: { food: 1, batt: 1, meds: 1, parts: 1, ammo: 0.5, rep: 2, decoy: 2 }, // for one of each. ammo: a magazine or a box. Gear is in GEAR
   lb: {
@@ -1398,6 +1405,7 @@ const AMMO = {
   r762: { name: '7.62x39', gr: 123, fps: 2350, bc: 0.275, zero: 100, sight: 0.05, cls: 3, crack: 1 },
   r54: { name: '7.62x54R', gr: 180, fps: 2579, bc: 0.506, zero: 100, sight: 0.038, cls: 3, crack: 1 },
   bmg: { name: '.50 BMG', gr: 660, fps: 2950, bc: 0.701, zero: 100, sight: 0.065, cls: 5, crack: 1 },
+  m44: { name: '.44 Magnum', gr: 240, fps: 1760, bc: 0.205, zero: 100, sight: 0.02, cls: 3, crack: 0.5 }, // out of a rifle's barrel: too fast for a soft vest, and stopped by any plate
   p9: { name: '9mm', gr: 124, fps: 1165, bc: 0.165, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
   arrow: { name: 'arrow', gr: 420, fps: 280, bc: 0.075, zero: 30, sight: 0.1, cls: 3, crack: 0, cut: 7, stuck: true }, // cut: a broad head does this much more harm than a bullet with as little force. stuck: it goes through nothing
   b00: { name: '00 buckshot', gr: 53.8, fps: 1325, bc: 0.047, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
@@ -1480,5 +1488,5 @@ const RANGE = {
     },
   },
   // the order they are listed in
-  list: ['pistol', 'shotgun', 'bow', 'ar15', 'm4', 'ak', 'rifle', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'dshk', 'm2'],
+  list: ['pistol', 'shotgun', 'lever', 'bow', 'ar15', 'm4', 'ak', 'rifle', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'dshk', 'm2'],
 };

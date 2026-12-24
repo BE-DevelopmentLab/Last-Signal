@@ -7,19 +7,46 @@ const gunPer = p => WEAPONS[p.weapon].per || 0, // rounds in one magazine or box
   spaceOf = k => CARRY.space[k] ?? (GEAR[k] ? GEAR[k].load : 0),
   poundsOf = k => CARRY.lb[k] ?? (WEAPONS[k] ? WEAPONS[k].lb : spaceOf(k) * 4);
 const newPack = w => ({ ...SUPPLY.kit, ammo: usualAmmo(w) });
+// ---- Sights ----
+// What is on someone's gun: a name from SCOPES, or null for iron sights. An AR-15 or M4 comes with one of two, and that one stays on it
+const sightOf = p => {
+    const g = GUNS[p.weapon];
+    return g.scope || (g.sights ? (g.sights.includes(p.sight) ? p.sight : g.sights[0]) : null);
+  },
+  sightName = p => {
+    const k = sightOf(p);
+    return k ? SCOPES[k].short : p.weapon === 'none' ? '' : p.weapon === 'bow' ? 'sight pins' : 'iron sights';
+  };
+// The guns nobody holds: g.sights[weapon] lists what is on them, so that a gun put back and taken again is the same gun
+function sightOff(q) {
+  if (!GUNS[q.weapon].sights || !q.sight) return;
+  G.sights = G.sights || {};
+  (G.sights[q.weapon] = G.sights[q.weapon] || []).push(q.sight);
+  q.sight = null;
+}
+// Any other gun has one by chance, from the seed of the game and not from its dice
+function sightFor(w, g = G) {
+  const L = GUNS[w].sights,
+    left = g.sights && g.sights[w];
+  if (!L) return null;
+  if (left && left.length) return left.shift();
+  g.sightN = (g.sightN || 0) + 1;
+  return L[Math.floor(mulberry(((g.seed | 0) * 31 + g.sightN * 7919) | 0)() * L.length)];
+}
 // Rucks and packs for someone new, or from a game saved before there were any
-function fitPerson(p) {
+function fitPerson(p, g = G) {
   if (p.ruck == null) p.ruck = true;
   p.pack = p.pack || newPack(p.weapon);
   p.can = p.can || 0; // a suppressor, and the weapon they carry beside the one in their hands: quiet.js
   p.second = p.second || null;
+  p.sight = p.sight || sightFor(p.weapon, g);
   return p;
 }
 function fitKit(g) {
   const c = g.camp;
   c.rucks = c.rucks || 0;
   g.spent = g.spent || { decoy: [], rep: [] }; // what is left in the batteries of things that were picked up again
-  for (const p of g.people) fitPerson(p);
+  for (const p of g.people) fitPerson(p, g);
   for (const t of g.teams)
     if (t.kit) {
       // packing used to be chosen for the whole group
@@ -167,6 +194,8 @@ function fillUp(p) {
 // Puts a gun in someone's hands, with the ammunition they would usually carry for it
 function arm(p, w, rounds = 0) {
   if (canFor(p.weapon) !== canFor(w)) p.can = 0;
+  sightOff(p);
+  p.sight = sightFor(w);
   p.weapon = w;
   p.ammo = rounds;
   p.pack.ammo = usualAmmo(w);

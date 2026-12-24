@@ -464,6 +464,7 @@ const GUN_WORDS = {
   rifle: 'Heavy bullet, and a scope. One careful shot, from far away. It will go through most armor. Slow to load again.',
   ar15: 'Light, quick, thirty in the magazine. Good to two or three hundred meters. A hard plate stops it.',
   shotgun: 'Nothing hits harder across a room. Past sixty meters the shot has spread and slowed too much.',
+  lever: 'Ten heavy slugs under the barrel, worked by hand. It hits hard inside a hundred meters and drops fast beyond that. Hard plates stop it.',
   pistol: 'Two pounds, and it stays on the belt. But it is for close up, and any vest stops it.',
 };
 function openStores() {

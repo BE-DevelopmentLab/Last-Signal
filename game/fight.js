@@ -273,7 +273,17 @@ const clearLine = (a, b) => {
   return d < 1 || (wallHit(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, null, true) >= d - 0.1 && (d < 45 || canSee(a, b, 4)));
 };
 // Your people have an id, soldiers do not
-const gunOf = m => (m.id ? GUNS[P(m.id).weapon] : FOE_GUNS[m.gun]);
+const gunOf = m => (m.id ? GUNS[P(m.id).weapon] : FOE_GUNS[m.gun]),
+  // whether a gun goes on firing while the trigger is held. An M4 can be set to one shot at a time: p.semi
+  autoOf = p => !!GUNS[p.weapon].auto && !(GUNS[p.weapon].select && p.semi),
+  modeOf = p => (GUNS[p.weapon].select ? (p.semi ? 'semi' : 'full auto') : '');
+// The switch on the side. Returns false if theirs has none
+function flipMode(m) {
+  const p = P(m.id);
+  if (!up(m) || !GUNS[p.weapon].select) return false;
+  p.semi = !p.semi;
+  return true;
+}
 function walk(m, dx, dy, sp, dt) {
   // one person, sliding round trunks and walls
   const n = Math.hypot(dx, dy);
@@ -1210,7 +1220,7 @@ function fStep(dt) {
   // firing: you, then everyone else by their orders
   const mine = { aim: 'chest', far: dist(L, F.aim), z: F.aim.z, spread: (F.ads ? FIELD.held : F.aim.z != null ? FIELD.hip : 1) * (L.low || !moving ? 0.7 : 1) };
   F.wide = GUNS[P(L.id).weapon].spread * mine.spread * (L.v > 3 ? 2.2 : 1); // for the sights
-  if (F.trigger && (GUNS[P(L.id).weapon].auto || !F.held)) {
+  if (F.trigger && (autoOf(P(L.id)) || !F.held)) {
     if (whole) {
       for (const m of F.men)
         if (m === L && F.aim.z != null) shoot(L, L.ah, null, mine);
@@ -1221,7 +1231,7 @@ function fStep(dt) {
           shoot(m, m.ah + (Math.random() - 0.5) * 0.02, null, { spread: 1.15, aim: 'chest', far: dist(m, mark) });
         }
     } else shoot(L, L.ah, null, F.aim.z != null ? mine : { ...mine, far: dist(L, mark) });
-    if (!GUNS[P(L.id).weapon].auto) F.held = true;
+    if (!autoOf(P(L.id))) F.held = true;
   }
   if (!F.trigger) F.held = false;
   const near1 = Math.min(1e9, ...seenFoes.map(f => Math.min(...standing().map(m => dist(m, f)))));
@@ -1248,7 +1258,7 @@ function fStep(dt) {
         shoot(m, m.ah, null, {
           far: dist(m, f),
           aim: F.rule === 'ambush' && offGuard(f) && NIJ[f.lv].plate && f.ar > 0 ? 'head' : 'chest', // time to place the shot past the plates
-          slow: GUNS[pn.weapon].auto ? 2.6 : pn.weapon === 'pistol' ? 2 : 1.35,
+          slow: autoOf(pn) ? 2.6 : g.pace || 1.35,
           spread:
             (F.rule === 'ambush' && offGuard(f) ? FIELD.aim.calm : FIELD.aim.hot) *
             (knows(pn, 'soldier') ? FIELD.aim.trained : pn.vol && !pn.trained ? FIELD.aim.green : 1),

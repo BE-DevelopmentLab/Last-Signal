@@ -390,7 +390,9 @@ function fieldKey(k, e) {
     if (q) fieldAct(q.do === 'loot' ? 'loot' : 'do:' + q.do);
     return false;
   } else if (k === 'n') otherWeapon();
-  else if (k === 'g') fieldAct('do:charge');
+  else if (k === 'j') {
+    if (!e || !e.repeat) selector();
+  } else if (k === 'g') fieldAct('do:charge');
   else if (k === 't') {
     if (!e || !e.repeat) fieldAct('blow');
   } else if (k === '0' || k === '`') bePerson(null);
@@ -416,6 +418,12 @@ function otherWeapon() {
     L.length ? L.map(m => `${esc(first(m.id))}: ${esc(gunName(P(m.id)))}`).join('<br>') : 'No second weapon. Give them one on the Kit screen at camp.',
     2200,
   );
+  fieldHud();
+}
+// J: one shot at a time, or as long as the trigger is held
+function selector() {
+  const L = (F.who ? [lead()] : F.men).filter(m => m && flipMode(m));
+  toast(L.length ? L.map(m => `${esc(first(m.id))}: ${modeOf(P(m.id))}`).join('<br>') : 'Only an M4 has a switch for full auto.', 1800);
   fieldHud();
 }
 function runNow() {
@@ -730,6 +738,7 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'volley') fireTogether();
   else if (d.a === 'kit') openKit();
   else if (d.a === 'swap') otherWeapon();
+  else if (d.a === 'mode') selector();
   else if (d.a === 'panel') openPanel();
   else if (d.a === 'run') runNow();
   else if (d.a === 'stay') {
@@ -801,7 +810,7 @@ function fieldHud() {
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
-    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${gunName(p)}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
+    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${gunName(p)}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
     `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${hiddenText(L)}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (Tab)</button>`,
@@ -811,14 +820,14 @@ function fieldHud() {
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${(F.who ? [lead()] : F.men).some(m => m && GUNS[P(m.id).weapon].select) ? '<button data-a="mode">Semi or full auto (J)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
   ];
   $('fhud').classList.toggle('open', V.panel || !!F.talk);
   document.body.classList.toggle('orders', V.panel);
-  document.body.classList.toggle('narrow', V.glass || !!scoped());
+  document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
   const j = h.join('|');
   if (j !== hudKey) {
     hudKey = j;
@@ -1212,7 +1221,7 @@ function drawField() {
       m.tilt = lerp(m.tilt || 0, m === L && F.sights && F.s - (m.shotT ?? -9) > 0.8 ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
-      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can });
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p) });
     }
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
   for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false });
@@ -1282,7 +1291,16 @@ function fieldCam(L, rdt) {
     ['sD', eye1 ? 0 : gun.dist],
     ['sU', eye1 ? 0 : gun.up + (L.low && !car ? FIELD.over.low : 0)],
     ['sS', eye1 || car ? 0 : gun.side * V.side],
-    ['sF', V.glass ? V.zg : scoped() ? powerFov(scopeSet(L).p) : V.ads ? V.za : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0)],
+    [
+      'sF',
+      V.glass
+        ? V.zg
+        : scoped() && !scopeOf(L).window
+          ? powerFov(scopeSet(L).p)
+          : V.ads
+            ? V.za
+            : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0),
+    ],
   ])
     V[k] += (to - V[k]) * e;
   V.fx3 = snap ? L.x : chase(V.fx3, V.gx, L.x, 14);
@@ -1566,7 +1584,7 @@ function fieldMarks(c, t, L, nt, whole) {
 }
 // Which way you look, along the top of the screen
 function compassStrip(c) {
-  if (UI.room || V.panel || scoped()) return;
+  if (UI.room || V.panel || (scoped() && !scopeOf(lead()).window)) return;
   const X = V.W / 2,
     wide = 210,
     now_ = (((V.fyaw * 180) / Math.PI) % 360) + 360;
@@ -1584,6 +1602,29 @@ function compassStrip(c) {
   c.lineTo(X - 4, 44);
   c.lineTo(X + 4, 44);
   c.fill();
+}
+// A holographic sight, with both eyes open: a square window in its hood, and the valley plain to see all round it
+function sightWindow(c, X, Y) {
+  const w = V.H * 0.25,
+    h = V.H * 0.2,
+    e = V.H * 0.02,
+    box = (x, y, a, b, r) => c.roundRect(X - x, Y - y, a, b, r);
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.5)';
+  c.shadowBlur = V.H * 0.03;
+  c.fillStyle = '#0c0f0e';
+  c.beginPath();
+  box(w + e, h + e, (w + e) * 2, h * 2 + e * 3.2, e * 1.5);
+  box(w, h, w * 2, h * 2, e * 0.8);
+  c.fill('evenodd');
+  c.restore();
+  c.strokeStyle = 'rgba(190,205,196,.22)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  box(w + e, h + e, (w + e) * 2, h * 2 + e * 3.2, e * 1.5);
+  c.stroke();
+  c.fillStyle = 'rgba(120,150,170,.05)'; // the glass
+  c.fillRect(X - w, Y - h, w * 2, h * 2);
 }
 // The cross in the middle shows how wide the shots go. With a scope or binoculars the rest of the screen goes dark
 function sights(c, L, at) {
@@ -1616,7 +1657,8 @@ function sights(c, L, at) {
       y = V.edge.x ? Y : V.edge.y < 0 ? 60 : V.H - 40;
     halo(c, V.edge.x ? (V.edge.x < 0 ? '◀' : '▶') : V.edge.y < 0 ? '▲' : '▼', x, y, '#ffe48a', 22);
   }
-  if (scope || V.glass) {
+  if (scope && scopeOf(L).window) sightWindow(c, X, Y);
+  else if (scope || V.glass) {
     const r = V.H * 0.46;
     const p_ = scope ? scopeSet(L).p : 9;
     // at 1x, with both eyes open, you still see past the scope
@@ -1668,9 +1710,10 @@ function sights(c, L, at) {
     folk = shot.q?.town ? shot.q : null, // someone who lives here would be hit
     col = folk ? AMBER : hit || (on && !block) ? RED : '#ffffff';
   if (scope) {
-    drawReticle(c, g.scope, X, Y, V.H * 0.46, rad * MIL, hit);
+    drawReticle(c, sightOf(p), X, Y, V.H * 0.46, rad * MIL, hit);
     c.textAlign = 'center';
-    under = Y - V.H * 0.36; // above, because the marks to hold with are below
+    if (scopeOf(L).window) under = Y + V.H * 0.27;
+    else under = Y - V.H * 0.36; // above, because the marks to hold with are below
   } else {
     const px = Math.min(V.H * 0.2, F.wide * rad) + 3 + (L.kick || 0) * 4;
     for (const [k, w] of [
@@ -1716,7 +1759,7 @@ function sights(c, L, at) {
   }
   if (on) {
     // how far the round will have dropped there, in the mils of the glass. The sights are true at 100 m
-    const drop = scope && far > 130 ? (-pathAt(g.ammo, far) / far) * 1000 : 0;
+    const drop = scope && !scopeOf(L).window && far > 130 ? (-pathAt(g.ammo, far) / far) * 1000 : 0;
     halo(c, name(on) + (drop >= 0.1 ? `, hold ${drop.toFixed(1)}` : ''), X, under, '#ffffff', 13);
     under += 16;
   }

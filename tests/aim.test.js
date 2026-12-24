@@ -39,6 +39,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     group(['DEREK', 'BRAD'].map(teamOf));
     pickTeams([G.teams.find(t => t.people.includes('brad')).id]);
     G.t = 11 * 60;
+    P('brad').sight = 'pr1'; // or it is one of two by chance
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false });
   });
   await p.keyboard.press('v');
@@ -170,6 +171,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       Object.assign(L, { cd: 0, rel: 0, mag: 20, shotT: -9, v: 0 });
       Object.assign(F.foes[0], { hp: 1e6, ar: 100, dead: false });
       F.shots = [];
+      F.held = false;
       F.trigger = true;
       fStep(1 / 30);
       F.trigger = false;

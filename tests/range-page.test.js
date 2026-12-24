@@ -128,7 +128,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       wipe();
       const q = F.range.papers[w_()];
       function w_() {
-        return ['shotgun', 'bow', 'pistol'].includes(F.range.gun) ? 0 : 2;
+        return ['shotgun', 'bow', 'pistol'].includes(F.range.gun) ? 0 : F.range.gun === 'lever' ? 1 : 2;
       }
       const drawn = people.some(k => k.g.visible) && F.range.gun === P(lead().id).weapon;
       // back on the target after each shot, as the big guns climb
@@ -139,19 +139,44 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       return { drawn, shots: F.range.shots, holes: q.holes.length };
     });
     check(`${w} can be picked, and hits the paper`, r.drawn && r.shots === 6 && r.holes >= 5, JSON.stringify(r));
-    if (['bow', 'm2', 'shotgun', 'rifle'].includes(w)) {
+    if (['bow', 'm2', 'shotgun', 'rifle', 'lever', 'svd'].includes(w)) {
       await ev(() => (V.panel = false));
       await shot('r3-' + w);
       await ev(() => openPanel(true));
     }
   }
+  await p.click('#watch [data-gun=m4]');
+  await p.click('#watch [data-r=mode]');
+  check('an M4 can be set to semi', await ev(() => modeOf(P(lead().id)) === 'semi'));
+  await p.click('#watch [data-r=mode]');
   await p.click('#watch [data-gun=ar15]');
+  for (const k of ['holo', 'pr1']) {
+    if ((await ev(() => sightOf(P(lead().id)))) !== k) await p.click('#watch [data-r=sight]');
+    const r = await ev(() => {
+      V.panel = false;
+      V.ads = true;
+      lookAt(F.foes[2], 1.3 * LIFE);
+      tick(40);
+      return [sightOf(P(lead().id)), scoped(), scopeSet(lead()).p];
+    });
+    check(
+      `the AR-15 is aimed through the ${k === 'holo' ? 'holographic sight' : '1-6 scope'}`,
+      r[0] === k && r[1] && r[2] === (k === 'holo' ? 1 : 2),
+      r.join(),
+    );
+    if (k === 'holo') check('and the view comes a little closer, as with iron sights', await ev(() => V.sF < FIELD.fov - 5), await ev(() => V.sF));
+    await shot('r3-sight-' + k);
+    await ev(() => ((V.ads = false), tick(20), openPanel(true)));
+  }
   await p.click('#watch [data-r=can]');
   check('a suppressor goes on', await ev(() => !!P(lead().id).can));
   await ev(() => {
     V.panel = false;
-    lookAt(F.foes[2], 1.3 * LIFE);
-    fire(3);
+    // the rounds spread, so until one hits
+    for (let i = 0; i < 25 && F.range.last?.kind !== 'man'; i++) {
+      lookAt(F.foes[2], 1.3 * LIFE);
+      fire(1);
+    }
     tick(4);
   });
   check(

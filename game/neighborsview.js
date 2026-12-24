@@ -347,6 +347,7 @@ function drawNeighbors(dt) {
           ? putPerson(p.skill, armed ? p.weapon : 'none', m, dt, {
               vest: armed && p.armor > 0,
               ruck: false,
+              sight: armed ? sightOf(p) : undefined,
               who: armed ? undefined : (BLENDER && modelWho(p.skill, p.skill === 'volunteer' ? p.weapon : 'none')) || undefined,
               talk,
               work: work && work.q ? work : null,
@@ -361,7 +362,11 @@ function drawNeighbors(dt) {
     q.people.forEach((i, n) => {
       const s = slot(n, 0),
         p = P(i);
-      putPerson(p.skill, p.weapon, { x: q.x + s.x, y: q.y + s.y, h: headTo(q, G.camp), v: 0, low: q.hide > G.t }, 0, { vest: p.armor > 0, ruck: p.ruck });
+      putPerson(p.skill, p.weapon, { x: q.x + s.x, y: q.y + s.y, h: headTo(q, G.camp), v: 0, low: q.hide > G.t }, 0, {
+        vest: p.armor > 0,
+        ruck: p.ruck,
+        sight: sightOf(p),
+      });
     });
   }
 }

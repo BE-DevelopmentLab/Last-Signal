@@ -220,11 +220,18 @@ function rangeShut() {
 function rangeKey(k, e) {
   if (k === '[' || k === ']' || k === 'n') nextGun(k === '[' ? -1 : 1);
   else if (k === 'u') fitRangeCan();
-  else if (k === 'y') wearLevel({ 0: 2, 2: 3, 3: 4, 4: 0 }[F.range.lv]);
+  else if (k === 'o') changeSight();
+  else if (k === 'j') {
+    if (!flipMode(lead())) return true;
+  } else if (k === 'y') wearLevel({ 0: 2, 2: 3, 3: 4, 4: 0 }[F.range.lv]);
   else if ('kcfqhp'.includes(k) || (k >= '0' && k <= '9'))
     return true; // nothing to give orders to
   else return false;
-  if (!e || !e.repeat) toast(`<b>${esc(gunName(P(lead().id)))}</b>${k === 'y' ? `<br>Targets: ${armorName(F.range.lv)}` : ''}`, 1600);
+  if (!e || !e.repeat)
+    toast(
+      `<b>${esc(gunName(P(lead().id)))}</b><br>${cap1(sightName(P(lead().id)))}${modeOf(P(lead().id)) ? ', ' + modeOf(P(lead().id)) : ''}${k === 'y' ? `<br>Targets: ${armorName(F.range.lv)}` : ''}`,
+      1600,
+    );
   drawWatch(true);
   fieldHud();
   return true;
@@ -236,6 +243,8 @@ function rangeClick(b) {
   if (d.gun) takeGun(d.gun);
   else if (d.lv) wearLevel(+d.lv);
   else if (d.r === 'can') fitRangeCan();
+  else if (d.r === 'sight') changeSight();
+  else if (d.r === 'mode') flipMode(lead());
   else if (d.r === 'side') turnTargets();
   else if (d.r === 'night') {
     F.range.night = !F.range.night;
@@ -274,7 +283,7 @@ function shotWords(k) {
 const gunFacts = w => {
   const g = GUNS[w],
     a = AMMO[g.ammo];
-  return `${a.name}${g.pellets ? `, ${g.pellets} pellets` : ''}. ${Math.round(a.fps * FPS)} m/s, ${w === 'bow' ? 'one at a time' : `${g.mag} rounds, ${g.auto ? 'automatic' : 'one shot each press'}`}. Sights true at ${a.zero} m`;
+  return `${a.name}${g.pellets ? `, ${g.pellets} pellets` : ''}. ${Math.round(a.fps * FPS)} m/s, ${w === 'bow' ? 'one at a time' : `${g.mag} rounds, ${g.select ? 'one shot each press or automatic' : g.auto ? 'automatic' : 'one shot each press'}`}, ${sightName(P(lead().id))}. Sights true at ${a.zero} m`;
 };
 function rangePanel() {
   const o = F.range,
@@ -286,7 +295,7 @@ function rangePanel() {
   return (
     `<div class="guns">${RANGE.list.map(w => `<button class="foe${o.gun === w ? ' sel' : ''}" data-gun="${w}" aria-pressed="${o.gun === w}"><b>${esc(WEAPONS[w].name)}</b><small>${AMMO[GUNS[w].ammo].name}</small></button>`).join('')}</div>` +
     `<p class="small">${esc(gunFacts(o.gun))}</p>` +
-    `<div class="row">${tog('can', p.can, 'Suppressor (U)', !canFor(o.gun))}${tog('night', o.night, 'Night')}${tog('side', o.side, 'Targets side on')}</div>` +
+    `<div class="row">${tog('can', p.can, 'Suppressor (U)', !canFor(o.gun))}${GUNS[o.gun].sights ? tog('sight', false, 'Other sight (O)') : ''}${GUNS[o.gun].select ? tog('mode', !p.semi, 'Full auto (J)') : ''}${tog('night', o.night, 'Night')}${tog('side', o.side, 'Targets side on')}</div>` +
     `<h3>Armor on the targets (Y)</h3><div class="grp">${[0, 2, 3, 4].map(v => `<button data-lv="${v}" class="${o.lv === v ? 'on' : ''}">${v ? NIJ[v].short : 'None'}</button>`).join('')}</div>` +
     `<h3>Last shot</h3><p><b>${esc(a)}</b><br>${esc(b)}</p>` +
     (s
@@ -301,7 +310,7 @@ function rangeHud() {
     p = P(L.id),
     n = chargesOn(L).length,
     h = [
-      `<span><b>${esc(gunName(p))}</b> ${L.rel > 0 ? 'reloading' : `<span class="mono">${L.mag}</span> loaded`}</span><span class="dim small">[ ] weapon, U suppressor, Y armor, R reload</span><button data-a="panel" class="small">${V.panel ? 'Back to shooting' : 'Weapons and settings'} (Tab)</button>`,
+      `<span><b>${esc(gunName(p))}</b> ${L.rel > 0 ? 'reloading' : `<span class="mono">${L.mag}</span> loaded`}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="dim small">[ ] weapon, U suppressor${GUNS[p.weapon].sights ? ', O sight' : ''}${GUNS[p.weapon].select ? ', J semi or auto' : ''}, Y armor, R reload</span><button data-a="panel" class="small">${V.panel ? 'Back to shooting' : 'Weapons and settings'} (Tab)</button>`,
       '',
       `<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="do:charge">Place a charge (G)</button>${F.range.night ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">Light (L)</button>` : ''}${n ? '<button data-a="blow">Set off the charge (T)</button>' : ''}<button data-a="map" style="margin-left:auto">Leave the range (V)</button>`,
       '',
@@ -309,7 +318,7 @@ function rangeHud() {
     j = h.join('|');
   $('fhud').classList.toggle('open', V.panel);
   document.body.classList.toggle('orders', V.panel);
-  document.body.classList.toggle('narrow', V.glass || !!scoped());
+  document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
   $('fodds').hidden = true;
   $('fbar').hidden = !F.deed;
   if (F.deed) $('fbar').firstChild.style.width = F.deed.at * 100 + '%';

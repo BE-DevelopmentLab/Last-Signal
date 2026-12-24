@@ -1815,7 +1815,7 @@ function takeKit(t, kit, p, haul = {}) {
     got('vest');
   }
   const bare_ = p.weapon === 'none',
-    w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
+    w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'lever', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
   if (w && (bare_ || (p.weapon === 'pistol' && !p.can))) {
     // whoever has a suppressor on theirs keeps it
     arm(p, w, WEAPONS[w].rounds);
@@ -1830,7 +1830,7 @@ function takeKit(t, kit, p, haul = {}) {
     else t.bag.scanner = 1;
     got('rad');
   }
-  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'canr', 'canp', 'vest', 'm4', 'ak', 'shotgun', 'pistol', 'uni', 'food'])
+  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'canr', 'canp', 'vest', 'm4', 'ak', 'lever', 'shotgun', 'pistol', 'uni', 'food'])
     while (kit[k] > 0 && hasRoom(t, k)) {
       kit[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
