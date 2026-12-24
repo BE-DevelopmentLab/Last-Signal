@@ -78,7 +78,7 @@ const kitIcon = (k, p) => {
     return q ? q[+(n !== 1)] : GEAR[k] ? (n > 1 ? GEAR[k].many : GEAR[k].name) : k;
   },
   cap1 = s => s[0].toUpperCase() + s.slice(1),
-  wears = (t, p) => (dressed(t) ? 'A captured uniform' : p.wears || 'Their own work clothes'),
+  wears = (t, p) => (dressed(t) ? 'A captured uniform' : (p.suit ? SUITS[p.id] : PEOPLE.find(q => q.id === p.id) || p).wears || 'Their own work clothes'),
   // "30 rounds each", said once so that nobody has to guess what a magazine or a box holds
   unitOf = w => (w === 'shotgun' ? 'shells' : w === 'bow' ? 'arrows' : 'rounds'),
   magLine = p => (gunPer(p) ? `${WEAPONS[p.weapon].pack[0]} of ${gunPer(p)} ${unitOf(p.weapon)}` : '');
@@ -166,8 +166,7 @@ function kitPerson(t, p, home, sure) {
       : `<b>${w.name}</b>`
   }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span>${p.weapon === 'none' ? '' : `<span class="dim small">${cap1(AMMO[GUNS[p.weapon].ammo].name)}, ${gunWorks(p.weapon)}, ${sightName(p)}</span>`}</div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
   h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? `Its pouches hold ${CARRY.vest} more` : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
-  if (sure && scoutGear(p.skill))
-    h += `<div class="krow"><h4>Leaf hood and cape: ${veilOn(p) ? 'on' : 'off'}<button data-veil="1">${veilOn(p) ? 'Take off' : 'Put on'}</button></h4><p class="small dim">I does the same on foot.</p></div>`;
+  if (sure && SUITS[p.id] && !UI.intro) h += kitSuit(p, home);
   if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
   if (home && !UI.intro) h += kitShoots(p, guns);
   if (gunPer(p)) h += kitBelt(p, belt, home);
@@ -184,6 +183,19 @@ function kitPerson(t, p, home, sure) {
         .join(', '),
     )}.</p>`;
   return h;
+}
+// The gear somebody found for them, or a word about where to look
+function kitSuit(p, home) {
+  const s = SUITS[p.id],
+    at = suitAt(p.id),
+    name = cap1(s.name);
+  if (at === 'on')
+    return `<div class="krow"><h4>${name}: worn${home ? '<button data-suit="0">Leave it at camp</button>' : ''}</h4>${
+      p.id === 'derek' ? `<h4>Leaf hood and cape: ${veilOn(p) ? 'on' : 'off'}<button data-veil="1">${veilOn(p) ? 'Take off' : 'Put on'}</button></h4>` : ''
+    }</div>`;
+  if (at === 'camp')
+    return `<div class="krow"><h4>${name}: at camp${home ? '<button data-suit="1">Put it on</button>' : ''}</h4><p class="small dim">The plates are gone, so it stops no bullets.</p></div>`;
+  return `<div class="krow"><h4>${name}: ${at[0] === '@' ? 'on its way to camp' : 'not found'}</h4>${at[0] === '@' ? '' : `<p class="small dim">${s.hint}</p>`}</div>`;
 }
 // Charges are packed one click at a time. When no more can go in, the next click puts them all back
 const moreCharge = t => G.camp.gear.charge > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR.charge.load);
@@ -322,6 +334,7 @@ function kitClick(e) {
   else if (d.less) w = packOne(t, p, d.less, -1);
   else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
   else if (d.veil) flipVeil(p);
+  else if (d.suit) wearSuit(t, p, d.suit === '1');
   else if (d.take) giveWeapon(t, p, d.take);
   else if (d.home) {
     const on = !t.bag[d.home];
@@ -357,7 +370,7 @@ function kitPicture(now) {
     p = P(KIT.who);
   if (!UI.kit || $('kit').hidden || !el || !t || !p || !RL.skins) return false;
   if (!kitS) kitScene();
-  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p), veil: veilOn(p) },
+  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p), suit: !!p.suit, veil: veilOn(p) },
     look = lookKey(p.skill, p.weapon, o) + p.id;
   if (look !== KIT.look) {
     KIT.look = look;

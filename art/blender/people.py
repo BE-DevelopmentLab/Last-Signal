@@ -5,6 +5,7 @@ import os, sys, math
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
+from types import SimpleNamespace
 from mathutils import Matrix
 
 OUT = out_dir()
@@ -14,21 +15,23 @@ fresh()
 CAMO = [('#454a33', 0.5), ('#352f24', 0.585), ('#827a60', 0.62)]
 WHO = {
     'brad': dict(
-        pants=('#5f5c45', '#6b6650', CAMO), jacket=('#4c5140', '#5a5d49'), hat='cap', hatc=('#5a5641', '#666149', CAMO), scarf=('#94866a', '#a3967a'),
-        rig=True, pack='ruck', packc=('#5d5540', '#4f4936'), rollc=('#4b4f55', '#3f4348'), gun='ar15', gloves=True, beard=1.0, cargo=True,
+        pants=('#46515c', '#535f6b'), jacket=('#4c5140', '#5a5d49'), hat='cap', hatc=('#5a5641', '#666149', CAMO), scarf=('#94866a', '#a3967a'), jeans=True, belt=True, holster=True,
+        pack='ruck', packc=('#5d5540', '#4f4936'), rollc=('#4b4f55', '#3f4348'), gun='ar15', gloves=True, beard=1.0, fur=('#5f381f', '#94603a'), skin=('#cb9d83', '#bb876c'), fine=1.3,
+        close=dict(jaw=1.07, nose=0.95, beard=1.0, eye='#5d717c', age=0.35),
     ),
     # an emergency room nurse, the medic: quilted vest, and a red trauma bag that can be seen from above
     'emily': dict(
         woman=True, pants=('#3f444a', '#4b5056'), jacket=('#6f7f86', '#7e8d93'), hat=None, hair='bun', fur=('#6d5238', '#8a6b49'), skin=('#c69a7e', '#b5866b'),
-        vest=('#2f3d48', '#3a4954'), pack='medic', packc=('#8a2f29', '#752621'), gun='pistol', belt=True, holster=True, cargo=True, armband=True,
+        vest=('#2f3d48', '#3a4954'), pack='medic', packc=('#8a2f29', '#752621'), gun='pistol', belt=True, holster=True, cargo=True, armband=True, fine=1.3,
+        close=dict(cheek=1.05, eye='#5c6a46', age=0.1),
     ),
-    # Brad's brother, the scout: waxed jacket, brimmed hat, field glasses, a light pack with snares
+    # Brad's brother, the scout: a hunting jacket and jeans, as Brad asked on Dec 24, 2026. Brimmed hat, field glasses, a light pack with snares
     'derek': dict(
-        pants=('#5f4f3c', '#6c5b45'), jacket=('#565a3c', '#646745'), hat='brim', hatc=('#5f543f', '#6d614a'), scarf=('#7c4a35', '#8a5840'), wide=1.07, beard=1.0,
-        fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5a4a35', '#4b3e2d'), rollc=('#5d6048', '#4e513c'), gun='rifle', gloves=True,
-        glasses2=True, belt=True, cargo=True, snares=True,
+        pants=('#34465e', '#435770'), jacket=('#6f6549', '#7d7254', [('#4b5236', 0.5), ('#4a3a28', 0.55), ('#91876a', 0.6), ('#262219', 0.645)]), hat='brim', hatc=('#5f543f', '#6d614a'), wide=1.03,
+        fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5a4a35', '#4b3e2d'), rollc=('#5d6048', '#4e513c'), gun='rifle', gloves=True, glovec=('#6d5334', '#5e472d'),
+        glasses2=True, belt=True, jeans=True, hunting=True, snares=True, fine=1.3, close=dict(jaw=1.04, nose=1.06, beard=1.0, eye='#5b6a70', age=0.75),
     ),
-    # the same man once the war is on, as Brad asked on Dec 24, 2026: helmet, mask, leaf hood and cape, plate carrier (scout.py). In the intro he is still 'derek'
+    # the same man in the recon suit he finds, as Brad asked on Dec 24, 2026: helmet, mask, leaf hood and cape, plate carrier (scout.py). Until then he is 'derek'
     'scout': dict(
         pants=('#6d6044', '#786a4b', [('#3d4a2d', 0.505), ('#4a3525', 0.545), ('#1b1a17', 0.6)]), jacket=('#6a5d42', '#77694a', [('#545a3a', 0.53), ('#4d3825', 0.57), ('#241f18', 0.63)]),
         hat=None, scarf=('#2a2822', '#35322a', [('#4a4330', 0.6)]), mask=True, fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5c5138', '#4d442f'),
@@ -38,18 +41,20 @@ WHO = {
     'amanda': dict(
         woman=True, pants=('#4c4438', '#595044'), jacket=('#64434b', '#724f57'), hat='beanie', hatc=('#4a4f57', '#585d65'), scarf=('#8d8672', '#9b947f'), jeans=True,
         hair='tail', fur=('#2b201b', '#40312a'), skin=('#d0a58c', '#c0917a'), satchel=('#6b4a2d', '#5a3d25'), pack='roll', packc=('#5d5540', '#4f4936'),
-        rollc=('#4f5a4a', '#434d3f'), gun='rifle', belt=True,
+        rollc=('#4f5a4a', '#434d3f'), gun='rifle', belt=True, fine=1.3, close=dict(cheek=1.1, lip=1.05, eye='#3f2c1f', age=0.1),
     ),
     # the mechanic: canvas work coat, jeans, tool belt, a coil of wire
     'jake': dict(
         pants=('#46525f', '#54606c'), jacket=('#8a6b42', '#99794d'), hat='beanie', hatc=('#7b4530', '#8a5238'), wide=0.97, jeans=True, beard=0.45,
         fur=('#5e3520', '#7d482c'), skin=('#cb9f86', '#b98a72'), pack='slim', packc=('#474a4c', '#3b3e40'), rollc=('#7a5a3a', '#694c31'), gun='shotgun',
-        gloves=True, glovec=('#9b8156', '#86704a'), belt=True, tools=True, coil=True,
+        gloves=True, glovec=('#9b8156', '#86704a'), belt=True, tools=True, coil=True, fine=1.3,
+        close=dict(jaw=0.95, nose=1.08, beard=0.45, eye='#5a452e', age=0.15),
     ),
     # sister of Brad and Derek, a teacher, at the radio: hooded jacket, spectacles, headset, a radio on her back
     'rachel': dict(
         woman=True, pants=('#5b5648', '#686254'), jacket=('#35495f', '#42566c'), hat=None, hair='bun', fur=('#4b3626', '#6e523b'), skin=('#c69b81', '#b4866c'),
-        spectacles=True, hood=True, headset=True, pack='radio', packc=('#565c45', '#484d39'), gun='pistol', belt=True, holster=True, jeans=True,
+        spectacles=True, hood=True, headset=True, pack='radio', packc=('#565c45', '#484d39'), gun='pistol', belt=True, holster=True, jeans=True, fine=1.3,
+        close=dict(nose=1.05, eye='#5b6f7d', age=0.25),
     ),
     # the ordinary coalition soldier: olive uniform, helmet and goggles, face wrapped, plate vest, a dull red band on the arm
     'foe': dict(
@@ -92,6 +97,25 @@ WHO = {
         woman=True, pants=('#4c5058', '#585c64'), jacket=('#86766c', '#77685f'), hat=None, hair='bun', fur=('#77706a', '#9a938b'), scarf=('#6d7a74', '#7a8781'),
         skin=('#c99d85', '#b98b74'), pack=None, packc=('#5b5344', '#4d4639'), gun=None, jeans=True, px=512,
     ),
+}
+# the family in the war gear they find (family.py). close, here and above: a careful face (face.py), and what is different about this one
+FINE = dict(px=2048, fine=1.7, jeans=False, cargo=True, gloves=True, belt=False, holster=False)
+WHO['bradwar'] = {
+    **WHO['brad'], **FINE, 'pants': ('#716a4a', '#7d7554', [('#4f5836', 0.51), ('#57432d', 0.56), ('#918767', 0.605), ('#2a241a', 0.65)]),
+    'jacket': ('#4a4f35', '#575c40'), 'hatc': ('#565237', '#625e41'), 'packc': ('#8d7650', '#7c6744'), 'rollc': ('#4a5034', '#3f452d', [('#6b6344', 0.56)]), 'glovec': ('#7a6443', '#6b5738'),
+}
+del WHO['bradwar']['scarf']
+WHO['emilywar'] = {
+    **WHO['emily'], **FINE, 'vest': None, 'hat': 'war', 'hair': 'tail', 'pants': ('#474d4c', '#535a58', [('#383e3e', 0.55)]), 'jacket': ('#5f7078', '#6c7d85'), 'glovec': ('#3d6b86', '#477a97'),
+}
+WHO['jakewar'] = {
+    **WHO['jake'], **FINE, 'belt': True, 'pants': ('#5b4a35', '#685641'),
+}
+WHO['amandawar'] = {
+    **WHO['amanda'], **FINE, 'belt': True, 'pants': ('#4f4f39', '#5b5b43', [('#3d3f2b', 0.55), ('#6d6a50', 0.61)]), 'glovec': ('#3a3a34', '#45453d'),
+}
+WHO['rachelwar'] = {
+    **WHO['rachel'], **FINE, 'headset': False, 'pants': ('#6a5f49', '#776b53'), 'glovec': ('#5f5138', '#6d5e43'),
 }
 NAME = next(a for a in sys.argv[sys.argv.index('--') + 2 :] if a in WHO)
 C = WHO[NAME]
@@ -160,7 +184,7 @@ def faded(c, k=0.35):
 
 
 def dyed(name, c, **k):
-    if NAME != 'brad' and not (NAME == 'un' and name in ('cap', 'plates')) and not (name == 'pack' and C['pack'] == 'medic'):
+    if NAME not in ('brad', 'bradwar') and not (NAME == 'un' and name in ('cap', 'plates')) and not (name == 'pack' and C['pack'] == 'medic'):
         c = (faded(c[0]), faded(c[1]), *c[2:])
     return cloth(name, c[:2], c[2] if len(c) > 2 else (), **k)
 
@@ -226,16 +250,30 @@ def bare_skin():
 
 
 FACE, EYE, BARE = face(), eye(), bare_skin()
+CLOSE = on('close')
+if CLOSE:
+    import face as careful
+
+    q_ = SimpleNamespace(**globals())
+    FACE, EYE = careful.skin(q_, CLOSE), careful.iris(CLOSE)
 PARTS = []  # dense, light, the bones that may move it
 
 
 def part(g, d, name, mat, n, bones, piece=None):
     """piece: the name of a separate shape in the finished file, for things that can be taken off"""
     o = g.mesh(d, name, mat)
-    lo = thin(o, int(n * (on('fine', 1) if name in ('pants', 'jacket', 'boots', 'mask', 'scarf') or name.startswith('hand') else 1)))
+    more = ('pants', 'jacket', 'boots', 'mask', 'scarf', *(('hair', 'cap', 'pack', 'roll', 'satchel') if on('close') else ()))
+    lo = thin(o, int(n * (on('fine', 1) if name in more or name.startswith('hand') else 1)))
     if piece:
         lo.vertex_groups.new(name=piece).add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
+    if name == 'head' and on('close'):
+        big(lo)
     PARTS.append((o, lo, bones))
+
+
+def big(lo):
+    """Marks what gets a larger share of the picture."""
+    lo.vertex_groups.new(name='larger').add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
 
 
 def hard(o, bones, piece=None):
@@ -306,8 +344,6 @@ def trunk(g):
     t = smin(t, limb(q, (-0.06, 0.02, 1.48), (0.06, 0.02, 1.48), 0.06, 0.06), 0.05)
     if LADY:
         t = smin(t, limb(g, (-0.06, -0.06, 1.3), (0.06, -0.06, 1.3), 0.068, 0.068), 0.06)
-    if NAME == 'derek':
-        t = smin(t, ball(g, (0, -0.05, 1.1), (0.14, 0.11, 0.13)), 0.05)
     hem = np.sqrt((g.x / 1.4) ** 2 + (g.y - 0.008) ** 2) - (0.129 + 0.014 * step(1.0, 0.88, g.z))
     t = smin(t, both(hem, np.abs(g.z - 0.97) - 0.09, 0.02), 0.06 if LADY else 0.04)
     for a in S:  # room for the seat of the trousers
@@ -335,15 +371,24 @@ d = smin(d, collar, 0.012)
 d = np.minimum(d, np.maximum(torso - 0.013, np.maximum(np.abs(g.x) - 0.016, np.maximum(g.y, np.abs(g.z - 1.2) - 0.31))))  # the zip
 for s in S:
     d = smin(d, np.maximum(torso - 0.018, box(g, (0.1 * s, -0.12, 0.965), (0.052, 0.09, 0.05), 0.012)), 0.006)  # hip pockets
+if on('hunting'):  # chest pockets with flaps, a row of buttons, a cord collar
+    for s in S:
+        d = np.minimum(d, np.maximum(torso - 0.019, box(g, (0.09 * s, -0.12, 1.29), (0.05, 0.09, 0.055), 0.01)))
+        d = np.minimum(d, np.maximum(torso - 0.024, box(g, (0.09 * s, -0.12, 1.352), (0.053, 0.09, 0.018), 0.006)))
+        d = np.minimum(d, np.maximum(torso - 0.025, box(g, (0.1 * s, -0.12, 1.018), (0.056, 0.09, 0.018), 0.006)))
 if on('hood'):
     q = np.sqrt((np.sqrt((g.x / 1.25) ** 2 + (g.y - 0.03) ** 2) - 0.085) ** 2 + ((g.z - 1.5 - 0.25 * (0.03 - g.y)) / 1.3) ** 2) - 0.026
     q = smin(q, ball(g, (0, 0.13, 1.44), (0.1, 0.045, 0.085)), 0.04)
     d = np.minimum(d, q - 0.012 * folds(g, (0.07, 0.07, 0.03), 41) + 0.003)
 part(g, d, 'jacket', JACKET, 1400, ARMS)
+if on('hunting'):
+    lapel = np.sqrt((np.sqrt((g.x / 1.06) ** 2 + (g.y - 0.012) ** 2) - 0.083) ** 2 + (np.maximum(np.abs(g.z - 1.528 - 0.12 * g.y) - 0.026, 0)) ** 2) - 0.0135
+    lapel = np.maximum(lapel, 0.012 - np.abs(g.x) - 9 * (g.y > 0)) - 0.0008 * np.sin(g.x * 700)
+    part(g, lapel, 'lapel', cloth('cord', ('#54402c', '#63503a'), worn='#8a7558'), 420, ['chest', 'neck'])
 jacket = PARTS[-1][0]
 if on('armband'):
     along = (g.x - SHO[0] - (g.z - SHO[2])) * 0.7071
-    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME == 'emily' else dyed('band', C['armband']), 130, ['upperarm_l'])
+    part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME.startswith('emily') else dyed('band', C['armband']), 130, ['upperarm_l'])
 if on('vest'):  # quilted
     v = bare - 0.023 - 0.011 * np.abs(np.sin(g.z * math.pi / 0.062)) ** 0.6
     v = np.maximum(np.maximum(v, 0.99 - g.z), np.abs(g.x) - 0.15 * WIDE - 0.045 * step(1.3, 1.18, g.z) - 0.06 * step(1.16, 1.06, g.z))
@@ -472,7 +517,7 @@ elif KIND == 'radio':
     hard(tube(BLACK, (-0.115, 0.24, 1.54), (-0.14, 0.31, 2.1), 0.0055, 4), ['chest'])  # whip aerial
     for i in range(3):
         hard(prim('torus', RIG, (0.165, 0.2, 1.27), (0, math.pi / 2, 0.06 * i), major_radius=0.075 - 0.004 * i, minor_radius=0.009, major_segments=14, minor_segments=4), ['chest'])
-    for a in S:
+    for a in S if not on('close') else ():
         hard(cube(PACK, (0.09 * a, -0.0, 1.5), (0.02, 0.11, 0.008), (0, 0, 0), 0.003), ['chest'])
 if KIND not in ('radio', 'medic', None):
     if KIND == 'roll':  # nothing but a blanket roll, slung across
@@ -482,7 +527,7 @@ if KIND not in ('radio', 'medic', None):
     r = np.where(np.abs(np.abs(g.x) - 0.1) < 0.011, r + 0.007, r)
     part(g, r, 'roll', ROLL, 260, ['chest'])
 for a in S:  # shoulder straps
-    if KIND in ('slim', 'medic', 'radio', 'roll'):
+    if KIND in ('slim', 'medic', 'radio', 'roll') and not on('close'):
         for u, v_ in (((0.1 * a, 0.12, 1.46), (0.1 * a, 0.02, 1.512)), ((0.1 * a, 0.02, 1.512), (0.1 * a, -0.075, 1.46)), ((0.1 * a, -0.075, 1.46), (0.115 * a, -0.125, 1.33))):
             m_, d_ = [(p_ + q_) / 2 for p_, q_ in zip(u, v_)], [q_ - p_ for p_, q_ in zip(u, v_)]
             L_ = math.hypot(d_[1], d_[2])
@@ -520,10 +565,30 @@ h = smin(h, limb(g, (-0.015, -0.0855, 1.624), (0.015, -0.0855, 1.624), 0.005, 0.
 furry = step(1.66, 1.64, g.z - 0.045 * step(-0.07, 0.0, g.y)) * step(0.025, 0.0, g.y) * step(1.565, 1.58, g.z)
 furry = furry * (1 - step(0.028, 0.02, np.abs(g.x)) * step(0.013, 0.008, np.abs(g.z - 1.6285)))
 h = h - on('beard', 0.0) * furry * (0.004 + 0.006 * noise(g, (0.008, 0.008, 0.016), 14))
-part(g, h, 'head', FACE, 1300, ['head', 'neck'])
+if CLOSE:
+    g = Grid((-0.14, -0.21, 1.44), (0.14, 0.15, 1.84), 0.002 if FAST else 0.0011)
+    h = careful.head(g, SimpleNamespace(**globals()), CLOSE)
+part(g, h, 'head', FACE, 4200 if CLOSE else 1300, ['head', 'neck'])
+CROWN = PARTS[-1][1]
+if CLOSE:
+    g = Grid((-0.14, -0.21, 1.44), (0.14, 0.15, 1.84), 0.003 if FAST else 0.0018)
 for s in S:
-    hard(prim('uv_sphere', EYE, (0.031 * s, -0.074, 1.689), radius=0.0128, segments=8, ring_count=6), ['head'])
+    if CLOSE:
+        hard(prim('uv_sphere', EYE, (careful.EX * s, careful.EY, careful.EZ), radius=careful.BALL, segments=14, ring_count=10), ['head'])
+        big(PARTS[-1][1])
+    else:
+        hard(prim('uv_sphere', EYE, (0.031 * s, -0.074, 1.689), radius=0.0128, segments=8, ring_count=6), ['head'])
 HAT = C['hat']
+if CLOSE and HAT in ('beanie', 'cap', 'brim'):  # no skin under a hat, where it could show through the light one
+
+    import bmesh
+
+    b = bmesh.new()
+    b.from_mesh(CROWN.data)
+    over = {'beanie': 1.75, 'cap': 1.755, 'brim': 1.765}[HAT]
+    bmesh.ops.delete(b, geom=[v for v in b.verts if v.co.z + 0.12 * v.co.y > over], context='VERTS')
+    b.to_mesh(CROWN.data)
+    b.free()
 if HAT == 'cap':
     c = ball(g, (0, 0.012, 1.722), (0.083, 0.104, 0.083))
     c = both(c - 0.003 * folds(g, (0.05, 0.05, 0.05), 15), 1.722 - g.z + 0.12 * (g.y - 0.0) * 0.4, 0.004)
@@ -540,7 +605,7 @@ elif HAT == 'beanie':
     fold = ball(g, (0, 0.016, 1.724), (0.092, 0.113, 0.13)) - 0.0018 * np.sin(a * 44)
     tilt = g.z - 1.728 + 0.12 * g.y
     c = np.minimum(np.maximum(c, -tilt), both(fold, np.abs(tilt - 0.012) - 0.021, 0.005))
-    part(g, c, 'cap', CAP, 420, ['head'])
+    part(g, c, 'cap', CAP, 1500 if CLOSE else 420, ['head'])
 elif HAT == 'helmet':
     g2 = Grid((-0.15, -0.17, 1.62), (0.15, 0.19, 1.88), 0.003 if FAST else 0.002)
     ax = np.abs(g2.x)
@@ -573,8 +638,11 @@ if on('hair'):
         h2 = np.maximum(ball(g2, (0, 0.02, 1.69), (0.08, 0.1, 0.1)), np.maximum(g2.z - 1.745, 0.012 - g2.y))
         h2 = np.maximum(h2, 1.6 - g2.z)
     else:
-        h2 = ball(g2, (0, 0.017, 1.712), (0.083, 0.106, 0.108))
-        line = 1.752 - 1.75 * (g2.y + 0.088) - 0.25 * np.abs(g2.x) + 0.024 * np.exp(-(((g2.x - 0.022) / 0.028) ** 2))  # the hairline, down in front of the ears
+        h2 = ball(g2, (0, 0.019, 1.716), (0.0775, 0.1005, 0.1) if CLOSE else (0.083, 0.106, 0.108))
+        if CLOSE:  # combed back to the bun, in locks
+            h2 = h2 - strand - 0.0035 * folds(g2, (0.016, 0.2, 0.02), 52)
+            strand = 0.3 * strand
+        line = 1.752 - 1.75 * (g2.y + 0.088) - 0.25 * np.abs(g2.x) + 0.024 * np.exp(-(((g2.x - 0.022) / (0.045 if CLOSE else 0.028)) ** 2))  # the hairline, down in front of the ears
         h2 = np.maximum(h2, np.maximum(line, 1.61) - g2.z)
         h2 = np.where((np.abs(g2.x - 0.022) < 0.0022) & (g2.z > 1.77) & (g2.y < 0.05), h2 + 0.003, h2)  # parting
     if on('hair') == 'short':  # cropped at the back and sides, longer and swept over on top
@@ -588,10 +656,12 @@ if on('hair'):
         h2 = smin(h2, limb(g2, (0, 0.145, t0 - 0.05), (0.03, 0.125, t0 - 0.2), 0.027, 0.012), 0.015)
     part(g2, h2 - strand, 'hair', HAIR, 620, ['head'])
 if on('spectacles'):
+    Y, R_ = (-0.0925, 0.0165) if CLOSE else (-0.104, 0.0185)
+    n, w_ = (20, 0.0012) if CLOSE else (12, 0.0022)
     for a in S:
-        hard(prim('torus', BLACK, (0.032 * a, -0.104, 1.688), (math.pi / 2, 0, 0.12 * a), major_radius=0.0185, minor_radius=0.0022, major_segments=12, minor_segments=4), ['head'])
-        hard(tube(BLACK, (0.052 * a, -0.1, 1.692), (0.078 * a, 0.01, 1.695), 0.002, 4), ['head'])
-    hard(tube(BLACK, (-0.014, -0.107, 1.692), (0.014, -0.107, 1.692), 0.0022, 4), ['head'])
+        hard(prim('torus', BLACK, (0.032 * a, Y, 1.688), (math.pi / 2, 0, 0.12 * a), major_radius=R_, minor_radius=w_, major_segments=n, minor_segments=4), ['head'])
+        hard(tube(BLACK, ((0.0335 + R_) * a, Y + 0.004, 1.692), (0.078 * a, 0.01, 1.695), w_, 4), ['head'])
+    hard(tube(BLACK, (R_ - 0.0325, Y - 0.003, 1.692), (0.0325 - R_, Y - 0.003, 1.692), w_, 4), ['head'])
 if on('headset'):
     for a in S:
         hard(tube(BLACK, (0.078 * a, 0.015, 1.685), (0.106 * a, 0.015, 1.685), 0.034, 12, 0.029), ['head'])
@@ -722,9 +792,12 @@ elif GUN:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
 # ---- Guns and gear that anyone can be given ----
 ASIDE = {}  # each piece is painted on its own patch of ground, so that they do not shade one another
 STILL = ['RPK', 'PKM', 'M249', 'M4', 'M110', 'SVD', 'DSHK', 'M2']
+if NAME.endswith('war'):
+    import family
+
+    family.wear(SimpleNamespace(**globals()))
 if on('leaves'):
     import scout
-    from types import SimpleNamespace
 
     scout.wear(SimpleNamespace(**globals()))
     jacket = copy(jacket, 'jacket_kept')  # the leaves are put on after the pictures are painted
@@ -1077,8 +1150,21 @@ if rifle:
     rifle.vertex_groups.new(name='RIFLE').add(range(len(rifle.data.vertices)), 1.0, 'REPLACE')
     high, low = join([rifle_hi, high], NAME + '_dense'), join([rifle, low], NAME)
     pieces.append('RIFLE')
+grown = low.vertex_groups.get('larger')
+if grown:  # shares of the picture go by size, so the face is made larger for as long as it is laid out
+    co = np.empty(len(low.data.vertices) * 3, F)
+    low.data.vertices.foreach_get('co', co)
+    ours = np.array([any(q.group == grown.index for q in v.groups) for v in low.data.vertices])
+    now = co.reshape(-1, 3).copy()
+    now[ours] = (now[ours] - (0, 0, 1.68)) * 2.3 + (0, 0, 1.68)
+    low.data.vertices.foreach_set('co', now.ravel())
+    low.data.update()
 unwrap(low, 0.002, 60)
-bake(high, low, 2048, 0.012, 0.03, 0.25, 0.8)
+if grown:
+    low.data.vertices.foreach_set('co', co)
+    low.data.update()
+    low.vertex_groups.remove(low.vertex_groups['larger'])
+bake(high, low, 2048, 0.012, 0.03, 0.25, 0.8, ('face', 'eye') if CLOSE else ())
 high.hide_render = True
 off = {}
 for name in pieces:

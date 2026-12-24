@@ -1076,7 +1076,7 @@ const PEOPLE = [
     roles: ['soldier'],
     weapon: 'ar15',
     kit: 'Field dressing, wire cutters',
-    wears: 'Field cap, scarf, olive shirt, camouflage trousers',
+    wears: 'Cap, olive jacket, scarf, jeans',
     bio: '38. A cop, and 10th Mountain before that, with two tours in Afghanistan. Brother of Derek and Rachel, married to Emily. Sleeps badly.',
   },
   {
@@ -1086,7 +1086,7 @@ const PEOPLE = [
     roles: ['scout'],
     weapon: 'rifle',
     kit: 'Binoculars, snares',
-    wears: 'Helmet, leaf hood and cape, face mask, plate carrier, camouflage, knee pads',
+    wears: 'Camouflage hunting jacket, jeans, brimmed hat',
     bio: 'Brother of Brad and Rachel, married to Amanda. Has hunted these ridges every fall for years, and has friends in Flag Pond and Asheville.',
   },
   {
@@ -1096,7 +1096,7 @@ const PEOPLE = [
     roles: ['cryptographer'],
     weapon: 'rifle',
     kit: 'Notebooks, code wheel',
-    wears: 'Wool cap, wool coat, scarf, jeans',
+    wears: 'Wool cap, scarf, wine-red jacket, jeans',
     bio: 'Married to Derek. Does crosswords in pen, and has never met a code she could leave alone.',
   },
   {
@@ -1120,6 +1120,46 @@ const PEOPLE = [
     bio: 'Sister of Brad and Derek, married to Jake. Taught school. Learns anything, and can teach it to anyone. Runs the radio.',
   },
 ];
+// The gear that waits somewhere in the valley for each of them, as Brad asked on Dec 24, 2026: they begin in their own clothes, find it, and put it on
+// at camp like a ruck. Only a look: the plates are gone from the carriers, and nobody is harder to see in it. at: a place with a stock, in PLACE_DEFS
+const SUITS = {
+  derek: {
+    name: 'recon suit',
+    at: 'CONVOY',
+    wears: 'Helmet, leaf hood and cape, face mask, camouflage, knee pads',
+    hint: 'The Guard had scouts with the convoy that was wrecked. Their gear may still be in the trucks.',
+  },
+  emily: {
+    name: 'medic’s gear',
+    at: 'STATION',
+    wears: 'Helmet with red crosses, gray-blue jacket, carrier with bandage pouches, blue gloves',
+    hint: 'The ambulance crew at the fire station had helmets and carriers for bad calls.',
+  },
+  brad: {
+    name: 'patrol gear',
+    at: 'SCHOOL',
+    wears: 'Field cap, headset, olive jacket, carrier, camouflage trousers',
+    hint: 'A Guard unit slept at the old school, and left in a hurry.',
+  },
+  jake: {
+    name: 'mechanic’s gear',
+    at: 'GARAGE',
+    wears: 'Wool cap, goggles, canvas work coat, black carrier, tool belt, knee pads',
+    hint: 'Tate fixed trucks for the Guard, and was paid in whatever they had.',
+  },
+  amanda: {
+    name: 'map reader’s gear',
+    at: 'TOWER',
+    wears: 'Wool cap, headset, scarf, wine-red jacket, carrier with a map case',
+    hint: 'Somebody watched the valley from the fire tower, with maps and a headset.',
+  },
+  rachel: {
+    name: 'radio operator’s gear',
+    at: 'HAMSHACK',
+    wears: 'Blue hooded jacket, headset, spectacles, carrier with two radios',
+    hint: 'Whoever ran the ham shack also went out with radios on their chest.',
+  },
+};
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
 // rounds: what someone usually carries. per: rounds in one magazine, box, drum or belt, whose name is in pack. lb: weight in pounds
 const WEAPONS = {

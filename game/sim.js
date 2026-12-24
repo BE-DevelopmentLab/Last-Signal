@@ -123,6 +123,7 @@ function newGame(seed) {
   );
   const stripped = pick(['FARM', 'ORCHARD', 'SAWMILL', 'QUARRY']);
   G.stock[stripped] = {};
+  G.suits = Object.fromEntries(Object.keys(SUITS).map(k => [k, SUITS[k].at]));
   truth(PLACE[stripped].name + ' had already been stripped by looters.');
   for (const p of PEOPLE) addTeam(p.id.toUpperCase(), [p.id]);
   G.posts = [ri(2), 2 + ri(2)].map((i, k) => ({ id: 'LP' + (k + 1), spot: i, x: LP_POS[i].x, y: LP_POS[i].y, down: 0, guards: 5 + ri(4), fuel: 1 + ri(4) }));
@@ -1967,6 +1968,7 @@ function unload(t) {
     got.push('an FRS handheld');
     t.bag.foundf = 0;
   }
+  got.push(...dropSuits(t));
   return got;
 }
 
@@ -2386,6 +2388,7 @@ function doTask(t, k, dt) {
         t.bag.foundf = 1;
         got.push('a walkie-talkie');
       }
+      got.push(...takeSuits(t, pl.id));
       const left = Object.values(s).some(v => v > 0),
         rest = left ? ` Still here: ${loadWords(s) || 'a little'}.` : '';
       observe(t, {

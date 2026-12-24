@@ -159,7 +159,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The bow makes almost no noise. Arrows fly slowly and drop: the marks under the cross show 45 to 90 m. Rifle plates stop arrows, soft vests do not. About two arrows in three can be picked up again.
 - The camp starts with one bow and 18 arrows. Another bow is at the farm. The workshop makes both.
 - A bow or a pistol can be carried as a second weapon, chosen on the Kit screen. N changes weapon on foot.
-- Derek's leaf hood and cape come on and off, with I on foot or on the Kit screen. It is only a look: it changes nothing about being seen.
+- All six begin in their own clothes: Derek in a hunting jacket and jeans. Better gear waits for each of them somewhere in the valley (`SUITS` in `game/data.js`): Derek's recon suit is in the wrecked convoy. Whoever searches the place finds it, and once it is at camp it is put on and left there on the Kit screen, like a ruck. The suit's leaf hood and cape can stay off. It is only a look: it stops no bullets and hides nobody. In a game saved before this, all of it waits at camp.
 - Games saved before this get the same things when they are loaded.
 - Test: `node tests/quiet.test.js`, and `node tests/quiet-page.test.js shots` in the real page.
 
