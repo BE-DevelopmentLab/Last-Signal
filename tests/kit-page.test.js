@@ -196,6 +196,25 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('kit-on-foot');
   await p.keyboard.press('Escape');
   check('Escape closes it and stays on foot', await ev(() => $('kit').hidden && !!UI.field));
+  // the scout's leaf hood and cape
+  await p.waitForFunction(() => scoutGear('scout'), null, { timeout: 60000 });
+  await ev(() => {
+    leaveField();
+    goWith(G.teams.find(t => t.people.includes('derek')));
+  });
+  const cape = () =>
+    ev(() => {
+      __ls.draw();
+      return people.slice(0, peopleN).find(q => q.g.who === 'scout').g.bones.veil.visible;
+    });
+  check('the scout starts in the leaf hood and cape', await cape());
+  await p.keyboard.press('i');
+  check('I takes them off on foot', !(await cape()));
+  await p.keyboard.press('k');
+  await ev(() => ((KIT.who = 'derek'), drawKit(true)));
+  await p.click('[data-veil]');
+  check('and the Kit screen puts them on again', await cape());
+  await shot('kit-scout');
   await b.close();
   srv.close();
   console.log(errs.length ? 'PROBLEMS\n' + errs.join('\n') : 'all good');

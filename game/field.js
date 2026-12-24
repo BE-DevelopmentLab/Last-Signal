@@ -390,7 +390,9 @@ function fieldKey(k, e) {
     if (q) fieldAct(q.do === 'loot' ? 'loot' : 'do:' + q.do);
     return false;
   } else if (k === 'n') otherWeapon();
-  else if (k === 'j') {
+  else if (k === 'i') {
+    if (!e || !e.repeat) switchVeil();
+  } else if (k === 'j') {
     if (!e || !e.repeat) selector();
   } else if (k === 'g') fieldAct('do:charge');
   else if (k === 't') {
@@ -424,6 +426,15 @@ function otherWeapon() {
 function selector() {
   const L = (F.who ? [lead()] : F.men).filter(m => m && flipMode(m));
   toast(L.length ? L.map(m => `${esc(first(m.id))}: ${modeOf(P(m.id))}`).join('<br>') : 'Only an M4 has a switch for full auto.', 1800);
+  fieldHud();
+}
+// I: the scout's leaf hood and cape, on or off, whoever is led
+const veilWearer = () => (dressed(UI.field) ? null : F.men.find(m => up(m) && scoutGear(P(m.id).skill)));
+function switchVeil() {
+  const m = veilWearer();
+  if (!m) return;
+  flipVeil(P(m.id));
+  toast(`${esc(first(m.id))} ${veilOn(P(m.id)) ? 'pulls the leaf hood and cape on' : 'takes the leaf hood and cape off'}.`, 1800);
   fieldHud();
 }
 function runNow() {
@@ -738,6 +749,7 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'volley') fireTogether();
   else if (d.a === 'kit') openKit();
   else if (d.a === 'swap') otherWeapon();
+  else if (d.a === 'veil') switchVeil();
   else if (d.a === 'mode') selector();
   else if (d.a === 'panel') openPanel();
   else if (d.a === 'run') runNow();
@@ -820,7 +832,7 @@ function fieldHud() {
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${(F.who ? [lead()] : F.men).some(m => m && GUNS[P(m.id).weapon].select) ? '<button data-a="mode">Semi or full auto (J)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${veilWearer() ? `<button data-a="veil" class="${veilOn(P(veilWearer().id)) ? 'on' : ''}">Leaf cape (I)</button>` : ''}${(F.who ? [lead()] : F.men).some(m => m && GUNS[P(m.id).weapon].select) ? '<button data-a="mode">Semi or full auto (J)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
@@ -1221,10 +1233,10 @@ function drawField() {
       m.tilt = lerp(m.tilt || 0, m === L && F.sights && F.s - (m.shotT ?? -9) > 0.8 ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
-      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p) });
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p), veil: veilOn(p) });
     }
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
-  for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false });
+  for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false, veil: veilOn(P(c.id)) });
   drawHands(room, dt);
   for (const f of F.foes)
     if (F.range || (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6)))

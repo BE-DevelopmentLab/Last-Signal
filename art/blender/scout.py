@@ -213,7 +213,9 @@ def wear(q):
 
     # ---- The hood, and the painted leaves ----
     o = sheet(hood_points(), net, 'hood', 0.003)
-    q.PARTS.append((o, thin(o, 1000), ['head', 'neck', 'chest']))
+    net_ = thin(o, 1000)
+    net_.vertex_groups.new(name='VEIL').add(range(len(net_.data.vertices)), 1.0, 'REPLACE')  # it comes off, leaves and all
+    q.PARTS.append((o, net_, ['head', 'neck', 'chest']))
     for k in range(KINDS):
         rows = leaf_outline(k)
         x0, z0 = (k % 5) * 0.2, 0.3 + (k // 5) * 0.24  # laid out side by side, facing -y
@@ -225,7 +227,7 @@ def wear(q):
                 o.data.flip_normals()
         lo.vertex_groups.new(name='LEAF').add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
         q.PARTS.append((hi, lo, None))
-    q.ASIDE['LEAF'] = 3.0
+    q.ASIDE['LEAF'], q.ASIDE['VEIL'] = 3.0, 6.0
 
 
 def leaves(proto, q):

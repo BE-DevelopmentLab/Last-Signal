@@ -166,6 +166,8 @@ function kitPerson(t, p, home, sure) {
       : `<b>${w.name}</b>`
   }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span>${p.weapon === 'none' ? '' : `<span class="dim small">${cap1(AMMO[GUNS[p.weapon].ammo].name)}, ${gunWorks(p.weapon)}, ${sightName(p)}</span>`}</div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
   h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? `Its pouches hold ${CARRY.vest} more` : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
+  if (sure && scoutGear(p.skill))
+    h += `<div class="krow"><h4>Leaf hood and cape: ${veilOn(p) ? 'on' : 'off'}<button data-veil="1">${veilOn(p) ? 'Take off' : 'Put on'}</button></h4><p class="small dim">I does the same on foot.</p></div>`;
   if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
   if (home && !UI.intro) h += kitShoots(p, guns);
   if (gunPer(p)) h += kitBelt(p, belt, home);
@@ -319,6 +321,7 @@ function kitClick(e) {
   else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = packOne(t, p, d.less, -1);
   else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
+  else if (d.veil) flipVeil(p);
   else if (d.take) giveWeapon(t, p, d.take);
   else if (d.home) {
     const on = !t.bag[d.home];
@@ -354,7 +357,7 @@ function kitPicture(now) {
     p = P(KIT.who);
   if (!UI.kit || $('kit').hidden || !el || !t || !p || !RL.skins) return false;
   if (!kitS) kitScene();
-  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p) },
+  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p), veil: veilOn(p) },
     look = lookKey(p.skill, p.weapon, o) + p.id;
   if (look !== KIT.look) {
     KIT.look = look;

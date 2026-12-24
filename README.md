@@ -159,6 +159,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The bow makes almost no noise. Arrows fly slowly and drop: the marks under the cross show 45 to 90 m. Rifle plates stop arrows, soft vests do not. About two arrows in three can be picked up again.
 - The camp starts with one bow and 18 arrows. Another bow is at the farm. The workshop makes both.
 - A bow or a pistol can be carried as a second weapon, chosen on the Kit screen. N changes weapon on foot.
+- Derek's leaf hood and cape come on and off, with I on foot or on the Kit screen. It is only a look: it changes nothing about being seen.
 - Games saved before this get the same things when they are loaded.
 - Test: `node tests/quiet.test.js`, and `node tests/quiet-page.test.js shots` in the real page.
 
