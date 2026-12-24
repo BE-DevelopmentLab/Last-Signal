@@ -34,6 +34,7 @@ const F = {
   rooms: {},
   caught: [], // soldiers who gave up
   booms: [],
+  arrows: [], // lying about, whole enough to use again: quiet.js
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
 };
@@ -78,6 +79,7 @@ function fEnter(t) {
     caught: [],
     talk: null, // with whom, see neighbors.js
     booms: [],
+    arrows: [],
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
@@ -94,6 +96,7 @@ function fLeave() {
   if (t) {
     sumHaul();
     handsLeave();
+    hushLeave(t);
   }
   for (const p of G.patrols) {
     delete p.fight;
@@ -412,7 +415,7 @@ function coverNear(q, from, rad) {
 // Everything between the muzzle and the end of a bullet's reach that is not a person: [{ d, keep }], nearest first.
 // keep is the share of its speed left after going through; 0 stops it. what: its name on the screen. top: how high it stands, in real metres, if a bullet can pass over it
 function inTheWay(x, y, dx, dy, id, stems = F.stems) {
-  const kind = AMMO[id].cls > 4 ? 'heavy' : AMMO[id].cls > 2 ? 'rifle' : 'small',
+  const kind = AMMO[id].stuck ? 'arrow' : AMMO[id].cls > 4 ? 'heavy' : AMMO[id].cls > 2 ? 'rifle' : 'small',
     L = [];
   for (const b of SOLIDS) {
     const d = wallHit(x, y, dx, dy, BODY.reach, b);
@@ -522,7 +525,8 @@ const offGuard = f => {
 function shoot(who, a, foe, opt = {}) {
   // who fires along heading a. Returns false if they cannot
   const p = foe ? null : P(who.id),
-    g = gunOf(who);
+    g = gunOf(who),
+    hush = p ? hushOf(p) : null; // quiet.js
   if (who.cd > 0 || who.rel > 0) return false;
   if (who.mag <= 0) {
     reload(who, foe);
@@ -536,6 +540,7 @@ function shoot(who, a, foe, opt = {}) {
   who.cd = g.cd * (opt.slow || 1);
   who.kick = 1;
   who.shotT = F.s;
+  who.flash = hush ? hush.flash : 190;
   const sp = g.spread * (opt.spread || 1) * (who.v > 3 ? 2.2 : 1) * (p && p.wound ? 1.4 : 1) * (who.sup > F.s ? 1.7 : 1) * (who.arm ? 1.6 : 1);
   const aim = opt.aim || 'chest',
     skill = foe ? (who.role === 'marksman' ? 'soldier' : 'foe') : p.vol && !p.trained ? 'green' : JUDGE[p.skill] ? p.skill : 'other',
@@ -564,18 +569,24 @@ function shoot(who, a, foe, opt = {}) {
       blood: !!o.q && !o.r.stopped,
       first: !k, // one flash and one empty case for each shot, however many pellets
       gun: foe ? who.gun : p.weapon,
+      hush: !!hush,
     });
+    if (g.ammo === 'arrow' && o.d < 200 && Math.random() < QUIET.arrow.keep)
+      F.arrows.push({ x: who.x + Math.sin(h) * (o.d - 1), y: who.y + Math.cos(h) * (o.d - 1), z: o.q || o.what === 'The ground' ? null : o.z, h });
     if (!o.q) continue;
     if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
   }
-  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who), who);
+  const last = F.shots[F.shots.length - 1];
+  if (F.sound) F.sound(foe ? who.gun : p.weapon, dist(who, lead() || who), who, !!hush);
   if (!foe) {
     if (hits.size) F.hitT = F.s;
     const first = [...hits][0];
     if (first && who === lead()) F.word = { t: F.s, q: first[0], r: first[1] };
-    noise(who, p.weapon);
-    if (F.rule === 'ambush') F.sprung = true;
+    if (!hush) {
+      noise(who, p.weapon);
+      if (F.rule === 'ambush') F.sprung = true;
+    }
   }
   for (const [q, r] of hits) {
     if (q.town) folkHit(q, !foe, r.fatal || r.dmg >= FOLK.shot.dies);
@@ -583,12 +594,13 @@ function shoot(who, a, foe, opt = {}) {
       P(q.id).armor = q.ar;
       hitMan(q);
       if (!F.t || !G.teams.includes(F.t)) return true;
-    } else if (q.hp <= 0) killFoe(q);
+    } else if (q.hp <= 0) killFoe(q, false, hush);
     else {
       const s = squadOf(q);
       if (s) alarm(s, 'shot');
     }
   }
+  if (hush && F.t) whisper(who, hush, last);
   return true;
 }
 function reload(m, foe) {
@@ -598,9 +610,10 @@ function reload(m, foe) {
     return;
   }
   const p = P(m.id),
-    g = GUNS[p.weapon];
-  if (g.mag && p.ammo <= 0 && F.t.carry.ammo > 0) {
-    F.t.carry.ammo--;
+    g = GUNS[p.weapon],
+    [pile, k] = ammoPile(p.weapon, F.t);
+  if (g.mag && p.ammo <= 0 && pile[k] > 0) {
+    pile[k]--;
     p.ammo = WEAPONS[p.weapon].per;
   }
   if (p.ammo > m.mag && m.mag < g.mag) m.rel = g.reload;
@@ -674,7 +687,8 @@ const calm = (p, rest) => {
     F.t.run = false;
   }
 };
-function killFoe(f, bled) {
+// hush: how close another soldier must be to hear them fall, when nothing louder gave it away. One of QUIET
+function killFoe(f, bled, hush) {
   f.dead = true;
   f.hp = 0;
   const p = squadOf(f);
@@ -693,6 +707,7 @@ function killFoe(f, bled) {
     look: 0,
   });
   if (!p) return;
+  if (hush && !p.fight) return hushed(p, f, hush.fall, F.bodies[F.bodies.length - 1]);
   if (bled && !p.fight) {
     // died of it after the shooting stopped
     p.n--;
@@ -755,6 +770,16 @@ function alarm(p, why) {
   });
   tryReport(t);
 }
+// Nobody is left of this patrol. New ones come a day later
+function patrolGone(p, t) {
+  p.truck = false;
+  for (const q of G.trucks) if (q.owner === p.id) q.owner = null;
+  calm(p, 1440);
+  p.n = 5 + ri(3);
+  patrolLost(p, t);
+  F.foes = F.foes.filter(f => f.p !== p.id);
+  truth(`${p.id} patrol was wiped out, and replaced a day later.`);
+}
 function endFight(p) {
   // dead, driven off, or shaken off
   if (p.town) return posseEnds(p);
@@ -792,12 +817,7 @@ function endFight(p) {
     calm(p, 0);
     if (!p.n && !p.law) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
   } else if (p.n < 2) {
-    p.truck = false;
-    calm(p, 1440);
-    p.n = 5 + ri(3);
-    patrolLost(p, t);
-    F.foes = F.foes.filter(f => f.p !== p.id);
-    truth(`${p.id} patrol was wiped out, and replaced a day later.`);
+    patrolGone(p, t);
   } else if (gone) {
     p.n = Math.min(7, p.n);
     F.foes = F.foes.filter(f => f.p !== p.id || !f.dead);
@@ -955,11 +975,11 @@ function spotRange(p, m, f) {
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
   if (P(m.id).skill === 'scout') r *= 0.8;
   r *= 1 + Math.max(0, F.men.length - 2) * 0.05;
-  if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, 190);
+  if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, m.flash ?? 190);
   if (f && f.role === 'marksman') r *= SQUAD.eyes;
   if (F.rule === 'ambush' && m.v < 1 && m.low) r *= 0.7;
   if (f && Math.abs(wrap(headTo(f, m) - f.h)) > 1.25) r *= 0.35;
-  if (!p.fight && dressed(t) && F.s - (m.shotT ?? -9) > 4) r = Math.max(Math.min(r, 30), r * 0.5);
+  if (!p.fight && dressed(t) && (m.flash === 0 || F.s - (m.shotT ?? -9) > 4)) r = Math.max(Math.min(r, 30), r * 0.5);
   if (!p.fight && looksPlain(t)) r *= FOLK.plain;
   if (p.fight) r = Math.max(r * (F.flee ? lerp(...FIELD.slip, Math.max(w, brushAt(m.x, m.y) * 0.6)) : 1.7), m.low && brushAt(m.x, m.y) > 0.6 ? 28 : 45);
   return Math.max(r, STEALTH.near);
@@ -1136,6 +1156,7 @@ function fStep(dt) {
     if (!F.men.some(m => up(m) && bodyFor(m, L))) stripDone();
   }
   burnStep(L, moving, dt);
+  arrowsStep();
   handsStep(L, moving, dt);
   neighborsStep(L, dt);
   // firing: you, then everyone else by their orders
@@ -1415,6 +1436,14 @@ function foesStep(dt) {
           continue;
         }
       }
+      if (f.heldT > F.s) {
+        // someone has them from behind
+        f.v = 0;
+        f.seen = true;
+        f.seenT = F.s;
+        f.tg = f.ear = null;
+        continue;
+      }
       f.kick = Math.max(0, f.kick - dt * 7);
       if (f.rel > 0) {
         f.rel -= dt;
@@ -1544,10 +1573,12 @@ function foesStep(dt) {
       }
     }
     if (!p.fight) {
+      hushStep(p, L);
+      const lure = p.lure && p.lure.t > F.s ? p.lure : null;
       p.note = clamp(
         (p.note || 0) +
           (at
-            ? dt * (STEALTH.slow + best * 1.3) * (p.hunt === t.id || p.raid ? 3 : 1)
+            ? dt * (STEALTH.slow + best * 1.3) * (p.hunt === t.id || p.raid || p.keen > F.s ? 3 : 1)
             : ear && p.note < STEALTH.heard
               ? dt * 0.35
               : -dt * (isWary(p) ? 0.06 : 0.3)),
@@ -1555,7 +1586,7 @@ function foesStep(dt) {
         1,
       );
       if (p.mode === 'ambush' && at) p.note = 1;
-      if (!p.law && !p.raid) waryStep(p, L, at || ear);
+      if (!p.law && !p.raid) waryStep(p, L, at || ear || lure);
       if (p.note >= 1 && p.law) {
         // the UN and the deputies do not open fire. They look, and most of them call it in
         p.note = 0;

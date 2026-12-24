@@ -350,7 +350,13 @@ const notorious = p => (p.fame || 0) >= FOLK.fame.known,
   held_ = b => Object.values(b).some(v => v > 0);
 // Nobody in the group has anything a soldier would ask about. Food and medicine are no crime
 const bare = t =>
-  !t.radio && !t.truck && !held_(t.bag) && !t.carry.batt && !t.carry.ammo && !t.carry.parts && alive(t).every(p => p.weapon === 'none' && !(p.armor > 0));
+  !t.radio &&
+  !t.truck &&
+  !held_(t.bag) &&
+  !t.carry.batt &&
+  !t.carry.ammo &&
+  !t.carry.parts &&
+  alive(t).every(p => p.weapon === 'none' && !p.second && !(p.armor > 0));
 // By day they pass for people from the valley. After dark nobody has any business being out
 const looksPlain = t => !isNight() && bare(t) && !alive(t).some(notorious);
 const gearNear = (t, r = 200) => G.gear.filter(g => (g.camp ? atCamp(t) : dist(g, t) < r));
@@ -380,9 +386,10 @@ function shedGear(t, id = G.nextId++) {
       carry: { batt: c.batt, ammo: c.ammo, parts: c.parts },
     };
   for (const p of alive(t)) {
-    if (p.weapon !== 'none' || p.armor > 0) g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, armor: p.armor || 0, lv: p.lv };
+    if (p.weapon !== 'none' || p.armor > 0) g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, second: p.second, armor: p.armor || 0, lv: p.lv };
     p.weapon = 'none';
-    p.ammo = p.armor = 0;
+    p.ammo = p.armor = p.can = 0;
+    p.second = null;
   }
   for (const k in t.bag) t.bag[k] = 0;
   t.uni = false;
@@ -410,7 +417,13 @@ function armUp(t) {
       if (mine && p.weapon === 'none') {
         p.weapon = w.weapon;
         p.ammo = w.ammo;
-      } else if (w.weapon !== 'none') spare.push(w.weapon);
+        p.can = w.can || 0;
+        p.second = w.second || null;
+      } else {
+        if (w.weapon !== 'none') spare.push(w.weapon);
+        if (w.can) t.bag[canFor(w.weapon)] = (t.bag[canFor(w.weapon)] || 0) + 1;
+        if (w.second) t.bag[w.second.weapon] = (t.bag[w.second.weapon] || 0) + 1;
+      }
       if (w.armor > 0) {
         if (mine && !(p.armor > 0)) Object.assign(p, { armor: w.armor, lv: w.lv });
         else if (w.armor >= LOOT.vestMin) spare.push('vest');
