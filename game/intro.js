@@ -508,7 +508,7 @@ function atHome() {
     {
       text: 'Open the gun cabinet',
       keys: 'E',
-      why: 'You can take one long gun or the pistol. Compare them before you choose.',
+      why: 'Compare them before you choose. A second weapon can come along, if you accept its weight.',
       to: pt(3.7, 0.9),
       near: 7,
       use: () => {
