@@ -1,4 +1,4 @@
-// Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js, game/models-trees.js, game/models-scout.js and game/models-family.js (the six in their war gear) and game/models-fleet.js (fetched once the title is up),
+// Puts the light models into game/models-data.js (people), game/models-cars.js, game/models-buildings.js, game/models-trees.js, game/models-scout.js and game/models-family.js (the six in the gear they find) and game/models-fleet.js (fetched once the title is up),
 // so that the game still opens from a file with nothing to build. node art/blender/pack.js <folder>
 // To change or add a few and leave the rest: node art/blender/pack.js <folder> rachel ranch
 const fs = require('fs'),

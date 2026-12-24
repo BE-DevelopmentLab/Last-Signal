@@ -1,5 +1,5 @@
-"""What the rest of the family wears once the war is on, each for their own job, as Brad asked on Dec 24, 2026 ("go for the rest of the family", after Derek in scout.py).
-people.py calls wear() while it builds one of them: bradwar, emilywar, jakewar, amandawar, rachelwar. In the story before the war they still wear their own clothes."""
+"""What the rest of the family wears in the gear they find, each for their own job, as Brad asked on Dec 24, 2026 ("go for the rest of the family", after Derek in scout.py).
+people.py calls wear() while it builds one of them: bradwar, emilywar, jakewar, amandawar, rachelwar. Until they find it they wear their own clothes, as Brad asked for Derek."""
 from kit import *
 import scout
 

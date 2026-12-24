@@ -1096,7 +1096,7 @@ const PEOPLE = [
     roles: ['cryptographer'],
     weapon: 'rifle',
     kit: 'Notebooks, code wheel',
-    wears: 'Wool cap, scarf, wine-red jacket, jeans',
+    wears: 'Wool cap, wine-red wool coat, scarf, brown trousers',
     bio: 'Married to Derek. Does crosswords in pen, and has never met a code she could leave alone.',
   },
   {
@@ -1116,7 +1116,7 @@ const PEOPLE = [
     roles: ['radio operator'],
     weapon: 'pistol',
     kit: 'Wire antenna, Morse key',
-    wears: 'Blue hooded jacket, jeans, headset, spectacles',
+    wears: 'Blue hooded jacket, headset, spectacles, tan trousers',
     bio: 'Sister of Brad and Derek, married to Jake. Taught school. Learns anything, and can teach it to anyone. Runs the radio.',
   },
 ];

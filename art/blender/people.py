@@ -1148,6 +1148,10 @@ pieces = [g_.name for g_ in low.vertex_groups if g_.name.isupper()]
 if rifle:
     soft(rifle, 35)
     rifle.vertex_groups.new(name='RIFLE').add(range(len(rifle.data.vertices)), 1.0, 'REPLACE')
+    ASIDE['RIFLE'] = 3.0  # painted beside them, so that it leaves no shadow on the chest of someone who holds another weapon, or none
+    for o in (rifle_hi, rifle):
+        for v in o.data.vertices:
+            v.co.x += ASIDE['RIFLE']
     high, low = join([rifle_hi, high], NAME + '_dense'), join([rifle, low], NAME)
     pieces.append('RIFLE')
 grown = low.vertex_groups.get('larger')
