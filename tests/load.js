@@ -18,6 +18,7 @@ const fs = require('fs'),
       'raid.js',
       'captive.js',
       'quiet.js',
+      'range.js',
     ],
   }; // files that need each other
 module.exports = (files, extra = '') =>

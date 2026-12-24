@@ -146,6 +146,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Watching changes nothing: the test plays the same game with and without it and compares. Orders still need what your people know, so a post has to be scouted before it can be attacked.
 - Test: `node tests/watch-page.test.js <folder>`.
 
+**Firing range (Dec 24, 2026):** open the game with `?demo` and press Firing range, on the title page or in the panel on the right. Rules are in `game/range.js`, the look in `game/rangeview.js`, numbers in `RANGE` in `data.js`; Brad has not confirmed these choices yet.
+
+- All 14 weapons, with the same bullets, spread, recoil, armor and cover as in the game. Ammunition does not run out, but magazines still have to be changed. Explosive charges work too.
+- The DShK and the M2 come on trucks in the game and nobody can carry them. Here one person fires them, with about half the spread soldiers get.
+- A soldier and a paper target at 25, 50, 100, 200, 300, 400 and 500 m. At 60 m more soldiers stand behind a wood wall, a small and a big tree, a brick wall, and the doors and engine of a car. Whoever falls gets up after 3 seconds.
+- The card in the corner shows where the last round landed. The panel gives its speed and force, what the armor did, and how close together the holes are.
+- `[` and `]` change the weapon, U the suppressor, Y the armor on the targets. Tab opens the panel, V leaves.
+- The game you were playing waits meanwhile, and is not saved over.
+- Tests: `node tests/range.test.js`, `node tests/range-page.test.js <folder>`.
+
 **Sound (Dec 23, 2026):** every sound is worked out in code; there are no recordings, so there is no license to keep. `game/sounds.js` makes them, `game/hear.js` decides what is heard, numbers are in `SOUND` in `data.js`. Brad has not confirmed these choices yet.
 
 - On foot you hear with the ears of whoever leads: from the left or right, duller behind you and through walls, and later when far off. Soldiers out of sight can be heard.

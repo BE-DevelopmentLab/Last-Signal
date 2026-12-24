@@ -258,9 +258,11 @@ function watchPick(x, y) {
 // ---------- The panel ----------
 function drawWatch(force) {
   if (!WATCH.on) return;
-  if (WATCH.game !== G) watchStep();
-  let h = `<h2>Enemy<span class="st">demo</span></h2><button class="wide" data-w="show">${WATCH.show ? 'Show only what we know' : 'Show everything'}</button>`;
-  if (WATCH.show) {
+  const tab = (id, name, on) => `<button data-w="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}">${name}</button>`,
+    tabs = `<h2>Demo</h2><div class="grp tabs">${tab('enemy', 'Enemy', !F.range)}${tab('range', 'Firing range', !!F.range)}</div>`;
+  if (!F.range && WATCH.game !== G) watchStep();
+  let h = F.range ? tabs + rangePanel() : tabs + `<button class="wide" data-w="show">${WATCH.show ? 'Show only what we know' : 'Show everything'}</button>`;
+  if (WATCH.show && !F.range) {
     const a = Math.round(G.en.alert),
       row = (id, name, n, text) =>
         `<button class="foe${WATCH.follow === id ? ' sel' : ''}" data-f="${esc(id)}" aria-pressed="${WATCH.follow === id}"><b>${esc(name)}</b><span class="st">${n}</span><small>${esc(text)}</small></button>`;
@@ -297,7 +299,10 @@ function initWatch() {
   $('watch').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.w) {
+    if (b.dataset.w === 'range') rangeOpen();
+    else if (b.dataset.w === 'enemy') F.range && leaveField();
+    else if (F.range) rangeClick(b);
+    else if (b.dataset.w) {
       WATCH.show = !WATCH.show;
       WATCH.follow = null;
       drawWatch(true);

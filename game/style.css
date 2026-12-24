@@ -1491,3 +1491,49 @@ p.demo {
   border-left: 3px solid var(--acc);
   background: var(--p2);
 }
+/* The firing range, a tab of the demo */
+#watch .tabs {
+  display: flex;
+  margin: 8px 0;
+}
+#watch .tabs button {
+  flex: 1;
+}
+.range #right > :not(#watch) {
+  display: none;
+}
+#watch .guns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+#watch .guns .foe {
+  margin: 0;
+}
+#watch .row {
+  margin: 6px 0;
+}
+@media (min-width: 761px) {
+  .demo.range #right {
+    width: 330px;
+    max-height: calc(100% - 74px);
+  }
+}
+.range #fmap {
+  border-radius: 8px;
+  width: 200px;
+  height: 200px;
+}
+.range.narrow #fmap {
+  visibility: visible;
+}
+.range.orders #fmap {
+  right: auto;
+  left: 16px;
+}
+.range #clock,
+.range #stores,
+.range #speed,
+.range #bRoom {
+  display: none;
+}

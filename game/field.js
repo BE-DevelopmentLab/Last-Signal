@@ -36,7 +36,7 @@ function goWith(t) {
     toast(`Groups of up to ${FIELD.maxPeople} can be led on foot. Split this one first.`);
     return;
   }
-  if (!FIELD.anyTime && !atCamp(t) && !teamPath(t)) {
+  if (!FIELD.anyTime && !F.range && !atCamp(t) && !teamPath(t)) {
     toast(`${esc(t.id)}: you have no contact with them. You can join a team at camp or in radio reach.`);
     return;
   }
@@ -112,6 +112,7 @@ function leaveField(why) {
   cam3.fov = 38;
   for (const b of SOLIDS) if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = true;
   if (G.teams.includes(t)) heard(t, atCamp(t) ? 'At camp' : 'Last seen');
+  if (F.range) rangeShut();
   if (why) toast(esc(why), 7000);
   drawLeft(true);
 }
@@ -120,6 +121,7 @@ const working = t => !t.drive.x && !t.drive.y && !!(t.tasks.length || t.hide > G
 const fieldRate = () => {
   const t = UI.field,
     u = Math.min(1, UI.speed);
+  if (F.range) return 0; // no time passes there
   if (F.hot()) return u * FIELD.fightPerSec;
   if (inSight()) return u * FIELD.minPerSec;
   return working(t) ? UI.speed * TUNE.minPerSec : UI.speed * FIELD.minPerSec;
@@ -334,6 +336,7 @@ const bePerson = id => {
 };
 function fieldKey(k, e) {
   if (talkKey(k)) return true;
+  if (F.range && rangeKey(k, e)) return true;
   if (k === 'k' || (k === 'escape' && UI.kit)) {
     openKit(k === 'k' ? undefined : false);
     UI.kit ? freeMouse() : holdMouse();
@@ -712,6 +715,7 @@ function hiddenText(L) {
 function fieldHud() {
   const t = UI.field;
   if (!t || !G.teams.includes(t)) return;
+  if (F.range) return rangeHud();
   const L = lead(),
     seen = F.foes.filter(f => f.seen && !f.dead),
     nr = L && seen.length ? Math.min(...seen.map(f => dist(f, L))) : 0,
@@ -827,6 +831,7 @@ function raidLine(L) {
   return `<b class="k-good">You have the radio.</b> <span>${F.pack ? `Packing stores: ${loadWords(t.carry) || 'nothing yet'}.` : go}</span>`;
 }
 function drawMini(t) {
+  if (F.range) return rangeCard();
   topo = topo || paperMap(1400);
   const cv = $('fmap'),
     c = cv.getContext('2d'),
@@ -1118,10 +1123,11 @@ function drawField() {
   for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false });
   drawHands(room, dt);
   for (const f of F.foes)
-    if (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6))
+    if (F.range || (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6)))
       // a trunk that hides them for an instant does not make them blink
       putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, {
-        vest: !f.folk,
+        vest: F.range ? !!F.range.lv : !f.folk,
+        dead: f.dead,
         role: f.role,
         who: f.who,
         ruck: f.folk ? false : undefined,
@@ -1421,7 +1427,7 @@ function fieldMarks(c, t, L, nt, whole) {
   }
   // the nearest name wins where two would overlap, and nobody sees the valley through a wall
   const named = [];
-  for (const p of houseAt(L) ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
+  for (const p of houseAt(L) || F.range ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
     const m = dist(p, L);
     if (m > 70 && m < 1500) {
       const q = at(p.x, p.y, 24);
@@ -1575,6 +1581,7 @@ function fieldMarks(c, t, L, nt, whole) {
     c.fillStyle = L.mag <= GUNS[P(L.id).weapon].mag * 0.25 ? '#ffb28c' : '#f4f6ee';
     c.fillText(text, q.x + 24 + w / 2, q.y + 8);
   }
+  if (F.range) rangeMarks(c);
   sights(c, L, at);
 }
 // Which way you look, along the top of the screen
@@ -1640,7 +1647,7 @@ function sights(c, L, at) {
   }
   let under = Y + 34;
   const name = f => {
-    const n = f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
+    const n = F.range ? f.name : f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
     return `${n[0].toUpperCase() + n.slice(1)}, ${Math.round(far / 5) * 5} m`;
   };
   if (!armed || V.glass) {
