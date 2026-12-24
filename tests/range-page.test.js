@@ -164,6 +164,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       r[0] === k && r[1] && r[2] === (k === 'holo' ? 1 : 2),
       r.join(),
     );
+    if (k === 'holo') check('and the view comes a little closer, as with iron sights', await ev(() => V.sF < FIELD.fov - 5), await ev(() => V.sF));
     await shot('r3-sight-' + k);
     await ev(() => ((V.ads = false), tick(20), openPanel(true)));
   }
@@ -171,8 +172,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('a suppressor goes on', await ev(() => !!P(lead().id).can));
   await ev(() => {
     V.panel = false;
-    lookAt(F.foes[2], 1.3 * LIFE);
-    fire(3);
+    // the rounds spread, so until one hits
+    for (let i = 0; i < 25 && F.range.last?.kind !== 'man'; i++) {
+      lookAt(F.foes[2], 1.3 * LIFE);
+      fire(1);
+    }
     tick(4);
   });
   check(

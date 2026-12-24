@@ -1231,7 +1231,16 @@ function fieldCam(L, rdt) {
     ['sD', eye1 ? 0 : gun.dist],
     ['sU', eye1 ? 0 : gun.up + (L.low && !car ? FIELD.over.low : 0)],
     ['sS', eye1 || car ? 0 : gun.side * V.side],
-    ['sF', V.glass ? V.zg : scoped() ? powerFov(scopeSet(L).p) : V.ads ? V.za : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0)],
+    [
+      'sF',
+      V.glass
+        ? V.zg
+        : scoped() && !scopeOf(L).window
+          ? powerFov(scopeSet(L).p)
+          : V.ads
+            ? V.za
+            : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0),
+    ],
   ])
     V[k] += (to - V[k]) * e;
   V.fx3 = snap ? L.x : chase(V.fx3, V.gx, L.x, 14);
@@ -1791,7 +1800,7 @@ function sights(c, L, at) {
   if (scope) {
     drawReticle(c, sightOf(p), X, Y, V.H * 0.46, rad * MIL, hit);
     c.textAlign = 'center';
-    if (scopeOf(L).window) under = Y + V.H * 0.25;
+    if (scopeOf(L).window) under = Y + V.H * 0.27;
     else under = Y - V.H * 0.36; // above, because the marks to hold with are below
   } else {
     const px = Math.min(V.H * 0.2, F.wide * rad) + 3 + (L.kick || 0) * 4;

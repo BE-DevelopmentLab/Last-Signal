@@ -7,7 +7,7 @@ const RETICLES = {
   holo() {
     const g = glass();
     g.ring = { r: 9.9, w: 0.6, tick: 2.6 };
-    g.dots.push([0, 0, 0.29, true]);
+    g.dots.push([0, 0, 0.55, true]); // twice as large as the real one, or it is lost on a screen
     return g;
   },
   // lines: [from x, from y, to x, to y, width]. fine: only drawn when a mil is wide enough on the screen to tell the marks apart
