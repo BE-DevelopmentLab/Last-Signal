@@ -410,20 +410,23 @@ const FIELD = {
   steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
   // the view from behind: how far back, how high above the eyes and how far to the right, in map metres. aim: the same with the gun up
   dist: 14.5,
-  distMin: 9,
-  distMax: 42,
-  over: { up: 0.9, side: 3.7 },
-  gunUp: { dist: 9.5, up: 0.6, side: 4 },
-  car: { dist: 62, up: 15 },
+  distMin: 6.5, // the wheel moves it between these, also while walking
+  distMax: 26,
+  distIn: 14, // and no further back than this indoors, or it would end up out in the yard
+  // the head stays under the cross and to one side of it, so that nothing hides what lies ahead. low: how much more above the eyes when crouching
+  nearIn: 5.5, // how close the ceiling may push it
+  over: { up: 2.2, side: 2.8, low: 0.8 },
+  gunUp: { dist: 9.5, up: 2, side: 3.1 },
+  car: { dist: 55, up: 14, zoom: [0.75, 1.5] }, // zoom: how much of that the wheel takes off or adds
   eyes: [7.9, 4.6], // how high the eyes are, standing and low
   pitch: 0.06, // how far down they look at the start, in radians
   pitchMax: 1.05, // up and down
   turn: 0.0022, // radians for each dot the mouse moves
   fov: 58,
-  fovAim: 32,
-  scope: [6, 2.6, 12], // the angle seen through a rifle scope: at first, and the least and most the wheel gives
+  fovIn: 68, // indoors the view is wider, because walls keep it close
+  fovAim: [32, 22, 46], // with the gun up and no scope: at first, and the least and most the wheel gives
   glass: [7, 2.4, 16], // and through binoculars
-  sway: 0.0011, // how much the sights drift when standing still, in radians
+  sway: 0.0006, // how much the sights drift when standing still, in radians
   kick: 0.00016, // how much the gun climbs with each shot, for each square root of a joule
   held: 0.45, // how wide shots go with the gun up, and fired from the hip
   hip: 1.6,
@@ -452,20 +455,26 @@ const FIELD = {
   downTime: 40,
   foeFire: 5, // downTime: seconds to reach someone who is down. foeFire: how many soldiers shoot at once
 };
+// Rifle scopes, with their least and most power and the one they start at. The reticles are in scopes.js, and GUNS says which gun has which
+const SCOPES = {
+  pr1: { name: '1-6x, PR1-MIL', power: [1, 6], start: 2 },
+  cmr: { name: '2-10x, CMR-MIL', power: [2, 10], start: 4 },
+  pr2: { name: '3.6-18x, PR2-MIL', power: [3.6, 18], start: 8 },
+};
 // Shooting on foot. spread in radians, cd and reload in seconds, range in metres
 // ammo: the round it fires, from AMMO below. range: how far your people will shoot by themselves; the bullet itself flies on
 const GUNS = {
-  ar15: { ammo: 'r556', range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
+  ar15: { ammo: 'r556', scope: 'pr1', range: 150, cd: 0.14, mag: 30, reload: 2.2, spread: 0.026, auto: true },
   ak: { ammo: 'r762', range: 145, cd: 0.15, mag: 30, reload: 2.4, spread: 0.022, auto: true },
-  rifle: { ammo: 'r3006', scope: true, range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
+  rifle: { ammo: 'r3006', scope: 'cmr', range: 190, cd: 1.2, mag: 5, reload: 2.8, spread: 0.007 },
   shotgun: { ammo: 'b00', pellets: 9, range: 62, cd: 0.8, mag: 5, reload: 3, spread: 0.07 },
   pistol: { ammo: 'p9', range: 85, cd: 0.26, mag: 15, reload: 1.6, spread: 0.028 },
-  m4: { ammo: 'r556', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
+  m4: { ammo: 'r556', scope: 'pr1', range: 150, cd: 0.13, mag: 30, reload: 2.2, spread: 0.024, auto: true },
   rpk: { ammo: 'r762', range: 160, cd: 0.12, mag: 75, reload: 4, spread: 0.03, auto: true, slow: 0.9, pins: true },
   pkm: { ammo: 'r54', range: 170, cd: 0.1, mag: 100, reload: 7, spread: 0.04, auto: true, slow: 0.8, pins: true },
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
-  m110: { ammo: 'r308', scope: true, range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
-  svd: { ammo: 'r54', scope: true, range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  m110: { ammo: 'r308', scope: 'pr2', range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
+  svd: { ammo: 'r54', scope: 'cmr', range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
   bow: { ammo: 'arrow', range: 75, cd: 0.4, mag: 1, reload: 1.8, spread: 0.014 }, // reload: taking the next arrow and drawing it
   none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };

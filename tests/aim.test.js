@@ -230,6 +230,134 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   );
   await p.evaluate(() => lookAt(F.foes[0], 4.5));
   await shot('3-scope');
+  // the wheel, the shoulders, and a view that never moves by itself
+  r = await p.evaluate(() => {
+    const wheel = (f, n = 1) => {
+        for (let i = 0; i < n; i++) fieldZoom(f);
+        tick(20);
+      },
+      rest = () => (V.zoomT = -1e9),
+      o = {},
+      s = scopeSet(lead());
+    lookAt(F.foes[0], 4.5);
+    wheel(0.8, 30);
+    o.most = [s.p, V.sF];
+    // a mil on the glass is a mil of drop, at every power
+    const px = () => pxPerRad() * MIL,
+      want = () => {
+        const q = V.v.set(F.foes[0].x, footAt(F.foes[0]) + 4.5, F.foes[0].y).project(cam3).y,
+          w = V.v.set(F.foes[0].x, footAt(F.foes[0]) + 4.5 - dist(lead(), F.foes[0]) * MIL * 2, F.foes[0].y).project(cam3).y;
+        return ((q - w) / 2) * V.H;
+      };
+    o.mil = [px() * 2, want()];
+    wheel(1.25, 30);
+    o.least = [s.p, s.over];
+    rest();
+    wheel(1.25);
+    o.past = [s.over, scoped(), V.near > 4];
+    rest();
+    wheel(0.8);
+    o.back = [s.over, scoped()];
+    V.ads = false;
+    wheel(1.25, 30);
+    o.far = V.fD;
+    wheel(0.8, 30);
+    o.near = V.fD;
+    V.fD = FIELD.dist;
+    const L = lead(),
+      side = () => {
+        tick(40);
+        const x = cam3.position.x - L.x,
+          y = cam3.position.z - L.y;
+        return Math.sign(x * Math.cos(V.fyaw) + y * Math.sin(V.fyaw));
+      };
+    o.side = [side(), (fieldKey('x', {}), side()), (fieldKey('x', {}), side())];
+    return o;
+  });
+  const near = (a, b, e = 0.02) => Math.abs(a - b) <= Math.abs(b) * e;
+  check('the wheel turns the 2-10 scope to 10 power', near(r.most[0], 10) && near(r.most[1], 6.35, 0.05), r.most.join());
+  check('a mil on the glass is a mil out there', near(...r.mil, 0.04), r.mil.map(q => q.toFixed(1)).join());
+  check(
+    'turned back it stops at 2 power, then looks past the scope, and in again',
+    r.least.join() === '2,false' && r.past.join() === 'true,false,true' && r.back.join() === 'false,true',
+    JSON.stringify(r),
+  );
+  check('without the gun up it brings the view closer and further', r.far === 26 && r.near === 6.5, r.far + ', ' + r.near);
+  check('X looks over the other shoulder and back', r.side.join() === '1,-1,1', r.side.join());
+  r = await p.evaluate(() => {
+    const o = {};
+    // a long fight must not turn you
+    V.ads = true;
+    tick(20);
+    const at = { yaw: V.fyaw, pitch: V.fpitch };
+    for (let i = 0; i < 30; i++) {
+      Object.assign(lead(), { cd: 0, rel: 0, mag: 20 });
+      F.trigger = true;
+      tick(1);
+      F.trigger = false;
+      tick(3);
+    }
+    tick(90);
+    o.shots = [V.fyaw - at.yaw, V.fpitch - at.pitch];
+    // one false report of a jump, in between small moves
+    V.ads = false;
+    const yaw = V.fyaw;
+    for (const x of [4, 5, 600, 4, -9]) lookBy(x, 0);
+    o.jump = V.fyaw - yaw;
+    const was = V.fyaw;
+    for (const x of [20, 60, 140, 260, 200]) lookBy(x, 0);
+    o.flick = V.fyaw - was;
+    V.fyaw = was;
+    // the pointer leaves the picture at its edge
+    V.edge = { x: 0.6, y: 0 };
+    ov.dispatchEvent(new PointerEvent('pointerleave'));
+    const y2 = V.fyaw;
+    tick(30);
+    o.left = V.fyaw - y2;
+    return o;
+  });
+  check('30 shots do not turn the view to the side', Math.abs(r.shots[0]) < 0.004 && r.shots[1] > -0.15, r.shots.map(q => q.toFixed(4)).join());
+  check(
+    'a mouse that reports a jump does not spin the view, and a real flick still turns it',
+    Math.abs(r.jump) < 0.03 && r.flick > 0.5,
+    r.jump.toFixed(3) + ', ' + r.flick.toFixed(2),
+  );
+  check('a pointer that left the picture does not go on turning it', Math.abs(r.left) < 1e-6, r.left);
+  await p.evaluate(() => {
+    keys.clear();
+    window.y3 = V.fyaw;
+  });
+  await p.keyboard.down('.');
+  await p.keyboard.down('Shift');
+  await p.keyboard.up('.');
+  await p.keyboard.up('Shift');
+  check(
+    'a key let go with Shift down is let go',
+    await p.evaluate(() => !keys.has('.') && !keys.has('>') && !keys.size),
+    await p.evaluate(() => [...keys].join()),
+  );
+  // Playwright names the key by itself; a real keyboard says > when Shift is down
+  r = await p.evaluate(() => {
+    const e = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, code: 'Period', bubbles: true }));
+    e('keydown', '.');
+    e('keyup', '>');
+    return [...keys].join();
+  });
+  check('also when it comes up under another name', r === '', r);
+  r = await p.evaluate(async () => {
+    const old = ov.requestPointerLock,
+      ask = async name => {
+        V.noLock = V.hadLock = false;
+        ov.requestPointerLock = () => Promise.reject(new DOMException('no', name));
+        holdMouse();
+        await new Promise(q => setTimeout(q, 30));
+        return V.noLock;
+      };
+    const o = [await ask('NotAllowedError'), await ask('SecurityError')];
+    ov.requestPointerLock = old;
+    return o;
+  });
+  check('only a page that may never hold the mouse goes on without it', r.join() === 'false,true', r.join());
   // the real mouse
   await p.evaluate(() => {
     F.foes = [];

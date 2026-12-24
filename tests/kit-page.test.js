@@ -28,6 +28,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   };
   p.on('pageerror', e => (errs.push(e.message), console.log(e.stack.slice(0, 300))));
   p.setDefaultTimeout(8000);
+  p.setDefaultNavigationTimeout(60000); // the models take a while on a slow computer
   await p.route('**/*', r => {
     const u = r.request().url();
     if (u.includes('three.min.js')) return r.fulfill({ body: three, contentType: 'text/javascript' });

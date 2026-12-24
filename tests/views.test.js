@@ -290,7 +290,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     if (u.startsWith('http://localhost') || u.startsWith('blob:')) return r.continue();
     return r.abort();
   });
-  await p2.goto('http://localhost:' + srv.address().port + '/');
+  await p2.goto('http://localhost:' + srv.address().port + '/', { timeout: 120000 }); // the first page is still drawing
   await p2.click('#tn');
   await p2.keyboard.press('2');
   await p2.keyboard.press('v');

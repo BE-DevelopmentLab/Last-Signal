@@ -40,6 +40,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | Quiet kills (knife, bodies found), suppressors, the bow and arrows, second weapons | `quiet.js` (rules), `quietview.js` (how they look), numbers in `QUIET` in `data.js` |
 | Brush, hiding, noise, being chased, how good a look or a report is | `stealth.js`, numbers in `STEALTH` in `data.js` |
 | Moving and fighting on foot | `fight.js` (rules, and `bullet`, which flies where `F.aim` is), `field.js` (the view behind the shoulder, free aim, scope and binoculars, mouse), numbers in `FIELD` in `data.js` |
+| Rifle scopes: the three reticles, power, the view over the shoulder instead | `scopes.js` (drawn in mils to the makers' sheets), `SCOPES` and `scope` in `GUNS` in `data.js`, `fieldZoom` and `sights` in `field.js` |
 | On foot: going into and searching buildings, searching people, prisoners, charges, sabotage, driving | `hands.js` (rules), `rooms.js` (the insides, labels), numbers and the plan of each inside in `HANDS`, `CHARGE`, `VEHICLES`, `THINGS` and `INSIDE` in `data.js` |
 | The lie of the land: heights, creeks, roads | `valley.js` (made by `tools/valley/make.py` from US Geological Survey data), `world.js` |
 | Where places and buildings stand | `PLACE_DEFS`, `LAYOUT` and `STRUCT` in `data.js`, `BUILT` in `world.js` |
@@ -62,6 +63,6 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 - `node tests/range-page.test.js shots`: every weapon on the firing range, and that the game comes back untouched
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
-- `node tests/aim.test.js shots`: rounds land where the cross is, near and at 420 m, what is said to be in the way, and the real mouse. The page holds the mouse on foot: other tests forbid that in `env.js`, because a browser without a screen floods itself
+- `node tests/aim.test.js shots`: rounds land where the cross is, near and at 420 m, what is said to be in the way, the wheel, shoulders and scopes, that nothing turns the view by itself, and the real mouse. The page holds the mouse on foot: other tests forbid that in `env.js`, because a browser without a screen floods itself
 - `node tests/sound-page.test.js shots`: what is heard on foot, and a scene saved as a .wav. `node tests/sounds.test.js <folder>` saves every sound by itself
 - `node tests/orders-page.test.js shots`: the order bar and picked paths, in the real page
