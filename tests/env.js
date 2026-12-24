@@ -44,7 +44,7 @@ chromium.launch = async o => {
     await p.addInitScript(() => {
       const f = Element.prototype.requestPointerLock;
       Element.prototype.requestPointerLock = function () {
-        return window.__lock ? f.call(this) : Promise.reject(new Error('not in this test'));
+        return window.__lock ? f.call(this) : Promise.reject(new DOMException('not in this test', 'SecurityError'));
       };
     });
     return p;

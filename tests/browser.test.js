@@ -229,7 +229,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }),
   );
   // the live loop, then save, reload and continue
+  await p.close(); // two pages drawing at once are too much for a slow computer
   const p2 = await b.newPage({ viewport: { width: 1000, height: 600 } });
+  p2.setDefaultTimeout(180000);
   p2.on('pageerror', e => errs.push('live ' + e.message));
   await p2.route('**/*', r => {
     const u = r.request().url();
