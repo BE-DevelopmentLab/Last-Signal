@@ -102,7 +102,15 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     return Math.max(0, i) / b.sampleRate;
   }
   // What stands in for a recording that is not there, where the name of the made-up sound is another one
-  const MADE = { soldier: ['man'], can_pistol: ['cough', 1.25], can_rifle: ['cough', 0.85], pump: ['magIn'], bolt: ['magIn'], genset: ['engine', 1.55] };
+  const MADE = {
+    soldier: ['man'],
+    can_pistol: ['cough', 1.25],
+    can_rifle: ['cough', 0.85],
+    pump: ['magIn'],
+    bolt: ['magIn'],
+    lever: ['magIn'],
+    genset: ['engine', 1.55],
+  };
   const any = L => L[Math.floor(Math.random() * L.length)],
     takes = name => (REC[name] ? REC[name].filter(Boolean) : []),
     made = name => (MADE[name] || [name])[0],
@@ -234,6 +242,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     svd: 0.5,
     rifle: 0.5,
     shotgun: 0.55,
+    lever: 0.5,
   };
   // A recorded shot. The recording has its own tail, so little is added to it
   function shotOf(w, d, who) {
@@ -263,7 +272,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     HEARD('gun_' + w, who, v, e);
   }
   // Guns that are worked by hand after each shot
-  const WORKED = { shotgun: 'pump', rifle: 'bolt' };
+  const WORKED = { shotgun: 'pump', rifle: 'bolt', lever: 'lever' };
   F.sound = (w, d, who, hush) => {
     if (!UI.sound || !AC) return;
     if (w === 'bow') return void play('twang', who, SOUND.bow);
@@ -276,7 +285,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
       n = AC.currentTime + d / SOUND.speed,
       e = who ? earAt(who) : { d, pan: 0, back: false },
       v = clamp(1 - d / 380, 0.08, 1) * (SHOT_VOL[w] || 0.3),
-      len = ['rifle', 'svd', 'm110', 'dshk', 'm2', 'shotgun'].includes(w) ? 0.5 : 0.22;
+      len = ['rifle', 'svd', 'm110', 'dshk', 'm2', 'shotgun', 'lever'].includes(w) ? 0.5 : 0.22;
     if (!B.noise) {
       B.noise = AC.createBuffer(1, AC.sampleRate * 0.6, AC.sampleRate);
       const a = B.noise.getChannelData(0);

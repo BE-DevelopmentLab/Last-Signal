@@ -4,13 +4,14 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 
 | Recording | By | Used for |
 |---|---|---|
+| [Marlin (lever action rifle)](https://freesound.org/s/76885/) | Jon285 | gun_lever |
 | [Diesel Truck Idling Front](https://freesound.org/s/128160/) | ibirdfilm | engine |
 | [AK-47, recorded at close range](https://freesound.org/s/136399/) | felix.blume | gun_ak |
 | [.223 gunside](https://freesound.org/s/148830/) | cedarstudios | gun_ar15 |
 | [shotgun targetside](https://freesound.org/s/148841/) | cedarstudios | gun_shotgun |
 | [1903 Springfield .30-06 Gun Shot Blast](https://freesound.org/s/169261/) | tm1000 | gun_rifle |
 | [dog panting](https://freesound.org/s/181767/) | keweldog | pant |
-| [Sniper Fire (US government video)](https://freesound.org/s/182790/) | qubodup | gun_ar15, gun_rpk, gun_rifle, gun_m110, gun_pkm, gun_m249, gun_dshk |
+| [Sniper Fire (US government video)](https://freesound.org/s/182790/) | qubodup | gun_lever, gun_ar15, gun_rpk, gun_rifle, gun_m110, gun_pkm, gun_m249, gun_dshk |
 | [Silenced Sniper Rifle (US government video)](https://freesound.org/s/182815/) | qubodup | can_rifle |
 | [50 Caliber MG (US government video)](https://freesound.org/s/183656/) | qubodup | gun_m2 |
 | [BodyFall](https://freesound.org/s/187136/) | 000600 | fall |
@@ -44,6 +45,8 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 | [Hiking Boot Footsteps on Gravel](https://freesound.org/s/521588/) | Fission9 | gravel |
 | [Hiking Boot Footsteps on Wooden Planks](https://freesound.org/s/521589/) | Fission9 | wood |
 | [Hiking Boot Footsteps on Stone](https://freesound.org/s/521590/) | Fission9 | hard |
+| [Lever action cocking](https://freesound.org/s/523401/) | C-V | lever |
+| [Lever action cocking 2](https://freesound.org/s/523402/) | C-V | lever |
 | [Night time crickets](https://freesound.org/s/530299/) | Sandermotions | crickets |
 | [Footsteps, Boots, Gritty Ground (Gravel)](https://freesound.org/s/530589/) | Nox_Sound | gravel |
 | [Arrow target impact, archery 02](https://freesound.org/s/534945/) | JoeDinesSound | thud |

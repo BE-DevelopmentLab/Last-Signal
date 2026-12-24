@@ -104,10 +104,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('clicking it on the person puts it back', (await holds()).batt === was.batt);
   await pick('RACHEL');
   check('a pistol is packed in magazines of 15', /15 to a magazine/.test(await text()));
-  const gun = await ev(() => G.teams.map(t => [t.id, P(t.people[0]).weapon]).find(q => q[1] === 'shotgun')[0]);
+  const gun = await ev(() => G.teams.map(t => [t.id, P(t.people[0]).weapon]).find(q => q[1] === 'lever')[0]);
   await pick(gun);
-  check('a shotgun is packed in boxes of 20', /20 to a box/.test(await text()));
-  await shot('kit-shotgun');
+  check(
+    'the lever action is packed in boxes of 20, with its round and sights',
+    /20 to a box/.test(await text()) && /\.44 Magnum, lever action, iron sights/.test(await text()),
+  );
+  await shot('kit-lever');
   await pick('BRAD');
   const room = () => ev(() => roomOn(P(KIT.who))),
     before = await room();

@@ -130,11 +130,19 @@ function takeGun(w) {
     p = P(m.id),
     o = F.range;
   o.gun = p.weapon = w;
+  p.sight = o.sight || null;
   p.can = o.can && canFor(w) ? 1 : 0;
   Object.assign(m, { mag: GUNS[w].mag, rel: 0, cd: 0.3, arm: false, limp: false });
   F.held = true; // a finger already on the trigger does not fire the next one
   o.last = null;
   fillGun(p);
+}
+// The other sight a gun can come with
+function changeSight() {
+  const p = P(lead().id),
+    L = GUNS[p.weapon].sights;
+  if (L) p.sight = F.range.sight = L[(L.indexOf(sightOf(p)) + 1) % L.length];
+  return !!L;
 }
 const fillGun = p => (p.ammo = Math.max(p.ammo, GUNS[p.weapon].mag * RANGE.mags)),
   nextGun = n => takeGun(RANGE.list[(RANGE.list.indexOf(F.range.gun) + n + RANGE.list.length) % RANGE.list.length]),
