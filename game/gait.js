@@ -19,7 +19,7 @@ const GAIT = {
   lean: 0.5, // how much of the true lean for a change of speed is shown
   tuck: 0.12,
   away: 0.3, // seconds out of sight, after which their feet are no longer where they were
-  gone: 25, // map units in one picture: they were moved, and did not walk
+  gone: 6, // map units in one picture beyond their pace: they were moved, and did not walk
 };
 const LIVING = new WeakMap(); // what is kept about each person between pictures. Not on them, because people are saved
 const CLIP = {};
@@ -215,7 +215,7 @@ function moveBody(g, m, dt, w) {
     C = Math.cos(psi),
     S = Math.sin(psi),
     mps = w.v / LIFE,
-    fresh = b.new || !dt || F.s - b.seen > GAIT.away || Math.hypot(m.x - b.x, m.y - b.y) > GAIT.gone,
+    fresh = b.new || !dt || F.s - b.seen > GAIT.away || Math.hypot(m.x - b.x, m.y - b.y) > GAIT.gone + w.v * dt * 2,
     work = w.work,
     sit = work ? (work.sit || 0) * work.k : 0;
   b.new = false;
