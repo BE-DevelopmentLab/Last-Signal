@@ -451,6 +451,7 @@ function realPerson(kind, weapon, o = {}) {
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
 const lookKey = (kind, weapon, o) =>
   kind +
+  (typeof scoutGear === 'function' && scoutGear(kind) ? '*' : '') +
   weapon +
   (o.vest ? 'V' : '') +
   (o.uni ? 'U' : '') +

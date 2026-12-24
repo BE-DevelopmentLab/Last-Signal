@@ -1,4 +1,4 @@
-"""The six starting people, the coalition soldier (foe) and the volunteers (vol...), each from a short description in WHO. They face -y, so the right hand is at -x.
+"""The six starting people, the scout in his war gear (scout.py), the coalition soldier (foe) and the volunteers (vol...), each from a short description in WHO. They face -y, so the right hand is at -x.
 Built with the arms held out, then posed on a skeleton. blender -b --factory-startup -P art/blender/people.py -- <folder> <name>
 Add the word fast for a quick draft without baking."""
 import os, sys, math
@@ -27,6 +27,12 @@ WHO = {
         pants=('#5f4f3c', '#6c5b45'), jacket=('#565a3c', '#646745'), hat='brim', hatc=('#5f543f', '#6d614a'), scarf=('#7c4a35', '#8a5840'), wide=1.07, beard=1.0,
         fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5a4a35', '#4b3e2d'), rollc=('#5d6048', '#4e513c'), gun='rifle', gloves=True,
         glasses2=True, belt=True, cargo=True, snares=True,
+    ),
+    # the same man once the war is on, as Brad asked on Dec 24, 2026: helmet, mask, leaf hood and cape, plate carrier (scout.py). In the intro he is still 'derek'
+    'scout': dict(
+        pants=('#6d6044', '#786a4b', [('#3d4a2d', 0.505), ('#4a3525', 0.545), ('#1b1a17', 0.6)]), jacket=('#6a5d42', '#77694a', [('#545a3a', 0.53), ('#4d3825', 0.57), ('#241f18', 0.63)]),
+        hat=None, scarf=('#2a2822', '#35322a', [('#4a4330', 0.6)]), mask=True, fur=('#6f6a62', '#a19b90'), skin=('#c09077', '#ad7a62'), pack='slim', packc=('#5c5138', '#4d442f'),
+        rollc=('#4f5139', '#41432f'), gun='rifle', gloves=True, glovec=('#66502f', '#594528'), cargo=True, snares=True, leaves=True, fine=2.6, px=2048,
     ),
     # the cryptographer: wool coat, scarf, a satchel of notebooks
     'amanda': dict(
@@ -92,7 +98,7 @@ C = WHO[NAME]
 on = C.get
 LADY = on('woman', False)
 WIDE = 0.9 if LADY else on('wide', 1.0)  # shoulders and chest
-VOX = 0.005 if FAST else 0.003
+VOX = 0.005 if FAST else 0.0025 if on('leaves') else 0.003
 S = (-1, 1)
 
 # ---- Joints ----
@@ -226,7 +232,7 @@ PARTS = []  # dense, light, the bones that may move it
 def part(g, d, name, mat, n, bones, piece=None):
     """piece: the name of a separate shape in the finished file, for things that can be taken off"""
     o = g.mesh(d, name, mat)
-    lo = thin(o, n)
+    lo = thin(o, int(n * (on('fine', 1) if name in ('pants', 'jacket', 'boots', 'mask', 'scarf') or name.startswith('hand') else 1)))
     if piece:
         lo.vertex_groups.new(name=piece).add(range(len(lo.data.vertices)), 1.0, 'REPLACE')
     PARTS.append((o, lo, bones))
@@ -334,6 +340,7 @@ if on('hood'):
     q = smin(q, ball(g, (0, 0.13, 1.44), (0.1, 0.045, 0.085)), 0.04)
     d = np.minimum(d, q - 0.012 * folds(g, (0.07, 0.07, 0.03), 41) + 0.003)
 part(g, d, 'jacket', JACKET, 1400, ARMS)
+jacket = PARTS[-1][0]
 if on('armband'):
     along = (g.x - SHO[0] - (g.z - SHO[2])) * 0.7071
     part(g, np.maximum(limb(g, SHO, ELB, 0.076, 0.063), np.abs(along - 0.13) - 0.034), 'band', WHITE if NAME == 'emily' else dyed('band', C['armband']), 130, ['upperarm_l'])
@@ -715,6 +722,13 @@ elif GUN:  # hunting rifle and pump shotgun: a wooden stock with a straight grip
 # ---- Guns and gear that anyone can be given ----
 ASIDE = {}  # each piece is painted on its own patch of ground, so that they do not shade one another
 STILL = ['RPK', 'PKM', 'M249', 'M4', 'M110', 'SVD', 'DSHK', 'M2']
+if on('leaves'):
+    import scout
+    from types import SimpleNamespace
+
+    scout.wear(SimpleNamespace(**globals()))
+    jacket = copy(jacket, 'jacket_kept')  # the leaves are put on after the pictures are painted
+    jacket.hide_render = True
 if NAME == 'gear':
     for hi, lo, _ in PARTS:
         if not any(lo is q[1] for q in HEAD):
@@ -931,12 +945,14 @@ for name, (a, b, up, r) in BONES.items():
 bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def bind(o, bones):
-    """Each point follows the nearest bones, blending across the joints."""
+def bind(o, bones, which=None):
+    """Each point follows the nearest bones, blending across the joints. which: only these points"""
     n = len(o.data.vertices)
     co = np.empty(n * 3, F)
     o.data.vertices.foreach_get('co', co)
     co = co.reshape(-1, 3) @ np.array(o.matrix_world.to_3x3()).T + np.array(o.matrix_world.translation)
+    if which is not None:
+        co = co[which]
     D = []
     for b in bones:
         a, e, _, r = BONES[b]
@@ -947,9 +963,9 @@ def bind(o, bones):
     W = np.maximum(0, 1 - (D - D.min(0)) / 0.055) ** 2
     W /= W.sum(0)
     for b, w in zip(bones, W):
-        vg = o.vertex_groups.new(name=b)
+        vg = o.vertex_groups.get(b) or o.vertex_groups.new(name=b)
         for i in np.nonzero(w > 0.01)[0]:
-            vg.add([int(i)], float(w[i]), 'REPLACE')
+            vg.add([int(i if which is None else which[i])], float(w[i]), 'REPLACE')
 
 
 for hi, lo, bones in PARTS:
@@ -958,7 +974,7 @@ for hi, lo, bones in PARTS:
         if FAST:
             bind(hi, bones)
     if ASIDE:
-        name = next(q.name for q in lo.vertex_groups if q.name.isupper())
+        name = next((q.name for q in lo.vertex_groups if q.name.isupper()), None)
         for o in (hi, lo):
             o.location.x += ASIDE.get(name, 0)
 high, low = join(dense, NAME + '_dense'), join(light, NAME)
@@ -1094,13 +1110,19 @@ if NAME == 'gear':  # nothing is left of the body
     bpy.ops.wm.save_as_mainfile(filepath=OUT + '/gear.blend', compress=True)
     glb(OUT + '/gear_game.glb', [*off.values(), rig], 1024, 80, 'WEBP', export_rest_position_armature=False, export_animations=False)
     sys.exit()
+if on('leaves'):
+    low = join([scout.leaves(off.pop('LEAF'), SimpleNamespace(**globals())), low], NAME)
+    print('TRIS with leaves', tris(low))
 low.data.validate()
 dress(low)
 pose()
 PX = on('px', 1024)
-for size in (2048, PX):
-    glb(OUT + (f'/{NAME}.glb' if size == 2048 else f'/{NAME}_game.glb'), [low, *off.values(), rig], size, *(() if size == 2048 else (80, 'WEBP')), export_rest_position_armature=False, export_animations=False)
-    if size == 2048:
+for final in (False, True):
+    if final:
         shots()
         bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{NAME}.blend', compress=True)
+        for im in bpy.data.images:
+            if '_normal' in im.name and im.size[0] > 1024:  # the dents need less detail than the colour
+                im.scale(1024, 1024)
+    glb(OUT + (f'/{NAME}_game.glb' if final else f'/{NAME}.glb'), [low, *off.values(), rig], PX if final else 2048, *((80, 'WEBP') if final else ()), export_rest_position_armature=False, export_animations=False)
 high.hide_set(True)

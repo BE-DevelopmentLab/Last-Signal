@@ -1086,7 +1086,7 @@ const PEOPLE = [
     roles: ['scout'],
     weapon: 'rifle',
     kit: 'Binoculars, snares',
-    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
+    wears: 'Helmet, leaf hood and cape, face mask, plate carrier, camouflage, knee pads',
     bio: 'Brother of Brad and Rachel, married to Amanda. Has hunted these ridges every fall for years, and has friends in Flag Pond and Asheville.',
   },
   {
