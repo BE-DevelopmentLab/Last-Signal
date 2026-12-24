@@ -36,8 +36,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.waitForFunction(() => window.__ls && typeof FG !== 'undefined' && FG && !lateModels, null, { timeout: 30000 });
   await p.click('#tn');
   await p.evaluate(() => {
-    group(['EMILY', 'BRAD'].map(teamOf));
-    pickTeams([G.teams[0].id]);
+    group(['DEREK', 'BRAD'].map(teamOf));
+    pickTeams([G.teams.find(t => t.people.includes('brad')).id]);
     G.t = 11 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false });
   });
@@ -198,7 +198,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   // far off, through the scope of the hunting rifle
   r = await p.evaluate(() => {
     SOLIDS.pop();
-    bePerson('emily');
+    bePerson('derek');
     F.foes.length = 1;
     window.far_ = [];
     const L = lead(),
@@ -217,7 +217,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         continue;
       }
       // hold over by what the round drops, as the marks in the scope show
-      const drop = -pathAt(GUNS[P('emily').weapon].ammo, d) * LIFE;
+      const drop = -pathAt(GUNS[P('derek').weapon].ammo, d) * LIFE;
       const see = lookAt(f, 4.5).on;
       far_.push([d, see, +drop.toFixed(1), (lookAt(f, 4.5 + Math.max(0, drop)), F.pick === f || (F.aim.z = footAt(f) + 4.5 + drop), fire(3).join())]);
     }

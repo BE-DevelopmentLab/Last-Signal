@@ -138,7 +138,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     G.known.gear = [];
     openMenu(500, 100, PLACE.FLAGPOND);
   });
-  check('and they are armed again', await ev(() => P('amanda').weapon === 'pistol'));
+  check('and they are armed again', await ev(() => P('amanda').weapon === 'rifle'));
   await p.click('#menu [data-o="sound:CAR1"]');
   check('the order carries which deputy', await ev(() => teamOf('AMANDA').tasks.some(k => k.kind === 'sound' && k.who === 'CAR1')));
   await ev(() => {

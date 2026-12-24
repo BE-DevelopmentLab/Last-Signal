@@ -70,9 +70,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
 
   // a name says what the person is good at
-  await pick('JAKE');
+  await pick('RACHEL');
   const under = () => ev(() => [...document.querySelectorAll('#who .spec')].map(q => q.innerText));
-  check('a clicked name shows the specialty', (await under()).length === 1 && /^Radio operator\. /i.test((await under())[0]), JSON.stringify(await under()));
+  check('a clicked name shows the specialty', (await under()).length === 1 && /^Teacher\. /i.test((await under())[0]), JSON.stringify(await under()));
   await pick('BRAD');
   check('only the picked person shows it', (await under()).length === 1, JSON.stringify(await under()));
 
@@ -101,7 +101,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('clicking the stores packs one', now.ammo === was.ammo + 1 && now.batt === was.batt + 1, JSON.stringify([was, now]));
   await p.click('[data-less="batt"]');
   check('clicking it on the person puts it back', (await holds()).batt === was.batt);
-  await pick('JAKE');
+  await pick('RACHEL');
   check('a pistol is packed in magazines of 15', /15 to a magazine/.test(await text()));
   const gun = await ev(() => G.teams.map(t => [t.id, P(t.people[0]).weapon]).find(q => q[1] === 'shotgun')[0]);
   await pick(gun);
@@ -128,7 +128,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('kit-loaded');
 
   // explosive charges: one more with each click, and all back when no more can go in
-  await pick('AMANDA');
+  await pick('EMILY');
   await ev(() => (G.camp.gear.charge = 2));
   await look();
   const bangs = () => ev(() => [kitTeam().bag.charge || 0, G.camp.gear.charge]);

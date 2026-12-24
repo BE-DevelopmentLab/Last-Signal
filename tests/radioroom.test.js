@@ -71,11 +71,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.fill('#mt', 'DEREK MOVE QUARRY');
   check('the cost is shown before sending', /on the air/.test(await ev(() => document.getElementById('mprev').textContent)));
   await shot('r1-codes');
-  // Rachel listens from the east while the tent listens too, and Emily is caught
+  // Amanda listens from the east while the tent listens too, and Emily is caught
   await p.click('#bLeave');
   await ev(() => {
     __ls.advance(1);
-    const s = teamOf('RACHEL');
+    const s = teamOf('AMANDA');
     giveRadio(s, 'ham');
     G.camp.decoys = 1;
     pack(s, 'decoy', true);
@@ -181,7 +181,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('#bLeave');
   // the decoy, from the menu on the map
   await ev(() => {
-    __ls.UI.sel = ['RACHEL'];
+    __ls.UI.sel = ['AMANDA'];
     const q = { x: G.camp.x + 700, y: G.camp.y - 200 };
     __ls.V.tx = q.x;
     __ls.V.ty = q.y;

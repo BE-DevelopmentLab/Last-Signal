@@ -160,7 +160,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     const t = teamOf('AMANDA');
     t.radio = 'ham';
     t.charge = 9;
-    G.camp.operator = 'jake';
+    G.camp.operator = 'rachel';
   });
   await p.click('[data-team=AMANDA]');
   await shot('o5-away');

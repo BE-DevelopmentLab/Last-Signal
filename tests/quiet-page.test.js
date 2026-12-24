@@ -57,7 +57,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     FIELD.anyTime = true;
     Object.assign(G.camp.gear, { canr: 1, canp: 1, bow: 2, arrows: 6 });
-    group(['EMILY', 'BRAD', 'AMANDA'].map(teamOf));
+    group(['DEREK', 'BRAD', 'EMILY'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 11 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false, dog: 0 });
@@ -73,7 +73,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.waitForTimeout(2500);
   await p.screenshot({ path: `${out}/kit.jpg`, type: 'jpeg', quality: 88 });
   await ev(() => {
-    fitCan(G.teams[0], P('amanda'), true);
+    fitCan(G.teams[0], P('emily'), true);
     openKit(false);
     // open ground, away from everything
     const q = ROADS.flat().find(o => [0, 60, 120].every(d => woodAt(o.x + d, o.y) < 0.1 && woodAt(o.x, o.y + d) < 0.1) && riverD(o.x, o.y) > 250);
