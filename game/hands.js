@@ -14,7 +14,8 @@ function fitHands(g) {
   // the quarry kept some for blasting, and the convoy was carrying some
   if (g.stock) for (const [id, n] of Object.entries({ QUARRY: 3, CONVOY: 1 })) if (g.stock[id]) g.stock[id].charge = n;
 }
-const handy = id => (['engineer', 'soldier'].includes(P(id).skill) ? HANDS.handy : 1);
+const handy = id => (knows(P(id), 'mechanic', 'soldier') ? HANDS.handy : 1),
+  fixer = id => knows(P(id), 'mechanic');
 // Always the same number from 0 to 1 for the same thing in the same game
 const lot = (a, b = 0) => mulberry(((G.seed | 0) * 31 + a * 7919 + b * 104729) | 0)();
 
@@ -89,8 +90,12 @@ function openHouse(h) {
         inner: [u0, v0, u1, v1],
       });
     };
-  wall(-w, d, du - dw / 2, d);
-  wall(du + dw / 2, d, w, d);
+  let from = -w; // the front, less the door and any other opening
+  for (const [u, gap] of [[du, dw], ...(plan.open || [])].sort((a, b) => a[0] - b[0])) {
+    wall(from, d, u - gap / 2, d);
+    from = u + gap / 2;
+  }
+  wall(from, d, w, d);
   wall(-w, -d, w, -d);
   wall(-w, -d, -w, d);
   wall(w, -d, w, d);
@@ -773,14 +778,15 @@ function handsNear() {
     if (ok && !(q.tr && withCrew(q.tr)))
       add(
         'ride',
-        flat ? `Get the ${S.name} running (1 battery)` : `Drive the ${S.name}`,
+        flat ? `Get the ${S.name} running${fixer(L.id) ? '' : ' (1 battery)'}` : `Drive the ${S.name}`,
         at,
         d,
-        hot && !flat ? 0 : flat ? HANDS.start * handy(L.id) : q.car ? 3 : 0,
+        hot && !flat ? 0 : flat ? HANDS.start * (fixer(L.id) ? HANDS.mechanic : handy(L.id)) : q.car ? 3 : 0,
         () => {
-          const no = cannotRide(q) || (flat && F.t.carry.batt < 1 ? `Its battery is dead. Bring one, and the ${S.name} may run.` : null);
+          const no =
+            cannotRide(q) || (flat && !fixer(L.id) && F.t.carry.batt < 1 ? `Its battery is dead. Bring one, or Jake, and the ${S.name} may run.` : null);
           if (no) return void tell(no);
-          if (flat) F.t.carry.batt--;
+          if (flat && !fixer(L.id)) F.t.carry.batt--;
           getIn(q.tr || takeCar(q.car));
         },
       );

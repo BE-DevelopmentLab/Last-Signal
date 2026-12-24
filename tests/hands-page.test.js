@@ -84,7 +84,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('#tn');
   await ev(() => (FIELD.anyTime = true));
   await ev(() => {
-    group(['RUTH', 'DEAN', 'ELI'].map(teamOf));
+    group(['EMILY', 'BRAD', 'DEREK'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 11 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false });
@@ -93,7 +93,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('v');
   await p.mouse.move(683, 300);
   await ev(() => {
-    bePerson('ruth');
+    bePerson('emily');
     setRule('patrol');
   });
   // a house
@@ -185,7 +185,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   const by = await ev(() => ({ x: tt.x + Math.cos(tt.h) * 13, y: tt.y - Math.sin(tt.h) * 13 }));
   await put(by.x, by.y);
-  await ev(() => bePerson('ruth'));
+  await ev(() => bePerson('emily'));
   await run(0.5);
   await shot('7-army-truck');
   await p.keyboard.press('g');

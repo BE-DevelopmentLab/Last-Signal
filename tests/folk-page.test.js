@@ -61,7 +61,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     const p = volunteer(o, true),
       q = volunteer(o, true);
     Object.assign(p, { side: 'informer', seems: 'informer', trade: 'hunter' });
-    teamOf('ELI').people.push(p.id, q.id);
+    teamOf('DEREK').people.push(p.id, q.id);
     window.__v = [p.id, q.id];
     __ls.UI.camp = true;
     __ls.UI.sel = [];
@@ -91,7 +91,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     folkHeard({ k: 'law', id: 'UN', x: at.x + 30, y: at.y, n: 4, stay: true }, null, G.t);
     folkHeard({ k: 'law', id: 'CAR1', x: at.x - 160, y: at.y + 60, n: 2 }, null, G.t);
     folkHeard({ k: 'pass', id: 'CAR1' }, null, G.t);
-    Object.assign(__ls.UI, { camp: false, sel: ['NORA'] });
+    Object.assign(__ls.UI, { camp: false, sel: ['AMANDA'] });
     Object.assign(__ls.V, { tx: at.x, ty: at.y, D: 1500 });
     G.goal.res = G.t;
     G.goal.cell = { x: G.cell.x, y: G.cell.y, name: G.cell.name };
@@ -109,7 +109,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check(
     'the aid order hides the gear, lines up and collects it',
     await ev(() =>
-      teamOf('NORA')
+      teamOf('AMANDA')
         .tasks.map(k => k.kind)
         .join()
         .startsWith('shed,aid,arm'),
@@ -117,13 +117,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   );
   // unarmed on foot, then armed again
   await ev(() => {
-    const t = teamOf('NORA');
+    const t = teamOf('AMANDA');
     t.tasks = [];
     Object.assign(t, { x: PLACE.FLAGPOND.x + 400, y: PLACE.FLAGPOND.y });
     FOLK_TASK.shed(Object.assign(t, { work: 99 }));
     G.known.gear = G.gear.map(g => ({ id: g.id, x: g.x, y: g.y, t: G.t, who: g.own }));
     Object.assign(__ls.V, { tx: t.x, ty: t.y, D: 700 });
-    P('nora').fame = 70;
+    P('amanda').fame = 70;
     __ls.drawLeft(true);
   });
   await p.click('[data-kit-open]');
@@ -131,24 +131,24 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.waitForTimeout(500);
   await shot('folk-unarmed');
   await ev(() => {
-    const t = teamOf('NORA');
+    const t = teamOf('AMANDA');
     armUp(t);
     Object.assign(t, { x: G.camp.x, y: G.camp.y });
-    P('nora').fame = 0;
+    P('amanda').fame = 0;
     G.known.gear = [];
     openMenu(500, 100, PLACE.FLAGPOND);
   });
-  check('and they are armed again', await ev(() => P('nora').weapon === 'pistol'));
+  check('and they are armed again', await ev(() => P('amanda').weapon === 'rifle'));
   await p.click('#menu [data-o="sound:CAR1"]');
-  check('the order carries which deputy', await ev(() => teamOf('NORA').tasks.some(k => k.kind === 'sound' && k.who === 'CAR1')));
+  check('the order carries which deputy', await ev(() => teamOf('AMANDA').tasks.some(k => k.kind === 'sound' && k.who === 'CAR1')));
   await ev(() => {
-    __ls.UI.sel = ['SAM'];
+    __ls.UI.sel = ['RACHEL'];
     openMenu(500, 100, G.goal.cell);
   });
   menu = await p.textContent('#menu');
   check('the cellar offers favors', /win people over/.test(menu) && /Hide in their cellar/.test(menu));
   await p.click('#menu [data-o="friends:eyes"]');
-  check('the order carries which favor', await ev(() => teamOf('SAM').tasks.some(k => k.kind === 'friends' && k.ask === 'eyes' && dist(k, G.cell) < 5)));
+  check('the order carries which favor', await ev(() => teamOf('RACHEL').tasks.some(k => k.kind === 'friends' && k.ask === 'eyes' && dist(k, G.cell) < 5)));
   // the radio room
   await ev(() => {
     const c = G.contacts[0];
@@ -159,15 +159,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     __ls.drawRoom(true);
   });
   txt = await p.textContent('#pane');
-  check('Ruth or Eli can ask what only a local knows', /only a local knows/.test(txt));
+  check('Emily or Derek can ask what only a local knows', /only a local knows/.test(txt));
   check('the deputies are listed with what is known', /Deputy Yates/.test(txt) && /Has seen us and driven on/.test(txt));
   await shot('folk-radio');
   await ev(() => __ls.showRoom(false));
   // on foot beside the UN
   await ev(() => {
-    const t = teamOf('RUTH');
+    const t = teamOf('EMILY');
     Object.assign(t, { x: PLACE.FLAGPOND.x + 30, y: PLACE.FLAGPOND.y - 130, away: true, tasks: [], path: [], policy: 'silent' });
-    __ls.UI.sel = ['RUTH'];
+    __ls.UI.sel = ['EMILY'];
     FIELD.anyTime = true;
     goWith(t);
     for (let i = 0; i < 40; i++) fStep(0.05);

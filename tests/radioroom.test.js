@@ -68,14 +68,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('key list and safe word', await ev(() => G.sched.length === 2 && G.key === 1 && G.safe === 'BRAMBLE'));
   await p.click('[data-unsched="1"]');
   check('a key can be taken off', await ev(() => G.sched.length === 1));
-  await p.fill('#mt', 'ELI MOVE QUARRY');
+  await p.fill('#mt', 'DEREK MOVE QUARRY');
   check('the cost is shown before sending', /on the air/.test(await ev(() => document.getElementById('mprev').textContent)));
   await shot('r1-codes');
-  // Sam listens from the east while the tent listens too, and Ruth is caught
+  // Amanda listens from the east while the tent listens too, and Emily is caught
   await p.click('#bLeave');
   await ev(() => {
     __ls.advance(1);
-    const s = teamOf('SAM');
+    const s = teamOf('AMANDA');
     giveRadio(s, 'ham');
     G.camp.decoys = 1;
     pack(s, 'decoy', true);
@@ -92,12 +92,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     G.posts[1].down = 1e9;
     Object.assign(s, spot);
     order(s, { kind: 'listen', x: s.x, y: s.y }, { byRunner: true });
-    const r = teamOf('RUTH');
+    const r = teamOf('EMILY');
     order(r, { kind: 'move', x: 4000, y: 3000 });
     Object.assign(r, { x: 4000, y: 3000 });
-    drop(r, P('ruth'), 'captured');
+    drop(r, P('emily'), 'captured');
     endGroup(r);
-    log('bad', 'RUTH has not come back on the air.', r.rep);
+    log('bad', 'EMILY has not come back on the air.', r.rep);
     G.posts[1].down = 0;
     __ls.advance(3);
     const T = G.camp;
@@ -157,9 +157,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('and back out', (await view()).z === 1 && (await p.isDisabled('#wOut')));
   check('the sheet on the tent wall is not zoomed', (await ev(() => wallSheet.toDataURL().length)) === sheet);
   if (!inRoom) await p.click('#bLeave');
-  // Ruth calls
+  // Emily calls
   await ev(() => {
-    const r = P('ruth');
+    const r = P('emily');
     for (let i = 0; i < 40 && !G.call; i++) {
       r.real = 1;
       r.call = G.t;
@@ -177,11 +177,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('the safe word comes back', await ev(() => /BRAMBLE/.test(G.call.heard)));
   await p.selectOption('#cp', 'SAWMILL');
   await p.click('[data-call=meet]');
-  check('Ruth is out there again', await ev(() => !!teamOf('RUTH') && !G.call));
+  check('Emily is out there again', await ev(() => !!teamOf('EMILY') && !G.call));
   await p.click('#bLeave');
   // the decoy, from the menu on the map
   await ev(() => {
-    __ls.UI.sel = ['SAM'];
+    __ls.UI.sel = ['AMANDA'];
     const q = { x: G.camp.x + 700, y: G.camp.y - 200 };
     __ls.V.tx = q.x;
     __ls.V.ty = q.y;

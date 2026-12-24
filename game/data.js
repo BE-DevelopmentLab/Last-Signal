@@ -162,7 +162,7 @@ const GOALS = {
   notice: 0.012, // chance a minute that a sentry spots someone close by
   search: 180, // how long looking for signs takes
   find: 0.65, // chance that it turns one up
-  locals: { who: ['ruth', 'eli'], find: 0.25, trust: 10, talk: 0.3 }, // they know people here (Brad). More signs, more trust at the first meeting, and talk is multiplied by this
+  locals: { who: ['emily', 'derek'], find: 0.25, trust: 10, talk: 0.3 }, // they know people here (Brad). More signs, more trust at the first meeting, and talk is multiplied by this
   enough: 2, // signs, or trust, before someone in town says where the resistance meets
   trust: 40,
   talk: 0.15, // chance, by day, that someone tells the soldiers who was asking
@@ -254,6 +254,7 @@ const FOLK = {
   shed: 10, // minutes to hide weapons and gear, or to collect them
   plain: 0.6, // how far off people with no weapons or gear are picked out by day, unless they are notorious
   police: {
+    badge: 0.5, // how much less often they arrest someone out of a group with Brad in it, who was a cop
     friend: 0.35, // chance that each pair of deputies is on your side. Most work with the UN (Brad)
     day: [7, 19],
     first: [1, 2.5], // days before each pair's first round
@@ -557,7 +558,7 @@ const GEAR = {
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
 const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
 // What people do with their hands on foot: doors, drawers, prisoners, charges and driving. The rules are in hands.js.
-// Times in seconds, distances in map metres. handy: how much faster an engineer or a soldier cuts wires and sets charges
+// Times in seconds, distances in map metres. handy: how much faster a mechanic or a soldier cuts wires and sets charges
 const HANDS = {
   reach: 9, // from the edge of a thing
   door: 14,
@@ -567,6 +568,7 @@ const HANDS = {
   sab: 6,
   start: 9, // to get a car going that has stood for months
   handy: 0.6,
+  mechanic: 0.3, // the same for a mechanic with a car, and no battery is needed
   home: 5, // trust lost with a town for each thing taken from someone's home
   rude: 3, // and for searching someone who had nothing to hide
   found: 0.6, // chance that a cupboard in an empty house holds anything
@@ -730,6 +732,7 @@ const VEHICLES = {
   van: { name: 'van', load: 24, seats: 6, speed: 1.1, off: 0.25, turn: 1.4, l: 30, w: 10.5 },
   bus: { name: 'school bus', load: 30, seats: 20, speed: 0.8, off: 0.2, turn: 0.9, l: 56, w: 12.6 },
   tractor: { name: 'tractor', load: 4, seats: 2, speed: 0.4, off: 0.8, turn: 1.6, l: 18, w: 10.5 },
+  f150: { name: 'F-150', load: 20, seats: 5, speed: 1.35, off: 0.55, turn: 1.6, l: 31, w: 10.8 },
   atv: { name: 'four-wheeler', load: 4, seats: 2, speed: 0.9, off: 0.75, turn: 2.2, l: 10.5, w: 6 },
 };
 // What stands inside. [width, depth, height] in metres, what it is called when it can be searched, and low if people see over it
@@ -747,6 +750,11 @@ const THINGS = {
   bales: { size: [1.7, 1, 1.3], name: 'hay bales', low: 1 },
   stove: { size: [0.8, 0.65, 0.95], low: 1 },
   pew: { size: [2.5, 0.5, 0.95], low: 1 },
+  sofa: { size: [2.2, 0.95, 0.85], low: 1 },
+  tv: { size: [1.8, 0.45, 1.35], low: 1 },
+  fridge: { size: [0.85, 0.75, 1.8] },
+  counter: { size: [2.2, 0.65, 0.92], low: 1 },
+  rack: { size: [1.7, 0.55, 1.85], name: 'gun cabinet' },
 };
 // The insides. All in metres from the middle, across and to the front, as in STRUCT. door: how far across the front door is, and its width.
 // rooms: inner walls as [which way they run apart, where, middle of the gap, width of the gap]. 'v' is a wall right across, 'u' one from front to back
@@ -944,6 +952,47 @@ const INSIDE = {
     ],
     papers: ['desk', 'safe'],
   },
+  // the house of the intro, from the bedroom through the storeroom to the garage. open: other openings in the front. panes: windows, as [wall, middle, width]
+  ranch: {
+    door: [-3, 1],
+    open: [[8.5, 4.9]],
+    paint: '#cfc9ba',
+    rooms: [
+      ['u', -7, 1.5, 1.3],
+      ['u', 0.5, -2.2, 1.3],
+      ['u', 5, -2.2, 1.3],
+    ],
+    spots: [],
+    more: [
+      ['bed', -10.4, -3, 0],
+      ['chest', -11.5, 1.4, 1],
+      ['cupboard', -8.6, 4.1, 2],
+      ['tv', -4.6, -4.1, 0],
+      ['sofa', -4.6, 0.6, 2],
+      ['table', -5.8, 3.4, 0],
+      ['counter', -1.5, -4.05, 0],
+      ['fridge', 0, -3.95, 0],
+      ['shelves', 1.7, 4.1, 2],
+      ['shelves', 3.9, 4.1, 2],
+      ['rack', 4.6, 0.9, 3],
+      ['bench', 0.95, 1.1, 1],
+      ['crate', 3.9, -3.8, 0],
+      ['shelves', 1.8, -4.1, 0],
+      ['bench', 11.5, -0.6, 3],
+      ['shelves', 6.4, -4.1, 0],
+      ['shelves', 10.6, -4.1, 0],
+    ],
+    panes: [
+      ['front', -10.4, 1],
+      ['front', -8.4, 1],
+      ['front', -5.6, 1.9],
+      ['front', -0.6, 1],
+      ['front', 2.7, 1],
+      ['back', -7.5, 1],
+      ['back', -10, 1],
+      ['back', 3, 1],
+    ],
+  },
 };
 // What turns up in places with no stock of their own, as [thing, weight]
 const FINDS = {
@@ -994,59 +1043,66 @@ const LP_RX = -125,
   LP_ANT = 9,
   ENEMY_TX = 40;
 const PEOPLE = [
+  // skill: their job. roles: what they can do, see SKILL. Rachel can learn more and teach them (school.js)
   {
-    id: 'ruth',
-    name: 'Ruth Calloway',
-    skill: 'scout',
-    weapon: 'rifle',
-    kit: 'Binoculars, snares',
-    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
-    bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
-  },
-  {
-    id: 'dean',
-    name: 'Dean Marsh',
-    skill: 'soldier',
-    weapon: 'ar15',
-    kit: 'Field dressing, wire cutters',
-    wears: 'Field cap, scarf, olive shirt, camouflage trousers',
-    bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
-  },
-  {
-    id: 'eli',
-    name: 'Eli Stroud',
-    skill: 'engineer',
-    weapon: 'shotgun',
-    kit: 'Tool roll, wire, tape',
-    wears: 'Wool cap, canvas work coat, jeans, tool belt',
-    bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
-  },
-  {
-    id: 'nora',
-    name: 'Nora Voss',
+    id: 'emily',
+    name: 'Emily Marsh',
     skill: 'medic',
+    roles: ['medic'],
     weapon: 'pistol',
     kit: 'Trauma bag',
     wears: 'Quilted vest over a gray-blue jacket, dark trousers',
-    bio: 'Emergency room nurse from Roanoke.',
+    bio: 'Emergency room nurse, married to Brad. Grew up in these hills, and has people in Flag Pond and Asheville.',
   },
   {
-    id: 'jude',
-    name: 'Jude Ashby',
-    skill: 'radio operator',
-    weapon: 'pistol',
-    kit: 'Wire antenna, Morse key',
-    wears: 'Blue hooded jacket, jeans, headset',
-    bio: 'Ham licence at eleven. Fast with a Morse key.',
+    id: 'brad',
+    name: 'Brad Marsh',
+    skill: 'police officer',
+    roles: ['soldier'],
+    weapon: 'ar15',
+    kit: 'Field dressing, wire cutters',
+    wears: 'Field cap, scarf, olive shirt, camouflage trousers',
+    bio: '38. A cop, and 10th Mountain before that, with two tours in Afghanistan. Brother of Derek and Rachel, married to Emily. Sleeps badly.',
   },
   {
-    id: 'sam',
-    name: 'Sam Okafor',
+    id: 'derek',
+    name: 'Derek Marsh',
+    skill: 'scout',
+    roles: ['scout'],
+    weapon: 'rifle',
+    kit: 'Binoculars, snares',
+    wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
+    bio: 'Brother of Brad and Rachel, married to Amanda. Has hunted these ridges every fall for years, and has friends in Flag Pond and Asheville.',
+  },
+  {
+    id: 'amanda',
+    name: 'Amanda Marsh',
     skill: 'cryptographer',
+    roles: ['cryptographer'],
     weapon: 'rifle',
     kit: 'Notebooks, code wheel',
-    wears: 'Wool cap, wool coat, scarf, jeans, spectacles',
-    bio: 'Taught mathematics. Does crosswords in pen.',
+    wears: 'Wool cap, wool coat, scarf, jeans',
+    bio: 'Married to Derek. Does crosswords in pen, and has never met a code she could leave alone.',
+  },
+  {
+    id: 'jake',
+    name: 'Jake Ashby',
+    skill: 'mechanic',
+    roles: ['mechanic'],
+    weapon: 'shotgun',
+    kit: 'Tool roll, wire, tape',
+    wears: 'Wool cap, canvas work coat, jeans, tool belt',
+    bio: 'Married to Rachel. If it has an engine or an antenna, he can bring it back.',
+  },
+  {
+    id: 'rachel',
+    name: 'Rachel Ashby',
+    skill: 'teacher',
+    roles: ['radio operator'],
+    weapon: 'pistol',
+    kit: 'Wire antenna, Morse key',
+    wears: 'Blue hooded jacket, jeans, headset, spectacles',
+    bio: 'Sister of Brad and Derek, married to Jake. Taught school. Learns anything, and can teach it to anyone. Runs the radio.',
   },
 ];
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
@@ -1096,6 +1152,23 @@ const CARRY = {
   most: 0.4, // and the most they lose
   takeUp: 10, // minutes to pick up a decoy or a repeater
 };
+// What else stands in the storeroom of the intro, beside what the game itself uses: [name, spaces, pounds, what whoever packs it says]
+const HOME_GEAR = {
+  sleeping: ['Sleeping bag', 2, 4, 'It gets cold up there.'],
+  tentbag: ['Tent', 2, 5, 'A roof, wherever we stop.'],
+  tarpbag: ['Tarp', 1, 2, 'Half a tent, at half the weight.'],
+  stove: ['Camp stove', 1, 2, 'Hot food, with hardly any smoke.'],
+  filter: ['Water filter', 1, 1, 'Any creek is drinking water with this. Best pound in here.'],
+  water: ['Two gallons of water', 2, 17, 'Seventeen pounds. There is water where we are going.'],
+  cans: ['Box of canned food', 2, 15, 'A lot to eat, and a lot to carry.'],
+  coat: ['Winter coat', 1, 3, 'I will want this at three in the morning.'],
+  rope: ['Rope', 1, 4, 'Somebody always needs rope.'],
+  axe: ['Hatchet', 1, 3, 'Firewood, and more besides.'],
+  maps: ['Paper maps', 1, 1, 'A phone is no map without a signal.'],
+  crank: ['Hand-crank radio', 1, 2, 'It hears the news, and needs no socket.'],
+  laptop: ['Laptop', 1, 5, 'If this is what I think it is, there will be nowhere to plug it in.'],
+  album: ['Photo album', 1, 4, 'I know. But I will not get these back.'],
+};
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {
   fast: { name: 'Fast', text: 'Roads and open ground. Quick and easy to spot.', speed: 1.25, seen: 1.4, word: 'FAST' },
@@ -1133,13 +1206,20 @@ const NAMES = [
   'Opal Justice',
 ];
 const SKILL = {
+  // the jobs whose name is not a role
+  'police officer': 'Steadier in a fight and at sabotage. Deputies think twice before arresting one of their own',
+  teacher: 'Can learn any role, and teach it to the others. Sends Morse from the tent; strings a wire antenna when stopped, which reaches further',
+  // the roles
   scout: 'Sees further, is harder to see, and files better reports',
   soldier: 'Steadier in a fight and at sabotage',
-  engineer: 'Builds with fewer parts; good at sabotage',
+  mechanic: 'Fixes radios and vehicles twice as fast, and better. Builds with fewer parts; good at sabotage',
   medic: 'Treats wounds in the field and heals people faster',
   'radio operator': 'Sends Morse from the tent; strings a wire antenna when stopped, which reaches further',
   cryptographer: 'Tests your codes and works on intercepts faster',
 };
+// What Rachel learns and teaches at camp, in hours of lessons. They are held by day, and go at half speed while either of them has the radio
+const LESSON = { learn: 10, books: 20, teach: 20, most: 2, day: [7, 22], busy: 0.5 }; // books: when nobody at camp can show her. most: roles for anyone but her
+const ROLE_DOES = { scout: 'scouting', soldier: 'fighting', mechanic: 'repairs', medic: 'medicine', 'radio operator': 'the radio', cryptographer: 'codes' };
 // Where everything stands, in metres east (x) and south (y) of the map's north-west corner. The towns other than Flag Pond are invented
 const PLACE_DEFS = [
   { id: 'FLAGPOND', name: 'Flag Pond', kind: 'town', x: 3560, y: 2080, n: 11, church: true },
@@ -1180,6 +1260,9 @@ const STRUCT = {
   farmA: { w: 7.5, d: 8, h: 6, porch: 2, look: 'house' },
   farmB: { w: 10, d: 7.5, h: 6.5, porch: 2, look: 'house' },
   trailer: { w: 14, d: 4.3, h: 3.8, porch: 1.2, look: 'trailer' },
+  ranch: { w: 24, d: 9, h: 5, look: 'house' }, // these three only in the intro
+  colonial: { w: 18.6, d: 8.4, h: 8, look: 'house' },
+  cape: { w: 12, d: 8, h: 6.5, look: 'house' },
   school: { w: 28, d: 14, h: 8, porch: 2, look: 'brick', m: 'hard' },
   store: { w: 11, d: 13, h: 6, porch: 2.5, look: 'store' },
   pumps: { w: 4, d: 1.2, h: 2, look: 'pumps', m: 'car' },
@@ -1286,10 +1369,10 @@ const BUILDS = {
 // The colour beside each name in the lists
 const SHIRT = {
   scout: '#4f7a3a',
-  soldier: '#5a5f3c',
-  engineer: '#c98a1e',
+  'police officer': '#5a5f3c',
+  mechanic: '#c98a1e',
   medic: '#e9e6dc',
-  'radio operator': '#2f6fa8',
+  teacher: '#2f6fa8',
   cryptographer: '#7a4f91',
   volunteer: '#8b8578',
   foe: '#7e2f28',
@@ -1345,7 +1428,7 @@ const JUDGE = { scout: 0.05, soldier: 0.06, other: 0.14, green: 0.24, foe: 0.1 }
 // The firing range of the demo: range.js. Distances in metres on foot, as everywhere in a fight. None of this is part of the game
 const RANGE = {
   at: { x: 9400, y: 9500 }, // an empty corner of the valley, made flat while the range is open. The targets are to the north
-  who: 'dean', // who shoots. The game's spread and pace are the same for all of them
+  who: 'brad', // who shoots. The game's spread and pace are the same for all of them
   // each distance has a soldier to shoot at and a paper target beside it. man, paper: how far to the right of the middle they stand
   rows: [
     { d: 25, man: -21, paper: -11 },

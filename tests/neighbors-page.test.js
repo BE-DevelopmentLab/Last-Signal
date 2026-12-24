@@ -84,7 +84,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('#tn');
   await ev(() => (FIELD.anyTime = true));
   await ev(() => {
-    group(['RUTH', 'DEAN', 'ELI'].map(teamOf));
+    group(['EMILY', 'BRAD', 'DEREK'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 11 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false });
@@ -93,7 +93,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.keyboard.press('v');
   await p.mouse.move(683, 300);
   await ev(() => {
-    bePerson('ruth');
+    bePerson('emily');
     setRule('patrol');
   });
   const c = await ev(() => PLACE.FLAGPOND);
@@ -139,7 +139,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('E starts a talk', await ev(() => !!F.talk && F.talk.m === mm && !$('ftalk').hidden));
   const t0 = await ev(() => townOf('FLAGPOND').trust);
   await p.keyboard.press('1');
-  check('a number key asks', await ev(t => townOf('FLAGPOND').trust === t + 1 && F.who === 'ruth', t0), await ev(() => F.talk.text));
+  check('a number key asks', await ev(t => townOf('FLAGPOND').trust === t + 1 && F.who === 'emily', t0), await ev(() => F.talk.text));
   await ev(() => talkPanel());
   await p.click('#ftalk button[data-say="soldiers"]');
   check('and so does a click', await ev(() => F.talk.n === 3 && UI.field.tasks.length === 0), await ev(() => F.talk.text));
@@ -171,7 +171,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   // a townsperson is shot by your people, and then the town comes out with guns
   const shot_ = await ev(() => {
     if (UI.field) leaveField();
-    const t = teamOf('DEAN') || G.teams[0],
+    const t = teamOf('BRAD') || G.teams[0],
       p = PLACE.RICEBEND;
     G.t = 1440 * 2 + 720;
     G.law = [];

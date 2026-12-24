@@ -49,6 +49,16 @@ function goWith(t) {
   if (V.flat) $('bFlat').click();
   if (V.reach) $('bReach').click();
   $('menu').hidden = true;
+  setAfoot(t);
+  toast(
+    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    9000,
+  );
+  holdMouse();
+  fieldHud();
+}
+// From the map to the ground, for a player or for a scene
+function setAfoot(t) {
   UI.wp = [];
   UI.hover = null;
   UI.camp = false;
@@ -70,12 +80,6 @@ function goWith(t) {
   LU.uFoot.value = 1;
   pacer = 1;
   if (UI.speed !== 1) setSpeed(1); // walking starts at walking pace, however fast the map was running
-  toast(
-    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
-    9000,
-  );
-  holdMouse();
-  fieldHud();
 }
 function leaveField(why) {
   const t = UI.field;
@@ -245,7 +249,7 @@ function freeMouse() {
 document.addEventListener('pointerlockchange', () => {
   if (heldMouse()) V.hadLock = true;
   else if (UI.field && F.talk) talkKey('escape');
-  else if (UI.field && !busy()) openPanel(true); // Esc gives the mouse back
+  else if (UI.field && !busy() && !FILM.on) openPanel(true); // Esc gives the mouse back
 });
 document.addEventListener('pointerlockerror', () => (V.noLock = !V.hadLock));
 function openPanel(on = !V.panel) {
@@ -1000,6 +1004,7 @@ function lamps(t, nt) {
       if (p.mode !== 'ambush')
         for (const f of F.foes) if (f.p === p.id && !f.dead && f.i % 2 === 0 && f.seen) lampAt(f.x, f.y, 5, 95, f.ah ?? f.h, 0.9, 1.1, [1.1, 1, 0.8]);
   }
+  if (FILM.on) filmLamps();
   for (let i = lampN; i < LAMPS; i++) LU.uB.value[i].w = 0;
   LU.uN.value = lampN > 1 || (nt && F.lamp) ? lampN : 0;
   let n = 0;
@@ -1046,6 +1051,7 @@ function drawField() {
   fT = now;
   V.dt = null;
   sync3D();
+  homeOnly(true);
   dyn.visible = false;
   FG.visible = true;
   campGrp.scale.set(0.8, 0.8, 0.8);
@@ -1140,17 +1146,30 @@ function drawField() {
         putPerson(TROOPS[p.army || 'coalition'].look, R_[i] === 'heavy' ? 'none' : roleGun(R_[i], p.army), A[i], dt, { vest: true, role: R_[i] });
     }
   drawDog(t, dt);
-  drawNeighbors(dt);
+  if (UI.intro) drawDeer(dt);
+  if (FILM.on) filmCast(rdt);
+  else if (!STAGE) drawNeighbors(dt);
+  if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   litterStep();
   drawArrows();
   renderScene(cam3, L);
+  homeOnly(false);
+  if (FILM.on) {
+    octx.clearRect(0, 0, V.W, V.H);
+    return;
+  }
   drawMini(t);
   fieldMarks(octx, t, L, nt, whole);
+  if (UI.intro) introMarks(octx);
   if (revealed()) watchFoot(octx, t, L);
 }
 // Puts the view behind the right shoulder of whoever you lead, or at their eyes with binoculars or a scope. Walls, vehicles and rises push it closer
 function fieldCam(L, rdt) {
+  if (FILM.on) {
+    filmCam();
+    return;
+  }
   const car = F.ride,
     eye1 = V.glass || scoped(),
     gun = car ? FIELD.car : V.ads ? FIELD.gunUp : { dist: V.fD, ...FIELD.over },
@@ -1202,7 +1221,7 @@ function fieldCam(L, rdt) {
     P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: H.y + V.sU, z: H.z + Math.sin(yaw) * V.sS }),
     B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
     open = clearTo(P1, B),
-    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), thingsBehind(P1, d, V.sD, yaw));
+    far = eye1 ? 0 : Math.min(Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), STAGE && F.ride ? homeBack(V.sD) : thingsBehind(P1, d, V.sD, yaw));
   // it comes closer at once, and goes back out gently
   V.back = snap || eye1 || far < V.back ? far : Math.min(far, V.back + rdt * 14);
   const P2 = { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back };
@@ -1427,7 +1446,7 @@ function fieldMarks(c, t, L, nt, whole) {
   }
   // the nearest name wins where two would overlap, and nobody sees the valley through a wall
   const named = [];
-  for (const p of houseAt(L) || F.range ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
+  for (const p of houseAt(L) || STAGE || F.range ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
     const m = dist(p, L);
     if (m > 70 && m < 1500) {
       const q = at(p.x, p.y, 24);
@@ -1550,7 +1569,7 @@ function fieldMarks(c, t, L, nt, whole) {
       c.stroke();
     }
   for (const p of G.trucks)
-    if (p.known && p !== F.ride && dist(p, L) < 600) {
+    if (p.known && p !== F.ride && dist(p, L) < 600 && !STAGE) {
       const q = at(p.x, p.y, 14);
       if (q.ok && q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
         halo(c, `${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.round(dist(p, L) / 5) * 5} m`, q.x, q.y, '#bfe8b4', 13);

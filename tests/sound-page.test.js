@@ -106,7 +106,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     for (const x of G.patrols) Object.assign(x, { out: 1e9, x: -9000, y: -9000, dog: 0 });
     G.camp.food = 60;
     G.t = 11 * 60;
-    pickTeams(['SAM']);
+    pickTeams(['RACHEL']);
   });
   await p.keyboard.press('v');
   const stand = () =>

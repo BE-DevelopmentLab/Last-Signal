@@ -11,19 +11,19 @@ const check = (name, ok, note = '') => {
 };
 const said = (G, re) => G.log.some(l => re.test(l.text)),
   true_ = (G, re) => G.truth.some(l => re.test(l.text));
-// Ruth is taken while out with Dean. quiet: no patrols about, and the questioning cannot end in an escape
+// Emily is taken while out with Brad. quiet: no patrols about, and the questioning cannot end in an escape
 function taken(seed, quiet = true, at = null) {
   L.ONAIR.escape = 0;
   L.S.raidAsk = false;
   const G = L.newGame(seed);
   if (quiet) for (const p of G.patrols) Object.assign(p, { out: 1e9, x: -9000, y: -9000, path: [] });
-  L.group([L.teamOf('RUTH'), L.teamOf('DEAN')]);
-  const t = G.teams.find(q => q.people.includes('ruth'));
+  L.group([L.teamOf('EMILY'), L.teamOf('BRAD')]);
+  const t = G.teams.find(q => q.people.includes('emily'));
   const from = at || { x: G.camp.x + 900, y: G.camp.y + 300 };
   Object.assign(t, { x: from.x, y: from.y, away: true, grace: 1e9, radio: null });
   G.t = 600;
-  L.drop(t, L.P('ruth'), 'captured');
-  return { G, t, p: L.P('ruth') };
+  L.drop(t, L.P('emily'), 'captured');
+  return { G, t, p: L.P('emily') };
 }
 const until = (G, t) => {
   while (G.t < t && !G.over) {
@@ -38,19 +38,19 @@ const until = (G, t) => {
   const c = { ...p.cap };
   check('48 hours, counted from the capture', c.until - c.t === 2880);
   check('held at a listening post or the truck stop', !!L.siteOf(c.site), c.site);
-  check('nobody at camp knows before the report', !G.known.taken.ruth);
+  check('nobody at camp knows before the report', !G.known.taken.emily);
   L.deliver(t);
-  check('the report starts the clock, without the place', G.known.taken.ruth.until === c.until && !G.known.taken.ruth.at);
+  check('the report starts the clock, without the place', G.known.taken.emily.until === c.until && !G.known.taken.emily.at);
   check('not there yet: nobody to free', !L.heldAt(L.siteOf(c.site)).length);
   until(G, c.there + 370);
-  check('where they are held becomes known', !!G.known.taken.ruth.at && L.takenNear(L.siteOf(c.site)).length === 1);
+  check('where they are held becomes known', !!G.known.taken.emily.at && L.takenNear(L.siteOf(c.site)).length === 1);
   check('the keys go first, the camp does not', !G.en.camp);
   until(G, c.until - 5);
   check('questioned about the keys', true_(G, /was made to talk/));
   check('a warning before the end', said(G, /about 12 hours left/));
   check('no force before the 48 hours', p.st === 'captured' && !G.en.camp && !G.en.big);
   until(G, c.until + 2);
-  check('lost after 48 hours', p.st === 'gone' && !G.known.taken.ruth && said(G, /is lost\. 48 hours/));
+  check('lost after 48 hours', p.st === 'gone' && !G.known.taken.emily && said(G, /is lost\. 48 hours/));
   check('the force is meant for the camp', G.en.big && dist(G.en.camp, G.camp) < 1);
 }
 {
@@ -125,8 +125,8 @@ const until = (G, t) => {
     if (p.st === 'ok') {
       won++;
       if (won === 1) {
-        check('back with the group, hurt and with an empty weapon', t.people.includes('ruth') && p.wound > 0 && p.ammo === 0 && !p.cap);
-        check('and off the list', !G.known.taken.ruth);
+        check('back with the group, hurt and with an empty weapon', t.people.includes('emily') && p.wound > 0 && p.ammo === 0 && !p.cap);
+        check('and off the list', !G.known.taken.emily);
       }
     }
   }
@@ -147,9 +147,9 @@ const until = (G, t) => {
   // papers and prisoners give the place away
   const { G, t, p } = taken(9);
   until(G, p.cap.there + 1);
-  check('papers name the place', /Ruth.* is held at/.test(L.papers(t, 'a desk') || ''));
+  check('papers name the place', /Emily.* is held at/.test(L.papers(t, 'a desk') || ''));
   L.deliver(t);
-  check('and it reaches the map with the report', !!G.known.taken.ruth.at);
+  check('and it reaches the map with the report', !!G.known.taken.emily.at);
 }
 {
   // on foot
@@ -167,10 +167,10 @@ const until = (G, t) => {
   Object.assign(L.F.men[0], { x: c.x + 5, y: c.y });
   for (let i = 0; i < 5; i++) L.fStep(1 / 30);
   const q = L.handsNear().find(o => o.do === 'free');
-  check('E cuts them loose', !!q && /Ruth/.test(q.label));
+  check('E cuts them loose', !!q && /Emily/.test(q.label));
   L.handsDo('free');
   for (let i = 0; i < 30 * (RESCUE.cut + 1); i++) L.fStep(1 / 30);
-  check('and they walk out with you', p.st === 'ok' && L.F.men.some(m => m.id === 'ruth') && !L.F.tied.length);
+  check('and they walk out with you', p.st === 'ok' && L.F.men.some(m => m.id === 'emily') && !L.F.tied.length);
   L.fLeave();
 }
 {
@@ -183,8 +183,8 @@ const until = (G, t) => {
   const H = JSON.parse(JSON.stringify(G));
   L.use(H);
   L.fitGame(H);
-  const q = H.people.find(o => o.id === 'ruth');
-  check('an old save gives them 48 hours', q.cap.until === H.t + 2880 && !!H.known.taken.ruth);
+  const q = H.people.find(o => o.id === 'emily');
+  check('an old save gives them 48 hours', q.cap.until === H.t + 2880 && !!H.known.taken.emily);
   until(H, q.cap.until + 5);
   check('and plays on to the end of them', q.st === 'gone');
 }

@@ -26,7 +26,7 @@ const run = (s, each) => {
   },
   start = (seed, id, hour = 12) => {
     const G = L.newGame(seed),
-      t = L.teamOf('DEAN'),
+      t = L.teamOf('BRAD'),
       p = L.PLACE[id] || G.camp;
     G.t = hour * 60;
     G.law = [];

@@ -53,7 +53,7 @@ function goalList() {
             : 'Watch from hiding, once by day and once after dark',
     hrs = Math.min(GOALS.hours, Math.floor(g.watch.mins / 60));
   return [
-    { id: 'contact', text: 'Make contact with Flag Pond', done: !!g.contact, note: 'Meet them in person. Ruth and Eli know people there' },
+    { id: 'contact', text: 'Make contact with Flag Pond', done: !!g.contact, note: 'Meet them in person. Emily and Derek know people there' },
     {
       id: 'res',
       text: 'Find out if there is a resistance',

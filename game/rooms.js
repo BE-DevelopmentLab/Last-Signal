@@ -89,6 +89,56 @@ const FURNISH = {
     for (const s of [-1, 1]) part(g, slab(0.4, h, d), surf('plank', '#64482f'), s * w * 0.49, h / 2, 0);
   },
 };
+Object.assign(FURNISH, {
+  sofa(g, w, d, h) {
+    const c = flat('#4c5a63');
+    part(g, slab(w, h * 0.5, d), c, 0, h * 0.3, 0);
+    part(g, slab(w, h, d * 0.28), c, 0, h * 0.5, -d * 0.36);
+    for (const s of [-1, 1]) {
+      part(g, slab(w * 0.1, h * 0.72, d), c, s * w * 0.45, h * 0.36, 0);
+      part(g, slab(w * 0.38, h * 0.18, d * 0.66), flat('#5b6a74'), s * w * 0.2, h * 0.6, d * 0.12);
+    }
+  },
+  tv(g, w, d, h) {
+    part(g, slab(w, h * 0.32, d), surf('plank', '#6b543d'), 0, h * 0.16, 0);
+    part(g, slab(w * 0.86, h * 0.56, 0.3), flat('#101213'), 0, h * 0.7, 0);
+    part(g, slab(w * 0.82, h * 0.51, 0.1), new THREE.MeshBasicMaterial({ color: '#5d7f95' }), 0, h * 0.7, 0.2);
+    part(g, slab(w * 0.82, h * 0.08, 0.1), new THREE.MeshBasicMaterial({ color: '#a03328' }), 0, h * 0.5, 0.23);
+  },
+  fridge(g, w, d, h) {
+    part(g, slab(w, h, d), flat('#c9cccd'), 0, h / 2, 0);
+    part(g, slab(w, 0.12, 0.1), flat('#5c6063'), 0, h * 0.66, d / 2);
+    for (const y of [0.45, 0.8]) part(g, slab(0.2, h * 0.16, 0.3), flat('#8b9092'), -w * 0.38, h * y, d / 2 + 0.15);
+  },
+  counter(g, w, d, h) {
+    part(g, slab(w, h * 0.94, d), surf('plank', '#e0dacb'), 0, h * 0.47, 0);
+    part(g, slab(w * 1.02, 0.3, d * 1.06), flat('#4a4844'), 0, h, 0);
+    part(g, slab(w, 3.4, d * 0.55), surf('plank', '#e0dacb'), 0, h + 5, -d * 0.22);
+    for (let i = 0; i < 3; i++) part(g, slab(w * 0.29, h * 0.7, 0.15), surf('plank', '#d0c9b8'), (i - 1) * w * 0.33, h * 0.48, d / 2 + 0.05);
+  },
+  // the gun cabinet, its doors open
+  rack(g, w, d, h) {
+    part(g, slab(w, h, 0.3), flat('#39423d'), 0, h / 2, -d / 2);
+    for (const s of [-1, 1]) {
+      part(g, slab(0.3, h, d), flat('#39423d'), (s * w) / 2, h / 2, 0);
+      part(g, slab(w * 0.5, h, 0.2), flat('#46514b'), s * w * 0.72, h / 2, d * 0.62).rotation.y = -s * 0.5;
+    }
+    part(g, slab(w, 0.4, d), flat('#2d3531'), 0, 0.3, 0);
+    part(g, slab(w, 0.3, d), flat('#2d3531'), 0, h * 0.86, 0);
+    [
+      ['#6d482d', '#33363a', 5.4, true],
+      ['#26282a', '#26282a', 4.3, true],
+      ['#5a3a24', '#3b3d40', 5.2, false],
+    ].forEach(([wood, steel, long, sight], i) => {
+      const x = (i - 1) * w * 0.27;
+      part(g, slab(0.42, long * 0.32, 0.7), flat(wood), x, 0.6 + long * 0.16, 0);
+      part(g, slab(0.32, long * 0.3, 0.45), flat(wood), x, 0.6 + long * 0.46, 0);
+      part(g, new THREE.CylinderGeometry(0.1, 0.1, long * 0.6, 7), flat(steel), x, 0.6 + long * 0.72, 0);
+      if (sight) part(g, new THREE.CylinderGeometry(0.17, 0.17, 1.3, 8), flat('#1c1e20'), x, 0.6 + long * 0.45, 0.5);
+    });
+    part(g, slab(1.1, 0.3, 0.75), flat('#26282a'), 0, h * 0.9 + 0.25, 0.1);
+  },
+});
 const FLOORS = {
   school: '#a89a7e',
   clinic: '#8f948c',
@@ -119,7 +169,7 @@ function roomOf(h) {
         o = part(
           g,
           slab(L * X, ROOM.cut * X, WALL_M * X),
-          q.m === 'hard' ? surf('rock', '#a08d80') : surf('plank', '#cbbd9f'),
+          h.plan.paint ? flat(h.plan.paint) : q.m === 'hard' ? surf('rock', '#a08d80') : surf('plank', '#cbbd9f'),
           ((u0 + u1) / 2) * X,
           (ROOM.cut * X) / 2,
           ((v0 + v1) / 2) * X,
@@ -140,7 +190,8 @@ function roomOf(h) {
   mat.castShadow = false;
   weld(g);
   // it lets the light in, or it would be pitch dark in there
-  part(g, slab(w * 2 * X, 0.5, d * 2 * X), surf('plank', '#b3a68c'), 0, ROOM.cut * X + 0.2, 0).castShadow = false;
+  g.userData.top = part(g, slab(w * 2 * X, 0.5, d * 2 * X), h.plan.paint ? flat('#dcd8cc') : surf('plank', '#b3a68c'), 0, ROOM.cut * X + 0.2, 0);
+  g.userData.top.castShadow = false;
   scene.add(g);
   ROOM.group.set(h, g);
   return g;

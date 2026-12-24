@@ -46,7 +46,10 @@ const HGT = new Float32Array(HN * HN);
   const b = atob(VALLEY.h);
   for (let k = 0; k < HGT.length; k++) HGT[k] = VALLEY.lo + (b.charCodeAt(k * 2) + b.charCodeAt(k * 2 + 1) * 256) / 20;
 }
+// A place of its own, away from the valley, while a scene plays there: { h(x, y), road(x, y) } (home.js)
+let STAGE = null;
 function hAt(x, y) {
+  if (STAGE) return STAGE.h(x, y);
   const fx = clamp(x, 0, W) / HR,
     fy = clamp(y, 0, W) / HR,
     i = Math.min(HN - 2, fx | 0),
@@ -137,7 +140,7 @@ function lineIndex(lines, wide = true) {
 const CREEKS = VALLEY.creeks.map(c => Object.assign(points(c.p), { name: c.name, w: c.w, w0: c.name === 'South Indian Creek' ? c.w - 2 : c.w * 0.55 })),
   WATER = lineIndex(CREEKS),
   RIVER_W = 16,
-  riverD = (x, y) => WATER.d(x, y) + RIVER_W; // below RIVER_W is in a creek, whatever its size
+  riverD = (x, y) => (STAGE ? 1e4 : WATER.d(x, y) + RIVER_W); // below RIVER_W is in a creek, whatever its size
 // Does a straight line cross a creek?
 const crossing = (a, b, s) => {
   const o = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
@@ -186,7 +189,7 @@ for (const [p, r, k] of [
 // Roads: ROADS[0] is the Old Asheville Highway, ROADS[1] Interstate 26. w: half width
 const ROADS = VALLEY.roads.map(r => Object.assign(points(r.p), { name: r.name, w: r.w, paved: r.paved })),
   PAVE = lineIndex(ROADS.map(r => Object.assign([...r], { w: 0 }))),
-  roadD = (x, y) => PAVE.d(x, y); // to the middle of the road
+  roadD = (x, y) => (STAGE ? STAGE.road(x, y) : PAVE.d(x, y)); // to the middle of the road
 ROADS.big = lineIndex([Object.assign([...ROADS[1]], { w: ROADS[1].w })], false); // the interstate, to its edge
 // Where a road meets a creek. h: which way the road runs. big: the interstate
 const BRIDGES = [];
@@ -521,7 +524,7 @@ for (let j = 0; j < PN; j++)
   for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i || j) WOOD[k + j * PN + i] = Math.max(WOOD[k + j * PN + i], 0.85);
   WOOD[k] = 0.4;
 }
-const woodAt = (x, y) => WOOD[pIdx(x, y)],
+const woodAt = (x, y) => (STAGE ? 0 : WOOD[pIdx(x, y)]),
   wetAt = (x, y) => riverD(x, y) < RIVER_W && !BRIDGES.some(b => Math.hypot(b.x - x, b.y - y) < b.len / 2);
 
 // mode: 'foe' for patrols, or one of the TRAVEL styles
@@ -642,6 +645,7 @@ function findPath(a, b, foe = 'careful', near = false) {
   });
 }
 const speedAt = (p, q) => {
+  if (STAGE) return 1 / 0.9;
   const d = dist(p, q) || 1,
     st = Math.min(d, 40),
     x = p.x + ((q.x - p.x) / d) * st,

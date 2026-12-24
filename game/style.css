@@ -1416,6 +1416,209 @@ select[data-want] {
     margin: 0 auto;
   }
 }
+/* The story intro: scenes, subtitles and lessons (intro.js) */
+#film {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+#film[hidden],
+#say[hidden],
+#coach[hidden] {
+  display: none;
+}
+#filmFade,
+#blink {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.7s;
+}
+#blink {
+  z-index: 6;
+}
+#real,
+#rRoom,
+#rPhone {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+#real {
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+#real[hidden],
+#rPhone[hidden] {
+  display: none;
+}
+#rRoom,
+#rPhone {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+#rPhone > canvas {
+  border-radius: 56px;
+}
+#rSheen {
+  background: linear-gradient(118deg, rgba(255, 244, 228, 0.1), rgba(255, 255, 255, 0.02) 34%, transparent 35%);
+  border-radius: 56px;
+}
+#film.black {
+  background: #000;
+}
+#film .bar {
+  position: relative;
+  background: #000;
+  min-height: 9vh;
+  padding: 12px 28px;
+}
+#film .low {
+  min-height: 19vh;
+  text-align: center;
+}
+#filmPlace {
+  color: var(--dim);
+  letter-spacing: 0.04em;
+}
+#filmTitle {
+  position: relative;
+  text-align: center;
+  font-size: clamp(28px, 4.4vw, 52px);
+  font-weight: 600;
+}
+#filmTitle .last {
+  font-size: clamp(48px, 10vw, 128px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--acc);
+}
+#filmSay {
+  max-width: 820px;
+  margin: 0 auto;
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.45;
+  min-height: 3em;
+}
+#filmSay b,
+#say b {
+  color: var(--acc);
+}
+#filmAsk button {
+  font-size: 17px;
+  padding: 10px 20px;
+  margin: 6px;
+}
+#film.asking .skips span {
+  display: none;
+}
+#film.asking .low {
+  padding-bottom: 44px;
+}
+#film .skips {
+  position: absolute;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.film #fhud,
+.film #fmap,
+.film #room,
+.intro #top,
+.intro #left,
+.intro #right,
+.intro #orders,
+.intro #toast,
+.intro #air,
+.intro #ftouch,
+.intro #fmen,
+.intro #ford,
+.intro #facts,
+.intro #fstat button,
+.intro #tabs,
+.intro .strip,
+.intro #knobs .row:nth-child(n + 2) {
+  display: none !important;
+}
+#say {
+  position: fixed;
+  left: 50%;
+  bottom: 9vh;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(720px, 92vw);
+  background: #101816e0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  z-index: 7;
+}
+#say .big {
+  font-size: 16px;
+  padding: 10px 18px;
+  margin: 10px 4px 0;
+}
+#say .row {
+  justify-content: center;
+}
+#coach {
+  position: fixed;
+  z-index: 7;
+  left: 14px;
+  bottom: 14px;
+  width: min(278px, 92vw);
+  background: #1d2826;
+  border: 1px solid var(--acc);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+}
+.intro #coach {
+  left: 16px;
+  top: 16px;
+  bottom: auto;
+  width: min(380px, 92vw);
+}
+.inroom:not(.intro) #coach {
+  bottom: 96px;
+}
+#coach > b {
+  font-size: 18px;
+}
+#coach p {
+  margin: 6px 0;
+  font-size: 14.5px;
+}
+#coach .row {
+  margin-top: 8px;
+}
+#coach .keys {
+  margin-top: 6px;
+}
+kbd {
+  display: inline-block;
+  font:
+    600 13px 'Overpass Mono',
+    monospace;
+  background: var(--p2);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin: 2px 1px;
+}
 /* The demo: everything the enemy does, beside the map */
 @media (min-width: 761px) {
   .demo #right {
@@ -1490,6 +1693,166 @@ p.demo {
   padding: 8px 12px;
   border-left: 3px solid var(--acc);
   background: var(--p2);
+}
+
+/* Choosing who you are in the story */
+#cast {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: #0b100f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  overflow: auto;
+}
+#cast[hidden] {
+  display: none;
+}
+#cast h2 {
+  font-size: clamp(26px, 3.4vw, 42px);
+  margin: 0;
+}
+#cast p {
+  margin: 0 0 8px;
+}
+#castCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  gap: 12px;
+  width: min(1280px, 100%);
+}
+#castCards button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  text-align: left;
+  padding: 0 12px 14px;
+  background: #1d2826;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: normal;
+  height: auto;
+}
+#castCards button:hover,
+#castCards button:focus-visible {
+  border-color: var(--acc);
+  background: #24332f;
+}
+#castCards canvas {
+  width: calc(100% + 24px);
+  margin: 0 -12px 6px;
+  background: #26332f;
+}
+#castCards b {
+  font-size: 21px;
+}
+#castCards i {
+  font-style: normal;
+  color: var(--acc);
+}
+#castCards kbd {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.athome #fmap,
+.athome #fodds {
+  display: none !important;
+}
+#coach ul {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  font-size: 15px;
+}
+.intro #kit {
+  left: auto;
+  right: 12px;
+  transform: none;
+  top: 12px;
+  max-height: calc(100% - 24px);
+  width: min(900px, calc(100vw - 420px));
+}
+.kshoot {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+.kshoot summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.kshoot table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.kshoot th {
+  font-weight: 400;
+  color: var(--dim);
+  text-align: left;
+}
+.kshoot th,
+.kshoot td {
+  padding: 3px 6px 3px 0;
+  vertical-align: middle;
+}
+.kshoot td button {
+  width: 100%;
+  text-align: left;
+}
+.kshoot tr.on td {
+  color: #fff;
+  background: #ffffff10;
+}
+.kshoot svg {
+  width: 100%;
+  max-width: 420px;
+}
+.kshoot text {
+  font-size: 9px;
+  fill: #a9b8b2;
+}
+.intro .kshoot {
+  grid-column: 1 / -1;
+  display: grid;
+  margin: 0;
+}
+.intro .kshoot td {
+  white-space: nowrap;
+}
+#kit .kshoot svg {
+  width: 100%;
+  height: auto;
+  stroke-width: 1;
+}
+#kit .kshoot text {
+  stroke: none;
+}
+.intro .kshoot svg {
+  max-height: 170px;
+  max-width: none;
+  justify-self: center;
+}
+.intro #kit [data-kit-close],
+.intro .klook p,
+.intro .klook h3 {
+  display: none;
+}
+.intro:has(#kit:not([hidden])) #say {
+  left: 14px;
+  bottom: 14px;
+  transform: none;
+  width: min(360px, 92vw);
+  text-align: left;
 }
 /* The firing range, a tab of the demo */
 #watch .tabs {

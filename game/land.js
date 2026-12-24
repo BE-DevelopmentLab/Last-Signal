@@ -850,6 +850,12 @@ const dropSquare = (k, s) => {
   LAND.squares.delete(k);
 };
 function landUpdate(cam, L) {
+  if (STAGE) {
+    // the trees there stand still, so they grow everywhere
+    RL.peek.uHole.value.set(HOME.x, HOME.y, 1e5);
+    RL.peek.uGrow.value = 1;
+    return;
+  }
   // in a scope or binoculars things far off are drawn as well as if they were that much closer
   const near = L ? clamp(V.sF / FIELD.fov, 0.3, 1) : 1,
     lean = L ? 90 + (1 - near) * 260 : 0,

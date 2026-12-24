@@ -42,12 +42,13 @@ const P = id => G.people.find(p => p.id === id),
   first = id => P(id).name.split(' ')[0];
 const teamOf = id => G.teams.find(t => t.id === id),
   alive = t => t.people.map(P).filter(p => p.st !== 'gone');
-const has = (t, skill) => alive(t).some(p => p.skill === skill && !p.wound);
+const knows = (p, ...roles) => !!p.roles && roles.some(k => p.roles.includes(k)); // a volunteer has none until taught
+const has = (t, skill) => alive(t).some(p => knows(p, skill) && !p.wound);
 const core = p => !p.vol,
   isIdle = t => atCamp(t) && !t.tasks.length && !t.hunt;
 const campTeams = () => G.teams.filter(isIdle),
   campPeople = () => campTeams().flatMap(t => t.people.map(P)),
-  campHas = s => campPeople().some(p => p.skill === s && !p.wound);
+  campHas = s => campPeople().some(p => knows(p, s) && !p.wound);
 const atCamp = t => dist(t, G.camp) < 90;
 const near = (a, b, r) => Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r && dist(a, b) < r;
 const spell = s => [...s].map(d => DIGITS[+d]).join(' ');
@@ -86,12 +87,12 @@ function newGame(seed) {
     own: {},
     job: null,
   };
-  G.people = PEOPLE.map(p => fitPerson({ ...p, st: 'ok', wound: 0, ammo: WEAPONS[p.weapon].rounds }));
+  G.people = PEOPLE.map(p => fitPerson({ ...p, roles: [...p.roles], st: 'ok', wound: 0, ammo: WEAPONS[p.weapon].rounds }));
   G.mags = 1;
   G.camp = {
     x: CAMP0.x,
     y: CAMP0.y,
-    operator: 'jude',
+    operator: 'rachel',
     food: TUNE.startFood,
     batt: TUNE.startBatt,
     parts: TUNE.startParts,
@@ -181,14 +182,15 @@ function newGame(seed) {
   fitCaptives(G);
   log(
     'info',
-    'Dawn, October 25. Six of you, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
+    'Dawn, October 25. The six of your family, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
   );
-  log('info', 'Jude: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
+  log('info', 'Jake: "The code we found with the radio is one ordinary word, VALLEY. I would not trust it. We can make a better one in the radio room."');
   return G;
 }
 // Fills in what a game saved before captured gear lacks
 function fitGame(g) {
   if (!g.map) moveGame(g);
+  fitRoles(g);
   g.trucks = g.trucks || [];
   g.camp.gear = g.camp.gear || {};
   for (const k in GEAR) g.camp.gear[k] = g.camp.gear[k] || 0;
@@ -449,7 +451,7 @@ const applyBook = text =>
     .map(w => G.book[w] || w)
     .join(' ');
 const keyOf = id => G.keys.find(k => k.id === id);
-const canMorse = t => (t ? has(t, 'radio operator') : manned() && P(G.camp.operator).skill === 'radio operator');
+const canMorse = t => (t ? has(t, 'radio operator') : manned() && knows(P(G.camp.operator), 'radio operator'));
 function airtime(n, method, plain) {
   return Math.max(2, (n / (plain ? TUNE.plainRate : method === 'morse' ? TUNE.morseRate : TUNE.voiceRate)) * 60);
 }
@@ -1517,7 +1519,7 @@ function sendRunner(t, ks, o) {
 
 // ---------- People and groups ----------
 const leads = t => t.people.map(P).filter(core),
-  room = t => leads(t).reduce((s, p) => s + TUNE.followers + (p.skill === 'soldier' ? 2 : 0), 0) - (t.people.length - leads(t).length);
+  room = t => leads(t).reduce((s, p) => s + TUNE.followers + (knows(p, 'soldier') ? 2 : 0), 0) - (t.people.length - leads(t).length);
 function rename(t) {
   const id = leads(t)[0].id.toUpperCase();
   if (t.id === id) return;
@@ -1632,7 +1634,7 @@ const strength = ps =>
       WEAPONS[p.weapon].fire *
         nerve(p) *
         (p.ammo > 0 ? 1 : 0.15) *
-        (p.skill === 'soldier' ? 1.4 : 1) *
+        (knows(p, 'soldier') ? 1.4 : 1) *
         (p.wound ? 0.5 : 1) *
         (p.vol && !p.trained ? 0.6 : 1) *
         (1 - 0.1 * Math.min(4, p.hunger || 0)) *
@@ -2649,7 +2651,7 @@ function doTask(t, k, dt) {
           0.3 +
           (rep ? 0.3 : 0) +
           (has(t, 'soldier') ? 0.15 : 0) +
-          (has(t, 'engineer') ? 0.15 : 0) +
+          (has(t, 'mechanic') ? 0.15 : 0) +
           Math.min(0.2, (t.people.length - 2) * 0.03) -
           (lp.guards - 5) * 0.03;
       const win = lp.guards < 2 || R() < ch;
@@ -3383,20 +3385,21 @@ function gotKey(k, how) {
 // ---------- Camp ----------
 function build(id) {
   const b = BUILDS[id],
-    cost = Math.max(1, b.parts - (campHas('engineer') ? 1 : 0));
+    cost = Math.max(1, b.parts - (campHas('mechanic') ? 1 : 0));
   if (G.camp.job) return 'The workshop is busy.';
   if (['mast', 'yagi', 'set', 'solar', 'stove'].includes(id) && G.camp[id]) return 'Already built.';
   if (G.camp.parts < cost || G.camp.batt < b.batt) return `Needs ${cost} parts${b.batt ? ` and ${b.batt} batteries` : ''}.`;
   if (!campPeople().length) return 'Nobody is at camp.';
   G.camp.parts -= cost;
   G.camp.batt -= b.batt;
-  G.camp.job = { id, t: G.t + (b.time || 180) };
+  G.camp.job = { id, t: G.t + (b.time || 180) * (campHas('mechanic') ? 0.5 : 1) };
   return null;
 }
-const buildCost = id => Math.max(1, BUILDS[id].parts - (campHas('engineer') ? 1 : 0));
+const buildCost = id => Math.max(1, BUILDS[id].parts - (campHas('mechanic') ? 1 : 0));
 function campStep(dt) {
   const c = G.camp;
   campKeep(dt);
+  lessonStep(dt);
   if (c.job && G.t > c.job.t) {
     const id = c.job.id;
     c.job = null;
@@ -3598,13 +3601,13 @@ function morning() {
 function townDay() {
   for (const o of G.towns)
     for (const t of stationed(o)) {
-      const sk = leads(t).map(p => p.skill);
-      o.trust = Math.min(100, o.trust + 18 * sk.length + (sk.includes('medic') ? 17 : 0));
-      if (sk.includes('engineer')) {
+      const sk = leads(t).flatMap(p => p.roles);
+      o.trust = Math.min(100, o.trust + 18 * leads(t).length + (sk.includes('medic') ? 17 : 0));
+      if (sk.includes('mechanic')) {
         t.carry.parts += 2;
         if (!o.radio) {
           o.fix = (o.fix || 0) + 1;
-          if (o.fix > 1) {
+          {
             o.radio = true;
             observe(t, { kind: 'fact', tone: 'good', text: `Got an old ham set working at ${PLACE[o.id].name}.` });
           }

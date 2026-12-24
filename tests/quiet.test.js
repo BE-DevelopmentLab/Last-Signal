@@ -43,7 +43,7 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
 
 // ---- The knife ----
 {
-  const { p, A } = scene('DEAN', 1, [[0, 6]]);
+  const { p, A } = scene('BRAD', 1, [[0, 6]]);
   check('someone behind an unaware soldier can kill quietly', L.handsNear()[0]?.do === 'knife');
   L.handsDo('knife');
   run(0.5, A);
@@ -53,7 +53,7 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
   check('a patrol with nobody left is replaced later', p.out > G.t && !F.foes.some(f => f.p === p.id));
 }
 {
-  const { A } = scene('DEAN', 1, [[0, 6, Math.PI]]);
+  const { A } = scene('BRAD', 1, [[0, 6, Math.PI]]);
   check('not from the front', !L.handsNear().some(q => q.do === 'knife'));
   A[0].h = 0;
   t.drive.x = 1;
@@ -62,7 +62,7 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
   check('and not while walking', !F.deed);
 }
 {
-  const { p, A } = scene('DEAN', 3, [
+  const { p, A } = scene('BRAD', 3, [
     [0, 6],
     [95, 6],
     [0, 100],
@@ -74,7 +74,7 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
   check('but they miss whoever is gone, and go to look', said.some(s => /missing/.test(s)) || F.hot());
 }
 {
-  const { A } = scene('DEAN', 2, [
+  const { A } = scene('BRAD', 2, [
     [0, 6],
     [8, 10],
   ]);
@@ -84,7 +84,7 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
   check('someone right beside hears it', A[0].dead && F.hot());
 }
 {
-  const { A } = scene('DEAN', 2, [
+  const { A } = scene('BRAD', 2, [
     [0, 6],
     [0, 70, Math.PI],
   ]);
@@ -96,11 +96,11 @@ const aimAt = (m, f) => Math.atan2(f.x - m.x, f.y - m.y);
 
 // ---- Shots ----
 const shotTest = (set, n = 1) => {
-  const { p, A, m } = scene('NORA', n, [
+  const { p, A, m } = scene('EMILY', n, [
     [0, 60],
     [45, 140],
   ]);
-  const q = P('nora');
+  const q = P('emily');
   set(q);
   m.mag = 15;
   A[0].bleed = 0;
@@ -122,18 +122,18 @@ check('a pistol shot starts a fight', shotTest(() => {}).hot);
 {
   const r = shotTest(q => Object.assign(q, { weapon: 'bow', ammo: 12 }), 2);
   check('nor with a bow', r.dead && !r.hot, said.join(' / '));
-  check('which uses an arrow', P('nora').ammo < 12);
+  check('which uses an arrow', P('emily').ammo < 12);
 }
 {
-  const { A, m } = scene('RUTH', 1, [[0, 60]]);
-  P('ruth').can = 1;
+  const { A, m } = scene('DEREK', 1, [[0, 60]]);
+  P('derek').can = 1;
   A[0].ar = 100;
   L.shoot(m, aimAt(m, A[0]) + 0.3, null, hold(m, A[0]));
   check('a suppressed rifle is still heard close by', F.hot());
 }
 {
-  const { p, A, m } = scene('NORA', 1, [[0, 70]]);
-  Object.assign(P('nora'), { weapon: 'bow', ammo: 6 });
+  const { p, A, m } = scene('EMILY', 1, [[0, 70]]);
+  Object.assign(P('emily'), { weapon: 'bow', ammo: 6 });
   m.mag = 1;
   L.shoot(m, aimAt(m, A[0]) + 0.12, null, hold(m, A[0]));
   const s = F.shots[F.shots.length - 1];
@@ -141,12 +141,12 @@ check('a pistol shot starts a fight', shotTest(() => {}).hot);
   run(0.1);
   check('an arrow that misses far off is not noticed, and nobody fights', !F.hot() && !A[0].dead, `${p.note}`);
   F.arrows = [{ x: m.x + 2, y: m.y, z: null, h: 0 }];
-  const had = P('nora').ammo;
+  const had = P('emily').ammo;
   run(0.1);
-  check('a whole arrow can be picked up', P('nora').ammo === had + 1 && !F.arrows.length);
+  check('a whole arrow can be picked up', P('emily').ammo === had + 1 && !F.arrows.length);
 }
 {
-  const { p, A } = scene('DEAN', 2, [
+  const { p, A } = scene('BRAD', 2, [
     [0, 90],
     [30, 90],
   ]);
@@ -169,45 +169,45 @@ check('a pistol shot starts a fight', shotTest(() => {}).hot);
 
 // ---- Gear ----
 G = L.newGame(5);
-t = L.teamOf('DEAN');
-const dean = P('dean'),
+t = L.teamOf('BRAD');
+const brad = P('brad'),
   gear = G.camp.gear;
 check('the camp starts with a bow and arrows', gear.bow === 1 && gear.arrows === 3);
 const ammo = G.camp.ammo;
-check('a bow can be a second weapon', L.giveSecond(t, dean, 'bow') === null && dean.second.ammo === 12 && gear.bow === 0 && gear.arrows === 1);
+check('a bow can be a second weapon', L.giveSecond(t, brad, 'bow') === null && brad.second.ammo === 12 && gear.bow === 0 && gear.arrows === 1);
 check('and takes no bullets', G.camp.ammo === ammo);
-check('nobody gets one that is not there', !!L.giveSecond(L.teamOf('RUTH'), P('ruth'), 'bow'));
-check('no suppressor, no fitting', !!L.fitCan(t, dean, true) && !dean.can);
+check('nobody gets one that is not there', !!L.giveSecond(L.teamOf('DEREK'), P('derek'), 'bow'));
+check('no suppressor, no fitting', !!L.fitCan(t, brad, true) && !brad.can);
 gear.canr = 1;
-L.fitCan(t, dean, true);
-check('a rifle suppressor fits', dean.can === 1 && gear.canr === 0 && L.noiseOf(dean) === QUIET.canr.far);
+L.fitCan(t, brad, true);
+check('a rifle suppressor fits', brad.can === 1 && gear.canr === 0 && L.noiseOf(brad) === QUIET.canr.far);
 gear.shotgun = 1;
-L.giveWeapon(t, dean, 'shotgun');
-check('it comes off when the weapon goes back', !dean.can && gear.canr === 1);
-L.giveWeapon(t, dean, 'ar15');
+L.giveWeapon(t, brad, 'shotgun');
+check('it comes off when the weapon goes back', !brad.can && gear.canr === 1);
+L.giveWeapon(t, brad, 'ar15');
 L.fEnter(t);
 L.changeWeapon(F.men[0]);
-check('N takes the bow in hand', dean.weapon === 'bow' && dean.second.weapon === 'ar15');
+check('N takes the bow in hand', brad.weapon === 'bow' && brad.second.weapon === 'ar15');
 for (let i = 0; i < 60; i++) L.fStep(1 / 30);
 check('with an arrow on the string', F.men[0].mag === 1);
 L.fLeave();
-check('back on the map the rifle is in hand again', dean.weapon === 'ar15' && dean.second.weapon === 'bow');
-L.giveSecond(t, dean, '');
-check('and the bow goes back with its arrows', gear.bow === 1 && gear.arrows === 3 && !dean.second);
+check('back on the map the rifle is in hand again', brad.weapon === 'ar15' && brad.second.weapon === 'bow');
+L.giveSecond(t, brad, '');
+check('and the bow goes back with its arrows', gear.bow === 1 && gear.arrows === 3 && !brad.second);
 G.camp.parts = 9;
 L.build('canp');
 for (let i = 0; i < 400; i++) L.step(0.5);
 check('the workshop makes a pistol suppressor', gear.canp === 1);
 {
-  L.giveSecond(t, dean, 'bow');
+  L.giveSecond(t, brad, 'bow');
   gear.canr = 1;
-  L.fitCan(t, dean, true);
+  L.fitCan(t, brad, true);
   t.x += 900;
   t.away = true;
   L.shedGear(t);
-  check('everything is hidden', dean.weapon === 'none' && !dean.second && !dean.can);
+  check('everything is hidden', brad.weapon === 'none' && !brad.second && !brad.can);
   L.armUp(t);
-  check('and taken back', dean.weapon === 'ar15' && dean.second.weapon === 'bow' && dean.can === 1);
+  check('and taken back', brad.weapon === 'ar15' && brad.second.weapon === 'bow' && brad.can === 1);
 }
 {
   const g = JSON.parse(JSON.stringify(L.newGame(5)));

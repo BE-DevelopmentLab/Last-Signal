@@ -186,6 +186,7 @@ function renderScene(cam, L) {
     now = performance.now() / 1000,
     P_ = RL.peek,
     day_ = daylight();
+  homeOnly(true);
   gfxWatch((now - RL.last) * 1000);
   RL.last = now;
   RL.n++;
@@ -194,7 +195,7 @@ function renderScene(cam, L) {
   GR.uCamp.value.set(c.x, c.y);
   P_.uCam.value.copy(cam.position);
   P_.uWind.value = GR.uClock.value = now;
-  RL.signs.visible = !!UI.field;
+  RL.signs.visible = !!UI.field && !STAGE;
   hideStock(G.teams.find(t => dist(t, PLACE.LOOKOUT) < 25));
   if (RL.mat.lamp) RL.mat.lamp.color.set('#a05a1c').multiplyScalar(1 - day_);
   if (RL.mat.glow) RL.mat.glow.color.setRGB(0.08, 0.07, 0.06).lerp(new THREE.Color('#e8a85a'), 1 - day_);

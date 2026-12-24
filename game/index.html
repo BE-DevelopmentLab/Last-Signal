@@ -84,6 +84,29 @@
     <canvas id="fmap" width="340" height="340" hidden></canvas>
     <section id="raid" role="alertdialog" aria-label="The camp is under attack" hidden></section>
     <div id="air" hidden></div>
+    <aside id="coach" aria-live="polite" hidden></aside>
+    <div id="say" role="status" hidden></div>
+    <div id="blink"></div>
+    <section id="cast" aria-label="Choose your character" hidden>
+      <h2>Who are you?</h2>
+      <p class="dim">You play this person through the story. In the game that follows, you lead all six.</p>
+      <div id="castCards"></div>
+      <button data-cast="all" class="small">Skip the intro</button>
+    </section>
+    <section id="film" aria-label="Scene" hidden>
+      <div id="real" hidden></div>
+      <div id="filmFade"></div>
+      <div class="bar"><span id="filmPlace"></span></div>
+      <div id="filmTitle"></div>
+      <div class="bar low">
+        <div id="filmSay" aria-live="polite"></div>
+        <div id="filmAsk"></div>
+        <div class="skips">
+          <span class="dim small">Click or Space goes on</span><button data-film="skip" class="small">Skip scene</button
+          ><button data-film="all" class="small">Skip the intro</button>
+        </div>
+      </div>
+    </section>
     <section id="title">
       <div class="card" id="titleCard">
         <h1>Last Signal</h1>
@@ -104,6 +127,7 @@
     <script src="reports.js"></script>
     <script src="goals.js"></script>
     <script src="folk.js"></script>
+    <script src="school.js"></script>
     <script src="ballistics.js"></script>
     <script src="fight.js"></script>
     <script src="hands.js"></script>
@@ -133,6 +157,9 @@
     <script src="neighborsview.js"></script>
     <script src="kitview.js"></script>
     <script src="tent.js"></script>
+    <script src="home.js"></script>
+    <script src="waterfall.js"></script>
+    <script src="intro.js"></script>
     <script>
       boot();
     </script>

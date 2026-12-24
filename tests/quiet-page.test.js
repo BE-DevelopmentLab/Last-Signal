@@ -57,23 +57,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     FIELD.anyTime = true;
     Object.assign(G.camp.gear, { canr: 1, canp: 1, bow: 2, arrows: 6 });
-    group(['RUTH', 'DEAN', 'NORA'].map(teamOf));
+    group(['DEREK', 'BRAD', 'EMILY'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 11 * 60;
     for (const q of G.patrols) Object.assign(q, { x: 60, y: 60, path: [], mode: 'rest', until: 1e9, truck: false, dog: 0 });
     openKit(true);
-    KIT.who = 'dean';
+    KIT.who = 'brad';
     drawKit(true);
   });
   // ---- The Kit screen ----
-  await p.waitForSelector('[data-can="dean"]');
-  await p.click('[data-can="dean"]');
-  await p.selectOption('[data-second="dean"]', 'bow');
-  check('the Kit screen fits a suppressor and gives a second weapon', await ev(() => P('dean').can === 1 && P('dean').second?.weapon === 'bow'));
+  await p.waitForSelector('[data-can="brad"]');
+  await p.click('[data-can="brad"]');
+  await p.selectOption('[data-second="brad"]', 'bow');
+  check('the Kit screen fits a suppressor and gives a second weapon', await ev(() => P('brad').can === 1 && P('brad').second?.weapon === 'bow'));
   await p.waitForTimeout(2500);
   await p.screenshot({ path: `${out}/kit.jpg`, type: 'jpeg', quality: 88 });
   await ev(() => {
-    fitCan(G.teams[0], P('nora'), true);
+    fitCan(G.teams[0], P('emily'), true);
     openKit(false);
     // open ground, away from everything
     const q = ROADS.flat().find(o => [0, 60, 120].every(d => woodAt(o.x + d, o.y) < 0.1 && woodAt(o.x, o.y + d) < 0.1) && riverD(o.x, o.y) > 250);
@@ -81,7 +81,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     const t = G.teams[0];
     Object.assign(t, { x: q.x, y: q.y });
     goWith(t);
-    bePerson('dean');
+    bePerson('brad');
     F.rule = 'stealth';
     UI.sneak = true;
     V.fyaw = Math.PI; // looking toward +y
@@ -91,7 +91,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       F.bodies = [];
       F.wary = {};
       F.men.forEach((m, i) => Object.assign(m, { x: q.x + (i % 2 ? 40 : -40) * (1 + i / 4), y: q.y - 25, halt: null, goal: null }));
-      const L = F.men.find(m => m.id === 'dean');
+      const L = F.men.find(m => m.id === 'brad');
       Object.assign(L, { x: q.x, y: q.y });
       F.stay = true;
       const p = Object.assign(G.patrols[0], {
@@ -116,7 +116,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       F.aim = { x: F.foes[0].x, y: F.foes[0].y };
     };
   });
-  check('on foot', await ev(() => !!UI.field && lead().id === 'dean'));
+  check('on foot', await ev(() => !!UI.field && lead().id === 'brad'));
   // ---- The knife ----
   await ev(() =>
     squad(2, [
@@ -150,7 +150,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     F.sights = F.ads = true;
     F.arrows = [{ x: q0.x + 6, y: q0.y + 18, z: null, h: 0.2 }];
   });
-  check('N takes the bow in hand', await ev(() => P('dean').weapon === 'bow' && F.men.find(m => m.id === 'dean').mag === 1));
+  check('N takes the bow in hand', await ev(() => P('brad').weapon === 'bow' && F.men.find(m => m.id === 'brad').mag === 1));
   await ev(() => {
     for (let i = 0; i < 8; i++) __ls.draw();
   });
@@ -165,7 +165,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       L.mag = 1;
       shoot(L, headTo(L, f), null, { aim: 'head', far: dist(L, f), spread: 0 });
     }
-    return { dead: f.dead, hot: F.hot(), left: P('dean').ammo };
+    return { dead: f.dead, hot: F.hot(), left: P('brad').ammo };
   });
   check('an arrow kills without a fight', r.dead && !r.hot, JSON.stringify(r));
   // from the side, to see how it is held
@@ -187,7 +187,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     for (let i = 0; i < 50; i++) fStep(1 / 30);
     V.ads = false;
   });
-  check('and N again the rifle, still suppressed', await ev(() => P('dean').weapon === 'ar15' && P('dean').can === 1));
+  check('and N again the rifle, still suppressed', await ev(() => P('brad').weapon === 'ar15' && P('brad').can === 1));
   await shot('suppressor');
   check('no errors in the page', !errs.length, errs.slice(0, 4).join('\n'));
   await b.close();

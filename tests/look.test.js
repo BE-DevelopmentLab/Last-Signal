@@ -287,7 +287,7 @@ const errs = [];
     }
     window.go = (x, y) => {
       if (!UI.field) {
-        group(['DEAN', 'RUTH', 'NORA'].map(teamOf));
+        group(['BRAD', 'EMILY', 'AMANDA'].map(teamOf));
         V.yaw = 0.5;
         goWith(G.teams.find(t => t.people.length === 3));
       }
@@ -299,7 +299,7 @@ const errs = [];
       t.x = x;
       t.y = y;
       F.cell = '';
-      F.who = 'dean';
+      F.who = 'brad';
       V.fx3 = x;
       V.fy3 = y;
     };

@@ -623,7 +623,7 @@ const noted = m => {
     const o = (G.said[m.town] = G.said[m.town] || {});
     return (o[m.k] = o[m.k] || {});
   },
-  // 0 wary, 1 listening, 2 friendly. Ruth and Eli are known here, and get a warmer welcome
+  // 0 wary, 1 listening, 2 friendly. Emily and Derek are known here, and get a warmer welcome
   warmth = m => {
     const v = townOf(m.town).trust + (lead() && GOALS.locals.who.includes(lead().id) ? 12 : 0);
     return v >= FOLK.town.friendly ? 2 : v >= 25 ? 1 : 0;

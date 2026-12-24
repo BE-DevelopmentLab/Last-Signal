@@ -55,11 +55,15 @@ const run = (s, each) => {
 
 // every inside can be walked: from the door to each thing that can be searched
 {
-  const [G] = start(3, ['RUTH'], L.PLACE.FLAGPOND),
+  const [G] = start(3, ['EMILY'], L.PLACE.FLAGPOND),
     stuck = [],
     clash = [];
   for (const kind in L.INSIDE) {
-    const h = L.HOUSES.find(o => o.b.kind === kind);
+    const some = L.HOUSES[0],
+      h =
+        kind === 'ranch' // the home in the intro stands on no map, so it is put down here
+          ? { ...some, b: { ...some.b, kind }, i: 'home', plan: L.INSIDE.ranch, w: L.STRUCT.ranch.w / 2, d: L.STRUCT.ranch.d / 2 }
+          : L.HOUSES.find(o => o.b.kind === kind);
     if (!h) {
       stuck.push(kind + ' is not on the map');
       continue;
@@ -103,7 +107,7 @@ const run = (s, each) => {
 // a store: open it, walk in, search it
 {
   const h = L.HOUSES.find(o => o.b.kind === 'store'),
-    [G, t] = start(5, ['RUTH'], front(h));
+    [G, t] = start(5, ['EMILY'], front(h));
   check('last game’s doors are shut again', !L.open().length);
   put(front(h));
   G.stock.STORE = { food: 9, batt: 3, ammo: 2 };
@@ -143,7 +147,7 @@ const run = (s, each) => {
 // six people follow through a door
 {
   const h = L.HOUSES.find(o => o.b.kind === 'school'),
-    [G, t] = start(6, ['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'], front(h));
+    [G, t] = start(6, ['EMILY', 'BRAD', 'DEREK', 'AMANDA', 'JAKE', 'RACHEL'], front(h));
   put(L.spotIn(h.b, 0, h.d + 3));
   L.openHouse(h);
   G.rooms[h.i] = G.rooms[h.i] || { done: [] };
@@ -168,7 +172,7 @@ const run = (s, each) => {
 }
 // a home, and the neighbors
 {
-  const [G, t] = start(8, ['RUTH'], L.PLACE.FLAGPOND),
+  const [G, t] = start(8, ['EMILY'], L.PLACE.FLAGPOND),
     h = L.HOUSES.find(o => o.b.at === 'FLAGPOND' && L.ownerOf(o) === 'lived'),
     o = G.towns.find(q => q.id === 'FLAGPOND');
   o.trust = 60;
@@ -211,7 +215,7 @@ const run = (s, each) => {
     good = car('sedan', 'kept', 0),
     flat = car('pickup', '', 60),
     junk = car('sedan', 'junk', 120);
-  let [G, t] = start(9, ['RUTH', 'DEAN'], road);
+  let [G, t] = start(9, ['EMILY', 'BRAD'], road);
   put({ x: good.x, y: good.y + 14 });
   const ride = () => {
     const q = L.vehicleNear(L.F.men[0]);
@@ -282,7 +286,7 @@ const run = (s, each) => {
   let caught = 0,
     news = 0;
   for (let k = 0; k < 12; k++) {
-    const [G, t] = start(20 + k, ['DEAN', 'RUTH'], { x: 2600, y: 3600 }),
+    const [G, t] = start(20 + k, ['BRAD', 'EMILY'], { x: 2600, y: 3600 }),
       p = Object.assign(G.patrols[0], { x: t.x + 60, y: t.y, n: 4, roles: null });
     L.fStep(1 / 30);
     L.alarm(p, 'noise');

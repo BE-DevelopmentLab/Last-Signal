@@ -826,7 +826,7 @@ const FOLK_TASK = {
     dispatch(t, 300, 'search', rr(8, 25));
     alertUp(ENEMY.up.seen);
     truth(`${u.name} was working for the occupation, and you walked up to them.`);
-    if (R() < FOLK.police.arrest) {
+    if (R() < FOLK.police.arrest * (alive(t).some(p => p.skill === 'police officer') ? FOLK.police.badge : 1)) {
       drop(t, p, 'captured', true);
       if (endGroup(t)) {
         log('bad', `${name} has not come back on the air.`, t.rep);
@@ -1035,7 +1035,7 @@ function folkStep(dt, was) {
   wrongedWatch();
   cellEyes();
 }
-// Something only a local would know. Ruth and Eli can judge the answer
+// Something only a local would know. Emily and Derek can judge the answer
 function askLocal(c) {
   const q = pick(FOLK.local),
     right = R() < (c.liar ? FOLK.localLiar : FOLK.localTrue);

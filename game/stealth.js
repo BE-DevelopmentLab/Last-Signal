@@ -118,7 +118,7 @@ function brushCell(i, j) {
 }
 // 0 is bare ground, 1 is thick, waist-high brush: enough to hide someone lying down
 function brushAt(x, y) {
-  if (x < 0 || y < 0 || x >= W || y >= W) return 0;
+  if (STAGE || x < 0 || y < 0 || x >= W || y >= W) return 0;
   const i = Math.floor(x / PLOT),
     j = Math.floor(y / PLOT);
   return brushCell(i, j)[Math.floor(((y - j * PLOT) / PLOT) * FINE) * FINE + Math.floor(((x - i * PLOT) / PLOT) * FINE)];

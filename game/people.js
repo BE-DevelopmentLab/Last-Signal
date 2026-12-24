@@ -1,10 +1,10 @@
 // The people: jointed, in worn clothes, about 18 units tall and facing +z.
 const WEAR = {
   scout: ['#5d6247', '#5a4d3d', 'cap', '#4d4a38'],
-  soldier: ['camo', 'camo', 'cap', '#5b5842'],
-  engineer: ['#8f7148', '#48505a', 'beanie', '#7b4a34'],
+  'police officer': ['camo', 'camo', 'cap', '#5b5842'],
+  mechanic: ['#8f7148', '#48505a', 'beanie', '#7b4a34'],
   medic: ['#6e7a80', '#45474a', 'hair', '#3d2e26'],
-  'radio operator': ['#3d4f63', '#4d4a45', 'hair', '#6b4a32'],
+  teacher: ['#3d4f63', '#4d4a45', 'hair', '#6b4a32'],
   cryptographer: ['#6a5058', '#4a4238', 'beanie', '#4a4d52'],
   volunteer: ['#77705f', '#4c4840', 'cap', '#5f5648'],
   foe: ['#6a6646', '#625e42', 'helmet', '#53523a'],
@@ -463,7 +463,11 @@ function mapFigure(kind) {
   if (FIG[kind]) return FIG[kind];
   const g = realPerson(
       kind,
-      kind === 'foe' || kind === 'un' ? 'ak' : kind === 'volunteer' ? 'none' : { scout: 'rifle', soldier: 'ar15', engineer: 'shotgun' }[kind] || 'pistol',
+      kind === 'foe' || kind === 'un'
+        ? 'ak'
+        : kind === 'volunteer'
+          ? 'none'
+          : { scout: 'rifle', cryptographer: 'rifle', 'police officer': 'ar15', mechanic: 'shotgun' }[kind] || 'pistol',
       { vest: kind === 'foe' || kind === 'un', plain: true },
     ),
     root = new THREE.Group();

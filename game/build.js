@@ -221,7 +221,7 @@ const lampMat = () =>
   (RL.mat.lamp = new THREE.MeshBasicMaterial({ color: '#000000', blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
 function drawnVehicle(kind, color) {
   const tk = new THREE.Group(),
-    paint = surf('rust', color),
+    paint = kind === 'f150' ? flat('#1f4e8c') : surf('rust', color),
     glass = flat('#1f272a'),
     black = flat('#232426'),
     dark = flat('#1b1a19'),

@@ -201,7 +201,7 @@ function supplyTask(t, k) {
   if (k.kind === 'forage') {
     const f = SUPPLY.forage,
       fresh = G.picked.reduce((m, q) => (dist(q, t) < f.area ? m * (f.left + (1 - f.left) * Math.min(1, (G.t - q.t) / f.back)) : m), 1),
-      each = alive(t).reduce((s, p) => s + (p.wound ? 0 : p.skill === 'scout' ? f.scout : f.other), 0),
+      each = alive(t).reduce((s, p) => s + (p.wound ? 0 : knows(p, 'scout') ? f.scout : f.other), 0),
       n = Math.min(room('food'), Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * rr(0.7, 1.3)));
     G.picked.push({ x: t.x, y: t.y, t: G.t });
     t.carry.food += n;
@@ -323,7 +323,7 @@ function campKeep(dt) {
 }
 function campBuilt(id) {
   const c = G.camp;
-  if (id === 'service') c.cond = campHas('engineer') ? 100 : SUPPLY.set.fixed;
+  if (id === 'service') c.cond = campHas('mechanic') ? 100 : SUPPLY.set.fixed;
   else if (id === 'cells') c.batt += SUPPLY.cells;
   else if (id === 'solar' || id === 'stove') c[id] = true;
   else return false;

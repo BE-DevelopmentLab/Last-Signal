@@ -91,7 +91,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     newGame(5);
     resetUI();
-    order(teamOf('ELI'), [{ kind: 'move', x: 3700, y: 4300, how: 'fast' }], { face: true });
+    order(teamOf('DEREK'), [{ kind: 'move', x: 3700, y: 4300, how: 'fast' }], { face: true });
     advance(60);
     Object.assign(V, { tx: 4200, ty: 5000, D: 3000 });
     save();
@@ -192,7 +192,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   // on foot in the real valley afterwards, where trees and people must stand as before
   await ev(() => {
     FIELD.anyTime = true;
-    goWith(teamOf('ELI'));
+    goWith(teamOf('DEREK'));
     tick(10);
   });
   check('and trees to walk among', await ev(() => stemList({ x: 1840, y: 5000 }, 330).length > 20 && F.foes.every(f => f.p !== 'RANGE')));

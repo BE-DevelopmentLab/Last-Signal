@@ -91,7 +91,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     );
   await p.click('#tn');
   await ev(() => {
-    group(['RUTH', 'DEAN', 'ELI', 'NORA', 'JUDE', 'SAM'].map(teamOf));
+    group(['EMILY', 'BRAD', 'DEREK', 'AMANDA', 'JAKE', 'RACHEL'].map(teamOf));
     pickTeams([G.teams[0].id]);
     G.t = 9 * 60;
   });
@@ -214,7 +214,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await p.click('[data-kit-open]');
   await shot('9-gear');
-  const gun = await p.$('[data-gun="nora"]');
+  const gun = await p.$('[data-gun="amanda"]');
   if (gun) await gun.selectOption('ak').catch(() => {});
   await p.click('[data-uni]');
   check('uniforms can be worn', await ev(() => dressed(G.teams[0])));

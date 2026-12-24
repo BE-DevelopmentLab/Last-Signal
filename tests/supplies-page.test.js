@@ -53,14 +53,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     for (const x of G.patrols) Object.assign(x, { out: 1e9, x: -9000, y: -9000 });
     Object.assign(G.camp, { food: 60, batt: 20, parts: 12 });
-    __ls.UI.sel = ['ELI'];
+    __ls.UI.sel = ['JAKE'];
   });
   const change = (sel, v) => p.selectOption(sel, v);
   await ev(() => __ls.drawLeft(true));
   await p.click('[data-kit-open]');
   for (const k of ['food', 'food', 'batt', 'batt']) await p.click(`[data-more=${k}]`);
   await change('[data-want]', 'food');
-  check('packing is chosen in the panel', await ev(() => P('eli').pack.food === 3 && P('eli').pack.batt === 2 && teamOf('ELI').want === 'food'));
+  check('packing is chosen in the panel', await ev(() => P('jake').pack.food === 3 && P('jake').pack.batt === 2 && teamOf('JAKE').want === 'food'));
   await ev(() => (__ls.drawLeft(true), (document.getElementById('left').scrollTop = 560)));
   await shot('s1-pack');
   // the camp panel
@@ -96,39 +96,39 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }
   });
   const runTo = (min, f) => p.evaluate(`(()=>{for(let i=0;i<${min}*2;i++){step(0.5);if((${f})())return true}return false})()`);
-  await menu('ELI', spot, 'forage');
-  check('foraging', await runTo(900, "()=>!teamOf('ELI').tasks.length"), await ev(() => JSON.stringify(teamOf('ELI').carry)));
+  await menu('JAKE', spot, 'forage');
+  check('foraging', await runTo(900, "()=>!teamOf('JAKE').tasks.length"), await ev(() => JSON.stringify(teamOf('JAKE').carry)));
   await ev(() => {
-    const t = teamOf('ELI');
+    const t = teamOf('JAKE');
     t.radio = 'ham';
     t.charge = 100;
-    G.camp.operator = 'sam';
+    G.camp.operator = 'amanda';
     G.camp.set = true;
     G.camp.power = 'top';
   });
   // a cache, reported face to face in case the hills are in the way
   await ev(() => {
-    const t = teamOf('ELI');
+    const t = teamOf('JAKE');
     t.tasks = [{ kind: 'stash', x: t.x, y: t.y, there: true }];
   });
-  await runTo(30, "()=>!teamOf('ELI').tasks.length");
-  await ev(() => deliver(teamOf('ELI')));
+  await runTo(30, "()=>!teamOf('JAKE').tasks.length");
+  await ev(() => deliver(teamOf('JAKE')));
   check('the cache is on the map', await ev(() => G.known.caches.length === 1 && G.known.caches[0].has.food > 0));
-  await ev(() => setKit(teamOf('NORA'), { food: 4, batt: 1, meds: 1 }));
-  const at = await ev(() => ({ x: teamOf('ELI').rep.x, y: teamOf('ELI').rep.y }));
-  await menu('NORA', at, 'resupply');
-  check('a resupply trip from the menu', await runTo(900, "()=>teamOf('ELI').carry.meds===1"), await ev(() => JSON.stringify(teamOf('ELI').carry)));
+  await ev(() => setKit(teamOf('EMILY'), { food: 4, batt: 1, meds: 1 }));
+  const at = await ev(() => ({ x: teamOf('JAKE').rep.x, y: teamOf('JAKE').rep.y }));
+  await menu('EMILY', at, 'resupply');
+  check('a resupply trip from the menu', await runTo(900, "()=>teamOf('JAKE').carry.meds===1"), await ev(() => JSON.stringify(teamOf('JAKE').carry)));
   await ev(() => {
-    deliver(teamOf('NORA'));
-    __ls.UI.sel = ['ELI'];
+    deliver(teamOf('EMILY'));
+    __ls.UI.sel = ['JAKE'];
   });
   await shot('s4-supplied');
   // on foot beside the cache
-  await ev(() => goWith(teamOf('ELI')));
-  const acts = await ev(() => fieldActs(teamOf('ELI')).map(a => a[0]));
+  await ev(() => goWith(teamOf('JAKE')));
+  const acts = await ev(() => fieldActs(teamOf('JAKE')).map(a => a[0]));
   check('on foot you can empty the cache and forage', acts.includes('fetch') && acts.includes('forage') && acts.includes('stash'), acts.join(' '));
   await ev(() => {
-    teamOf('ELI').carry.food = teamOf('ELI').carry.batt = 0; // room for all of it
+    teamOf('JAKE').carry.food = teamOf('JAKE').carry.batt = 0; // room for all of it
     fieldAct('fetch');
   });
   await runTo(30, '()=>!G.caches.length');
@@ -139,7 +139,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   // searching a place on foot
   const search = () =>
     ev(() => {
-      const t = teamOf('ELI');
+      const t = teamOf('JAKE');
       Object.assign(t, { x: PLACE.STORE.x + 30, y: PLACE.STORE.y + 30, radio: null, obs: [], tasks: [] });
       for (const k in t.carry) t.carry[k] = 0;
       G.stock.STORE = { food: 6, batt: 3, meds: 2 };
@@ -148,28 +148,31 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     });
   await search();
   await ev(() => {
-    for (const m of F.men) Object.assign(m, { x: teamOf('ELI').x, y: teamOf('ELI').y });
+    for (const m of F.men) Object.assign(m, { x: teamOf('JAKE').x, y: teamOf('JAKE').y });
     fieldAct('scavenge');
   });
-  await runTo(120, "()=>!teamOf('ELI').tasks.length");
+  await runTo(120, "()=>!teamOf('JAKE').tasks.length");
   check('a search on foot says what was taken', /^Searched Country Store\. Took .*Still here/.test(await popup()), await popup());
   await shot('s6-search-foot');
   await ev(() => (__ls.drawLog(), leaveField(), toast('')));
   // on the map the camp hears of it only with the report, and not a second time as a popup if you were there
-  await ev(() => (deliver(teamOf('ELI')), __ls.drawLog()));
-  check('what you saw yourself does not pop up again', (await popup()) === '' && (await ev(() => G.log.some(l => /ELI: Searched Country Store/.test(l.text)))));
+  await ev(() => (deliver(teamOf('JAKE')), __ls.drawLog()));
+  check(
+    'what you saw yourself does not pop up again',
+    (await popup()) === '' && (await ev(() => G.log.some(l => /JAKE: Searched Country Store/.test(l.text)))),
+  );
   await search();
-  await ev(() => (teamOf('ELI').tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }]));
-  await runTo(120, "()=>!teamOf('ELI').tasks.length");
+  await ev(() => (teamOf('JAKE').tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }]));
+  await runTo(120, "()=>!teamOf('JAKE').tasks.length");
   await ev(() => __ls.drawLog());
-  check('out of contact, the map says nothing', (await popup()) === '' && (await ev(() => teamOf('ELI').obs.some(e => e.find))));
+  check('out of contact, the map says nothing', (await popup()) === '' && (await ev(() => teamOf('JAKE').obs.some(e => e.find))));
   await ev(() => {
     Object.assign(__ls.UI, { sel: [] });
     Object.assign(__ls.V, { flat: false, tx: PLACE.STORE.x, ty: PLACE.STORE.y, D: 1500 });
-    deliver(teamOf('ELI'));
+    deliver(teamOf('JAKE'));
     __ls.drawLog();
   });
-  check('the report brings it', /^ELI: Searched Country Store\. Took/.test(await popup()), await popup());
+  check('the report brings it', /^JAKE: Searched Country Store\. Took/.test(await popup()), await popup());
   await shot('s7-search-map');
   // a saved game comes back with all of it
   check(

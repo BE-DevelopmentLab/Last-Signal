@@ -34,6 +34,20 @@ const KIT_NAME = {
     uni: 'M8 4L3 8l3 4 1-1v9h10v-9l1 1 3-4-5-4-4 2z',
     charge: 'M4 10h14v10H4zM4 13h14M4 17h14M11 10V7a3 3 0 0 1 6 0M18.5 3v2M21 5l-1.5 1M21 8.5l-1.7-.6',
     gun: 'M2 9h14l5 1v2h-9l-2 6H7l1-6H2z',
+    sleeping: 'M4 9h16v8H4zM8 9v8M16 9v8M4 13a2 2 0 0 0 0-4',
+    tentbag: 'M12 4L3 20h18zM12 10l-4 10M12 10l4 10',
+    tarpbag: 'M3 8l18-3-2 14H5z',
+    stove: 'M5 12h14v7H5zM8 12V9h8v3M10 6v.1M14 6v.1',
+    filter: 'M8 3h8v5H8zM9 8l1 6v7h4v-7l1-6',
+    water: 'M6 8h12v13H6zM9 8V4h6v4M9 13h6',
+    cans: 'M4 10h7v10H4zM13 10h7v10h-7zM8 3h8v7H8z',
+    coat: 'M9 3h6l5 4-1 13H5L4 7zM12 5v15',
+    rope: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15l3 5',
+    axe: 'M6 21L16 6M13 4l7 5-3 4-6-5z',
+    maps: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+    crank: 'M4 9h14v10H4zM18 14h3v-3M7 9l8-5M7 13h5M7 16h5',
+    laptop: 'M5 5h14v10H5zM2 19h20l-2-4H4z',
+    album: 'M5 4h14v16H5zM8 8h8v6H8zM8 17h8',
     bow: 'M7 3c9 4 9 14 0 18M7 3v18M3 12h17M17 9.5l3 2.5-3 2.5',
     arrows: 'M4 20L18 6M14 5l5 0 0 5M8 20L20 8M4 20l-1-3M4 20l3 1',
     canr: 'M2 10h14v4H2zM16 11h6v2h-6zM5 10v4M8 10v4',
@@ -144,17 +158,18 @@ function kitPerson(t, p, home, sure) {
     ),
     slow = Math.round((1 - burden(t)) * 100);
   let h = `<div class="kgun">${kitIcon(p.weapon === 'none' ? 'parts' : p.weapon)}<div>${
-    guns.length > 1
+    guns.length > 1 && !UI.intro
       ? `<select data-gun="${p.id}" aria-label="Weapon for ${esc(p.name)}">${guns.map(k => `<option value="${k}" ${k === p.weapon ? 'selected' : ''}>${WEAPONS[k].name}${k === p.weapon ? '' : ` (${g[k]})`}</option>`).join('')}</select>`
       : `<b>${w.name}</b>`
   }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span></div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
-  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? 'Its pouches hold a little more' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
+  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? 'Its pouches hold a little more' : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
   if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
+  if (home && !UI.intro) h += kitShoots(p, guns);
   if (gunPer(p)) h += kitBelt(p, belt, home);
   h += kitRow(p, 'Pockets', s.pockets, room.pockets, home);
   if (room.vest) h += kitRow(p, 'Armor pouches', s.vest, room.vest, home);
   h += p.ruck
-    ? kitRow(p, `Ruck${home ? `<button data-ruck="0">Leave it at camp</button>` : ''}`, s.ruck, room.ruck, home)
+    ? kitRow(p, `Ruck${home ? `<button data-ruck="0">${UI.intro ? 'Leave it' : 'Leave it at camp'}</button>` : ''}`, s.ruck, room.ruck, home)
     : `<div class="krow"><h4>No ruck${home && G.camp.rucks > 0 ? '<button data-ruck="1">Take a ruck</button>' : ''}</h4><p class="small dim">Pockets and belt only. Lighter, but little room for what they find.</p></div>`;
   h += `<div class="kload"><b>${lb} pounds</b><span class="${slow ? 'k-warn' : 'k-good'}">${t.truck ? 'The truck carries it' : slow ? `${t.people.length > 1 ? 'The group walks' : 'Walks'} ${slow}% slower` : 'Walks at full pace'}</span><i><u style="width:${clamp((lb / 80) * 100, 2, 100)}%;background:var(--${slow > 15 ? 'bad' : slow ? 'warn' : 'good'})"></u></i></div>`;
   if (held_(L.over))
@@ -173,6 +188,32 @@ function kitCharges(t) {
   return n || left
     ? `<button class="kadd ${n ? 'on' : ''}" data-gear="charge" ${n || moreCharge(t) ? '' : 'disabled'} title="${KIT_NAME.charge[2]}. ${moreCharge(t) ? 'Click to pack one' : n ? 'Click to put them back' : 'No room for one'}">${kitIcon('charge')}<span>Explosive charges</span><b>${n ? `${n} packed` : left}</b></button>`
     : '';
+}
+// The guns there are to choose from: what each weighs, how its bullet falls and what it still does far away. From ballistics.js
+function kitShoots(p, guns) {
+  const L = guns.filter(k => k !== 'none');
+  if (L.length < 2 && !UI.intro) return '';
+  const X = d => 34 + d * 0.62,
+    Y = y => 16 + -y * 34,
+    C = ['#ffb58a', '#8fc7ff', '#a5dd9a', '#ffe48a', '#e0a0ff', '#ff8b7d'],
+    curve = (k, i) => {
+      const id = GUNS[k].ammo;
+      let q = '';
+      for (let d = 0; d <= 400; d += 10) {
+        const y = pathAt(id, d);
+        if (y < -2.6) break;
+        q += (q ? 'L' : 'M') + X(d).toFixed(1) + ' ' + Y(y).toFixed(1);
+      }
+      return `<path d="${q}" fill="none" stroke="${C[i % 6]}" stroke-width="${k === p.weapon ? 3 : 1.6}" opacity="${p.weapon === 'none' || k === p.weapon ? 1 : 0.55}"/>`;
+    },
+    armor = a => ({ 2: 'Stopped by any vest', 3: 'Stopped by hard plates', 4: 'Goes through most plates' })[a.cls] || 'Goes through plates',
+    row = (k, i) => {
+      const a = AMMO[GUNS[k].ammo],
+        j = d => Math.round((joules(GUNS[k].ammo, flown(GUNS[k].ammo, d).v) * (GUNS[k].pellets || 1)) / 10) * 10,
+        fall = pathAt(GUNS[k].ammo, 200);
+      return `<tr class="${k === p.weapon ? 'on' : ''}"><td><button data-take="${k}" style="border-left:4px solid ${C[i % 6]}">${WEAPONS[k].name}</button></td><td>${a.name}</td><td>${WEAPONS[k].lb} lb</td><td>${fall < -9 ? 'Out of reach' : Math.round(-fall * 100) + ' cm'}</td><td>${j(25)} / ${fall < -9 ? 0 : j(200)} J</td><td>${armor(a)}</td></tr>`;
+    };
+  return `<details class="kshoot" ${UI.intro && IN && IN.steps[IN.i].guns ? 'open' : ''}><summary>How they shoot</summary><table><tr><th>Weapon</th><th>Round</th><th>Weight</th><th>Falls by 200 m</th><th>Force at 25 / 200 m</th><th>Against armor</th></tr>${L.map(row).join('')}</table><svg viewBox="0 0 300 112" role="img" aria-label="How far each bullet falls below the aim out to 400 meters"><path d="M34 16H290" stroke="#889" stroke-dasharray="3 3"/>${[0, 100, 200, 300, 400].map(d => `<path d="M${X(d)} 13V100" stroke="#3a4a46"/><text x="${X(d)}" y="110" text-anchor="middle">${d} m</text>`).join('')}<text x="30" y="19" text-anchor="end">aim</text><text x="30" y="53" text-anchor="end">1 m</text><text x="30" y="87" text-anchor="end">2 m</text>${L.map(curve).join('')}</svg></details>`;
 }
 function kitStores(t, p) {
   const c = G.camp,
@@ -196,7 +237,15 @@ function kitStores(t, p) {
     gear('ham', 'Spare ham radio', c.radios.ham) +
     gear('scanner', 'Scanner', c.scanner) +
     kitCharges(t);
+  if (UI.intro)
+    // the storeroom at home holds more than the camp ever will
+    for (const k in HOME_GEAR) {
+      const [name, load, lb] = HOME_GEAR[k],
+        on = t.bag[k];
+      h += `<button class="kadd ${on ? 'on' : ''}" data-home="${k}" ${on || full >= load ? '' : 'disabled'} title="${lb} pounds, ${load} space${load > 1 ? 's' : ''}">${kitIcon(k)}<span>${name}</span><b>${on ? 'packed' : lb + ' lb'}</b></button>`;
+    }
   h += '</div>';
+  if (UI.intro) return h;
   if (!c.decoys && !t.bag.decoy)
     h += `<div class="row small"><span class="dim" style="flex:1">${c.job && c.job.id === 'decoy' ? 'The workshop is building a decoy repeater.' : `No decoy repeater yet: ${BUILDS.decoy.parts} parts, ${BUILDS.decoy.batt} battery.`}</span>${c.job ? '' : '<button data-build="decoy">Build one</button>'}</div>`;
   if (dressed(t) || c.gear.uni + (t.bag.uni || 0) >= t.people.length)
@@ -235,7 +284,14 @@ function drawKit(force) {
     many = t.people.length > 1;
   const trade = p.vol ? `${cap1(p.trade || 'volunteer')} from ${PLACE[p.home].name}` : cap1(p.skill);
   const h = `<header>${many ? t.people.map(i => `<button data-person="${i}" class="${i === p.id ? 'on' : ''}">${esc(first(i))}</button>`).join('') : `<b>${esc(p.name)}</b>`}<button data-kit-close aria-label="Close" title="Esc">×</button></header>
-    <div class="kbody"><div class="klook"><canvas id="kitpic" width="420" height="600" aria-label="${esc(p.name)}, seen from the front. Drag to turn"></canvas><h3>${esc(p.name)}</h3><p class="small"><b>${esc(trade)}.</b> ${core(p) ? SKILL[p.skill] + '.' : ''}</p><p class="small dim">Wears: ${esc(wears(t, p).replace(/^./, c => c.toLowerCase()))}.${p.kit ? ` Always has: ${esc(p.kit.toLowerCase().replace('morse', 'Morse'))}.` : ''}</p><p class="small">${sure && p.wound ? '<span class="k-bad">Wounded.</span> ' : ''}${wanted(p) ? '<span class="k-bad">The soldiers know this face.</span> ' : ''}${sure ? `<span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}${sure && hungry(t) ? ' <span class="k-bad">Hungry.</span>' : ''}</p>${many && core(p) && leads(t).length > 1 && !UI.field ? `<button data-off="${p.id}">Split off from the group</button>` : ''}</div>
+    <div class="kbody">${
+      UI.intro && home
+        ? kitShoots(
+            p,
+            Object.keys(WEAPONS).filter(k => k === p.weapon || G.camp.gear[k] > 0),
+          )
+        : ''
+    }<div class="klook"><canvas id="kitpic" width="420" height="600" aria-label="${esc(p.name)}, seen from the front. Drag to turn"></canvas><h3>${esc(p.name)}</h3><p class="small"><b>${esc(trade)}.</b> ${core(p) ? SKILL[p.skill] + '.' : ''}${esc(alsoCan(p))}</p><p class="small dim">Wears: ${esc(wears(t, p).replace(/^./, c => c.toLowerCase()))}.${p.kit ? ` Always has: ${esc(p.kit.toLowerCase().replace('morse', 'Morse'))}.` : ''}</p><p class="small">${sure && p.wound ? '<span class="k-bad">Wounded.</span> ' : ''}${wanted(p) ? '<span class="k-bad">The soldiers know this face.</span> ' : ''}${sure ? `<span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}${sure && hungry(t) ? ' <span class="k-bad">Hungry.</span>' : ''}</p>${many && core(p) && leads(t).length > 1 && !UI.field ? `<button data-off="${p.id}">Split off from the group</button>` : ''}</div>
     <div class="kman">${kitPerson(t, p, home, sure)}</div><div class="kside">${home ? kitStores(t, p) : `<h4>Supplies</h4>${supplyLine(t, sure)}`}${kitOrders(t, home)}</div></div>`;
   el.hidden = false;
   if (h !== KIT.key) {
@@ -260,9 +316,15 @@ function kitClick(e) {
   else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = packOne(t, p, d.less, -1);
   else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
-  else if (d.ruck) w = wearRuck(t, p, d.ruck === '1');
+  else if (d.take) giveWeapon(t, p, d.take);
+  else if (d.home) {
+    const on = !t.bag[d.home];
+    t.bag[d.home] = on ? 1 : 0;
+    G.camp.gear[d.home] = on ? 0 : 1;
+    if (on) say(first(p.id), HOME_GEAR[d.home][3]);
+  } else if (d.ruck) w = wearRuck(t, p, d.ruck === '1');
   else return panelClick(e);
-  if (w) toast(esc(w));
+  if (w) UI.intro ? say(first(p.id), w) : toast(esc(w));
   KIT.key = '';
   drawKit(true);
   drawTop();
@@ -303,8 +365,24 @@ function kitPicture(now) {
   if (shown !== KIT.shown) KIT.at = Math.max(KIT.at, now - 2200);
   KIT.shown = shown;
   KIT.stand.rotation.y = KIT.turn;
-  kitCam.position.set(0, 12, 48);
-  kitCam.lookAt(0, 9.3, 0);
+  personShot(el, 48);
+  return true;
+}
+// A picture of anyone, on any canvas: who you may be in the story
+function personPicture(el, g, turn, far) {
+  if (!kitS) kitScene();
+  const was = KIT.g;
+  if (was) KIT.stand.remove(was);
+  KIT.stand.add(g);
+  KIT.stand.rotation.y = turn;
+  personShot(el, far, 14);
+  KIT.stand.remove(g);
+  if (was) KIT.stand.add(was);
+}
+// far and high: where the camera stands. It looks at the waist, or at `at`
+function personShot(el, far, at = 9.3) {
+  kitCam.position.set(0, at + 2.7, far);
+  kitCam.lookAt(0, at, 0);
   const pr = ren.getPixelRatio(),
     was = ren.getViewport(new THREE.Vector4()),
     big = ren.domElement,
@@ -319,7 +397,6 @@ function kitPicture(now) {
   el.getContext('2d').drawImage(big, 0, big.height - h, w, h, 0, 0, el.width, el.height);
   ren.setViewport(was);
   ren.shadowMap.needsUpdate = shade;
-  return true;
 }
 {
   let x = null;

@@ -56,14 +56,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => {
     G.camp.food = 50;
     G.stock.STORE = { food: 3 };
-    const t = teamOf('SAM');
+    const t = teamOf('RACHEL');
     t.policy = 'silent';
     order(t, [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, how: 'careful' }, { kind: 'return' }]);
     for (let i = 0; i < 2000 && !G.trips.length; i++) step(0.5);
   });
   await shot('w1-message');
-  check('one line in the messages', /SAM is back/.test(await p.textContent('#log')));
-  await p.locator('#log button', { hasText: 'SAM is back' }).click();
+  check('one line in the messages', /RACHEL is back/.test(await p.textContent('#log')));
+  await p.locator('#log button', { hasText: 'RACHEL is back' }).click();
   await shot('w2-report');
   const pane = await p.textContent('#pane');
   check(
