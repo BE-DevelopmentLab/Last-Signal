@@ -417,8 +417,7 @@ function model(name) {
       for (let c = 0; c < 4; c++) if (head[si.array[i * 4 + c]] && sw.array[i * 4 + c] > 127) b.head = true;
       box.set(r, b);
     }
-    const leafy = b => name === 'scout' && b.x1 - b.x0 < 0.13 && b.y1 - b.y0 < 0.13, // a leaf of the cape, not part of the ruck
-      isRuck = b => !b.head && !leafy(b) && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
+    const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
       keep = [];
     for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
     if (!only && ['jake', 'emily', 'rachel'].includes(name)) {
@@ -536,6 +535,7 @@ function modelPerson(name, kind, weapon, o) {
     body.add(model(from).lend(from, by, 'ruck'));
   }
   for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));
+  if (by.veil) by.veil.visible = o.veil !== false;
   if (by.vest) by.vest.visible = !!o.vest;
   else if (o.vest) body.add(model('foe').lend('vest', by));
   body.scale.setScalar(10);

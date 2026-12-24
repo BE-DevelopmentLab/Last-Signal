@@ -1111,8 +1111,11 @@ if NAME == 'gear':  # nothing is left of the body
     glb(OUT + '/gear_game.glb', [*off.values(), rig], 1024, 80, 'WEBP', export_rest_position_armature=False, export_animations=False)
     sys.exit()
 if on('leaves'):
-    low = join([scout.leaves(off.pop('LEAF'), SimpleNamespace(**globals())), low], NAME)
-    print('TRIS with leaves', tris(low))
+    veil = off['VEIL'] = join([scout.leaves(off.pop('LEAF'), SimpleNamespace(**globals())), off['VEIL']], 'veil')
+    veil.modifiers.clear()
+    veil.data.validate()
+    dress(veil)
+    print('TRIS of the veil', tris(veil))
 low.data.validate()
 dress(low)
 pose()

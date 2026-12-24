@@ -227,6 +227,11 @@ function setKit(t, kit) {
     for (let n = kit[k] || 0; n > 0; n--) L.sort((a, b) => roomOn(b) - packSpace(b) - (roomOn(a) - packSpace(a)))[0].pack[k]++;
 }
 const kitOf = t => ({ food: Math.min(...t.people.map(i => P(i).pack.food)), batt: t.people.reduce((s, i) => s + P(i).pack.batt, 0) });
+// The scout's leaf hood and cape. Only a look: it hides nobody better or worse. Anyone in it from the start, or from an older save, has it on
+const veilOn = p => p.veil !== false;
+function flipVeil(p) {
+  p.veil = !veilOn(p);
+}
 function wearRuck(t, p, on) {
   const c = G.camp;
   if (!atCamp(t) || !!on === !!p.ruck) return null;

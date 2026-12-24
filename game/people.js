@@ -456,6 +456,7 @@ const lookKey = (kind, weapon, o) =>
   (o.vest ? 'V' : '') +
   (o.uni ? 'U' : '') +
   (o.can ? 'S' : '') +
+  (o.veil === false ? 'H' : '') +
   (o.ruck == null ? '' : o.ruck ? 'R' : 'B') +
   roleLook(o.role) +
   (o.who || '') +
