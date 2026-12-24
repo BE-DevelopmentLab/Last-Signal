@@ -450,7 +450,15 @@ function realPerson(kind, weapon, o = {}) {
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
 const lookKey = (kind, weapon, o) =>
-  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.can ? 'S' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role) + (o.who || '');
+  kind +
+  weapon +
+  (o.vest ? 'V' : '') +
+  (o.uni ? 'U' : '') +
+  (o.can ? 'S' : '') +
+  (o.ruck == null ? '' : o.ruck ? 'R' : 'B') +
+  roleLook(o.role) +
+  (o.who || '') +
+  (o.sight === undefined ? '' : '+' + o.sight);
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {

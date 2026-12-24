@@ -236,5 +236,6 @@ function knifeStep(L, D, dt) {
   F.deed = null;
   f.hp = 0;
   f.fatal = true;
+  f.hitBy = { zone: 'knife', a: f.h, t: F.s };
   killFoe(f, false, QUIET.knife);
 }

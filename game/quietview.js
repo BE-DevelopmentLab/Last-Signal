@@ -126,6 +126,7 @@ function giveCan(g, gun, short) {
   o.castShadow = true;
   g.top.add(o);
   g.muz += len - 0.35;
+  if (g.muzAt) g.muzAt.z += len - 0.35;
 }
 
 // Arrows standing in the ground, in walls and in the fallen

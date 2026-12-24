@@ -20,6 +20,7 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     ak: 'foe',
     rifle: 'derek',
     shotgun: 'jake',
+    lever: 'derek',
     pistol: 'emily',
     none: 'volnone',
     bow: 'volnone',
@@ -41,6 +42,7 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     ak: 9.3,
     rifle: 10.6,
     shotgun: 9.6,
+    lever: 10,
     pistol: 6,
     none: 0,
     bow: 6,
@@ -486,6 +488,12 @@ function modelPerson(name, kind, weapon, o) {
     by.rifle = MODEL_KIT.includes(weapon) ? model('gear').lend(weapon) : from.rifle;
     if (by.rifle) body.add(by.rifle);
   }
+  // the weapons themselves are built in guns.js; the ones in the models only show where the hands go
+  const gun = typeof makeGun === 'function' && makeGun(weapon, o.sight);
+  if (gun) {
+    if (by.rifle) by.rifle.parent.remove(by.rifle);
+    body.add((by.rifle = gun));
+  }
   const veiled = kind === 'foe' && o.role === 'marksman';
   if (o.uni || veiled) {
     by[name].geometry = model(name).cut(name, false);
@@ -521,7 +529,8 @@ function modelPerson(name, kind, weapon, o) {
   g.top.updateMatrixWorld(true);
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
-  g.muz = MUZZLE[weapon];
+  g.muz = gun ? gun.muzzle * 10 : MUZZLE[weapon];
+  if (gun) g.muzAt = new THREE.Vector3(gun.position.x, gun.position.y, gun.position.z + g.muz);
   g.bones = by; // neighborsview.js puts their arms to work
   if (weapon === 'bow') giveBow(g);
   else if (o.can && by.rifle) giveCan(g, by.rifle, weapon === 'pistol');
