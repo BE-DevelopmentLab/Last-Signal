@@ -33,6 +33,7 @@ const F = {
   ransack: false,
   rooms: {},
   caught: [], // soldiers who gave up
+  tied: [], // your own people, held where you are: captive.js
   booms: [],
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
@@ -76,6 +77,7 @@ function fEnter(t) {
     ransack: false,
     rooms: {},
     caught: [],
+    tied: [],
     talk: null, // with whom, see neighbors.js
     booms: [],
     after: null,
@@ -983,6 +985,7 @@ function fStep(dt) {
   const L = lead();
   if (!L) return;
   guardsNear(L);
+  captivesNear(L);
   if (F.after && F.s > F.after.at) comeBack(L);
   if (F.s > (F.lookT || 0)) {
     F.lookT = F.s + 0.4;

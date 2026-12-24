@@ -722,7 +722,7 @@ const FOLK_TASK = {
       truth(
         no.why === 'gear' ? `The UN searched ${p.name} and handed them to the soldiers.` : `The UN had ${p.name} on a list, and handed them to the soldiers.`,
       );
-      drop(t, p, 'captured');
+      drop(t, p, 'captured', true);
       dispatch(t, 300, 'search', rr(10, 30));
       if (endGroup(t)) {
         // nobody is left to say what happened, but the town saw it
@@ -814,7 +814,7 @@ const FOLK_TASK = {
     alertUp(ENEMY.up.seen);
     truth(`${u.name} was working for the occupation, and you walked up to them.`);
     if (R() < FOLK.police.arrest) {
-      drop(t, p, 'captured');
+      drop(t, p, 'captured', true);
       if (endGroup(t)) {
         log('bad', `${name} has not come back on the air.`, t.rep);
         return true;

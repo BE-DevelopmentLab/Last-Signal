@@ -483,6 +483,7 @@ function estimate(t) {
             hide: 180,
             repeater: 40,
             sabotage: 240,
+            rescue: 240,
             recruit: 45,
             give: 45,
             decoy: ONAIR.decoy.place,
@@ -764,6 +765,10 @@ function drawMarks(c, pr, sel, paper) {
   if (G.goal.cell && !G.goal.res) {
     const q = mark(G.goal.cell, '#6fd08c', '', 5);
     if (q) label('Come after dark', q.x, q.y + 19, ink, 12);
+  }
+  for (const [id, k] of Object.entries(G.known.taken)) {
+    const q = k.at && mark(k.at, '#ffd27a', 'dia', 7);
+    if (q) label(`${first(id)} held here, ${hoursLeft(k)} h left`, q.x, q.y - 14, ink, 13);
   }
   for (const r of G.known.caches) {
     const q = mark(r, '#d9b45a', 'dia', 6);

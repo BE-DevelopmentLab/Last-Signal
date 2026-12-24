@@ -187,7 +187,7 @@ function raidTaken() {
   const r = G.raid,
     c = G.camp;
   F.pack = false;
-  // Whether this has to end the game is Brad's to decide
+  // Losing the camp and the radio ends the game (Brad)
   if (!r.set) return lose('camp', 'The enemy took the camp, and the radio with it.');
   r.burned = true;
   aheadLoad();

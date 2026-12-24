@@ -336,6 +336,21 @@ const RAID = {
   far: 2500, // and the furthest you can choose
   again: [500, 900], // minutes until they come back to a camp that held
 };
+// People the enemy has taken: captive.js. The 48 hours and the large force are Brad's; the other numbers are not
+const RESCUE = {
+  hours: 48, // to get them out before they are lost, and before they give away the camp
+  walk: 55, // metres a minute, for the soldiers who take them away
+  word: [120, 360], // minutes after they are locked up before you hear where, if nobody has found out by then
+  warn: 12, // hours left when you are reminded
+  hurt: 1440, // how badly off they are once out, in minutes to heal
+  force: { patrols: 4, squad: 8 }, // the large force: up to this many patrols, each brought up to this many soldiers
+  takes: 25, // minutes to get in and out when it is done by order, after dark
+  // the chance that it works
+  odds: { base: 0.3, report: 0.3, soldier: 0.15, scout: 0.1, each: 0.03, most: 0.2, guard: 0.03 },
+  off: 22, // on foot: how far from the middle of the place they sit
+  see: [260, 110], // from how far your people make them out, by day and by night
+  cut: 4, // seconds to cut them loose
+};
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {
   maxPeople: 6,
