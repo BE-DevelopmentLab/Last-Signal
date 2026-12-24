@@ -245,7 +245,10 @@ const BRIDGE = () => {
   return [
     {
       lines: [
-        ['', 'Waterfall was the word the six of you had agreed on. Whoever knew first would send it, and everyone would drive for the hills above Flag Pond.'],
+        [
+          '',
+          'Waterfall was the word the family had agreed on. Whoever knew first would send it, and everyone would drive for the hills above Flag Pond, where Emily grew up.',
+        ],
         ['', 'Thirty-six hours later the lights went out across America, and stayed out for six months.'],
         ['', 'China had taken Taiwan. Russia broke Ukraine. North Korea crossed into the South. Then they came here.'],
       ],
@@ -298,7 +301,7 @@ const BRIDGE = () => {
       fov: 42,
       cast: (s, dt) => fireside(dt),
       lines: [
-        ['', 'All six of you made it to the hills. You are still here.'],
+        ['', 'Two brothers, a sister, and the three they married. All six made it to the hills, and all six are still here.'],
         ['', 'You stayed alive by staying quiet. That worked until the food ran low.'],
       ],
     },
@@ -352,7 +355,7 @@ const FINALE = () => [
     title: 'October 25, 2030',
     secs: 6,
     lines: [
-      ['', 'A fleet is coming, and it cannot see. There are six of you, one old radio, and a valley full of soldiers.'],
+      ['', 'A fleet is coming, and it cannot see. There is one family, one old radio, and a valley full of soldiers.'],
       ['', 'It starts here.'],
     ],
   },

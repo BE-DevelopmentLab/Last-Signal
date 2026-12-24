@@ -36,6 +36,7 @@ const F = {
   tied: [], // your own people, held where you are: captive.js
   booms: [],
   arrows: [], // lying about, whole enough to use again: quiet.js
+  range: null, // the firing range of the demo: range.js
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
 };
@@ -199,6 +200,7 @@ function stemCell(i, j) {
   return L;
 }
 function stemList(t, R) {
+  if (F.range) return F.range.stems;
   const L = [];
   for (let j = Math.floor((t.y - R) / STEM); j <= Math.floor((t.y + R) / STEM); j++)
     for (let i = Math.floor((t.x - R) / STEM); i <= Math.floor((t.x + R) / STEM); i++)
@@ -505,9 +507,9 @@ function bullet(who, a, up_, id, far, aim, L, free) {
     if (!free && way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
     const v = way.reduce((s, w) => (w.d < al && !(free ? over(w) : w.top) ? s * w.keep : s), flown(id, al).v),
       r = strike(id, v, off / size, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
-    if (r) return { d: al, z: path(al), q, r };
+    if (r) return { d: al, z: path(al), q, r, path, u: off / size, h: z };
   }
-  return free ? { d: end, z: path(end), what } : { d: Math.min(end, 260) };
+  return free ? { d: end, z: path(end), what, path } : { d: Math.min(end, 260) };
 }
 // What a hit does to the person
 function wounded(q, r) {
@@ -576,6 +578,7 @@ function shoot(who, a, foe, opt = {}) {
     });
     if (g.ammo === 'arrow' && o.d < 200 && Math.random() < QUIET.arrow.keep)
       F.arrows.push({ x: who.x + Math.sin(h) * (o.d - 1), y: who.y + Math.cos(h) * (o.d - 1), z: o.q || o.what === 'The ground' ? null : o.z, h });
+    if (F.range) rangeRound(who, h, o, p.weapon, !k);
     if (!o.q) continue;
     if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
@@ -692,6 +695,7 @@ const calm = (p, rest) => {
 };
 // hush: how close another soldier must be to hear them fall, when nothing louder gave it away. One of QUIET
 function killFoe(f, bled, hush) {
+  if (F.range) return rangeDown(f, bled);
   f.dead = true;
   f.hp = 0;
   const p = squadOf(f);
@@ -1412,6 +1416,7 @@ function medicStep(f, L, dt) {
   return true;
 }
 function foesStep(dt) {
+  if (F.range) return rangeStep(dt);
   const t = F.t;
   let firing = 0;
   for (const p of squads()) {

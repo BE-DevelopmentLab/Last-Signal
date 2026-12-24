@@ -151,7 +151,7 @@ function setSpeed(s) {
 }
 const save = () => {
   try {
-    if (G && !G.over && !UI.title && !UI.intro) localStorage.setItem(SAVE, JSON.stringify(G));
+    if (G && !G.over && !UI.title && !UI.intro && !F.range) localStorage.setItem(SAVE, JSON.stringify(G));
   } catch (e) {
     /* storage may be off */
   }
@@ -159,15 +159,21 @@ const save = () => {
 // The six have had other names. Games saved before carry over, once. June became Jude, and is now Jake; June Lee Ratliff, a volunteer, is still called June
 const OLD_NAMES = { june: 'jake', jude: 'jake', ruth: 'emily', dean: 'brad', eli: 'derek', nora: 'amanda', sam: 'rachel' },
   renamed = s => {
-    if (!s || !s.includes('"id":"ruth"')) return s;
+    if (!s) return s;
+    if (!s.includes('"id":"ruth"')) return family(s);
     const up = w => w[0].toUpperCase() + w.slice(1);
     for (const [a, b] of Object.entries(OLD_NAMES))
       s = s
         .replace(new RegExp(`\\b${a}\\b`, 'g'), b)
         .replace(new RegExp(`\\b${a.toUpperCase()}\\b`, 'g'), b.toUpperCase())
         .replace(new RegExp(`\\b${up(a)}\\b(?! Lee)`, 'g'), up(b));
-    return s;
-  };
+    return family(s);
+  },
+  // before December 24, 2026 the six were not one family
+  family = s =>
+    s
+      .replace(/\b(Emily) Calloway\b|\b(Derek) Stroud\b|\b(Amanda) Voss\b/g, (_, a, b, c) => (a || b || c) + ' Marsh')
+      .replace(/\bRachel Okafor\b/g, 'Rachel Ashby');
 const loadSave = () => {
   try {
     const s = JSON.parse(renamed(localStorage.getItem(SAVE)));
@@ -1889,7 +1895,7 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have six people, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${WATCH.on ? '<p class="demo"><b>Demo.</b> The whole map is shown: every patrol and where it is going, listening posts, police, the UN, tracks and your own people. The enemy plays by the normal rules. This game is saved apart from your normal one.</p>' : ''}${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}${WATCH.on ? '' : `<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button>`}<button class="big ${WATCH.on && !s ? 'on' : ''}" id="tn">${WATCH.on ? 'New game' : 'New game, skip the intro'}</button>${WATCH.on ? '' : `<p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about fifteen minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p>`}<h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have a family of six, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${WATCH.on ? '<p class="demo"><b>Demo.</b> The whole map is shown: every patrol and where it is going, listening posts, police, the UN, tracks and your own people. The enemy plays by the normal rules. This game is saved apart from your normal one.</p>' : ''}${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}${WATCH.on ? '' : `<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button>`}<button class="big ${WATCH.on && !s ? 'on' : ''}" id="tn">${WATCH.on ? 'New game' : 'New game, skip the intro'}</button>${WATCH.on ? '<button class="big" id="tr">Firing range</button>' : ''}${WATCH.on ? '' : `<p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about fifteen minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p>`}<h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);
@@ -1898,6 +1904,7 @@ function showTitle(mode) {
       };
     if ($('ti')) $('ti').onclick = startIntro;
     $('tn').onclick = begin;
+    if (WATCH.on) $('tr').onclick = rangeOpen;
   }
 }
 function resetUI() {
@@ -1935,6 +1942,7 @@ function hideTitle() {
     }
 }
 function begin() {
+  if (F.range) leaveField();
   newGame(Date.now() % 1e9);
   resetUI();
   hideTitle();

@@ -360,7 +360,7 @@ const ok = (n, v, x = '') => {
         ids = g.people.map(p => p.id);
       return (
         CAST.every(id => ids.includes(id)) &&
-        g.people.find(p => p.id === 'emily').name === 'Emily Calloway' &&
+        g.people.find(p => p.id === 'emily').name === 'Emily Marsh' &&
         !/\b(Ruth|Dean|Nora|Jude|June(?! Lee)|"ruth"|"sam")\b/.test(JSON.stringify(g))
       );
     }, old),

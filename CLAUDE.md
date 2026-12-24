@@ -18,6 +18,7 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 | The neighborhood in Valley Township where the intro begins: street, houses, storeroom, garage, the phone in the hand | `home.js`. While `STAGE` is set, `world.js` answers for that ground instead of the valley; `enterHome` and `leaveHome` swap the walls over. The house's inside is `INSIDE.ranch`, what can be packed only there is `HOME_GEAR`, both in `data.js` |
 | How each gun shoots (table and curve on the Kit screen) | `kitShoots` in `kitview.js`, all of it worked out from `ballistics.js` |
 | The demo (`?demo`): the whole truth on the map, what the enemy just did, staying with a patrol | `watch.js`, called from `view.js`, `ui.js` and `field.js` through `revealed()`. It must never change the game or call `R()` |
+| The firing range (a tab of the demo) | `range.js` (rules: it puts the game aside in `F.range` and gives it back), `rangeview.js` (the field, targets, panel), numbers in `RANGE` in `data.js`. A new weapon goes in `RANGE.list` too |
 | Radio, codes, the enemy listening | `sim.js`, `solver.js`, `tent.js`, radio room in `ui.js`, numbers in `ONAIR` in `data.js` |
 | People, towns, supplies, tasks | `sim.js`, `data.js` |
 | Reaching people: radio, runner, wait, cell phone | `pace.js`, numbers in `PACE` in `data.js` |
@@ -51,10 +52,11 @@ A browser game: plain scripts, three.js r128, no build step. Open `game/index.ht
 
 `npm install` once, then:
 
-- `node tests/ballistics.test.js`, `node tests/captive.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/kit.test.js`, `node tests/neighbors.test.js`, `node tests/pace.test.js`, `node tests/quiet.test.js`, `node tests/radio.test.js`, `node tests/raid.test.js 12`, `node tests/reports.test.js`, `node tests/sounds.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
+- `node tests/ballistics.test.js`, `node tests/captive.test.js`, `node tests/enemy.test.js`, `node tests/folk.test.js`, `node tests/goals.test.js`, `node tests/hands.test.js`, `node tests/kit.test.js`, `node tests/neighbors.test.js`, `node tests/pace.test.js`, `node tests/quiet.test.js`, `node tests/radio.test.js`, `node tests/range.test.js`, `node tests/raid.test.js 12`, `node tests/reports.test.js`, `node tests/sounds.test.js`, `node tests/stealth.test.js`, `node tests/supplies.test.js`, `node tests/fight.test.js 40`, `node tests/world.test.js`, `node tests/save.test.js`, `sh tests/bots.sh 16`: rules only, fast
 - `node tests/browser.test.js shots`, `node tests/views.test.js shots`, `node tests/combat.test.js shots`, `node tests/radioroom.test.js shots`, `node tests/folk-page.test.js shots`, `node tests/goals-page.test.js shots`, `node tests/hands-page.test.js shots`, `node tests/supplies-page.test.js shots`, `node tests/stealth-page.test.js shots`, `node tests/kit-page.test.js shots`, `node tests/quiet-page.test.js shots`, `node tests/raid-page.test.js shots`, `node tests/neighbors-page.test.js shots`, `node tests/captive-page.test.js shots`, `node tests/smooth.test.js` (nothing jumps on foot): click through the real page
 - `node tests/home-page.test.js shots`: the start of the intro, from choosing who you are to driving away. `node tests/intro-page.test.js shots`: the rest of it
 - `node tests/watch-page.test.js shots`: the demo, and that watching changes nothing
+- `node tests/range-page.test.js shots`: every weapon on the firing range, and that the game comes back untouched
 - `node tests/reports-page.test.js shots`: a report in the radio tent
 - `node tests/look.test.js shots flagpond,night`: pictures of places, with the triangles and draw calls each costs
 - `node tests/aim.test.js shots`: rounds land where the cross is, near and at 420 m, what is said to be in the way, and the real mouse. The page holds the mouse on foot: other tests forbid that in `env.js`, because a browser without a screen floods itself

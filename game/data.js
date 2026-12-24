@@ -1023,12 +1023,12 @@ const LP_RX = -125,
 const PEOPLE = [
   {
     id: 'emily',
-    name: 'Emily Calloway',
+    name: 'Emily Marsh',
     skill: 'scout',
     weapon: 'rifle',
     kit: 'Binoculars, snares',
     wears: 'Brimmed hat, waxed jacket, scarf, brown trousers',
-    bio: 'Hunting guide, born here. Knows every hollow on the west side, and people in Flag Pond and Asheville.',
+    bio: 'Hunting guide, married to Brad. Grew up here: knows every hollow on the west side, and people in Flag Pond and Asheville.',
   },
   {
     id: 'brad',
@@ -1037,25 +1037,25 @@ const PEOPLE = [
     weapon: 'ar15',
     kit: 'Field dressing, wire cutters',
     wears: 'Field cap, scarf, olive shirt, camouflage trousers',
-    bio: '38. 10th Mountain, two tours in Afghanistan. Sleeps badly.',
+    bio: '38. 10th Mountain, two tours in Afghanistan. Brother of Derek and Rachel, married to Emily. Sleeps badly.',
   },
   {
     id: 'derek',
-    name: 'Derek Stroud',
+    name: 'Derek Marsh',
     skill: 'engineer',
     weapon: 'shotgun',
     kit: 'Tool roll, wire, tape',
     wears: 'Wool cap, canvas work coat, jeans, tool belt',
-    bio: 'Local. Kept the county school buses running. Has friends in Flag Pond and Asheville.',
+    bio: 'Brother of Brad and Rachel, married to Amanda. Kept the county school buses running through the war, and has friends in Flag Pond and Asheville.',
   },
   {
     id: 'amanda',
-    name: 'Amanda Voss',
+    name: 'Amanda Marsh',
     skill: 'medic',
     weapon: 'pistol',
     kit: 'Trauma bag',
     wears: 'Quilted vest over a gray-blue jacket, dark trousers',
-    bio: 'Emergency room nurse from Roanoke.',
+    bio: 'Emergency room nurse, married to Derek. Has seen worse than you have.',
   },
   {
     id: 'jake',
@@ -1064,16 +1064,16 @@ const PEOPLE = [
     weapon: 'pistol',
     kit: 'Wire antenna, Morse key',
     wears: 'Blue hooded jacket, jeans, headset',
-    bio: 'Ham licence at eleven. Fast with a Morse key.',
+    bio: 'Married to Rachel. Ham licence at eleven. Fast with a Morse key.',
   },
   {
     id: 'rachel',
-    name: 'Rachel Okafor',
+    name: 'Rachel Ashby',
     skill: 'cryptographer',
     weapon: 'rifle',
     kit: 'Notebooks, code wheel',
     wears: 'Wool cap, wool coat, scarf, jeans, spectacles',
-    bio: 'Taught mathematics. Does crosswords in pen.',
+    bio: 'Sister of Brad and Derek, married to Jake. Taught mathematics. Does crosswords in pen.',
   },
 ];
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
@@ -1389,3 +1389,51 @@ const BAGS = { r: 47, from: 1.02, to: 3.35, top: 0.5 }; // the sandbags round a 
 const AIM = { chest: 1.27, head: 1.6 }; // height in metres that people aim at
 // How far out people are when they judge the distance, as a share of it. The drop they allow for is wrong by as much
 const JUDGE = { scout: 0.05, soldier: 0.06, other: 0.14, green: 0.24, foe: 0.1 };
+// The firing range of the demo: range.js. Distances in metres on foot, as everywhere in a fight. None of this is part of the game
+const RANGE = {
+  at: { x: 9400, y: 9500 }, // an empty corner of the valley, made flat while the range is open. The targets are to the north
+  who: 'brad', // who shoots. The game's spread and pace are the same for all of them
+  // each distance has a soldier to shoot at and a paper target beside it. man, paper: how far to the right of the middle they stand
+  rows: [
+    { d: 25, man: -21, paper: -11 },
+    { d: 50, man: -13, paper: -5 },
+    { d: 100, man: -2, paper: 5 },
+    { d: 200, man: 15, paper: 22 },
+    { d: 300, man: 44, paper: 54 },
+    { d: 400, man: 87, paper: 100 },
+    { d: 500, man: 144, paper: 160 },
+  ],
+  // soldiers with something in front of them. x: how far to the right. m: what it is made of, as in COVER; 'tree' is a trunk of radius r
+  cover: {
+    d: 60,
+    back: 9,
+    list: [
+      { x: 30, m: 'wood', name: 'Wood wall' },
+      { x: 43, m: 'tree', r: 1, name: 'Small tree' },
+      { x: 54, m: 'tree', r: 1.9, name: 'Big tree' },
+      { x: 67, m: 'hard', name: 'Brick wall' },
+      { x: 92, m: 'car', name: 'Car' },
+    ],
+  },
+  end: 560, // the bank of earth that stops everything
+  side: [-75, 215], // and the ones on either side
+  paper: 1.2, // width and height of a paper target, in real metres. Its middle is as high as a chest
+  up: 3, // seconds before a target that fell stands up again
+  mend: 12, // and before one that was only hurt is as good as new
+  mags: 4, // magazines always left
+  charges: 9,
+  holes: 200, // the most shown on one paper
+  // the enemy's tripod guns, which nobody can carry in the game. Fired by one person here, with about half the spread soldiers get from them
+  heavy: {
+    dshk: {
+      gun: { cd: 0.1, spread: 0.03, auto: true, slow: 0.5 },
+      as: { name: 'DShK heavy machine gun', noise: 3600, per: 50, pack: ['belt', 'belts'], lb: 75 },
+    },
+    m2: {
+      gun: { cd: 0.11, spread: 0.028, auto: true, slow: 0.5 },
+      as: { name: 'M2 heavy machine gun', noise: 3600, per: 100, pack: ['belt', 'belts'], lb: 84 },
+    },
+  },
+  // the order they are listed in
+  list: ['pistol', 'shotgun', 'bow', 'ar15', 'm4', 'ak', 'rifle', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'dshk', 'm2'],
+};

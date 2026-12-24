@@ -60,7 +60,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('nobody picked, no order bar', await p.locator('#orders').isHidden());
   await p.click('[data-team=EMILY]');
   await shot('o2-picked');
-  check('the bar shows who is picked', /Emily Calloway.*At camp/s.test(await p.textContent('#orders')));
+  check('the bar shows who is picked', /Emily Marsh.*At camp/s.test(await p.textContent('#orders')));
   const clear = await ev(() => {
     const r = q => document.querySelector(q).getBoundingClientRect(),
       o = r('#orders');

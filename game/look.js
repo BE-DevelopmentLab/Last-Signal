@@ -191,7 +191,7 @@ function renderScene(cam, L) {
   RL.last = now;
   RL.n++;
   campUpdate(c);
-  landUpdate(cam, L);
+  if (!F.range) landUpdate(cam, L);
   GR.uCamp.value.set(c.x, c.y);
   P_.uCam.value.copy(cam.position);
   P_.uWind.value = GR.uClock.value = now;
@@ -283,6 +283,7 @@ function renderScene(cam, L) {
   U.aoR.value = L ? 4.5 : 9;
   const ao = Q.ao && (L || V.D < 1500);
   U.aoOn.value = ao ? 1 : 0;
+  if (F.range) rangeHide();
   ren.setRenderTarget(RL.rt);
   ren.render(scene, cam);
   if (ao) {
