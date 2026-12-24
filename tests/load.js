@@ -17,6 +17,7 @@ const fs = require('fs'),
       'crossfire.js',
       'raid.js',
       'captive.js',
+      'quiet.js',
     ],
   }; // files that need each other
 module.exports = (files, extra = '') =>

@@ -1798,6 +1798,7 @@ function newKit(role, army, vest, lv = TROOPS[army || 'coalition'].lv, gun = rol
     food: +(R() < LOOT.food),
     uni: +(R() < LOOT.uni),
     rad: +(role === 'radio'),
+    ...(role === 'marksman' ? { canr: +(R() < LOOT.canr) } : side === 'pistol' ? { canp: +(R() < LOOT.canp) } : {}),
     vest: +(vest >= LOOT.vestMin),
     left: vest,
   };
@@ -1813,7 +1814,8 @@ function takeKit(t, kit, p, haul = {}) {
   }
   const bare_ = p.weapon === 'none',
     w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
-  if (w && (bare_ || p.weapon === 'pistol')) {
+  if (w && (bare_ || (p.weapon === 'pistol' && !p.can))) {
+    // whoever has a suppressor on theirs keeps it
     arm(p, w, WEAPONS[w].rounds);
     if (!bare_) t.bag.pistol = (t.bag.pistol || 0) + 1;
     kit[w] = 0;
@@ -1826,7 +1828,7 @@ function takeKit(t, kit, p, haul = {}) {
     else t.bag.scanner = 1;
     got('rad');
   }
-  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'vest', 'm4', 'ak', 'shotgun', 'pistol', 'uni', 'food'])
+  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'canr', 'canp', 'vest', 'm4', 'ak', 'shotgun', 'pistol', 'uni', 'food'])
     while (kit[k] > 0 && hasRoom(t, k)) {
       kit[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
@@ -1849,8 +1851,10 @@ function giveWeapon(t, p, w) {
   const s = G.camp.gear;
   if (!atCamp(t) || w === p.weapon || !(s[w] > 0)) return;
   s[w]--;
+  canOff(s, p, w);
   if (p.weapon !== 'none') s[p.weapon]++;
-  if (gunPer(p)) G.camp.ammo += Math.floor(p.ammo / gunPer(p)); // the old gun's ammunition goes back to the stores
+  const [pile, k] = ammoPile(p.weapon);
+  if (gunPer(p)) pile[k] += Math.floor(p.ammo / gunPer(p)); // the old gun's ammunition goes back to the stores
   arm(p, w);
   topUp(p);
 }
@@ -2357,12 +2361,14 @@ function doTask(t, k, dt) {
           haul[i] = (haul[i] || 0) + 1;
         }
       if (loadWords(haul)) got.push(loadWords(haul));
-      let sticks = 0;
-      for (; s.charge > 0 && hasRoom(t, 'charge'); sticks++) {
-        s.charge--;
-        t.bag.charge = (t.bag.charge || 0) + 1;
+      for (const i in GEAR) {
+        let n = 0;
+        for (; s[i] > 0 && hasRoom(t, i); n++) {
+          s[i]--;
+          t.bag[i] = (t.bag[i] || 0) + 1;
+        }
+        if (n) got.push(gearWords(i, n));
       }
-      if (sticks) got.push(gearWords('charge', sticks));
       if (s.scanner) {
         s.scanner = 0;
         t.bag.scanner = 1;
@@ -2783,13 +2789,14 @@ function drop(t, p, st, stop) {
 }
 function clash(p, t, ours) {
   const read = p.readKey;
-  heat(t, 25);
-  bheat(t, 25);
   if (read) foreknown(t);
   const us = strength(alive(t)) * (ours ? ODDS.ambush : 1),
     foe = foeStrength(p.n, p.army) * (p.mode === 'ambush' ? 1.5 : 1),
-    noise = Math.max(...alive(t).map(q => WEAPONS[q.weapon].noise)),
+    noise = Math.max(...alive(t).map(noiseOf)),
+    loud = noise > 1000,
     name = t.id;
+  heat(t, loud ? 25 : 10);
+  bheat(t, loud ? 25 : 10);
   casualties(t, (foe / (foe + us)) * (ours ? 0.5 : 1));
   const down = Math.min(p.n, Math.round((us / foe) * p.n * (ours ? 0.5 : 0.25) * (0.4 + R())));
   const dead = rolesOf(p).splice(p.n - down);
@@ -3402,7 +3409,7 @@ function campStep(dt) {
       c.ant = 'yagi';
     } else if (id === 'repeater') c.reps++;
     else if (id === 'decoy') c.decoys++;
-    else if (id === 'charge') c.gear.charge++;
+    else if (GEAR[id]) c.gear[id]++;
     else if (campBuilt(id));
     else c.radios.ham++;
     log('good', `Workshop: ${BUILDS[id].name.toLowerCase()} finished.`, c);

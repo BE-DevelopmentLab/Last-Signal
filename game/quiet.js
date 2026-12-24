@@ -1,0 +1,240 @@
+// Killing without a sound: from behind with a knife, with a suppressor, and with a bow. Who hears it, who sees it, and what happens when someone is missed.
+// Also the second weapon people can carry, so that nobody has to give up a rifle for a bow.
+// Rules only, no screen. Numbers are in QUIET in data.js. fight.js calls in here from shoot(), killFoe() and foesStep(), hands.js for the knife.
+// On a person: can (a suppressor is on their weapon) and second { weapon, ammo, can, pack }.
+const canFor = w => QUIET.fits[w] || null, // the suppressor that goes on this weapon, as it is called in GEAR
+  // how a weapon sounds in these hands: one of the entries of QUIET, or null when everyone hears it
+  hushOf = p => (p.weapon === 'bow' ? QUIET.bow : p.can && canFor(p.weapon) ? QUIET[canFor(p.weapon)] : null),
+  noiseOf = p => (hushOf(p) ? hushOf(p).far : WEAPONS[p.weapon].noise),
+  gunName = p => WEAPONS[p.weapon].name + (p.can ? ', suppressed' : '');
+
+// Fills in what older games lack: a bow in the stores, another at the farm, and a suppressor in the wrecked convoy
+function fitQuiet(g) {
+  if (g.quiet) return;
+  g.quiet = 1;
+  for (const k in QUIET.start) g.camp.gear[k] = (g.camp.gear[k] || 0) + QUIET.start[k];
+  for (const [id, has] of Object.entries(QUIET.stock)) if (g.stock[id]) for (const k in has) g.stock[id][k] = (g.stock[id][k] || 0) + has[k];
+}
+
+// ---- Suppressors, second weapons and arrows ----
+// Gear comes out of the stores at camp, and out of the group's packs anywhere else
+const gearOf = t => (atCamp(t) && !t.away ? G.camp.gear : t.bag),
+  // where the ammunition for a weapon is kept: [the pile, its name in it]
+  ammoPile = (w, t) => (w === 'bow' ? [t ? t.bag : G.camp.gear, 'arrows'] : [t ? t.carry : G.camp, 'ammo']),
+  inFight = t => typeof F !== 'undefined' && F.t === t && F.hot();
+function fitCan(t, p, on) {
+  const k = canFor(p.weapon),
+    s = gearOf(t);
+  if (!k || !!on === !!p.can) return null;
+  if (inFight(t)) return 'Not in the middle of a fight.';
+  if (on && !(s[k] > 0)) return 'There is no suppressor for that.';
+  s[k] = (s[k] || 0) + (on ? -1 : 1);
+  p.can = on ? 1 : 0;
+  return null;
+}
+// Before a weapon is handed back, what is screwed onto it comes off, unless it fits the new one too
+function canOff(s, p, w) {
+  if (p.can && canFor(p.weapon) !== canFor(w)) {
+    const k = canFor(p.weapon);
+    s[k] = (s[k] || 0) + 1;
+    p.can = 0;
+  }
+}
+function swapHands(p) {
+  const s = p.second;
+  if (!s) return false;
+  p.second = { weapon: p.weapon, ammo: p.ammo, can: p.can || 0, pack: p.pack.ammo };
+  p.weapon = s.weapon;
+  p.ammo = s.ammo;
+  p.can = s.can || 0;
+  p.pack.ammo = s.pack;
+  return true;
+}
+// w: a bow or a pistol, or nothing to put it back
+function giveSecond(t, p, w) {
+  const s = gearOf(t),
+    was = p.second;
+  if ((was ? was.weapon : '') === (w || '')) return null;
+  if (inFight(t)) return 'Not in the middle of a fight.';
+  if (w && (!QUIET.second.includes(w) || !(s[w] > 0))) return 'There is none to take.';
+  if (p.weapon === 'none') return 'Give them a weapon first.';
+  if (was) {
+    const [pile, k] = ammoPile(was.weapon, s === t.bag ? t : null);
+    s[was.weapon] = (s[was.weapon] || 0) + 1;
+    pile[k] = (pile[k] || 0) + Math.floor(was.ammo / WEAPONS[was.weapon].per);
+    if (was.can) s[canFor(was.weapon)] = (s[canFor(was.weapon)] || 0) + 1;
+  }
+  p.second = null;
+  if (!w) return null;
+  s[w]--;
+  p.second = { weapon: w, ammo: 0, can: 0, pack: usualAmmo(w) };
+  if (s === t.bag) {
+    // away from camp there is only what the group has with it
+    const [pile, k] = ammoPile(w, t),
+      n = Math.min(usualAmmo(w), pile[k] || 0);
+    pile[k] = (pile[k] || 0) - n;
+    p.second.ammo = n * WEAPONS[w].per;
+  } else topUp(p);
+  return null;
+}
+// On foot: puts one weapon away and takes the other
+function changeWeapon(m) {
+  const p = P(m.id);
+  if (!up(m) || !swapHands(p)) return false;
+  m.mag = 0;
+  m.rel = QUIET.swap;
+  m.tgt = null;
+  return true;
+}
+// Back on the map they have the stronger weapon in their hands, or a patrol would catch them with a bow
+function handsBack(t) {
+  for (const p of alive(t)) if (p.second && WEAPONS[p.second.weapon].fire > WEAPONS[p.weapon].fire) swapHands(p);
+}
+// Arrows that did not break can be picked up again, by anyone with a bow
+function arrowsStep() {
+  if (!F.arrows.length) return;
+  for (const m of standing()) {
+    const p = P(m.id),
+      has = p.weapon === 'bow' ? p : p.second && p.second.weapon === 'bow' ? p.second : null;
+    if (!has) continue;
+    F.arrows = F.arrows.filter(a => dist(a, m) > QUIET.arrow.reach || !++has.ammo);
+    if (has === p && !m.mag && !m.rel) reload(m);
+  }
+}
+
+// ---- Who notices ----
+// Another soldier who hears this one fall, or has them in view. fall: how close is close enough to hear it
+function witness(f, fall) {
+  const far = (isNight() ? QUIET.looks.night : QUIET.looks.day) * lerp(1, 0.5, woodAt(f.x, f.y));
+  return F.foes.find(o => {
+    if (o === f || o.dead) return false;
+    const d = dist(o, f);
+    if (d < fall * (o.v > 3 ? QUIET.steps : 1)) return true;
+    return d < far && Math.abs(wrap(headTo(o, f) - o.h)) < QUIET.looks.wide && clearLine(o, f);
+  });
+}
+// They stop, and two of them come to look at this spot
+function notice(p, at) {
+  if (p.fight || isWary(p)) return;
+  delete F.wary[p.id];
+  p.note = Math.max(p.note || 0, 0.5);
+  p.lure = { x: at.x, y: at.y, t: F.s + 0.5 };
+}
+// A shot from a quiet weapon, once it has landed. s: the last of F.shots
+function whisper(who, h, s) {
+  heat(F.t, h.heat);
+  bheat(F.t, h.heat);
+  for (const p of squads().slice()) {
+    if (p.fight) continue;
+    const A = F.foes.filter(f => f.p === p.id && !f.dead),
+      d = Math.min(dist(p, who), ...A.map(f => dist(f, who)));
+    if (d < h.sure) alarm(p, 'noise');
+    else if (d < h.hint) notice(p, who);
+    else if (s && !s.hit && A.some(f => Math.hypot(f.x - s.x1, f.y - s.y1) < QUIET.land)) notice(p, { x: s.x1, y: s.y1 });
+    if (!F.t) return;
+  }
+  // whoever is close has been judged already
+  if (G.patrols.some(p => !p.fight && dist(p, who) > FIELD.meet && dist(p, who) < h.far)) dispatch(F.t, 300, 'search', 6);
+}
+// A soldier has died and there was no fight. b: the body
+function hushed(p, f, fall, b) {
+  const t = F.t,
+    who = witness(f, fall);
+  b.quiet = true;
+  p.n--;
+  keepRoles(p);
+  if (p.lp) p.lp.guards = p.n;
+  observe(t, { kind: 'fact', tone: 'good', x: f.x, y: f.y, say: 'ONE DOWN AT', text: `We killed a soldier near ${locName(f)} without a shot being heard.` });
+  if (p.law && !p.lp.mourned) {
+    p.lp.mourned = true;
+    lawHurt(p.lp, 1, t);
+  }
+  if (p.n > 0 && !p.gap) p.gap = { x: f.x, y: f.y, at: F.s + lerp(...QUIET.missed, Math.random()) };
+  if (who) {
+    const q = squadOf(who);
+    tell('Another soldier noticed. They know you are here.');
+    if (q) alarm(q, 'seen');
+  } else tell(p.n > 0 ? 'Down, and nobody noticed. They will miss that one before long.' : 'Down, and nobody is left to miss them.');
+  if (p.n > 0) return;
+  // the last of them
+  if (p.raid) raidQuit(p);
+  if (p.lp) {
+    if (!p.law) {
+      p.lp.back = G.t + 1440;
+      truth(`The guards of ${p.id} were killed one by one. New ones came a day later.`);
+    }
+    calm(p, 0);
+  } else patrolGone(p, t);
+}
+// Every squad that has not noticed anything: a missing face, and bodies lying about
+function hushStep(p, L) {
+  if (p.gap && F.s > p.gap.at) {
+    notice(p, p.gap);
+    p.gap = null;
+    alertUp(ENEMY.up.kill);
+    tell('They have noticed that someone is missing, and are going to look.');
+  }
+  if (F.s < (p.seekT || 0)) return;
+  p.seekT = F.s + 0.4;
+  for (const b of F.bodies) {
+    if (!b.quiet || b.found) continue;
+    const far = (isNight() ? QUIET.body.night : QUIET.body.day) * lerp(1, QUIET.body.brush, brushAt(b.x, b.y)),
+      f = L.find(o => !o.dead && dist(o, b) < far && Math.abs(wrap(headTo(o, b) - o.h)) < QUIET.looks.wide && clearLine(o, b));
+    if (!f) continue;
+    b.found = true;
+    p.gap = null;
+    p.keen = F.s + QUIET.keen; // from here on they see more
+    notice(p, b);
+    alertUp(ENEMY.up.kill);
+    heat(b, 30);
+    bheat(b, 20);
+    if (!p.law) dispatch(b, 200, 'search', 2);
+    tell('They have found the body. They know someone is close.');
+  }
+}
+// When you leave, whoever is still missing is missed
+function hushLeave(t) {
+  for (const p of G.patrols.concat(F.guards)) {
+    if (p.gap && !p.fight && p.n > 0) {
+      alertUp(ENEMY.up.kill);
+      dispatch(p.gap, 300, 'search', rr(...QUIET.later));
+    }
+    for (const k of ['gap', 'lure', 'keen', 'seekT']) delete p[k];
+  }
+  handsBack(t);
+}
+
+// ---- From behind, with a knife ----
+const unaware = (f, L) => !f.dead && !squadOf(f)?.fight && Math.abs(wrap(headTo(f, L) - f.h)) > QUIET.knife.behind;
+function knifeNear(L) {
+  return F.foes.filter(f => dist(f, L) < QUIET.knife.reach && squadOf(f) && unaware(f, L) && clearLine(L, f)).sort((a, b) => dist(a, L) - dist(b, L));
+}
+const knifeSecs = id => (['soldier', 'scout'].includes(P(id).skill) ? QUIET.knife.skilled : QUIET.knife.secs),
+  // what the player is told first: whether anyone they can see would notice
+  knifeWords = f => {
+    const w = witness(f, QUIET.knife.fall);
+    return `Kill the ${ROLES[f.role].name} quietly${w && w.seen ? '. Another soldier will notice' : ''}`;
+  };
+function knifeStep(L, D, dt) {
+  const f = D.foe;
+  if (f.dead) return void (F.deed = null);
+  // held from behind: neither walks, looks nor calls
+  f.heldT = F.s + 0.15;
+  const x = f.x - Math.sin(f.h) * 3,
+    y = f.y - Math.cos(f.h) * 3,
+    k = 1 - Math.exp(-dt * 12);
+  if (!inWall(x, y, 1.3)) {
+    L.x += (x - L.x) * k;
+    L.y += (y - L.y) * k;
+  }
+  L.h += wrap(f.h - L.h) * k;
+  L.v = 0;
+  L.low = false;
+  Object.assign(D, { x: f.x, y: f.y });
+  D.at += dt / D.need;
+  if (D.at < 1) return;
+  F.deed = null;
+  f.hp = 0;
+  f.fatal = true;
+  killFoe(f, false, QUIET.knife);
+}

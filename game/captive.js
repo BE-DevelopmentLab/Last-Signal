@@ -63,6 +63,7 @@ function setFree(t, L) {
     p.wound = Math.max(p.wound || 0, RESCUE.hurt);
     p.treated = false;
     p.ammo = 0;
+    if (p.second) p.second.ammo = 0;
     if (G.call && G.call.p === p.id) G.call = null;
     truth(`${p.name} was brought out after ${Math.round((G.t - p.cap.t) / 60)} hours.`);
     endTaken(p);

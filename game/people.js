@@ -236,7 +236,11 @@ function realPerson(kind, weapon, o = {}) {
   };
   const gun = new THREE.Group();
   top.add(gun);
-  if (weapon === 'none') {
+  if (weapon === 'bow') {
+    arm('br', 1, V3(...BOW.up.r).setX(0.6), V3(2.9, 5.6, 0));
+    arm('bl', -1, V3(...BOW.up.l).setX(-0.7), V3(-1.8, 6, 2.7));
+    g.muz = 6;
+  } else if (weapon === 'none') {
     arm('nr', 1, V3(2.7, 0.9, 0.7), V3(2.9, 3.6, -0.3));
     arm('nl', -1, V3(-2.7, 0.9, 0.7), V3(-2.9, 3.6, -0.3));
     g.muz = 0;
@@ -435,16 +439,18 @@ function realPerson(kind, weapon, o = {}) {
     m(B3(1.1, 0.34, 0.1), rd, 0, 4.7, -3.03, top);
     m(B3(0.34, 1.1, 0.1), rd, 0, 4.7, -3.03, top);
   }
+  if (o.can) giveCan(g, gun, weapon === 'pistol');
   for (const o of [g.L.k, g.R.k, top]) weldPerson(o);
   weldPerson(g.L, [g.L.k]);
   weldPerson(g.R, [g.R.k]);
+  if (weapon === 'bow') giveBow(g);
   g.kind = lookKey(kind, weapon, o);
   return g;
 }
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
 const lookKey = (kind, weapon, o) =>
-  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role) + (o.who || '');
+  kind + weapon + (o.vest ? 'V' : '') + (o.uni ? 'U' : '') + (o.can ? 'S' : '') + (o.ruck == null ? '' : o.ruck ? 'R' : 'B') + roleLook(o.role) + (o.who || '');
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);
 // One surface for a whole limb: colours go into the shape itself, so a person is a handful of draws
 function weldPerson(o, keep) {

@@ -12,6 +12,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `raid.js` | A raid on the camp, fought on foot |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
+| `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
 | `goals.js` | The five objectives, the resistance, overwatch at the gap, soldiers who never leave their post |
@@ -122,6 +123,19 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - An automatic player that only stands and shoots at two squads holds about 3 raids in 10 and loses most of the six. Against three squads it always loses. One that packs the radio at once and runs gets everyone out, with little food.
 - A game closed in the middle of a raid opens again at its start.
 - Test: `node tests/raid.test.js 12`, and `node tests/raid-page.test.js shots` in the real page.
+
+**Quiet kills, suppressors and the bow (Dec 24, 2026):** Brad asked for all three. The rules are in `quiet.js`, the numbers in `QUIET` in `data.js`, and the numbers and details are Claude's choice.
+
+- Knife: on foot, come up behind a soldier who has not noticed you and press E. It takes 1.9 seconds, or 1.2 for the scout and the soldier. The label warns when a soldier you can see would notice.
+- A soldier killed by a knife, an arrow or a suppressed shot starts no fight unless another soldier hears the fall or has that one in view.
+- The others miss a dead soldier after 18 to 35 seconds and two come to look. A body is found from 60 m by day, 24 m at night, and much less in thick brush. Then they are watchful for a minute and other patrols are sent. Bodies cannot be moved yet.
+- Suppressors fit the AR-15, M4, AK, hunting rifle, M110, Dragunov (one kind) and the pistol (another). They are quieter, not silent: soldiers within 90 m know a rifle shot for what it is (30 m for a pistol) and those within 210 m (90 m) come to look. Unsuppressed, everyone near is alarmed.
+- One rifle suppressor lies in the wrecked convoy, marksmen may carry another (35%), squad leaders may carry one for a pistol (20%), and the workshop makes both.
+- The bow makes almost no noise. Arrows fly slowly and drop: the marks under the cross show 45 to 90 m. Rifle plates stop arrows, soft vests do not. About two arrows in three can be picked up again.
+- The camp starts with one bow and 18 arrows. Another bow is at the farm. The workshop makes both.
+- A bow or a pistol can be carried as a second weapon, chosen on the Kit screen. N changes weapon on foot.
+- Games saved before this get the same things when they are loaded.
+- Test: `node tests/quiet.test.js`, and `node tests/quiet-page.test.js shots` in the real page.
 
 **Demo with the whole map shown (Dec 23, 2026):** open the game with `?demo` at the end of the address. It is the same game under the same rules, with its own save. Everything is in `game/watch.js`.
 
