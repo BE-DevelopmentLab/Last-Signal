@@ -130,12 +130,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       function w_() {
         return ['shotgun', 'bow', 'pistol'].includes(F.range.gun) ? 0 : 2;
       }
-      lookAt(q, AIM.chest * LIFE);
       const drawn = people.some(k => k.g.visible) && F.range.gun === P(lead().id).weapon;
-      fire(6);
+      // back on the target after each shot, as the big guns climb
+      for (let i = 0; i < 6; i++) {
+        lookAt(q, AIM.chest * LIFE);
+        fire(1);
+      }
       return { drawn, shots: F.range.shots, holes: q.holes.length };
     });
-    check(`${w} can be picked, and hits the paper`, r.drawn && r.shots === 6 && r.holes >= 3, JSON.stringify(r));
+    check(`${w} can be picked, and hits the paper`, r.drawn && r.shots === 6 && r.holes >= 5, JSON.stringify(r));
     if (['bow', 'm2', 'shotgun', 'rifle'].includes(w)) {
       await ev(() => (V.panel = false));
       await shot('r3-' + w);
