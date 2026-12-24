@@ -1,7 +1,7 @@
 // How the people of the towns and those at camp look while they go about their day (the rules are in neighbors.js): arms at work, the tools in their
 // hands, what they work on, what they say over their heads, and the panel for talking with them.
 // Arms are posed in the space of a person's upper body: 10 to the metre, x to their left, y up from the hips, z ahead.
-const LIMB = { shoulder: [1.85, 6.75, -0.1], out: [0.55, -1, -0.5] };
+const LIMB = { out: [0.55, -1, -0.5] };
 const Q0 = new THREE.Quaternion(),
   Q1 = new THREE.Quaternion(),
   Q2 = new THREE.Quaternion(),
@@ -20,7 +20,18 @@ function bonesOf(g) {
     const a = by['upperarm_' + q],
       f = by['forearm_' + q],
       h = by['hand_' + q];
-    L[q] = { a, f, a0: a.quaternion.clone(), f0: f.quaternion.clone(), l1: f.position.length() * 10, l2: h.position.length() * 10, h };
+    L[q] = {
+      a,
+      f,
+      a0: a.quaternion.clone(),
+      f0: f.quaternion.clone(),
+      a1: new THREE.Quaternion(),
+      f1: new THREE.Quaternion(),
+      h1: new THREE.Quaternion(),
+      l1: f.position.length() * 10,
+      l2: h.position.length() * 10,
+      h,
+    };
   }
   return (g.limbs = L);
 }
@@ -36,12 +47,11 @@ function aimBone(b, rest, way, top) {
   Q2.setFromUnitVectors(A3, way).multiply(Q1);
   b.quaternion.copy(Q0.invert().multiply(Q2));
 }
-// Puts one hand at a spot, with the elbow down and out
+// Puts one hand at a spot, with the elbow down and out. k: how much of the way, from wherever the arm was
 function reachFor(g, side, to, k) {
   const L = g.limbs[side],
     s = side === 'r' ? -1 : 1,
-    from = A0.set(LIMB.shoulder[0] * s, LIMB.shoulder[1], LIMB.shoulder[2]),
-    d = A1.set(...to).sub(from),
+    d = A1.copy(to).sub(g.top.worldToLocal(L.a.getWorldPosition(A0))),
     far = Math.min(d.length(), (L.l1 + L.l2) * 0.985);
   d.normalize();
   const x = (L.l1 * L.l1 - L.l2 * L.l2 + far * far) / (2 * far),
@@ -50,13 +60,36 @@ function reachFor(g, side, to, k) {
   const elbow = o.multiplyScalar(Math.sqrt(Math.max(0, L.l1 * L.l1 - x * x))).addScaledVector(d, x),
     up_ = elbow.clone().normalize(),
     down = d.clone().multiplyScalar(far).sub(elbow).normalize();
-  L.a.quaternion.copy(L.a0);
+  L.a1.copy(L.a.quaternion);
+  L.f1.copy(L.f.quaternion);
   aimBone(L.a, L.a0, up_, g.top);
   aimBone(L.f, L.f0, down, g.top);
   if (k < 1) {
-    L.a.quaternion.copy(Q1.copy(L.a0).slerp(Q2.copy(L.a.quaternion), k));
-    L.f.quaternion.copy(Q1.copy(L.f0).slerp(Q2.copy(L.f.quaternion), k));
+    L.a.quaternion.copy(Q1.copy(L.a1).slerp(Q2.copy(L.a.quaternion), k));
+    L.f.quaternion.copy(Q1.copy(L.f1).slerp(Q2.copy(L.f.quaternion), k));
   }
+}
+// The middle of a palm, seen from the upper body
+function palmAt(g, side, out) {
+  const h = g.limbs[side].h;
+  h.updateWorldMatrix(true, false);
+  return g.top.worldToLocal(h.localToWorld(out.set(0, 0.075, 0)));
+}
+const to_ = new THREE.Vector3(),
+  aim_ = new THREE.Vector3();
+// Closes a hand round a handle that points along `dir`: the fingers go across it, as near to the way the forearm points as they can
+function gripOn(g, side, dir, k) {
+  const L = g.limbs[side],
+    up_ = turnUnder(L.h, g.top, Q0),
+    arm = A2.copy(AXIS).applyQuaternion(up_), // a bone points along its own y
+    d = A1.set(...dir).normalize(),
+    n = A0.copy(arm)
+      .addScaledVector(d, -arm.dot(d) * 0.75)
+      .normalize(),
+    was = Q1.copy(up_).multiply(L.h.quaternion);
+  A3.copy(AXIS).applyQuaternion(was);
+  was.premultiply(Q2.setFromUnitVectors(A3, n));
+  L.h.quaternion.slerp(up_.invert().multiply(was), k);
 }
 
 // Tools, each with its handle along y and the hand at 0
@@ -107,17 +140,24 @@ const POSE = {
       u = k < 0.5 ? sstep(0, 0.5, k) : k < 0.62 ? 1 - ((k - 0.5) / 0.12) ** 2 : 0,
       y = lerp(3.3, 9.4, u),
       z = lerp(4.4, 1.6, u);
-    return { r: [-0.5, y, z], l: [0.5, y - 0.9 * (1 - u), z - 0.9], bend: lerp(0.42, -0.12, u), tool: 'axe', dir: [0, lerp(-0.2, 0.7, u), lerp(1, -0.7, u)] };
+    return {
+      r: [-0.5, y, z],
+      l: [0.5, y - 0.9 * (1 - u), z - 0.9],
+      bend: lerp(0.42, -0.12, u),
+      tool: 'axe',
+      both: -1.3,
+      dir: [0, lerp(-0.2, 0.7, u), lerp(1, -0.7, u)],
+    };
   },
   hoe(s) {
     const a = swing(s, 1.5),
       z = 3.2 + Math.sin(a) * 1.1,
       y = 3.6 + Math.max(0, Math.cos(a)) * 0.9;
-    return { r: [-0.9, y, z], l: [0.6, y + 1.7, z - 1.9], bend: 0.38 + Math.sin(a) * 0.05, tool: 'hoe', dir: [0.1, -0.86, 0.62] };
+    return { r: [-0.9, y, z], l: [0.6, y + 1.7, z - 1.9], bend: 0.38 + Math.sin(a) * 0.05, tool: 'hoe', both: -2.9, dir: [0.1, -0.86, 0.62] };
   },
   sweep(s) {
     const x = Math.sin(swing(s, 1.4));
-    return { r: [-0.6 + x * 0.9, 3.3, 3], l: [0.5 + x * 0.4, 5.6, 2.1], bend: 0.14, turn: x * 0.16, tool: 'broom', dir: [x * 0.35, -0.95, 0.42] };
+    return { r: [-0.6 + x * 0.9, 3.3, 3], l: [0.5 + x * 0.4, 5.6, 2.1], bend: 0.14, turn: x * 0.16, tool: 'broom', both: -2.9, dir: [x * 0.35, -0.95, 0.42] };
   },
   hang(s) {
     // down to the basket every few seconds, then up to the line
@@ -160,35 +200,71 @@ function poseOf(m) {
   if (m.path.length || m.chat || (F.talk && F.talk.m === m) || (m.held > 0 && m.held < 6)) return null;
   return POSE[m.job] ? m.job : null;
 }
-// Called for everyone drawn here, because the figures are shared and may have been somebody else a moment ago
-function atWork(g, m, dt) {
-  const L = bonesOf(g),
-    name = poseOf(m),
+// What someone's job asks of their body at this moment, and how far into it they are (k). putPerson hands it on to gait.js
+function workOf(m, dt) {
+  const name = poseOf(m),
     ease = dt ? 1 - Math.exp(-dt * 7) : m.pk == null ? 1 : 0;
-  g.top.rotation.z = 0;
   m.seed = m.seed ?? Math.random() * 9;
   // out of one job and into the next: hands go down in between
   if (name !== m.pose && (m.pk || 0) < 0.08) m.pose = name;
-  const on = name && name === m.pose;
-  m.pk = lerp(m.pk || 0, on ? 1 : 0, ease);
-  const q = m.pose ? POSE[m.pose](LIVES.s + m.seed) : null,
-    k = q ? m.pk : 0;
+  m.pk = lerp(m.pk || 0, name && name === m.pose ? 1 : 0, ease);
+  if (!m.pose) return null;
+  if (GAIT.on && m.pose === 'talk') return { talk: m.pk }; // the recorded man talks with his own hands
+  const q = POSE[m.pose](LIVES.s + m.seed);
+  return { q, k: m.pk, bend: q.bend, turn: q.turn, lean: q.lean, sit: q.sit ? 1 : 0 };
+}
+// Their hands, and what is in them. Called for everyone drawn here, because the figures are shared and may have been somebody else a moment ago
+function atWork(g, w, m, dt) {
+  const L = bonesOf(g),
+    real = GAIT.on && !!L, // gait.js has set the arms and the hips already
+    q = w && w.q,
+    k = q ? w.k : 0;
+  if (real) g.updateMatrixWorld(true);
+  else g.top.rotation.z = 0;
   if (L)
     for (const s of ['r', 'l']) {
-      if (q && q[s] && k > 0.01) reachFor(g, s, q[s], k);
-      else {
+      if (!real) {
         L[s].a.quaternion.copy(L[s].a0);
         L[s].f.quaternion.copy(L[s].f0);
       }
+      if (!q || !q[s] || k <= 0.01) continue;
+      const tool = q.tool && q.tool !== 'cloth' && (s === 'r' || q.both);
+      // the other hand of a tool held in both is on its handle too
+      if (s === 'l' && q.both)
+        to_
+          .set(...q.dir)
+          .setLength(Math.abs(q.both))
+          .multiplyScalar(Math.sign(q.both))
+          .add(palmAt(g, 'r', A3));
+      else to_.set(...q[s]);
+      if (!tool) {
+        reachFor(g, s, to_, k);
+        continue;
+      }
+      // it is the palm that has to be there, not the wrist
+      aim_.copy(to_);
+      for (let i = 0; i < 3; i++) {
+        L[s].a.quaternion.copy(i ? L[s].a1 : L[s].a.quaternion);
+        L[s].f.quaternion.copy(i ? L[s].f1 : L[s].f.quaternion);
+        L[s].h.quaternion.copy(i ? L[s].h1 : L[s].h1.copy(L[s].h.quaternion));
+        reachFor(g, s, aim_, k);
+        gripOn(g, s, q.dir, k);
+        aim_.add(A3.copy(to_).sub(palmAt(g, s, A2)));
+      }
     }
-  const tool = toolFor(g, L && q && k > 0.4 ? q.tool : null);
+  const cloth = real && q && q.tool === 'cloth' && k > 0.4; // hangs from both hands: cloth.js
+  if (real) {
+    g.updateMatrixWorld(true);
+    heldCloth(g, m, dt, cloth);
+  }
+  const tool = toolFor(g, L && q && k > 0.4 && !cloth ? q.tool : null);
   if (tool) {
     const h = L.r.h;
     g.top.updateMatrixWorld(true);
-    tool.position.copy(g.top.worldToLocal(h.getWorldPosition(A0)));
+    tool.position.copy(g.top.worldToLocal(h.localToWorld(A0.set(0, 0.075, 0))));
     tool.quaternion.setFromUnitVectors(AXIS, A1.set(...q.dir).normalize());
   }
-  if (!q) return;
+  if (real || !q) return;
   g.top.rotation.x += (q.bend || 0) * k;
   g.top.rotation.y += (q.turn || 0) * k;
   g.top.rotation.z = (q.lean || 0) * k;
@@ -265,14 +341,18 @@ function drawNeighbors(dt) {
       if (m.in || (gone(m) && !m.down)) continue;
       const p = m.id && P(m.id),
         armed = p && m.job === 'guard',
+        work = !armed && !m.help ? workOf(m, dt) : null,
+        talk = work ? work.talk : 0,
         g = p
           ? putPerson(p.skill, armed ? p.weapon : 'none', m, dt, {
               vest: armed && p.armor > 0,
               ruck: false,
               who: armed ? undefined : (BLENDER && modelWho(p.skill, p.skill === 'volunteer' ? p.weapon : 'none')) || undefined,
+              talk,
+              work: work && work.q ? work : null,
             })
-          : putPerson('volunteer', m.help ? m.gun : 'none', m, dt, { ruck: false, who: m.who });
-      if (!armed && !m.help) atWork(g, m, dt);
+          : putPerson('volunteer', m.help ? m.gun : 'none', m, dt, { ruck: false, who: m.who, talk, work: work && work.q ? work : null });
+      if (!armed && !m.help) atWork(g, work, m, dt);
     }
   }
   // groups that stand about somewhere near, on some other errand

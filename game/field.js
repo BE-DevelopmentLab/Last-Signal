@@ -941,7 +941,12 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     soft = (key, want, rate) => (m[key] = m[key] == null ? want : m[key] + (want - m[key]) * (1 - Math.exp(-dt * rate))),
     v = soft('sv', m.v || 0, 12),
     lo = soft('slo', low ? 1 : 0, 10);
-  m.ph = (m.ph || 0) + v * dt * 0.55;
+  const real = GAIT.on && !!p.g.bones && !lie; // recorded motion: gait.js
+  if (real) m.ph = m.ph ?? 0;
+  else {
+    restPose(p.g);
+    m.ph = (m.ph || 0) + v * dt * 0.55;
+  }
   let S_ = Math.sin(m.ph);
   const sw = clamp(v / 13, 0, 1.2) * 0.7,
     k = FIELD.scale,
@@ -969,10 +974,26 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.scale.set(k, k * 1, k);
   // up on the planks of a footbridge, or down in the water
   const lift = floorAt(m) || onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
-  g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
+  g.position.set(m.x, hAt(m.x, m.y) + (real ? 0 : (lie ? 0.9 : Math.abs(S_) * sw * 0.4) - 3.4 * k * lo) + soft('sw', lift, 8), m.y);
+  if (real)
+    moveBody(g, m, dt, {
+      v,
+      lo,
+      hip,
+      fwd,
+      side,
+      pitch: g.top.rotation.x,
+      turn: g.top.rotation.y,
+      lift,
+      free: weapon === 'none',
+      steady: m === lead() && F.sights ? 1 : 0,
+      talk: o.talk || 0,
+      work: o.work,
+    });
   g.visible = true;
   m.mz = g.muz * k;
   if (weapon === 'bow') bowStep(g, m, dt);
+  if (GAIT.on && g.bones) dress(g, m, g.who, dt, weapon !== 'none');
   return g;
 }
 let lampN = 0;
@@ -1109,6 +1130,7 @@ function drawField() {
   for (const b of SOLIDS.concat(OPEN.map(q => q.shell).filter(Boolean)))
     if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = !(room && b === room.shell);
   peopleN = 0;
+  drapesStart();
   for (const b of F.bodies)
     putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, {
       dead: true,
@@ -1151,6 +1173,7 @@ function drawField() {
   else if (!STAGE) drawNeighbors(dt);
   if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
+  drapesEnd(dt);
   litterStep();
   drawArrows();
   renderScene(cam3, L);

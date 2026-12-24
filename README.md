@@ -26,6 +26,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `look.js` | Surfaces, light, haze, blur and the graphics levels |
 | `land.js`, `textures.js` | Ground, river, woods, grass; every texture, drawn in code |
 | `build.js`, `people.js` | Houses, camp, vehicles, enemy posts; people |
+| `gait.js`, `mocap-data.js`, `cloth.js` | How people move: recorded motion, planted feet, weight; coats, scarves and washing |
 
 `docs/` holds the design document. `tools/` holds the code breaker programs it refers to.
 
@@ -302,6 +303,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On foot, Patrol is a fourth order beside Stealth, Attack and Ambush. People walk upright, hold fire until a fight starts, and then shoot back. C steps through the four.
 - On the map, Patrol is the new name of the Careful travel style, which was already the normal walk. Orders and saved games still call it `careful` inside.
 - Your people move 15% quicker everywhere: 77 metres a minute on a road instead of 67, and 15.5 metres a second on foot instead of 13.5. Hidden, fast and running go up with it. Soldiers and vehicles are as before. The numbers are `ours` in `TUNE` and `FIELD` in `data.js`.
+
+**Real movement (Dec 24, 2026):** Brad asked for "realistic human motion capture, inverse kinematics, natural weight transfer, physically simulated cloth" for the people in the game. On foot, everyone who is alive and on their feet moves this way: your people, townspeople and soldiers.
+
+- Walking, jogging, running, waiting, looking around and talking with the hands are recordings of real people from Carnegie Mellon University (`tools/mocap/CREDITS.md`), blended by speed. Each person has their own way of walking.
+- A foot on the ground stays where it is, tilts with the slope, and the hips drop so both feet reach. People step around to turn on the spot. Hands close on the tool, both of them on an axe, hoe or broom.
+- People lean into a start, back into a stop and into a turn, and their knees give.
+- Long coats, scarves and washing on the line are simulated: weight, wind, and the legs pushing through.
+- Still made in code, with the hands placed: chopping, hoeing, sweeping, hammering and other work, because the copy of the recordings we use has none of it. Holding a weapon is made in code too.
+- The pace of the game is unchanged. The usual pace on foot is 3.1 meters a second, which is a jog, so that is what is shown.
+- My choices: who wears a coat or scarf (`GARB` in `cloth.js`), and that soldiers move this way too.
+- Tests: `node tests/gait-page.test.js`.
 
 **Townspeople and bullets (Dec 23, 2026):** Brad asked for bullets to hit townspeople. If your people shoot one, the town loses all trust, fights you and informs on you. If soldiers shoot one, it turns to the resistance or helps you. The rules are in `crossfire.js` and the numbers in `FOLK.shot` in `data.js`; Brad has not confirmed the numbers.
 

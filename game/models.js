@@ -522,6 +522,7 @@ function modelPerson(name, kind, weapon, o) {
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
   g.muz = MUZZLE[weapon];
+  g.who = o.uni ? 'foe' : own;
   g.bones = by; // neighborsview.js puts their arms to work
   if (weapon === 'bow') giveBow(g);
   else if (o.can && by.rifle) giveCan(g, by.rifle, weapon === 'pistol');
