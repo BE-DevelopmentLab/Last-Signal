@@ -287,6 +287,51 @@ const { SOUNDS, soundOf } = (() => {
         ]);
       },
     },
+    twang: {
+      // a bowstring let go
+      n: 3,
+      make(rate, r) {
+        const a = shaped(
+            sift(hiss(rate, 0.4, r), rate, 'band', t => 1500 - 2200 * t, 0.8),
+            rate,
+            t => 0.5 * Math.exp(-t / 0.02) + 0.15 * Math.exp(-t / 0.07),
+          ),
+          k = 0.94 + r() * 0.12;
+        return ring(a, rate, 0, 0.8, [
+          [118 * k, 1, 0.05],
+          [237 * k, 0.5, 0.035],
+          [410 * k, 0.25, 0.02],
+        ]);
+      },
+    },
+    thud: {
+      // an arrow going into wood or earth
+      n: 3,
+      make(rate, r) {
+        const a = shaped(sift(hiss(rate, 0.3, r), rate, 'low', 1300), rate, t => Math.exp(-t / 0.012));
+        return ring(a, rate, 0, 0.9, [
+          [150 + r() * 40, 1, 0.022],
+          [340 + r() * 50, 0.4, 0.03],
+        ]);
+      },
+    },
+    cough: {
+      // a shot through a suppressor: a dull puff, and the action
+      n: 3,
+      make(rate, r) {
+        const a = shaped(
+          sift(hiss(rate, 0.35, r), rate, 'low', t => 500 + 2600 * Math.exp(-t / 0.02)),
+          rate,
+          t => Math.min(1, t * 1500) * (Math.exp(-t / 0.028) + 0.12 * Math.exp(-t / 0.09)),
+        );
+        level(a);
+        ring(a, rate, 0, 0.4, [[95, 1, 0.03]]);
+        return ring(a, rate, 0.055, 0.22, [
+          [1700 + r() * 200, 1, 0.006],
+          [2900, 0.6, 0.004],
+        ]);
+      },
+    },
     whip: {
       // a round going by faster than its own sound
       n: 4,

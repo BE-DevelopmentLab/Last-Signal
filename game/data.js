@@ -62,6 +62,31 @@ const STEALTH = {
   together: 4320, // minutes within which two sources count as saying the same thing
   old: [2880, 5760], // ages at which a report's number gets one worse
 };
+// Killing without a sound: quiet.js. Distances in map metres, times in real seconds. None of the numbers are from Brad
+const QUIET = {
+  // which suppressor goes on which weapon. Shotguns and machine guns take none
+  fits: { ar15: 'canr', m4: 'canr', ak: 'canr', rifle: 'canr', m110: 'canr', svd: 'canr', pistol: 'canp' },
+  // sure: soldiers this close know it for a shot. hint: this close they stop and come to look. far: how far off it is heard on the map, against noise in WEAPONS.
+  // flash: how far off the shot gives you away to someone looking (190 for other guns). fall: how close another soldier must be to hear the one who was hit go down
+  canr: { sure: 90, hint: 210, far: 700, flash: 110, fall: 22, heat: 8 },
+  canp: { sure: 30, hint: 90, far: 200, flash: 60, fall: 22, heat: 2 },
+  bow: { sure: 0, hint: 18, far: 0, flash: 0, fall: 18, heat: 0 },
+  // from behind. behind: how far round from where they look you must be, in radians. secs: how long it takes, and for a scout or a soldier
+  knife: { reach: 9, behind: 1.7, secs: 1.9, skilled: 1.2, fall: 13 },
+  steps: 0.6, // someone walking hears this much of that
+  looks: { day: 170, night: 60, wide: 1.1 }, // how far off, and how far to either side, a soldier sees another one fall
+  missed: [18, 35], // before the others notice that someone is gone
+  later: [30, 90], // the same in minutes of the game, when you have left by then
+  body: { day: 60, night: 24, brush: 0.3 }, // how far off a body is found. brush: the share of it left in thick brush
+  keen: 60, // how long they see more after finding one
+  land: 26, // how close a round or an arrow must land for them to look there
+  arrow: { keep: 0.65, reach: 7 }, // the chance that an arrow can be used again, and how close you must come to pick it up
+  second: ['bow', 'pistol'], // what can be carried beside another weapon
+  swap: 1.3,
+  pins: [45, 60, 75, 90], // the distances marked under the cross when aiming a bow
+  start: { bow: 1, arrows: 3 }, // in the camp's stores
+  stock: { FARM: { bow: 1, arrows: 2 }, CONVOY: { canr: 1 } },
+};
 // What you hear on foot (hear.js). It follows the rules above: your own steps are as loud here as soldiers find them
 const SOUND = {
   all: 1.3, // how loud everything is
@@ -82,6 +107,9 @@ const SOUND = {
   boom: { vol: 1.1, reach: 6000 },
   whip: { vol: 0.5, near: 14 }, // near: how close a round must pass
   reload: { vol: 0.35, reach: 90 },
+  bow: { vol: 0.4, reach: 60 },
+  thud: { vol: 0.4, reach: 190, late: true },
+  can: { vol: 0.5, reach: 330 }, // a shot through a suppressor
   fall: { vol: 0.5, reach: 200 },
   work: { vol: 0.5, reach: 420 }, // splitting wood, mending a fence
   engine: { vol: 0.5, reach: 1100, idle: 0.35 },
@@ -402,6 +430,7 @@ const GUNS = {
   m249: { ammo: 'r556', range: 160, cd: 0.08, mag: 100, reload: 6, spread: 0.034, auto: true, slow: 0.85, pins: true },
   m110: { ammo: 'r308', scope: true, range: 220, cd: 0.4, mag: 20, reload: 2.5, spread: 0.007 },
   svd: { ammo: 'r54', scope: true, range: 230, cd: 0.5, mag: 10, reload: 2.8, spread: 0.008 },
+  bow: { ammo: 'arrow', range: 75, cd: 0.4, mag: 1, reload: 1.8, spread: 0.014 }, // reload: taking the next arrow and drawing it
   none: { ammo: 'p9', range: 1, cd: 1, mag: 0, reload: 1, spread: 0 },
 };
 // The same guns in soldiers' hands: how fast and how well they shoot with them. slow: walking speed with it. tripod: comes on a truck and is fired from beside it. Nobody can carry it off. pins: rounds passing close spoil the other side's aim
@@ -468,8 +497,8 @@ const TROOPS = {
 };
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
-// What a dead soldier may be carrying, as chances. Their weapon is always there. kit: medicine on a medic. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
-const LOOT = { ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, vestMin: 30, vest: 70, vestLv: 4 };
+// What a dead soldier may be carrying, as chances. canr, canp: a suppressor on a marksman, and on a squad leader. Their weapon is always there. kit: medicine on a medic. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
+const LOOT = { ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, canr: 0.35, canp: 0.2, vestMin: 30, vest: 70, vestLv: 4 };
 const GEAR = {
   vest: { name: 'plate vest', many: 'plate vests', load: 2 },
   uni: { name: 'uniform', many: 'uniforms', load: 1 },
@@ -484,6 +513,10 @@ const GEAR = {
   rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
   shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
   pistol: { name: 'pistol', many: 'pistols', load: 0 },
+  bow: { name: 'hunting bow', many: 'hunting bows', load: 1 },
+  arrows: { name: 'bundle of arrows', many: 'bundles of arrows', load: 0.5 }, // ammunition for the bow, six to a bundle
+  canr: { name: 'rifle suppressor', many: 'rifle suppressors', load: 0.5 }, // see QUIET
+  canp: { name: 'pistol suppressor', many: 'pistol suppressors', load: 0 },
   charge: { name: 'explosive charge', many: 'explosive charges', load: 2 }, // placed on foot, see CHARGE
 };
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
@@ -951,6 +984,8 @@ const FINDS = {
     ['food', 20],
     ['batt', 14],
     ['charge', 8],
+    ['canp', 5],
+    ['canr', 4],
   ],
 };
 // What the team does with its weapons when you are not firing for them, and how it moves
@@ -1040,6 +1075,7 @@ const WEAPONS = {
   rifle: { name: 'Hunting rifle', fire: 1, noise: 3000, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 8 },
   shotgun: { name: 'Shotgun', fire: 1.1, noise: 2200, rounds: 20, use: 6, per: 20, pack: ['box', 'boxes'], lb: 7 },
   pistol: { name: 'Pistol', fire: 0.55, noise: 1300, rounds: 30, use: 12, per: 15, pack: ['magazine', 'magazines'], lb: 2 },
+  bow: { name: 'Hunting bow', fire: 0.5, noise: 0, rounds: 12, use: 3, per: 6, pack: ['bundle', 'bundles'], lb: 4 },
   none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0, per: 0, lb: 0 },
 };
 // What people can carry. pockets, vest and ruck: spaces in each. What they usually carry for their gun is on the belt and takes none
@@ -1048,7 +1084,25 @@ const CARRY = {
   vest: 2,
   ruck: 6,
   space: { food: 1, batt: 1, meds: 1, parts: 1, ammo: 0.5, rep: 2, decoy: 2 }, // for one of each. ammo: a magazine or a box. Gear is in GEAR
-  lb: { food: 2, batt: 3, meds: 2, parts: 4, ammo: 1, rep: 12, decoy: 8, ham: 1, frs: 0.5, scanner: 1, found: 1, vest: 18, uni: 4, ruck: 5 },
+  lb: {
+    food: 2,
+    batt: 3,
+    meds: 2,
+    parts: 4,
+    ammo: 1,
+    rep: 12,
+    decoy: 8,
+    ham: 1,
+    frs: 0.5,
+    scanner: 1,
+    found: 1,
+    vest: 18,
+    uni: 4,
+    ruck: 5,
+    arrows: 0.5,
+    canr: 1,
+    canp: 0.5,
+  },
   easy: 30, // pounds that slow nobody down
   slow: 0.007, // share of their pace lost for each pound above that
   most: 0.4, // and the most they lose
@@ -1246,6 +1300,15 @@ const BUILDS = {
     text: 'Leave it far from camp. For two days it sends noise that sounds like us, and draws patrols to it.',
   },
   charge: { name: 'Explosive charge', parts: 3, batt: 1, text: 'Carry it on foot, place it, get clear and set it off. For trucks, posts and people.' },
+  arrows: { name: 'Bundle of arrows', parts: 1, batt: 0, time: 60, text: 'Six arrows for a bow. Those that do not break can be picked up again.' },
+  canp: { name: 'Pistol suppressor', parts: 2, batt: 0, text: 'Fitted on the Kit screen. Soldiers have to be close to hear the shot.' },
+  canr: { name: 'Rifle suppressor', parts: 4, batt: 0, text: 'Fitted on the Kit screen. The shot carries a quarter as far, but it is not silent.' },
+  bow: {
+    name: 'Hunting bow',
+    parts: 3,
+    batt: 0,
+    text: 'Silent, slow and short. An arrow does not go through a plate: aim at the head, or shoot from the side.',
+  },
   ham: { name: 'Repair a ham handheld', parts: 5, batt: 1, text: 'One more radio for a team or a settlement.' },
   service: { name: 'Service the military set', parts: 1, batt: 0, time: 60, text: 'It wears out as it is used. Neglect it and it reaches less, then dies.' },
   cells: { name: 'Rebuild batteries', parts: 3, batt: 0, text: 'Two good batteries out of dead ones.' },
@@ -1276,6 +1339,7 @@ const AMMO = {
   r54: { name: '7.62x54R', gr: 180, fps: 2579, bc: 0.506, zero: 100, sight: 0.038, cls: 3, crack: 1 },
   bmg: { name: '.50 BMG', gr: 660, fps: 2950, bc: 0.701, zero: 100, sight: 0.065, cls: 5, crack: 1 },
   p9: { name: '9mm', gr: 124, fps: 1165, bc: 0.165, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
+  arrow: { name: 'arrow', gr: 420, fps: 280, bc: 0.075, zero: 30, sight: 0.1, cls: 3, crack: 0, cut: 7, stuck: true }, // cut: a broad head does this much more harm than a bullet with as little force. stuck: it goes through nothing
   b00: { name: '00 buckshot', gr: 53.8, fps: 1325, bc: 0.047, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
 };
 // Body armor by NIJ level. A plate covers the chest, front and back only; soft armor wraps round. joules: how much it can soak up before it is beaten
@@ -1298,12 +1362,12 @@ const WOUND = {
 // The share of its speed a bullet keeps after going through. 0 stops it
 const COVER = {
   // heavy is .50 BMG. Only thick trees, sandbags, brick and steel stop it (Brad)
-  door: { heavy: 0.98, rifle: 0.88, small: 0.7 }, // car doors, glass and seats
-  wood: { heavy: 0.95, rifle: 0.8, small: 0.5 }, // both walls of a frame house or barn
-  board: { heavy: 0.97, rifle: 0.9, small: 0.7 }, // one wall of a house, a door or furniture, once you are inside
-  tree: { heavy: 0.8, rifle: 0, small: 0 }, // a trunk up to THICK
-  engine: { heavy: 0.5, rifle: 0, small: 0 },
-  hard: { heavy: 0, rifle: 0, small: 0 }, // thick trees, sandbags, brick, stone and steel
+  door: { heavy: 0.98, rifle: 0.88, small: 0.7, arrow: 0 }, // car doors, glass and seats
+  wood: { heavy: 0.95, rifle: 0.8, small: 0.5, arrow: 0 }, // both walls of a frame house or barn
+  board: { heavy: 0.97, rifle: 0.9, small: 0.7, arrow: 0 }, // one wall of a house, a door or furniture, once you are inside
+  tree: { heavy: 0.8, rifle: 0, small: 0, arrow: 0 }, // a trunk up to THICK
+  engine: { heavy: 0.5, rifle: 0, small: 0, arrow: 0 },
+  hard: { heavy: 0, rifle: 0, small: 0, arrow: 0 }, // thick trees, sandbags, brick, stone and steel
 };
 const THICK = 1.4; // trunk radius in map metres from which a tree is thick: 40 cm through at life size
 const BAGS = { r: 47, from: 1.02, to: 3.35, top: 0.5 }; // the sandbags round a listening post, as drawn by postSite: an arc, and its height in real metres

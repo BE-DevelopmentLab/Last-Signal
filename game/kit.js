@@ -11,6 +11,8 @@ const newPack = w => ({ ...SUPPLY.kit, ammo: usualAmmo(w) });
 function fitPerson(p) {
   if (p.ruck == null) p.ruck = true;
   p.pack = p.pack || newPack(p.weapon);
+  p.can = p.can || 0; // a suppressor, and the weapon they carry beside the one in their hands: quiet.js
+  p.second = p.second || null;
   return p;
 }
 function fitKit(g) {
@@ -56,7 +58,8 @@ const packSpace = p =>
   ['food', 'batt', 'meds'].reduce((s, k) => s + p.pack[k] * spaceOf(k), 0) + Math.max(0, p.pack.ammo - usualAmmo(p.weapon)) * spaceOf('ammo');
 
 // ---- Weight ----
-const wornPounds = p => poundsOf(p.weapon) + magsOf(p) * poundsOf('ammo') + (p.armor > 0 ? poundsOf('vest') : 0) + (p.ruck ? poundsOf('ruck') : 0);
+const gunPounds = q => poundsOf(q.weapon) + magsOf(q) * poundsOf(q.weapon === 'bow' ? 'arrows' : 'ammo') + (q.can ? poundsOf(canFor(q.weapon)) : 0),
+  wornPounds = p => gunPounds(p) + (p.second ? gunPounds(p.second) : 0) + (p.armor > 0 ? poundsOf('vest') : 0) + (p.ruck ? poundsOf('ruck') : 0);
 // What the group shares. In camp it is what they are going to take
 function sharedPounds(t) {
   const L = atCamp(t) && !t.away ? t.people.map(P) : null,
@@ -141,33 +144,41 @@ function stowed(p, has) {
 // ---- Packing, at camp ----
 // Fills magazines from the stores up to what the player wants, or gives back what is over
 function topUp(p) {
-  const c = G.camp,
+  fillUp(p);
+  if (!swapHands(p)) return;
+  fillUp(p);
+  swapHands(p);
+}
+function fillUp(p) {
+  const [pile, k] = ammoPile(p.weapon),
     per = gunPer(p);
   if (!per) return;
   const want = p.pack.ammo * per,
     n = Math.round((want - p.ammo) / per);
   if (n > 0) {
-    const got = Math.min(n, Math.floor(c.ammo));
-    c.ammo -= got;
+    const got = Math.min(n, Math.floor(pile[k]));
+    pile[k] -= got;
     p.ammo = Math.min(want, p.ammo + got * per);
   } else if (n < 0) {
-    c.ammo -= n;
+    pile[k] -= n;
     p.ammo += n * per;
   }
 }
 // Puts a gun in someone's hands, with the ammunition they would usually carry for it
 function arm(p, w, rounds = 0) {
+  if (canFor(p.weapon) !== canFor(w)) p.can = 0;
   p.weapon = w;
   p.ammo = rounds;
   p.pack.ammo = usualAmmo(w);
 }
 // One more or one less of something in this person's ruck. What is in the stores is only spoken for until they leave
 const inStore = k => (k === 'ammo' ? 0 : campTeams().reduce((s, t) => s + t.people.reduce((n, i) => n + P(i).pack[k], 0), 0)),
-  spare = k => Math.floor(G.camp[k]) - inStore(k);
+  // p: whose ammunition it is, for arrows are kept apart
+  spare = (k, p) => (k === 'ammo' && p ? (([o, n]) => Math.floor(o[n]))(ammoPile(p.weapon)) : Math.floor(G.camp[k]) - inStore(k));
 function packOne(t, p, k, d) {
   if (!atCamp(t) || !(k in p.pack)) return 'Only at camp.';
   if (d > 0) {
-    if (spare(k) < 1) return 'There is no more of that in the stores.';
+    if (spare(k, p) < 1) return 'There is no more of that in the stores.';
     if (k === 'ammo' && !gunPer(p)) return `${first(p.id)} has no gun to use it in.`;
     if (layout(t).on[p.id].room < spaceOf(k) && !(k === 'ammo' && p.pack.ammo < usualAmmo(p.weapon))) return `${first(p.id)} has no room for that.`;
   }

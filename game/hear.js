@@ -184,8 +184,10 @@ const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
     rifle: 0.5,
     shotgun: 0.55,
   };
-  F.sound = (w, d, who) => {
+  F.sound = (w, d, who, hush) => {
     if (!UI.sound || !AC) return;
+    if (w === 'bow') return void play('twang', who, SOUND.bow);
+    if (hush) return void play('cough', who, { ...SOUND.can, rate: w === 'pistol' ? 1.25 : 0.85 });
     DESK.spook = performance.now();
     if (EAR.m !== lead()) listen();
     const B = mixer(),
@@ -286,7 +288,11 @@ const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
         DESK.spook = performance.now();
         play('boom', b, { ...SOUND.boom, echo: true, late: true });
       }
-    for (const s of F.shots) if (fresh(s) && s.foe && !s.hit) whipOf(s);
+    for (const s of F.shots)
+      if (fresh(s)) {
+        if (s.foe && !s.hit) whipOf(s);
+        if (s.gun === 'bow') play('thud', { x: s.x1, y: s.y1 }, SOUND.thud);
+      }
     for (const b of F.bodies) if (fresh(b)) play('fall', b, SOUND.fall);
     const all = [...F.men, ...F.foes];
     for (const m of all) gunHands(m);
@@ -319,7 +325,7 @@ const { soundOut, soundNext, soundLabel, hear, DESK } = (() => {
     const on = m.rel > 0,
       was = ears.guns.get(m);
     ears.guns.set(m, on);
-    if (was != null && was !== on && !m.dead && !m.down) play(on ? 'magOut' : 'magIn', m, SOUND.reload);
+    if (was != null && was !== on && !m.dead && !m.down && !(m.id && P(m.id).weapon === 'bow')) play(on ? 'magOut' : 'magIn', m, SOUND.reload);
   }
   // The axe comes down and the hammer strikes when it looks as if they do: the times are those of POSE in neighborsview.js
   function atWorkHeard(m) {

@@ -370,7 +370,8 @@ function fieldKey(k, e) {
     const q = F.men.some(m => m.down) ? null : firstHand();
     if (q) fieldAct(q.do === 'loot' ? 'loot' : 'do:' + q.do);
     return false;
-  } else if (k === 'g') fieldAct('do:charge');
+  } else if (k === 'n') otherWeapon();
+  else if (k === 'g') fieldAct('do:charge');
   else if (k === 't') {
     if (!e || !e.repeat) fieldAct('blow');
   } else if (k === '0' || k === '`') bePerson(null);
@@ -389,6 +390,15 @@ S.onFind = (t, e) => {
   toast(esc(e.text), 8000);
   return true;
 };
+// N: the other weapon, for whoever is led, or for everyone who has one
+function otherWeapon() {
+  const L = (F.who ? [lead()] : F.men).filter(m => m && changeWeapon(m));
+  toast(
+    L.length ? L.map(m => `${esc(first(m.id))}: ${esc(gunName(P(m.id)))}`).join('<br>') : 'No second weapon. Give them one on the Kit screen at camp.',
+    2200,
+  );
+  fieldHud();
+}
 function runNow() {
   if (!F.hot()) toast('Nobody is after you. F breaks away once a fight has started.', 2500);
   else {
@@ -684,6 +694,7 @@ $('fhud').addEventListener('click', e => {
   else if (d.a === 'far') lookFar();
   else if (d.a === 'volley') fireTogether();
   else if (d.a === 'kit') openKit();
+  else if (d.a === 'swap') otherWeapon();
   else if (d.a === 'panel') openPanel();
   else if (d.a === 'run') runNow();
   else if (d.a === 'stay') {
@@ -754,7 +765,7 @@ function fieldHud() {
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
-    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${WEAPONS[p.weapon].name}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
+    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${gunName(p)}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
     `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${hiddenText(L)}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (Tab)</button>`,
@@ -764,7 +775,7 @@ function fieldHud() {
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
@@ -956,6 +967,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
   m.mz = g.muz * k;
+  if (weapon === 'bow') bowStep(g, m, dt);
   return g;
 }
 let lampN = 0;
@@ -978,7 +990,7 @@ function lamps(t, nt) {
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 5, 150, g, 0.9, 2.1, COOL);
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 7, 34, 0, -1, 0.75, WARM);
   } else lampAt(0, 0, 0, 1, 0, 1, 0, COOL);
-  for (const s of F.shots) if (s.first && F.s - s.t < 0.06) lampAt(s.x0, s.y0, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
+  for (const s of F.shots) if (s.first && !s.hush && F.s - s.t < 0.06) lampAt(s.x0, s.y0, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
@@ -1106,7 +1118,7 @@ function drawField() {
       m.tilt = lerp(m.tilt || 0, m === L && F.sights ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
-      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck });
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can });
     }
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
   drawHands(room, dt);
@@ -1133,6 +1145,7 @@ function drawField() {
   if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   litterStep();
+  drawArrows();
   renderScene(cam3, L);
   homeOnly(false);
   if (FILM.on) {
@@ -1268,7 +1281,7 @@ function clearTo(a, b) {
   return q;
 }
 // How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
-const SHOT = { speed: 650, streak: 16, flash: 0.05 };
+const SHOT = { speed: 650, arrow: 260, streak: 16, flash: 0.05 };
 function muzzleFlash(c, p, q, s) {
   // a ragged star, longest the way the round went, and different each time
   if (!p.ok || !q.ok) return;
@@ -1324,7 +1337,7 @@ function litterStep() {
     const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
       dx = (s.x1 - s.x0) / far,
       dy = (s.y1 - s.y0) / far;
-    if (s.first && !s.cased) {
+    if (s.first && !s.cased && s.gun !== 'bow') {
       // out to the right of the gun
       s.cased = true;
       const out = 1 + Math.random() * 3.5,
@@ -1392,7 +1405,8 @@ function fieldMarks(c, t, L, nt, whole) {
           v = V.v.set(lerp(s.x0, s.x1, k), lerp(h0, h1, k), lerp(s.y0, s.y1, k)).project(cam3);
         return { x: ((v.x + 1) / 2) * V.W, y: ((1 - v.y) / 2) * V.H, ok: v.z < 1 && v.z > -1 };
       },
-      tip = a * SHOT.speed;
+      speed = s.gun === 'bow' ? SHOT.arrow : SHOT.speed,
+      tip = a * speed;
     if (tip - SHOT.streak < far) {
       const p = along(tip - SHOT.streak),
         q = along(tip);
@@ -1408,11 +1422,11 @@ function fieldMarks(c, t, L, nt, whole) {
         c.stroke();
       }
     }
-    if (a < SHOT.flash && s.first) {
-      s.px = pxAt({ x: s.x0, y: s.y0 });
+    if (a < SHOT.flash && s.first && s.gun !== 'bow') {
+      s.px = pxAt({ x: s.x0, y: s.y0 }) * (s.hush ? 0.25 : 1);
       muzzleFlash(c, along(0), along(Math.min(far, 3)), s);
     }
-    const late = a - far / SHOT.speed;
+    const late = a - far / speed;
     if (late >= 0 && late < 0.35) {
       const q = along(far),
         k = late / 0.35;
@@ -1689,6 +1703,18 @@ function sights(c, L, at) {
         [0, -1],
       ])
         line(X + x * px, Y + y * px, X + x * (px + 8), Y + y * (px + 8), k, w);
+    if (p.weapon === 'bow' && V.ads) {
+      // like the pins on a bow sight: where to hold at each distance
+      c.textAlign = 'left';
+      for (const d of QUIET.pins) {
+        const y = Y - ((pathAt(g.ammo, d) * LIFE) / d) * rad;
+        if (y > Y + V.H * 0.4) continue;
+        line(X + 12, y, X + 30, y, 'rgba(8,12,10,.8)', 4);
+        line(X + 12, y, X + 30, y, '#ffe48a', 2);
+        halo(c, String(d), X + 34, y + 3, '#ffe48a', 10);
+      }
+      c.textAlign = 'center';
+    }
     c.fillStyle = col;
     c.beginPath();
     c.arc(X, Y, 1.6, 0, 7);
@@ -1715,7 +1741,7 @@ function sights(c, L, at) {
     halo(c, on ? 'A neighbor is in the way' : 'A neighbor, not a soldier', X, under, AMBER, 13);
     under += 16;
   }
-  if (L.rel > 0) halo(c, 'reloading', X, under, AMBER, 12);
+  if (L.rel > 0) halo(c, p.weapon === 'bow' ? `next arrow, ${p.ammo} left` : 'reloading', X, under, AMBER, 12);
   else if (F.word && F.s - F.word.t < 1.6) {
     const r = F.word.r,
       dead = r.fatal || F.word.q.dead;

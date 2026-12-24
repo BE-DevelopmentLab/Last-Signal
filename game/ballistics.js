@@ -33,7 +33,8 @@ function flight(id) {
     out = [{ v: a.fps * FPS, y: 0, t: 0 }];
   let s = [0, 0, a.fps * FPS, 0],
     t = 0;
-  while (out.length <= BMAX / BSTEP) {
+  while (out.length <= BMAX / BSTEP && t < 15) {
+    // an arrow falls to the ground long before that
     const p = s,
       h = 0.001,
       k1 = der(s),
@@ -111,7 +112,7 @@ function strike(id, v, u, z, { low = false, side = false, vest = null } = {}) {
     r.dmg = 100;
     return r;
   }
-  r.dmg = Math.sqrt(r.left < (vest ? vest.left : 0) ? E * 0.6 : E) * W.hurt; // armor that is beaten still takes something out of it
+  r.dmg = Math.sqrt(r.left < (vest ? vest.left : 0) ? E * 0.6 : E) * W.hurt * (a.cut || 1); // armor that is beaten still takes something out of it
   r.bleed = W.limb ? 0 : r.dmg * W.bleed;
   return r;
 }

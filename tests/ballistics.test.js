@@ -36,17 +36,19 @@ ok(
 );
 for (const id in B.AMMO)
   ok(
-    Math.abs(B.pathAt(id, B.AMMO[id].zero)) < 0.001 && B.AMMO[id].zero === (/^r|bmg/.test(id) ? 100 : 25),
+    Math.abs(B.pathAt(id, B.AMMO[id].zero)) < 0.001 && B.AMMO[id].zero === (id === 'arrow' ? 30 : /^r|bmg/.test(id) ? 100 : 25),
     `${B.AMMO[id].name} is sighted at ${B.AMMO[id].zero} m`,
   );
 for (const id in B.AMMO)
   ok(
-    [50, 100, 200, 300, 400].every((d, i, L) => !i || (B.flown(id, d).v < B.flown(id, L[i - 1]).v && B.pathAt(id, d) < 0.1)),
+    (id === 'arrow' ? [40, 60, 80, 100] : [50, 100, 200, 300, 400]).every(
+      (d, i, L) => !i || (B.flown(id, d).v < B.flown(id, L[i - 1]).v && B.pathAt(id, d) < 0.1),
+    ),
     `${B.AMMO[id].name} slows and drops`,
     [0, 50, 100, 200, 300].map(d => `${d} m: ${Math.round(B.flown(id, d).v)} m/s ${Math.round(B.pathAt(id, d) * 100)} cm`).join(', '),
   );
 // What each level stops when it is new, at 25 m on the chest
-const stops = { 2: ['p9', 'b00'], 3: ['p9', 'b00', 'r556', 'r762', 'r308', 'r54'], 4: ['p9', 'b00', 'r556', 'r762', 'r308', 'r54', 'r3006'] };
+const stops = { 2: ['p9', 'b00'], 3: ['p9', 'b00', 'r556', 'r762', 'r308', 'r54', 'arrow'], 4: ['p9', 'b00', 'r556', 'r762', 'r308', 'r54', 'r3006', 'arrow'] };
 const hit = (id, lv, left = 1, side = false) => B.strike(id, B.flown(id, 25).v, 0.08, 1.25, { vest: { lv, left }, side });
 for (const lv of [2, 3, 4])
   for (const id in B.AMMO)

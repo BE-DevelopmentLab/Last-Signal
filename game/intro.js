@@ -48,7 +48,7 @@ function hum(what, loud = 0, secs = 1.5) {
   }
   HUM.on[what].gain.setTargetAtTime(loud * HUM.top[what], AC.currentTime, secs / 3);
 }
-const hushed = () => ['hiss', 'wind', 'drone'].forEach(k => hum(k, 0, 0.8));
+const stopHum = () => ['hiss', 'wind', 'drone'].forEach(k => hum(k, 0, 0.8));
 
 // ---- Scenes ----
 // A shot: cam and cam2 are where the camera starts and ends, see and see2 what it looks at, each [x, y, height above the ground].
@@ -1178,7 +1178,7 @@ function closeIntro() {
   IN = null;
   FILM.next = null;
   endFilm();
-  hushed();
+  stopHum();
   coach(null);
   $('say').hidden = true;
   DEER.at = null;

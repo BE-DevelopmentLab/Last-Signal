@@ -8,6 +8,7 @@ function fitHands(g) {
   g.wrecks = g.wrecks || [];
   g.frisked = g.frisked || {};
   g.said = g.said || {};
+  if (g.stock) fitQuiet(g);
   if (g.charges) return;
   g.charges = [];
   // the quarry kept some for blasting, and the convoy was carrying some
@@ -224,7 +225,7 @@ const spotsLeft = h => h.spots.filter(s => !G.rooms[h.i].done.includes(s.k)),
 // Takes what there is room for, and says what. from loses what was taken
 function takeSome(t, from, haul) {
   const got = (k, n = 1) => (haul[k] = (haul[k] || 0) + n);
-  for (const k of ['charge', ...takeOrder(t)])
+  for (const k of [...Object.keys(GEAR), ...takeOrder(t)])
     while (from[k] > 0 && hasRoom(t, k)) {
       from[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
@@ -244,7 +245,13 @@ function takeSome(t, from, haul) {
   return haul;
 }
 const foundWords = h =>
-  [loadWords(h), h.charge ? gearWords('charge', h.charge) : '', h.scanner ? 'a scanner' : '', h.ham ? 'a ham handheld' : '', h.frs ? 'a walkie-talkie' : '']
+  [
+    loadWords(h),
+    ...Object.keys(GEAR).map(k => (h[k] > 0 ? gearWords(k, h[k]) : '')),
+    h.scanner ? 'a scanner' : '',
+    h.ham ? 'a ham handheld' : '',
+    h.frs ? 'a walkie-talkie' : '',
+  ]
     .filter(Boolean)
     .join(', ');
 function drawLot(kind, n) {
@@ -724,6 +731,12 @@ function handsNear() {
     add('out', `Get out of the ${rideName(F.ride)}`, F.ride, 0, 0, getOut);
     return A;
   }
+  // first of all, whatever else is close
+  if (!L.carry && !hot)
+    for (const f of knifeNear(L).slice(0, 1)) {
+      add('knife', knifeWords(f), f, -1, knifeSecs(L.id), () => {});
+      A[A.length - 1].foe = f;
+    }
   const h = houseAt(L);
   if (h && !hot)
     for (const s of spotsLeft(h)) {
@@ -818,6 +831,7 @@ function handsStep(L, moving, dt) {
     F.deed = null;
     return;
   }
+  if (D.foe) return knifeStep(L, D, dt);
   L.low = !['door', 'folk', 'frisk'].includes(D.do) && D.do !== 'spot';
   if (D.spot) {
     searchSpot(L, D.spot, dt);

@@ -22,6 +22,7 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     shotgun: 'derek',
     pistol: 'amanda',
     none: 'volnone',
+    bow: 'volnone',
     m4: 'brad',
     m110: 'brad',
     rpk: 'foe',
@@ -42,6 +43,7 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     shotgun: 9.6,
     pistol: 6,
     none: 0,
+    bow: 6,
     m4: 8.7,
     m110: 10.6,
     rpk: 10.3,
@@ -521,6 +523,8 @@ function modelPerson(name, kind, weapon, o) {
   if (by.rifle) g.top.attach(by.rifle);
   g.muz = MUZZLE[weapon];
   g.bones = by; // neighborsview.js puts their arms to work
+  if (weapon === 'bow') giveBow(g);
+  else if (o.can && by.rifle) giveCan(g, by.rifle, weapon === 'pistol');
   g.kind = lookKey(kind, weapon, o);
   return g;
 }
