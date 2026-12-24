@@ -66,6 +66,7 @@ function setAfoot(t) {
   UI.kit = false;
   fEnter(t);
   if (LITTER.brass) LITTER.brass.list.length = LITTER.blood.list.length = 0;
+  fxClear();
   V.fx3 = 9e4; // the first picture starts on them
   V.fpitch = FIELD.pitch;
   V.fyaw = raidOn() ? Math.atan2(G.raid.from.x - t.x, t.y - G.raid.from.y) : V.yaw;
@@ -964,6 +965,23 @@ function drawDog(t, dt) {
 }
 let peopleN = 0;
 function putPerson(kind, weapon, m, dt, o = {}) {
+  // whoever is down or dead falls as dying.js says, from however they stood
+  if ((o.dead || m.down) && !o.stand && BLENDER) {
+    const n = peopleN,
+      was = { ...(m.was || m), down: 0, fall: null },
+      as = (q, e) => {
+        peopleN = n;
+        return putPerson(kind, weapon, q, 0, { ...o, ...e, stand: true });
+      },
+      g = lieDown(
+        m,
+        dt,
+        () => as(was, { dead: false }),
+        () => as(was, { dead: false }),
+      );
+    if (g) return g;
+    peopleN = n;
+  }
   let i = peopleN,
     p = people.find((q, j) => j >= i && q.g.kind === lookKey(kind, weapon, o));
   if (!p) {
@@ -975,7 +993,8 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   people[j] = people[i];
   people[i] = p;
   peopleN++;
-  const lie = o.dead || m.down,
+  if (p.g.fell) backTogether(p.g);
+  const lie = (o.dead || m.down) && !(o.stand && o.dead === false),
     low = m.low && !lie,
     // poses change over a moment, not from one frame to the next
     soft = (key, want, rate) => (m[key] = m[key] == null ? want : m[key] + (want - m[key]) * (1 - Math.exp(-dt * rate))),
@@ -1001,17 +1020,31 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.R.rotation.x = lerp(-S_ * sw, -0.35 - S_ * sw * 0.4, lo);
   g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
-  g.top.rotation.x = soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0 : 0.12 * (m.kick || 0)) + (lie ? 0 : m.tilt || 0);
+  g.top.rotation.x =
+    soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0.03 : 0.07) * (m.kick || 0) + (lie ? 0 : (m.tilt || 0) + leanTo(m, dt));
   g.top.position.y = 7.6;
-  const tw = m.ah != null && (m.v || 0) > 1 && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
+  const firing = F.s - (m.shotT ?? -9) < 0.8;
+  const aside = firing ? wrap((m.ah ?? m.h) - m.h) : 0,
+    round = aside - clamp(aside, -1.2, 1.2); // further round than a waist turns, the feet go along
+  if (firing && F.s - m.shotT < 0.05) {
+    // the barrel is on the target when the round leaves it
+    m.stw = aside - round;
+    m.srd = round;
+  }
+  const tw = m.ah != null && ((m.v || 0) > 1 || firing) && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
   g.top.rotation.y = soft('stw', tw, 12) - hip;
-  g.rotation.set(lie ? -1.5 : 0, (m.h || 0) + hip, 0, 'YXZ');
+  g.rotation.set(lie ? -1.5 : 0, (m.h || 0) + hip + soft('srd', round, 12), 0, 'YXZ');
   g.scale.set(k, k * 1, k);
   // up on the planks of a footbridge, or down in the water
   const lift = floorAt(m) || onPlanks(m.x, m.y) || (wetAt(m.x, m.y) ? -1.5 : 0);
   g.position.set(m.x, hAt(m.x, m.y) - 3.4 * k * lo + (lie ? 0.9 : Math.abs(S_) * sw * 0.4) + soft('sw', lift, 8), m.y);
   g.visible = true;
-  m.mz = g.muz * k;
+  m.fig = g;
+  m.figN = FX.n;
+  if (!lie && !o.stand) {
+    flinch(g, m);
+    if (m.fall) getUp(g, m, dt);
+  }
   if (weapon === 'bow') bowStep(g, m, dt);
   return g;
 }
@@ -1035,7 +1068,8 @@ function lamps(t, nt) {
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 5, 150, g, 0.9, 2.1, COOL);
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 7, 34, 0, -1, 0.75, WARM);
   } else lampAt(0, 0, 0, 1, 0, 1, 0, COOL);
-  for (const s of F.shots) if (s.first && !s.hush && F.s - s.t < 0.06) lampAt(s.x0, s.y0, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
+  for (const s of F.shots)
+    if (s.first && !s.hush && F.s - s.t < 0.06) lampAt(s.x0 + Math.sin(s.a || 0) * 4, s.y0 + Math.cos(s.a || 0) * 4, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
@@ -1148,9 +1182,11 @@ function drawField() {
   const room = houseAt(L);
   for (const b of SOLIDS.concat(OPEN.map(q => q.shell).filter(Boolean)))
     if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = !(room && b === room.shell);
+  shotLines();
   peopleN = 0;
+  FX.n = (FX.n || 0) + 1;
   for (const b of F.bodies)
-    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, 0, {
+    putPerson(b.kind, b.empty && b.kit && !b.kit[b.w] ? 'none' : b.w, b, dt, {
       dead: true,
       role: b.role,
       who: b.who,
@@ -1160,7 +1196,7 @@ function drawField() {
   if (!F.ride)
     for (const m of F.men) {
       const p = P(m.id);
-      m.tilt = lerp(m.tilt || 0, m === L && F.sights ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
+      m.tilt = lerp(m.tilt || 0, m === L && F.sights && F.s - (m.shotT ?? -9) > 0.8 ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
       putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p) });
@@ -1191,6 +1227,7 @@ function drawField() {
   else if (!STAGE) drawNeighbors(dt);
   if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
+  fxStep(dt);
   litterStep();
   drawArrows();
   renderScene(cam3, L);
@@ -1354,111 +1391,6 @@ function lidOver() {
   const room = STAGE && F.ride ? homeAway() < 0 && HOME.h : !F.ride && houseAt({ x: V.fx3, y: V.fy3 });
   return room && room.floor != null ? room.floor + ROOM.cut * LIFE - 1.4 : Infinity;
 }
-// How shots look. speed and streak in metres, flash in seconds. Who is hit is settled at once in fight.js: this is only the picture
-const SHOT = { speed: 650, arrow: 260, streak: 16, flash: 0.05 };
-function muzzleFlash(c, p, q, s) {
-  // a ragged star, longest the way the round went, and different each time
-  if (!p.ok || !q.ok) return;
-  const a = Math.atan2(q.y - p.y, q.x - p.x),
-    size = clamp(s.px * 1.5, 3, V.H * 0.12),
-    r = mulberry((s.t * 1e4) | 0);
-  c.save();
-  c.translate(p.x, p.y);
-  c.rotate(a);
-  c.globalCompositeOperation = 'lighter';
-  const g = c.createRadialGradient(0, 0, 0, 0, 0, size * 1.6);
-  g.addColorStop(0, 'rgba(255,210,130,.75)');
-  g.addColorStop(1, 'rgba(255,150,60,0)');
-  c.fillStyle = g;
-  c.fillRect(-size * 2, -size * 2, size * 4, size * 4);
-  c.fillStyle = 'rgba(255,240,200,.95)';
-  c.beginPath();
-  for (let i = 0; i < 14; i++) {
-    const b = (i / 14) * 6.2832,
-      far = i % 2 ? 0.22 : (0.45 + r() * 0.5) * (i ? (Math.cos(b) > 0.5 ? 1.2 : 0.7) : 2.1);
-    c.lineTo(Math.cos(b) * size * far, Math.sin(b) * size * far);
-  }
-  c.fill();
-  c.restore();
-}
-// Empty cases and blood stay on the ground until you leave: two shapes, each drawn once however many there are
-const LITTER = { most: 240, brass: null, blood: null, put: null };
-function litterStep() {
-  if (!LITTER.brass) {
-    const make = (geo, mat) => {
-      const m = new THREE.InstancedMesh(geo, mat, LITTER.most);
-      m.frustumCulled = false;
-      m.receiveShadow = true;
-      m.list = [];
-      FG.add(m);
-      return m;
-    };
-    LITTER.brass = make(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), lit(new THREE.MeshLambertMaterial({ color: '#c79a45' }), 'brass'));
-    LITTER.blood = make(
-      new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2),
-      lit(new THREE.MeshLambertMaterial({ color: '#3a0a08', polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 'blood'),
-    );
-    LITTER.put = new THREE.Object3D();
-  }
-  const { brass, blood, put: o } = LITTER;
-  const add = (m, q) => {
-      m.fresh = true;
-      if (m.list.length >= LITTER.most) m.list.shift();
-      m.list.push(q);
-    },
-    spot = (x, y, r) => add(blood, { x, y, r, a: Math.random() * 6.28, w: 0.6 + Math.random() * 0.8 });
-  for (const s of F.shots) {
-    const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
-      dx = (s.x1 - s.x0) / far,
-      dy = (s.y1 - s.y0) / far;
-    if (s.first && !s.cased && s.gun !== 'bow') {
-      // out to the right of the gun
-      s.cased = true;
-      const out = 1 + Math.random() * 3.5,
-        x = s.x0 - dx * 2.4,
-        y = s.y0 - dy * 2.4;
-      add(brass, { x, y, x1: x - dy * out + (Math.random() - 0.5) * 3, y1: y + dx * out + (Math.random() - 0.5) * 3, t: s.t, a: Math.random() * 6.28 });
-    }
-    if (s.blood && !s.bled && F.s - s.t > far / SHOT.speed) {
-      s.bled = true;
-      for (let i = 0; i < 3; i++)
-        spot(s.x1 + dx * (0.5 + i * 1.1) + (Math.random() - 0.5) * 1.6, s.y1 + dy * (0.5 + i * 1.1) + (Math.random() - 0.5) * 1.6, 0.16 + Math.random() * 0.3);
-    }
-  }
-  for (const b of F.bodies)
-    if (!b.pool) {
-      b.pool = true;
-      spot(b.x - Math.sin(b.h || 0) * 3.4, b.y - Math.cos(b.h || 0) * 3.4, 1.1);
-    }
-  if (brass.fresh || brass.fly) {
-    brass.fly = brass.fresh = false;
-    brass.list.forEach((q, i) => {
-      const k = clamp((F.s - q.t) / 0.4, 0, 1);
-      if (k < 1) brass.fly = true;
-      const x = lerp(q.x, q.x1, k),
-        y = lerp(q.y, q.y1, k);
-      o.position.set(x, hAt(x, y) + 0.12 + 4 * (1 - k * k), y);
-      o.rotation.set(Math.PI / 2, 0, q.a + (1 - k) * 14);
-      o.scale.setScalar(1);
-      o.updateMatrix();
-      brass.setMatrixAt(i, o.matrix);
-    });
-    brass.instanceMatrix.needsUpdate = true;
-  }
-  if (blood.fresh) {
-    blood.fresh = false;
-    blood.list.forEach((q, i) => {
-      o.position.set(q.x, hAt(q.x, q.y) + 0.12, q.y);
-      o.rotation.set(Math.atan((hAt(q.x, q.y + 2) - hAt(q.x, q.y - 2)) / 4), 0, Math.atan((hAt(q.x + 2, q.y) - hAt(q.x - 2, q.y)) / 4), 'YXZ');
-      o.scale.set(q.r * q.w, 1, q.r / q.w);
-      o.updateMatrix();
-      blood.setMatrixAt(i, o.matrix);
-    });
-    blood.instanceMatrix.needsUpdate = true;
-  }
-  brass.count = brass.list.length;
-  blood.count = blood.list.length;
-}
 function fieldMarks(c, t, L, nt, whole) {
   c.clearRect(0, 0, V.W, V.H);
   c.textAlign = 'center';
@@ -1468,49 +1400,6 @@ function fieldMarks(c, t, L, nt, whole) {
       const q = proj(x, y, u);
       return q.ok ? q : { x: -9999, y: -9999, ok: false }; // behind you
     };
-  for (const s of F.shots) {
-    const a = now - s.t;
-    // the round is a short streak that flies from the muzzle to where it hits, and the dust or blood waits for it
-    const far = Math.hypot(s.x1 - s.x0, s.y1 - s.y0) || 1,
-      h0 = s.z0,
-      h1 = s.z1 ?? hAt(s.x1, s.y1) + 5.5,
-      along = d => {
-        const k = clamp(d / far, 0, 1),
-          v = V.v.set(lerp(s.x0, s.x1, k), lerp(h0, h1, k), lerp(s.y0, s.y1, k)).project(cam3);
-        return { x: ((v.x + 1) / 2) * V.W, y: ((1 - v.y) / 2) * V.H, ok: v.z < 1 && v.z > -1 };
-      },
-      speed = s.gun === 'bow' ? SHOT.arrow : SHOT.speed,
-      tip = a * speed;
-    if (tip - SHOT.streak < far) {
-      const p = along(tip - SHOT.streak),
-        q = along(tip);
-      if (p.ok && q.ok) {
-        const g = c.createLinearGradient(p.x, p.y, q.x, q.y);
-        g.addColorStop(0, s.foe ? 'rgba(255,150,100,0)' : 'rgba(255,236,190,0)');
-        g.addColorStop(1, s.foe ? 'rgba(255,190,150,.95)' : 'rgba(255,248,224,1)');
-        c.strokeStyle = g;
-        c.lineWidth = 2;
-        c.beginPath();
-        c.moveTo(p.x, p.y);
-        c.lineTo(q.x, q.y);
-        c.stroke();
-      }
-    }
-    if (a < SHOT.flash && s.first && s.gun !== 'bow') {
-      s.px = pxAt({ x: s.x0, y: s.y0 }) * (s.hush ? 0.25 : 1);
-      muzzleFlash(c, along(0), along(Math.min(far, 3)), s);
-    }
-    const late = a - far / speed;
-    if (late >= 0 && late < 0.35) {
-      const q = along(far),
-        k = late / 0.35;
-      if (!q.ok) continue;
-      c.fillStyle = s.hit ? `rgba(200,70,50,${0.7 - k * 0.7})` : `rgba(205,190,160,${0.6 - k * 0.6})`;
-      c.beginPath();
-      c.arc(q.x, q.y, 3 + k * 9, 0, 7);
-      c.fill();
-    }
-  }
   // the nearest name wins where two would overlap, and nobody sees the valley through a wall
   const named = [];
   for (const p of houseAt(L) || STAGE || F.range ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {

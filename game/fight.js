@@ -439,12 +439,14 @@ function inTheWay(x, y, dx, dy, id, stems = F.stems) {
       // +x is the front, and the engine fills the first third
       const e = { x: b.x + Math.cos(b.r) * b.w * 0.68, y: b.y - Math.sin(b.r) * b.w * 0.68, w: b.w * 0.32, d: b.d * 0.8, r: b.r },
         k = wallHit(x, y, dx, dy, BODY.reach, e);
-      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind], what: 'A vehicle', tall: hAt(b.x, b.y) + b.h * 0.7 });
+      if (k < BODY.reach) L.push({ d: k, keep: COVER.engine[kind], what: 'A vehicle', mat: 'metal', b, tall: hAt(b.x, b.y) + b.h * 0.7 });
     }
     L.push({
       d,
       keep: COVER[b.m === 'car' ? 'door' : b.m || 'wood'][kind],
       what: b.m === 'car' ? 'A vehicle' : b.thing ? 'Furniture' : 'A wall',
+      mat: b.m === 'car' ? 'metal' : b.m === 'hard' ? 'stone' : 'wood',
+      b,
       tall: hAt(b.x, b.y) + b.h,
     });
   }
@@ -453,7 +455,14 @@ function inTheWay(x, y, dx, dy, id, stems = F.stems) {
       ey = s[1] - y,
       al = ex * dx + ey * dy;
     if (al >= 5 && al < BODY.reach && Math.abs(ex * dy - ey * dx) < s[2])
-      L.push({ d: al, keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind], what: 'A tree', tall: hAt(s[0], s[1]) + s[3] });
+      L.push({
+        d: al,
+        keep: COVER[s[2] < THICK ? 'tree' : 'hard'][kind],
+        what: 'A tree',
+        mat: 'tree',
+        deep: Math.sqrt(Math.max(0, s[2] ** 2 - (ex * dy - ey * dx) ** 2)),
+        tall: hAt(s[0], s[1]) + s[3],
+      });
   }
   for (const p of G.posts) {
     const ex = p.x - x,
@@ -464,7 +473,7 @@ function inTheWay(x, y, dx, dy, id, stems = F.stems) {
     const half = Math.sqrt(BAGS.r ** 2 - off ** 2);
     for (const d of [al - half, al + half]) {
       const at = Math.atan2(y + dy * d - p.y, x + dx * d - p.x);
-      if (d > 2 && [at, at + 6.2832].some(q => q > BAGS.from && q < BAGS.to)) L.push({ d, keep: COVER.hard[kind], top: BAGS.top, at: p });
+      if (d > 2 && [at, at + 6.2832].some(q => q > BAGS.from && q < BAGS.to)) L.push({ d, keep: COVER.hard[kind], top: BAGS.top, at: p, mat: 'dirt' });
     }
   }
   return L.sort((a, b) => a.d - b.d);
@@ -494,7 +503,14 @@ function bullet(who, a, up_, id, far, aim, L, free) {
   if (free)
     for (let d = 8; d < end; d += 6)
       if (path(d) < hAt(who.x + dx * d, who.y + dy * d)) {
+        // the exact spot, or what is drawn would end a step further on
+        let a = d - 6;
         end = d;
+        for (let i = 0; i < 7; i++) {
+          const m = (a + end) / 2;
+          if (path(m) < hAt(who.x + dx * m, who.y + dy * m)) end = m;
+          else a = m;
+        }
         what = 'The ground';
         break;
       }
@@ -519,7 +535,8 @@ function bullet(who, a, up_, id, far, aim, L, free) {
       r = strike(id, v, off / size, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
     if (r) return { d: al, z: path(al), q, r, path, u: off / size, h: z };
   }
-  return free ? { d: end, z: path(end), what, path } : { d: Math.min(end, 260) };
+  const by = what === 'The ground' ? { mat: 'dirt' } : stop;
+  return free ? { d: end, z: path(end), what, path, by } : { d: Math.min(end, 260), by, open: end };
 }
 // What a hit does to the person
 function wounded(q, r) {
@@ -595,7 +612,18 @@ function shoot(who, a, foe, opt = {}) {
       first: !k, // one flash and one empty case for each shot, however many pellets
       gun: foe ? who.gun : p.weapon,
       hush: !!hush,
+      // for the picture only, in shotfx.js: who fired, what stopped it, and where it was meant to go
+      who,
+      on: o.q || null,
+      at: o.h,
+      by: o.by || null,
+      plate: !!o.q && !!o.r.stopped,
+      a: h,
+      far,
+      lift,
+      open: o.open,
     });
+    if (o.q) o.q.hitBy = { a: h, zone: o.r.zone, u: o.u, h: o.h, E: o.r.E, t: F.s, n: (o.q.hitBy && o.q.hitBy.t === F.s ? o.q.hitBy.n : 0) + 1 }; // which way they fall: dying.js
     if (g.ammo === 'arrow' && o.d < 200 && Math.random() < QUIET.arrow.keep)
       F.arrows.push({ x: who.x + Math.sin(h) * (o.d - 1), y: who.y + Math.cos(h) * (o.d - 1), z: o.q || o.what === 'The ground' ? null : o.z, h });
     if (F.range) rangeRound(who, h, o, p.weapon, !k);
@@ -673,7 +701,7 @@ function manDies(m) {
   m.down = 1e9; // nobody aims at them or tends them from here on
   drop(t, p, 'gone');
   log('bad', `${p.name} is dead.`, m);
-  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, empty: true });
+  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, empty: true, was: m, fall: m.fall, t0: F.s });
   F.men = F.men.filter(q => q !== m);
   if (F.who === m.id) F.who = null;
   if (!t.people.length || !leads(t).length) lostTeam();
@@ -732,6 +760,8 @@ function killFoe(f, bled, hush) {
     foe: true,
     kit: newKit(f.role, p && p.army, f.ar, f.lv, f.gun),
     look: 0,
+    was: f, // how they stood, for dying.js
+    t0: F.s,
   });
   if (!p) return;
   if (hush && !p.fight) return hushed(p, f, hush.fall, F.bodies[F.bodies.length - 1]);

@@ -573,6 +573,7 @@ function rideStep(dt) {
     for (const f of F.foes.slice())
       if (!f.dead && inBox(b, f, 1.5)) {
         f.hp -= Math.abs(v) * 1.6;
+        f.hitBy = { zone: 'car', a: tr.h + (v < 0 ? Math.PI : 0), v: Math.abs(v), t: F.s };
         if (f.hp <= 0) killFoe(f);
         else if (squadOf(f)) alarm(squadOf(f), 'shot');
         tr.v *= 0.8;
@@ -660,6 +661,7 @@ function explode(c, w) {
     const v = force(f);
     if (!v) continue;
     f.hp -= v;
+    f.hitBy = { zone: 'blast', a: headTo(at, f), d: dist(at, f), t: F.s };
     f.sup = F.s + 4;
     if (f.hp <= 0) {
       w.foes++;
