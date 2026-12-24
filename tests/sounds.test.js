@@ -37,5 +37,34 @@ for (const [name, s] of Object.entries(SOUNDS))
     }
   }
 check('all of them together are made in a moment', ms < 6000, ms + ' ms');
+
+// The recordings: there is one for every gun and for everything else that is heard but the chickadee
+const { SOUND_DATA: REC, RANGE, SOUND } = require('./load.js')(['data.js', 'sounds-rec.js'], '{SOUND_DATA,RANGE,SOUND}'),
+  guns = RANGE.list.filter(w => w !== 'bow'),
+  lacks = [
+    ...guns.map(w => 'gun_' + w),
+    ...Object.keys(SOUNDS).filter(n => !['chickadee', 'cough'].includes(n)),
+    'soldier',
+    'can_pistol',
+    'can_rifle',
+    'pump',
+    'bolt',
+  ].filter(n => !REC[n] || !REC[n].length);
+check('every gun and everything else has a recording', !lacks.length, lacks.join() || guns.join());
+check(
+  'and each gun says how loud it is',
+  guns.every(w => SOUND.guns[w] > 0),
+);
+const size = JSON.stringify(REC).length;
+check(
+  'they are mp3 and not too big to fetch',
+  Object.values(REC).every(L => L.every(b => /^(SUQz|\/\+|\/\/)/.test(b))) && size < 3e6,
+  (size / 1e6).toFixed(1) + ' MB',
+);
+const credits = fs.readFileSync(__dirname + '/../tools/sound/CREDITS.md', 'utf8');
+check(
+  'and it is written down where each comes from',
+  Object.keys(REC).every(n => new RegExp(`[|,] ${n}[ ,]`).test(credits)),
+);
 console.log(bad ? bad + ' failed' : 'all good');
 process.exit(bad ? 1 : 0);
