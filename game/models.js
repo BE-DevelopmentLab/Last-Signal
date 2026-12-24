@@ -1,6 +1,6 @@
 // Models made in Blender (see art/blender). Each is one shape with one set of pictures: colour, dents, shine.
 // Open the game with ?plain at the end of the address to see the code-drawn ones instead.
-const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfcac0' }, // the game's sun is strong, so pale colours are held back a little
+const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfcac0', scout: '#a39d90' }, // the game's sun is strong, so pale colours are held back a little
   // the model for each trade. Where there are two, people take turns. Anyone not listed is drawn in code
   MODEL_WHO = {
     scout: 'derek',
@@ -36,7 +36,18 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
   MODEL_KIT = ['m4', 'm110', 'rpk', 'pkm', 'm249', 'svd', 'dshk', 'm2'],
   // what marks a soldier's job
   MODEL_ROLE = { radio: ['set'], gunner: ['rounds'], leader: ['band', 'maps'], medic: ['cross'] },
-  MODEL_HAS = { emily: 'pistol', brad: 'ar15', derek: 'rifle', amanda: 'rifle', jake: 'shotgun', rachel: 'pistol', foe: 'ak', un: 'none', police: 'none' },
+  MODEL_HAS = {
+    emily: 'pistol',
+    brad: 'ar15',
+    derek: 'rifle',
+    scout: 'rifle',
+    amanda: 'rifle',
+    jake: 'shotgun',
+    rachel: 'pistol',
+    foe: 'ak',
+    un: 'none',
+    police: 'none',
+  },
   MUZZLE = {
     ar15: 9.5,
     ak: 9.3,
@@ -241,6 +252,19 @@ function clearBack(a, keep, under, find) {
   g.setIndex(out);
   return g;
 }
+// For the leaves of the scout's cape: seen from both sides, and lit the same on both
+function bothSides(m) {
+  const f = m.onBeforeCompile;
+  m.side = THREE.DoubleSide;
+  m.onBeforeCompile = s => {
+    f(s);
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'),
+    );
+  };
+  return m;
+}
 function model(name) {
   if (MODELS[name]) return MODELS[name];
   const { J, body } = openModel(MODEL_DATA[name]);
@@ -266,7 +290,9 @@ function model(name) {
     maps = flatLit ? { map: pic(J.color) } : { map: pic(J.color), normalMap: pic(J.dents), roughnessMap: pic(J.shine), roughness: 1 },
     skin = o => (flatLit ? lit(new THREE.MeshLambertMaterial(o), 'build') : std(o, 'glb')),
     still = skin({ ...maps, color: MODEL_TINT[name] || '#c6c2b8' }),
-    bent = J.skins.length ? std({ ...maps, color: still.color, skinning: true }, 'glbskin') : null,
+    bent = J.skins.length
+      ? (name === 'scout' ? bothSides : q => q)(std({ ...maps, color: still.color, skinning: true }, name === 'scout' ? 'glbleaf' : 'glbskin'))
+      : null,
     geo = J.meshes.map(m => {
       const p = unpackMesh(m, body),
         g = new THREE.BufferGeometry();
@@ -391,7 +417,8 @@ function model(name) {
       for (let c = 0; c < 4; c++) if (head[si.array[i * 4 + c]] && sw.array[i * 4 + c] > 127) b.head = true;
       box.set(r, b);
     }
-    const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
+    const leafy = b => name === 'scout' && b.x1 - b.x0 < 0.13 && b.y1 - b.y0 < 0.13, // a leaf of the cape, not part of the ruck
+      isRuck = b => !b.head && !leafy(b) && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
       keep = [];
     for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
     if (!only && ['jake', 'emily', 'rachel'].includes(name)) {
@@ -449,7 +476,7 @@ function lateModel(name, make, standIn) {
   else lateModels.push({ name, fill });
   return o;
 }
-function loadLate(files = ['models-trees.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
+function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
   if (!lateModels) return;
   const s = document.createElement('script'),
     rest = files.slice(1),
@@ -468,8 +495,11 @@ function loadLate(files = ['models-trees.js', 'models-cars.js', 'models-building
 }
 let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
+// Derek in his war gear, once it has arrived. In the story before the war he is still in his own coat and hat
+const scoutGear = kind => kind === 'scout' && hasModel('scout') && !UI.intro && !UI.title;
 function modelPerson(name, kind, weapon, o) {
   if (Array.isArray(name)) name = name[turnN++ % name.length];
+  if (scoutGear(kind) && !o.uni && !o.who) name = 'scout';
   const own = name;
   if (o.uni) name = 'foe'; // a captured uniform: a soldier's clothes under their own head
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
