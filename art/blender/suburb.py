@@ -147,7 +147,8 @@ else:  # 24 x 9. The rooms inside are INSIDE.ranch in data.js, and the openings 
     corners(W, D, Z0, Z1)
     roof(ROOF, W, D, Z1, RISE, 'x', over=0.5)
     gutter(W, D + 0.3, Z1 - 0.16)
-    part(STONE, (-3.0, -D / 2 - 0.03, 0.62), (7.9, 0.06, 0.55))
+    for a, b in ((-10.9, -3.68), (-2.32, 4.9)):  # stone below the windows, on both sides of the door
+        part(STONE, ((a + b) / 2, -D / 2 - 0.03, 0.62), ((b - a) / 2, 0.06, 0.55))
     door('front', D / 2, -3.0, Z0, 1.0, 2.1, ('#7a3a22', '#69311d'))
     part(CONCRETE, (-3.0, -D / 2 - 0.7, 0.02), (1.2, 0.7, 0.1))
     lantern(D / 2, -2.1, 1.95)

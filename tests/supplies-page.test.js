@@ -157,7 +157,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => (__ls.drawLog(), leaveField(), toast('')));
   // on the map the camp hears of it only with the report, and not a second time as a popup if you were there
   await ev(() => (deliver(teamOf('DEREK')), __ls.drawLog()));
-  check('what you saw yourself does not pop up again', (await popup()) === '' && (await ev(() => G.log.some(l => /DEREK: Searched Country Store/.test(l.text)))));
+  check(
+    'what you saw yourself does not pop up again',
+    (await popup()) === '' && (await ev(() => G.log.some(l => /DEREK: Searched Country Store/.test(l.text)))),
+  );
   await search();
   await ev(() => (teamOf('DEREK').tasks = [{ kind: 'scavenge', x: PLACE.STORE.x, y: PLACE.STORE.y, there: true }]));
   await runTo(120, "()=>!teamOf('DEREK').tasks.length");

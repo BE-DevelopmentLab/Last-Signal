@@ -341,7 +341,7 @@ function homeStandIn(S) {
     h = S.h * LIFE * 0.62,
     shape = new THREE.Shape([new THREE.Vector2(-d / 2 - 2, 0), new THREE.Vector2(d / 2 + 2, 0), new THREE.Vector2(0, S.h * LIFE * 0.4)]),
     top = new THREE.ExtrudeGeometry(shape, { depth: w + 3, bevelEnabled: false });
-  part(g, slab(w, h, d), surf('plank', '#d6d2c4'), 0, h / 2, 0);
+  part(g, slab(w, h, d), flat('#c9c4b4'), 0, h / 2, 0);
   const o = part(g, top, flat('#4a4746'), -w / 2 - 1.5, h, 0);
   o.rotation.y = Math.PI / 2;
   part(g, slab(5, 10.5, 0.5), flat('#6d2a26'), 0, 5.5, d / 2 + 0.1);
