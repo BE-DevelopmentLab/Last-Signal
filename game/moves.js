@@ -445,6 +445,245 @@ const KNIFE = {
   ],
 };
 // The blade in their right hand
+// Taking someone down from the front (tackleStep in quiet.js). They stand facing each other, the other one 5 ahead. trip: down to their knees, both
+// arms behind them, and driven backward off their feet. throw: in close, turned round with the hips under theirs, and pulled over.
+// me: whoever does it. foe: the one it is done to, up to the moment they leave the ground: from there dying.js lets them fall. pin: kneeling over
+// them afterwards. reel: thrown back when it fails
+const TAKE = {
+  trip: {
+    me: [
+      { t: 0, hip: [0, 8.8, 0], top: [0.15, 0, 0], l: [1.1, 1, 0.8], r: [-1.1, 1, -0.6] },
+      { t: 0.22, hip: [0, 6.8, 1.2], top: [0.7, 0, 0], l: [1.2, 1, 2.8], r: [-1.3, 1, -1.8], toe: [0, 0.5], hl: [2, 5.6, 4.2], hr: [-2, 5.6, 4.2], head: -0.5 },
+      {
+        t: 0.45,
+        hip: [0, 6.2, 2],
+        top: [0.85, 0, 0.08],
+        l: [1.3, 1, 3.4],
+        r: [-1.2, 1, -0.8],
+        toe: [0, 0.6],
+        hl: [1.5, 5, 5.2],
+        hr: [-1.5, 5, 5.2],
+        head: -0.6,
+      },
+      {
+        t: 0.72,
+        hip: [0, 7.2, 2.8],
+        top: [0.6, 0, 0.05],
+        l: [1.3, 1, 3.6],
+        r: [-1.2, 1, 0.4],
+        toe: [0, 0.5],
+        hl: [1.4, 7.4, 5.6],
+        hr: [-1.4, 7.4, 5.6],
+        head: -0.4,
+      },
+      { t: 1, hip: [0, 6.8, 3.4], top: [0.8, 0, 0], l: [1.3, 1, 4.4], r: [-1.2, 1, 1], toe: [0, 0.5], hl: [1.4, 5.6, 6.4], hr: [-1.4, 5.6, 6.4], head: -0.3 },
+    ],
+    foe: [
+      { t: 0, hip: [0, 9.2, 0], l: [1.1, 1, 0.6], r: [-1.1, 1, -0.4] },
+      { t: 0.22, hip: [0, 8.8, -0.4], top: [0.25, 0, 0], l: [1.3, 1, 0.4], r: [-1.3, 1, -0.8], hl: [1.8, 9.5, 3], hr: [-1.8, 9.5, 3], head: 0.2 },
+      { t: 0.45, hip: [0, 8.4, -1.4], top: [0.4, 0, 0], l: [1.2, 1, 0.6], r: [-1.2, 1, 0.2], hl: [1.8, 8.6, 2.6], hr: [-1.8, 8.6, 2.6], head: 0.2 },
+      {
+        t: 0.72,
+        hip: [0, 7.8, -2.8],
+        tilt: [-0.45, 0, 0],
+        top: [-0.25, 0, 0],
+        l: [1.2, 2.8, 0.4],
+        r: [-1.2, 2.6, 0.2],
+        toe: [-0.4, -0.4],
+        hl: [3, 12, 0],
+        hr: [-3, 12, 0],
+        head: 0.3,
+      },
+      {
+        t: 1,
+        hip: [0, 6.2, -4.2],
+        tilt: [-0.9, 0, 0],
+        top: [-0.75, 0, 0],
+        l: [1.2, 5, 0.6],
+        r: [-1.2, 4.6, 0.2],
+        toe: [-0.4, -0.4],
+        hl: [3.6, 9.5, -3],
+        hr: [-3.6, 9.5, -3],
+        head: 0.4,
+      },
+    ],
+  },
+  throw: {
+    me: [
+      { t: 0, hip: [0, 8.8, 0], top: [0.15, 0, 0], l: [1.1, 1, 0.8], r: [-1.1, 1, -0.6] },
+      { t: 0.2, hip: [0, 8.4, 1.2], top: [0.2, 0.2, 0], l: [0.8, 1, 2.6], r: [-1.2, 1, -1], hl: [1.6, 12.6, 4.4], hr: [-1.8, 10.6, 4.2] },
+      {
+        t: 0.42,
+        hip: [0.6, 7.2, 2.6],
+        tilt: [0.15, 1.9, 0],
+        top: [0.3, 1.7, 0],
+        l: [1.4, 1, 3.2],
+        r: [-0.6, 1, 2.2],
+        toe: [0.3, 0.3],
+        hl: [1.2, 12.8, 4.4],
+        hr: [-1.6, 10.6, 4.6],
+      },
+      {
+        t: 0.62,
+        hip: [0.4, 7, 3],
+        tilt: [0.5, 2.9, 0],
+        top: [0.95, 2.8, 0.1],
+        l: [1.3, 1, 3.4],
+        r: [-1.1, 1, 3],
+        toe: [0.2, 0.2],
+        hl: [1.8, 9, 3.2],
+        hr: [-1.4, 8.4, 3.4],
+        head: -0.3,
+      },
+      {
+        t: 0.82,
+        hip: [0.4, 7.6, 2.8],
+        tilt: [0.75, 3, 0.1],
+        top: [1.25, 2.9, 0.25],
+        l: [1.3, 1, 3.4],
+        r: [-1.1, 1, 3],
+        hl: [2, 5, 0.6],
+        hr: [-1, 5.6, 0.8],
+        head: -0.2,
+      },
+      {
+        t: 1,
+        hip: [0.4, 7.8, 2.6],
+        tilt: [0.6, 3, 0.1],
+        top: [1.1, 2.9, 0.2],
+        l: [1.3, 1, 3.4],
+        r: [-1.1, 1, 3],
+        hl: [2, 4, -0.8],
+        hr: [-1, 4.6, -0.6],
+        head: -0.1,
+      },
+    ],
+    foe: [
+      { t: 0, hip: [0, 9.2, 0], l: [1.1, 1, 0.6], r: [-1.1, 1, -0.4] },
+      { t: 0.2, hip: [0, 9.1, 0.2], top: [0.12, 0, 0], l: [1.2, 1, 0.5], r: [-1.2, 1, -0.5], hl: [1.8, 10.5, 3], hr: [-1.8, 10.5, 3] },
+      {
+        t: 0.42,
+        hip: [0, 9.3, 1],
+        tilt: [0.2, 0, 0],
+        top: [0.4, 0, 0],
+        l: [1.1, 1.1, 0.2],
+        r: [-1.1, 1.1, -0.6],
+        toe: [0.5, 0.5],
+        hl: [1.6, 10, 3.6],
+        hr: [-1.8, 9, 3.4],
+        head: 0.2,
+      },
+      {
+        t: 0.62,
+        hip: [0.2, 9.8, 1.9],
+        tilt: [0.9, 0, 0.2],
+        top: [1.15, 0, 0.25],
+        l: [1.1, 3.6, -1.6],
+        r: [-1.1, 4.6, -2.2],
+        toe: [0.7, 0.7],
+        hl: [1.6, 6.4, 5],
+        hr: [-1.6, 6, 4.6],
+        head: 0.3,
+      },
+      {
+        t: 0.82,
+        hip: [0.3, 9.4, 3.4],
+        tilt: [1.9, 0, 0.3],
+        top: [2.2, 0, 0.3],
+        l: [1, 12, 0.8],
+        r: [-1.2, 12.6, 0],
+        toe: [0.7, 0.7],
+        hl: [1.8, 3.4, 6.4],
+        hr: [-1.6, 3, 6],
+        head: 0.3,
+      },
+      {
+        t: 1,
+        hip: [0.3, 6.6, 5],
+        tilt: [2.7, 0, 0.3],
+        top: [2.9, 0, 0.3],
+        l: [1, 11, 5],
+        r: [-1.2, 11.6, 4.4],
+        toe: [0.5, 0.5],
+        hl: [2.4, 2.4, 8],
+        hr: [-2, 2, 7.6],
+        head: 0.2,
+      },
+    ],
+  },
+  pin: {
+    trip: [
+      { t: 0, hip: [0, 6.8, 3.4], top: [0.8, 0, 0], l: [1.3, 1, 4.4], r: [-1.2, 1, 1], toe: [0, 0.5], hl: [1.4, 5.6, 6.4], hr: [-1.4, 5.6, 6.4], head: -0.3 },
+      {
+        t: 0.45,
+        hip: [0, 4.6, 4.4],
+        top: [0.7, 0, 0],
+        l: [1.6, 1, 5.6],
+        r: [-1.5, 1, 2.2],
+        toe: [0, 1.2],
+        hl: [1.2, 3.2, 7.6],
+        hr: [-1.2, 3.2, 7.4],
+        head: -0.3,
+      },
+      { t: 1, hip: [0, 4.8, 6.8], top: [0.45, 0, 0], l: [1.6, 1, 8.2], r: [-1.5, 1, 4.8], toe: [0, 1.2], hl: [1.2, 3.4, 10], hr: [-1.4, 6, 8.2], head: -0.2 },
+    ],
+    throw: [
+      {
+        t: 0,
+        hip: [0.4, 7.8, 2.6],
+        tilt: [0.6, 3, 0.1],
+        top: [1.1, 2.9, 0.2],
+        l: [1.3, 1, 3.4],
+        r: [-1.1, 1, 3],
+        hl: [2, 4, -0.8],
+        hr: [-1, 4.6, -0.6],
+        head: -0.1,
+      },
+      {
+        t: 0.5,
+        hip: [0.4, 5, 2],
+        tilt: [0.3, 3, 0],
+        top: [0.75, 3, 0],
+        l: [1.6, 1, 2.6],
+        r: [-1.5, 1, 4.6],
+        toe: [0, 1.2],
+        hl: [1.6, 3.2, -1.2],
+        hr: [-1.2, 3.4, -1],
+        head: -0.2,
+      },
+      {
+        t: 1,
+        hip: [0.4, 5, 2],
+        tilt: [0.2, 3, 0],
+        top: [0.5, 3, 0],
+        l: [1.6, 1, 2.6],
+        r: [-1.5, 1, 4.6],
+        toe: [0, 1.2],
+        hl: [1.6, 3.4, -1],
+        hr: [-1.6, 6, 0.6],
+        head: -0.2,
+      },
+    ],
+  },
+  reel: [
+    { t: 0, hip: [0, 7.6, 1.6], top: [0.5, 0, 0], l: [1.2, 1, 2.8], r: [-1.2, 1, -1], hl: [1.8, 9, 4], hr: [-1.8, 9, 4] },
+    {
+      t: 0.3,
+      hip: [0, 8.6, -0.6],
+      top: [-0.4, 0.3, 0.1],
+      l: [1.2, 1.6, 1.4],
+      r: [-1.4, 1, -2.4],
+      toe: [-0.4, 0],
+      hl: [2.6, 12.5, 2],
+      hr: [-3, 11, 1],
+      head: -0.5,
+    },
+    { t: 0.65, hip: [0, 8.2, -1], top: [-0.2, 0.2, 0.05], l: [1.3, 1, 0.2], r: [-1.4, 1, -2.6], hl: [2.4, 11, 2.4], hr: [-2.6, 10, 1.6], head: -0.2 },
+    { t: 1, hip: [0, 8.6, -0.6], top: [0.1, 0, 0], l: [1.2, 1, 0.6], r: [-1.3, 1, -1.6] },
+  ],
+  pinSecs: 1.1,
+  reelSecs: 0.8,
+};
 function giveKnife(g, show) {
   if (!g.knife) {
     if (!show) return;
@@ -481,6 +720,17 @@ function holdKnife(g, dir) {
 function actOf(m) {
   if (m.over) return { name: 'over', t: m.over.t, p: m.over };
   const D = F.deed;
+  // taken down from the front: quiet.js
+  if (m.tk && m.tk.by == null) return { name: 'thrown', t: m.tk.at, kind: m.tk.kind };
+  if (m.tk && D && D.do === 'tackle' && D.who === m.id) return { name: 'tackle', t: D.at, kind: D.kind };
+  if (m.took && !m.down) {
+    const t = (F.s - m.took.t) / TAKE.pinSecs;
+    if (t < 1 && t >= 0 && (m.v || 0) < 1 && F.s - (m.shotT ?? -9) > 1) return { name: 'pin', t, kind: m.took.f.tk ? m.took.f.tk.kind : 'trip' };
+  }
+  if (m.lost && !m.down) {
+    const t = (F.s - m.lost.t) / TAKE.reelSecs;
+    if (t < 1 && t >= 0) return { name: 'reel', t };
+  }
   if (m.grab && m.grab.by == null) {
     // the soldier. After the last moment dying.js takes over from this pose
     if (m.hp <= 0 || (D && D.foe && D.foe.grab === m.grab)) return { name: 'held', t: m.grab.at };
@@ -504,11 +754,11 @@ function moveStep(g, m, dt, w) {
   if (!(w.free && !now)) carryGun(g, m, dt, w, A);
   if (w.lo > 0.01 && !(now && now.name !== 'over')) nodBy(g, -(w.stoop || 0));
   if (now) {
-    if (A.act !== now.name) A.k = now.name === 'lay' && A.act === 'knife' ? 1 : 0;
+    if (A.act !== now.name) A.k = (now.name === 'lay' && A.act === 'knife') || (now.name === 'pin' && A.act === 'tackle') || now.name === 'reel' ? 1 : 0;
     A.act = now.name;
     A.last = now;
   }
-  const inTime = { over: 14, held: 9, knife: 9, lay: 9 }[A.act] || 9,
+  const inTime = { over: 14, held: 9, knife: 9, lay: 9, tackle: 12, thrown: 12 }[A.act] || 9,
     want = now ? 1 : 0;
   A.k = dt ? clamp(A.k + (want - A.k) * (1 - Math.exp(-dt * (want ? inTime : 8))), 0, 1) : want;
   const q = now || A.last;
@@ -524,6 +774,10 @@ function moveStep(g, m, dt, w) {
     // the weapon stays in the right hand, close to the chest
     strikePose(g, P, A.k, g.hold ? (g.hold.short ? C.short : C.run) : null, g.hold ? 'r' : '');
   } else if (q.name === 'held') strikePose(g, poseAt(KNIFE.foe, q.t), A.k, C.front);
+  else if (q.name === 'thrown') strikePose(g, poseAt(TAKE[q.kind].foe, q.t), A.k, C.front);
+  else if (q.name === 'tackle') strikePose(g, poseAt(TAKE[q.kind].me, q.t), A.k, C.sling);
+  else if (q.name === 'pin') strikePose(g, poseAt(TAKE.pin[q.kind], q.t), A.k, C.sling);
+  else if (q.name === 'reel') strikePose(g, poseAt(TAKE.reel, q.t), A.k, g.hold ? (g.hold.short ? C.short : C.low) : null, g.hold ? 'r' : '');
   else {
     const lay = q.name === 'lay',
       P = poseAt(lay ? KNIFE.lay : KNIFE.me, q.t);

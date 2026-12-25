@@ -313,6 +313,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     // the pointer leaves the picture at its edge
     V.edge = { x: 0.6, y: 0 };
     ov.dispatchEvent(new PointerEvent('pointerleave'));
+    // what the 30 shots lifted has to be back first: that is recoil settling, not the pointer
+    V.rise = V.riseX = 0;
     const y2 = V.fyaw;
     tick(30);
     o.left = V.fyaw - y2;

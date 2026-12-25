@@ -146,7 +146,14 @@ function hushed(p, f, fall, b) {
   p.n--;
   keepRoles(p);
   if (p.lp) p.lp.guards = p.n;
-  observe(t, { kind: 'fact', tone: 'good', x: f.x, y: f.y, say: 'ONE DOWN AT', text: `We killed a soldier near ${locName(f)} without a shot being heard.` });
+  observe(t, {
+    kind: 'fact',
+    tone: 'good',
+    x: f.x,
+    y: f.y,
+    say: f.taken ? 'ONE TAKEN AT' : 'ONE DOWN AT',
+    text: f.taken ? `We took a soldier prisoner near ${locName(f)} with our bare hands.` : `We killed a soldier near ${locName(f)} without a shot being heard.`,
+  });
   if (p.law && !p.lp.mourned) {
     p.lp.mourned = true;
     lawHurt(p.lp, 1, t);
@@ -156,7 +163,9 @@ function hushed(p, f, fall, b) {
     const q = squadOf(who);
     tell('Another soldier noticed. They know you are here.');
     if (q) alarm(q, 'seen');
-  } else tell(p.n > 0 ? 'Down, and nobody noticed. They will miss that one before long.' : 'Down, and nobody is left to miss them.');
+  } else if (f.taken)
+    tell(p.n > 0 ? 'Down and disarmed, and nobody noticed. Search them. The others will miss that one before long.' : 'Down and disarmed. Search them.');
+  else tell(p.n > 0 ? 'Down, and nobody noticed. They will miss that one before long.' : 'Down, and nobody is left to miss them.');
   if (p.n > 0) return;
   // the last of them
   if (p.raid) raidQuit(p);
@@ -244,4 +253,115 @@ function knifeStep(L, D, dt) {
   f.fatal = true;
   f.hitBy = { zone: 'knife', a: f.h, t: F.s };
   killFoe(f, false, QUIET.knife);
+}
+
+// ---- From the front, with bare hands ----
+// A soldier who has seen you can still be taken down, if you get within arm's reach: a leg trip or a throw over the hip, and they end up on the
+// ground, disarmed, a prisoner. It is a gamble. It can fail, it takes both hands, the struggle is heard, and their friends do not stand and watch.
+const tackleNear = L =>
+  F.range || L.carry || L.over
+    ? []
+    : F.foes
+        .filter(f => !f.dead && !f.tk && dist(f, L) < QUIET.tackle.reach && squadOf(f) && !unaware(f, L) && !FOE_GUNS[f.gun].tripod && clearLine(L, f))
+        .sort((a, b) => dist(a, L) - dist(b, L));
+// How likely it is to work, as they would judge it themselves
+function tackleOdds(L, f) {
+  const T = QUIET.tackle,
+    p = P(L.id),
+    busy = f.rel > 0 || f.shock > F.s || f.sup > F.s || Math.abs(wrap(headTo(f, L) - f.h)) > T.flank;
+  return clamp(
+    T.odds + (knows(p, 'soldier', 'scout') ? T.skilled : 0) + (busy ? T.busy : 0) - (p.wound || L.hp < 60 ? T.hurt : 0) - (L.arm ? T.hurt : 0),
+    T.least,
+    T.most,
+  );
+}
+const tackleWords = (L, f) => {
+  const o = tackleOdds(L, f);
+  return `Take the ${ROLES[f.role].name} down by hand: ${o < 0.45 ? 'a poor chance' : o < 0.7 ? 'an even chance' : 'a good chance'}`;
+};
+function tackleStart(L, f) {
+  const T = QUIET.tackle;
+  F.deed = {
+    do: 'tackle',
+    label: 'Taking them down',
+    foe: f,
+    x: f.x,
+    y: f.y,
+    need: T.secs,
+    at: 0,
+    who: L.id,
+    win: Math.random() < tackleOdds(L, f),
+    kind: Math.random() < 0.5 ? 'trip' : 'throw',
+  };
+  f.tk = { at: 0, kind: F.deed.kind, win: F.deed.win, h: headTo(f, L) };
+  L.tk = { by: L.id, f };
+  // everyone close hears it
+  for (const o of F.foes) {
+    const q = squadOf(o);
+    if (o !== f && !o.dead && q && !q.fight && dist(o, f) < T.noise) alarm(q, 'noise');
+  }
+}
+function tackleStep(L, D, dt) {
+  const f = D.foe,
+    T = QUIET.tackle;
+  if (f.dead || L.down || L.hp <= 0) {
+    if (f.tk) f.tk = null;
+    L.tk = null;
+    return void (F.deed = null);
+  }
+  // locked together: neither walks, shoots nor calls
+  f.heldT = F.s + 0.15;
+  f.cd = Math.max(f.cd, 0.3);
+  L.cd = Math.max(L.cd, 0.3);
+  const a = f.tk.h,
+    x = f.x + Math.sin(a) * T.gap,
+    y = f.y + Math.cos(a) * T.gap,
+    k = 1 - Math.exp(-dt * 12);
+  if (!inWall(x, y, 1.3)) {
+    L.x += (x - L.x) * k;
+    L.y += (y - L.y) * k;
+  }
+  L.h += wrap(a + Math.PI - L.h) * k;
+  f.h += wrap(a - f.h) * k;
+  L.ah = L.h;
+  L.v = 0;
+  L.low = false;
+  Object.assign(D, { x: f.x, y: f.y });
+  D.at += dt / D.need;
+  f.tk.at = Math.min(1, D.at);
+  if (!D.win && D.at >= T.breaks) {
+    // they tear loose and hit back
+    F.deed = null;
+    f.tk = null;
+    L.tk = null;
+    L.lost = { t: F.s, a: wrap(a) }; // for the picture: moves.js
+    const bx = L.x + Math.sin(a) * T.shove,
+      by = L.y + Math.cos(a) * T.shove;
+    if (!inWall(bx, by, 1.3)) Object.assign(L, { x: bx, y: by });
+    L.cd = Math.max(L.cd, T.stun);
+    L.sup = Math.max(L.sup || 0, F.s + T.stun * 2);
+    L.hp -= T.blow;
+    L.hurtT = F.s;
+    f.cd = Math.max(f.cd, T.stun * 0.5);
+    const q = squadOf(f);
+    if (q) alarm(q, 'seen');
+    tell(`The ${ROLES[f.role].name} tore loose and struck ${P(L.id).name}.`);
+    hitMan(L);
+    return;
+  }
+  if (D.at < 1) return;
+  F.deed = null;
+  L.tk = null;
+  L.laid = null;
+  L.took = { t: F.s, f }; // for the picture
+  f.taken = true;
+  f.hitBy = { zone: 'throw', a: D.kind === 'trip' ? wrap(a + Math.PI) : a, t: F.s, kind: D.kind };
+  const q = squadOf(f),
+    n = F.bodies.length;
+  killFoe(f, false, T);
+  // not dead: lying there disarmed, to be searched
+  const b = F.bodies.length > n ? F.bodies.pop() : null;
+  if (!b) return;
+  F.caught.push({ x: f.x, y: f.y, h: f.h, v: 0, low: true, down: 1, pinned: true, role: f.role, army: (q && q.army) || 'coalition', kit: b.kit, was: f });
+  F.taken = (F.taken || 0) + 1;
 }
