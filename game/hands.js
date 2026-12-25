@@ -297,9 +297,13 @@ function searchSpot(m, s, dt) {
     H.haul[k] = (H.haul[k] || 0) + haul[k];
     if (stock) stock[k] -= haul[k];
   }
+  // the gear that waits here for one of them: the last place to look has it for certain
+  const suit = stock && suitsAt(s.h.b.at).length && R() * placeSpots(s.h.b.at) < 1.5 ? takeSuits(t, s.h.b.at) : [];
+  H.suit = [...(H.suit || []), ...suit];
   room.done.push(s.k);
   H.n++;
-  let say = took ? `Found ${foundWords(haul)} in the ${name}.` : `Nothing in the ${name}.`;
+  const found = [foundWords(haul), ...suit].filter(Boolean).join(', ');
+  let say = found ? `Found ${found} in the ${name}.` : `Nothing in the ${name}.`;
   if (took && who === 'lived') {
     const o = G.towns.find(q => q.id === s.h.b.at);
     if (o) o.trust = Math.max(0, o.trust - HANDS.home);
@@ -328,7 +332,7 @@ function sumRoom(i) {
     all = !spotsLeft(h).length,
     stock = own === 'stock' && G.stock[h.b.at],
     empty = stock && !Object.values(stock).some(v => v > 0),
-    got = foundWords(haul);
+    got = [foundWords(haul), ...(H.suit || [])].filter(Boolean).join(', ');
   observe(F.t, {
     ...(stock ? { kind: 'place', id: h.b.at, v: empty ? 'empty' : loadWords(stock) || 'some left' } : { kind: 'fact' }),
     x: h.b.x,

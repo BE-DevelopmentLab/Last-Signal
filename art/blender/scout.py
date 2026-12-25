@@ -1,5 +1,6 @@
 """What the scout wears over his clothes: helmet with a night-vision mount, ear cups, plate carrier, belt, holster, knee pads, and a hood and cape of cut cloth leaves.
 people.py calls wear() while it builds 'scout', and leaves() once the pictures are painted: about twenty leaves are painted, and every other leaf is a copy of one."""
+from types import SimpleNamespace
 from kit import *
 from mathutils import noise as nz
 from mathutils.bvhtree import BVHTree
@@ -64,22 +65,25 @@ def leaf_outline(k):
     return rows
 
 
-def wear(q):
-    """q: everything people.py has made so far."""
-    part, hard, cloth, folds, trunk, limb_at = q.part, q.hard, q.cloth, q.folds, q.trunk, q.at
-    S, VOX, HIP, KNEE, ANKLE = q.S, q.VOX, q.HIP, q.KNEE, q.ANKLE
-    MULTI = [('#565b3c', 0.53), ('#4d3825', 0.565), ('#8d7d5b', 0.6), ('#221d17', 0.635)]
-    cover = cloth('cover', ('#6d6043', '#7c6d4c'), MULTI, soil=0.3)
-    cord = cloth('cordura', ('#6a5c40', '#776849'), MULTI, worn='#a59775', soil=0.35)
-    olive = cloth('olive', ('#41452f', '#4c5038'), worn='#7b7c62', soil=0.35)
-    tan = cloth('tan', ('#66563a', '#746345'), worn='#9c8c69', soil=0.35)
-    rubber = cloth('rubber', ('#1d1c1a', '#282622'), worn='#5b564c', rough=0.75, soil=0.6)
-    net = cloth('net', ('#3a3625', '#4a4430'), [('#2c2f1e', 0.52)], soil=0.3)
-    leaf = cloth('leaf', ('#6a5d3f', '#7b6c4a'), [('#4d5434', 0.5), ('#4d3825', 0.55), ('#8f8060', 0.6), ('#262119', 0.64)], soil=0.15)
-    black, steel = q.BLACK, q.STEEL
-    head = ['head']
+MULTI = [('#565b3c', 0.53), ('#4d3825', 0.565), ('#8d7d5b', 0.6), ('#221d17', 0.635)]
 
-    # ---- Helmet ----
+
+FRONTS = {}  # family.py adds to these
+
+
+def cloths(q, cover=('#6d6043', '#7c6d4c', MULTI), cord=('#6a5c40', '#776849', MULTI), trim=('#41452f', '#4c5038'), tan=('#66563a', '#746345')):
+    """What the gear is sewn from. Each: two colours, and the blots of a camouflage if it has one"""
+    dye = lambda name, c, **k: q.cloth(name, c[:2], c[2] if len(c) > 2 else (), **k)
+    return SimpleNamespace(
+        cover=dye('cover', cover, soil=0.3), cord=dye('cordura', cord, worn='#a59775', soil=0.35), olive=dye('olive', trim, worn='#7b7c62', soil=0.35),
+        tan=dye('tan', tan, worn='#9c8c69', soil=0.35), rubber=q.cloth('rubber', ('#1d1c1a', '#282622'), worn='#5b564c', rough=0.75, soil=0.6), black=q.BLACK, steel=q.STEEL,
+    )
+
+
+def helmet(q, m_):
+    """With a mount for night vision and rails above the ears."""
+    part, hard, folds, S = q.part, q.hard, q.folds, q.S
+    cover, olive, tan, rubber, black, steel, head = m_.cover, m_.olive, m_.tan, m_.rubber, m_.black, m_.steel, ['head']
     g = Grid((-0.15, -0.18, 1.62), (0.15, 0.2, 1.9), 0.003 if q.FAST else 0.002)
     ax = np.abs(g.x)
     shell = ball(g, HEAD, DOME)
@@ -110,18 +114,35 @@ def wear(q):
         for z, y in ((1.767, -0.127), (1.813, -0.112)):
             hard(tube(steel, (x, y + 0.006, z), (x, y - 0.002, z - 0.001), 0.003, 8), head)
         hard(tube(steel, (x * 0.8, -0.14, 1.787), (x * 1.3, -0.14, 1.787), 0.0045, 10), head)
-    # ear cups and the chin strap
+
+
+def cups(q, m_, strap=True, band=False):
+    """Ear cups with a microphone, on the helmet's rails with its chin strap, or on a band over the head."""
+    part, hard, S, olive, black, rubber, head = q.part, q.hard, q.S, m_.olive, m_.black, m_.rubber, ['head']
+    g = Grid((-0.15, -0.18, 1.62), (0.15, 0.2, 1.9), 0.003 if q.FAST else 0.002)
     for s in S:
         d = box(g, (0.096 * s, 0.006, 1.678), (0.023, 0.036, 0.044), 0.018)
         d = np.minimum(d, box(g, (0.121 * s, 0.006, 1.676), (0.004, 0.021, 0.028), 0.004))
         part(g, d, 'cup', olive, 260, head)
+        if not strap:
+            continue
         line = [(0.087 * s, -0.03, 1.715), (0.081 * s, -0.052, 1.66), (0.066 * s, -0.078, 1.61), (0.03 * s, -0.092, 1.577), (0, -0.094, 1.572)]
         for a, b in zip(line, line[1:]):
             hard(tube(black, a, b, 0.0055, 5), head)
+    if band:
+        r = band if band is not True else 0
+        top = [(math.sin(t) * (0.1 + r), 0.008, 1.7 + math.cos(t) * (0.122 + r)) for t in np.linspace(-math.pi / 2, math.pi / 2, 12)]
+        for a, b in zip(top, top[1:]):
+            p, d = (np.array(a) + b) / 2, np.array(b) - a
+            hard(cube(black, tuple(p), (np.linalg.norm(d) / 2 + 0.002, 0.011, 0.0035), (0, -math.atan2(d[2], d[0]), 0), 0.002), head)
     hard(tube(black, (-0.105, -0.02, 1.655), (-0.06, -0.108, 1.628), 0.003, 5), head)
     hard(cube(rubber, (-0.052, -0.112, 1.627), (0.012, 0.007, 0.007), bevel=0.003), head)
 
-    # ---- Plate carrier: the bags are the piece that armor shows, the pouches stay ----
+
+def carrier(q, m_, front='mags', sling=True, radio=True):
+    """Plate carrier: the bags are the piece that armor shows, the pouches stay. front: what is in them"""
+    part, hard, folds, trunk, VOX, S = q.part, q.hard, q.folds, q.trunk, q.VOX, q.S
+    cord, olive, tan, rubber, black, steel = m_.cord, m_.olive, m_.tan, m_.rubber, m_.black, m_.steel
     body = ['spine', 'chest']
     g = Grid((-0.3, -0.27, 0.86), (0.3, 0.27, 1.56), VOX)
     ax, bare = np.abs(g.x), trunk(g)
@@ -132,8 +153,10 @@ def wear(q):
     v = np.maximum(bare - 0.026, np.maximum(np.abs(ax - 0.098) - 0.03, 1.38 - g.z))  # shoulder pads
     v = np.minimum(v, np.maximum(bare - 0.022, np.abs(g.z - 1.155) - 0.02))
     part(g, v, 'pads', cord, 700, body)
-    v, w, mags = np.full((1, 1, 1), 9, F), np.full((1, 1, 1), 9, F), []
-    for x in (-0.084, 0.0, 0.084):
+    v, w = np.full((1, 1, 1), 9, F), np.full((1, 1, 1), 9, F)
+    if front != 'mags':
+        v, w = FRONTS[front](q, m_, g, body)
+    for x in (-0.084, 0.0, 0.084) if front == 'mags' else ():
         y, r = -0.168 + 0.016 * (x / 0.084) ** 2, (0, 0, x * 2.2)
         p = box(g, (x, y, 1.165), (0.039, 0.034, 0.062), 0.01, r)
         v = np.minimum(v, p - 0.003 * folds(g, (0.05, 0.05, 0.05), 71))
@@ -148,21 +171,31 @@ def wear(q):
     part(g, np.minimum(v, box(g, (0, -0.177, 1.345), (0.074, 0.007, 0.024), 0.003, (0.1, 0, 0))), 'admin', olive, 260, body)
     hard(cube(black, (0.022, -0.1855, 1.346), (0.03, 0.002, 0.012), (0.1, 0, 0), 0.001), body)
     # radio with a bent aerial on the left ribs, medical pouch on the right
-    v = box(g, (0.183, -0.07, 1.17), (0.024, 0.036, 0.07), 0.01, (0, 0, 0.9))
+    v = box(g, (0.183, -0.07, 1.17), (0.024, 0.036, 0.07 if radio else 0.05), 0.01, (0, 0, 0.9))
     v = np.minimum(v, box(g, (-0.186, -0.06, 1.165), (0.03, 0.05, 0.062), 0.016, (0, 0, -0.9)) - 0.004 * folds(g, (0.06, 0.06, 0.05), 77))
     part(g, v, 'side', cord, 420, body)
-    hard(cube(black, (0.183, -0.07, 1.262), (0.017, 0.028, 0.03), (0, 0, 0.9), 0.004), body)
-    line = [(0.176, -0.082, 1.29), (0.185, -0.07, 1.36), (0.2, -0.035, 1.44), (0.212, 0.015, 1.52), (0.216, 0.05, 1.6)]
-    for a, b in zip(line, line[1:]):
-        hard(tube(black, a, b, 0.0042, 5), body)
-    hard(tube(black, (0.086, -0.145, 1.4), (0.086, -0.166, 1.396), 0.018, 12), body)  # talk button
-    hard(tube(rubber, (0.086, -0.164, 1.396), (0.086, -0.17, 1.395), 0.012, 10), body)
-    hard(tube(rubber, (-0.115, -0.152, 1.4), (-0.055, -0.156, 1.4), 0.015, 8), body)  # tourniquet
-    hard(tube(black, (-0.112, -0.17, 1.4), (-0.058, -0.174, 1.4), 0.004, 6), body)
+    if radio:
+        hard(cube(black, (0.183, -0.07, 1.262), (0.017, 0.028, 0.03), (0, 0, 0.9), 0.004), body)
+        line = [(0.176, -0.082, 1.29), (0.185, -0.07, 1.36), (0.2, -0.035, 1.44), (0.212, 0.015, 1.52), (0.216, 0.05, 1.6)]
+        for a, b in zip(line, line[1:]):
+            hard(tube(black, a, b, 0.0042, 5), body)
+        hard(tube(black, (0.086, -0.145, 1.4), (0.086, -0.166, 1.396), 0.018, 12), body)  # talk button
+        hard(tube(rubber, (0.086, -0.164, 1.396), (0.086, -0.17, 1.395), 0.012, 10), body)
+    if front == 'mags':
+        hard(tube(rubber, (-0.115, -0.152, 1.4), (-0.055, -0.156, 1.4), 0.015, 8), body)  # tourniquet
+        hard(tube(black, (-0.112, -0.17, 1.4), (-0.058, -0.174, 1.4), 0.004, 6), body)
+    if not sling:
+        return
     sling = np.maximum(np.maximum(bare - 0.05, 0.03 - bare), np.abs((g.x - 0.03) * 0.86 + (g.z - 1.3) * -0.5) - 0.016)
     part(g, np.maximum(np.maximum(sling, g.y), np.maximum(1.2 - g.z, g.z - 1.5)), 'sling', tan, 160, body)
 
-    # ---- Belt, pouches, holster ----
+
+def belt(q, m_, holster=True):
+    """A padded belt with pouches, and a holster on the thigh."""
+    part, hard, folds, VOX = q.part, q.hard, q.folds, q.VOX
+    cord, tan, rubber, black, steel = m_.cord, m_.tan, m_.rubber, m_.black, m_.steel
+    g = Grid((-0.3, -0.27, 0.86), (0.3, 0.27, 1.56), VOX)
+    bare = q.trunk(g)
     b = np.maximum(bare - 0.024, np.abs(g.z - 1.0) - 0.027)
     b = np.minimum(b, np.maximum(bare - 0.029, np.abs(g.z - 1.0) - 0.019))
     p = box(g, (0.205, 0.015, 0.95), (0.036, 0.07, 0.078), 0.02) - 0.006 * folds(g, (0.07, 0.07, 0.06), 81)
@@ -177,7 +210,7 @@ def wear(q):
         hard(cube(tan, (0.2475, y, 0.965), (0.002, 0.011, 0.045), bevel=0.001), ['spine'])
         hard(cube(black, (0.25, y, 0.94), (0.004, 0.014, 0.012), bevel=0.003), ['spine'])
     t = ['thigh_r']
-    for at, h, r, mat in (
+    for at, h, r, mat in () if not holster else (
         ((-0.2, -0.01, 0.79), (0.006, 0.056, 0.07), (0, 0, 0), black),
         ((-0.219, -0.018, 0.775), (0.018, 0.031, 0.085), (-0.06, 0, 0), rubber),
         ((-0.238, -0.018, 0.775), (0.003, 0.016, 0.075), (-0.06, 0, 0), black),
@@ -187,12 +220,15 @@ def wear(q):
     ):
         hard(cube(mat, at, h, r, 0.005, 2), t)
 
-    # ---- Leg strap and knee pads ----
+
+def knees(q, m_, holster=True):
+    """Knee pads, and the strap that holds the holster to the leg."""
+    part, limb_at, S, VOX, HIP, KNEE, black, rubber = q.part, q.at, q.S, q.VOX, q.HIP, q.KNEE, m_.black, m_.rubber
     g = Grid((-0.23, -0.2, 0.33), (0.23, 0.16, 0.86), VOX)
     strap, pad, cap = [np.full((1, 1, 1), 9, F) for _ in range(3)]
     for s in S:
         leg = smin(limb(g, limb_at(HIP, s), limb_at(KNEE, s), 0.09, 0.068, (1, 1.08, 1)), limb(g, limb_at(KNEE, s), (0.11 * s, 0.03, 0.2), 0.068, 0.068, (1, 1.08, 1)), 0.03)
-        if s < 0:
+        if s < 0 and holster:
             strap = np.minimum(strap, np.maximum(leg - 0.007, np.abs(g.z - 0.745 + 0.1 * (g.x + 0.1)) - 0.019))
         for z in (0.565, 0.428):
             strap = np.minimum(strap, np.maximum(leg - 0.008, np.abs(g.z - z) - 0.013))
@@ -211,7 +247,18 @@ def wear(q):
     part(g, pad, 'kneepad', q.PANTS, 420, shins)
     part(g, cap, 'kneecap', rubber, 900, shins)
 
-    # ---- The hood, and the painted leaves ----
+
+def wear(q):
+    """Everything on the scout. q: what people.py has made so far."""
+    m_ = cloths(q)
+    helmet(q, m_)
+    cups(q, m_)
+    carrier(q, m_)
+    belt(q, m_)
+    knees(q, m_)
+    net = q.cloth('net', ('#3a3625', '#4a4430'), [('#2c2f1e', 0.52)], soil=0.3)
+    leaf = q.cloth('leaf', ('#6a5d3f', '#7b6c4a'), [('#4d5434', 0.5), ('#4d3825', 0.55), ('#8f8060', 0.6), ('#262119', 0.64)], soil=0.15)
+    # the hood, and the painted leaves
     o = sheet(hood_points(), net, 'hood', 0.003)
     net_ = thin(o, 1000)
     net_.vertex_groups.new(name='VEIL').add(range(len(net_.data.vertices)), 1.0, 'REPLACE')  # it comes off, leaves and all

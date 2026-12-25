@@ -366,8 +366,8 @@ def unwrap(o, margin=0.003, angle=55):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
-def bake(high, low, size, ext=0.02, reach=0.05, ao_dist=0.5, ao_mix=0.85):
-    """Paints the dense shape's colour, dents and shade onto the light one, as one material with three pictures."""
+def bake(high, low, size, ext=0.02, reach=0.05, ao_dist=0.5, ao_mix=0.85, fair=()):
+    """Paints the dense shape's colour, dents and shade onto the light one, as one material with three pictures. fair: materials that take only a third of the shade"""
     sc = bpy.context.scene
     gpu()
     b = sc.render.bake
@@ -420,6 +420,15 @@ def bake(high, low, size, ext=0.02, reach=0.05, ao_dist=0.5, ao_mix=0.85):
                 v = i.default_value
                 e.inputs[0].default_value = tuple(v) if sock == 'Base Color' else (v, v, v, 1)
         shot(name, 'EMIT', 16)
+    if fair:
+        for q in {q for q in high.data.materials if q}:
+            e = next(x for x in q.node_tree.nodes if x.type == 'EMISSION')
+            for l in list(e.inputs[0].links):
+                q.node_tree.links.remove(l)
+            v = float(q.name.split('.')[0] in fair)
+            e.inputs[0].default_value = (v, v, v, 1)
+        shot('fair', 'EMIT', 4)
+        ao_mix = ao_mix * (1 - 0.65 * px.pop('fair')[..., :1])
     for tr, p, out, e in swap:
         tr.links.new(p.outputs[0], out.inputs[0])
         tr.nodes.remove(e)

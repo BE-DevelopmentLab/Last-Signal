@@ -196,25 +196,38 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('kit-on-foot');
   await p.keyboard.press('Escape');
   check('Escape closes it and stays on foot', await ev(() => $('kit').hidden && !!UI.field));
-  // the scout's leaf hood and cape
-  await p.waitForFunction(() => scoutGear('scout'), null, { timeout: 60000 });
+  // the recon suit: found, put on at camp like a ruck, and its leaf hood and cape
+  await p.waitForFunction(() => hasModel('scout'), null, { timeout: 60000 });
   await ev(() => {
     leaveField();
     goWith(G.teams.find(t => t.people.includes('derek')));
   });
-  const cape = () =>
+  const looks = () =>
     ev(() => {
       __ls.draw();
-      return people.slice(0, peopleN).find(q => q.g.who === 'scout').g.bones.veil.visible;
+      const g = people.slice(0, peopleN).find(q => ['scout', 'derek'].includes(q.g.who)).g;
+      return g.who + (g.bones.veil && g.bones.veil.visible ? ' in leaves' : '');
     });
-  check('the scout starts in the leaf hood and cape', await cape());
-  await p.keyboard.press('i');
-  check('I takes them off on foot', !(await cape()));
+  check('the scout starts in his own clothes', (await looks()) === 'derek');
   await p.keyboard.press('k');
   await ev(() => ((KIT.who = 'derek'), drawKit(true)));
+  check('nothing to put on before it is found', !(await p.$('[data-suit]')) && /recon suit: not found/i.test(await p.textContent('#kit')));
+  await shot('kit-derek');
+  await ev(() => {
+    const t = UI.field;
+    takeSuits(t, SUITS.derek.at);
+    unload(t);
+    drawKit(true);
+  });
+  await p.click('[data-suit="1"]');
+  check('the Kit screen puts the recon suit on', (await looks()) === 'scout in leaves');
   await p.click('[data-veil]');
-  check('and the Kit screen puts them on again', await cape());
+  check('and takes its leaf hood and cape off', (await looks()) === 'scout');
+  await p.click('[data-veil]');
   await shot('kit-scout');
+  await p.click('[data-suit="0"]');
+  check('the suit can be left at camp again', (await looks()) === 'derek' && (await ev(() => G.suits.derek === 'camp')));
+  await p.click('[data-suit="1"]');
   await b.close();
   srv.close();
   console.log(errs.length ? 'PROBLEMS\n' + errs.join('\n') : 'all good');

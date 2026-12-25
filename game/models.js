@@ -13,6 +13,8 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     un: 'un',
     police: 'police',
   },
+  // the same six in the gear they find
+  MODEL_WAR = { scout: 'scout', 'police officer': 'bradwar', medic: 'emilywar', mechanic: 'jakewar', cryptographer: 'amandawar', teacher: 'rachelwar' },
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
   // whose grip goes with each weapon. The weapon comes from them too, unless it is one of MODEL_KIT, which are in the gear model
   MODEL_GUN = {
@@ -41,6 +43,11 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     brad: 'ar15',
     derek: 'rifle',
     scout: 'rifle',
+    bradwar: 'ar15',
+    emilywar: 'pistol',
+    jakewar: 'shotgun',
+    amandawar: 'rifle',
+    rachelwar: 'pistol',
     amanda: 'rifle',
     jake: 'shotgun',
     rachel: 'pistol',
@@ -420,7 +427,7 @@ function model(name) {
     const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
       keep = [];
     for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
-    if (!only && ['jake', 'emily', 'rachel'].includes(name)) {
+    if (!only && ['jake', 'emily', 'rachel', 'bradwar', 'jakewar', 'emilywar', 'rachelwar'].includes(name)) {
       const under = [...box.values()].filter(isRuck);
       return (cuts[key] = clearBack(a, keep, under, find));
     }
@@ -475,7 +482,7 @@ function lateModel(name, make, standIn) {
   else lateModels.push({ name, fill });
   return o;
 }
-function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
+function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-family.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
   if (!lateModels) return;
   const s = document.createElement('script'),
     rest = files.slice(1),
@@ -494,11 +501,11 @@ function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-cars.js
 }
 let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
-// Derek in his war gear, once it has arrived. In the story before the war he is still in his own coat and hat
-const scoutGear = kind => kind === 'scout' && hasModel('scout') && !UI.intro && !UI.title;
+// Which model has them in the gear they found (SUITS in data.js), when they wear it and it has arrived. o.suit: they do
+const warGear = (kind, o) => (o.suit && MODEL_WAR[kind] && hasModel(MODEL_WAR[kind]) ? MODEL_WAR[kind] : null);
 function modelPerson(name, kind, weapon, o) {
   if (Array.isArray(name)) name = name[turnN++ % name.length];
-  if (scoutGear(kind) && !o.uni && !o.who) name = 'scout';
+  if (!o.uni && !o.who) name = warGear(kind, o) || name;
   const own = name;
   if (o.uni) name = 'foe'; // a captured uniform: a soldier's clothes under their own head
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
@@ -537,7 +544,7 @@ function modelPerson(name, kind, weapon, o) {
   for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));
   if (by.veil) by.veil.visible = o.veil !== false;
   if (by.vest) by.vest.visible = !!o.vest;
-  else if (o.vest) body.add(model('foe').lend('vest', by));
+  else if (o.vest && !Object.values(MODEL_WAR).includes(own)) body.add(model('foe').lend('vest', by)); // their gear has a carrier of its own
   body.scale.setScalar(10);
   g.add(body);
   g.updateMatrixWorld(true);

@@ -1,7 +1,7 @@
 // Magazines, pockets, rucks, weight and pace, and picking the decoy up again, without a screen: node kit.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,P,packOne,wearRuck,burden,layout,stowed,roomOn,capOf,loadOf,giveWeapon,giveVest,pack,setKit,carrierOf,atCamp,gunPer,magsOf,CARRY,WEAPONS}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,P,packOne,wearRuck,wearSuit,takeSuits,suitsAt,unload,fitKit,SUITS,burden,layout,stowed,roomOn,capOf,loadOf,giveWeapon,giveVest,pack,setKit,PLACE,carrierOf,atCamp,gunPer,magsOf,CARRY,WEAPONS}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -79,4 +79,38 @@ check(
   until(() => G.decoys.length === 1) && G.decoys[0].end - G.t < end - at + 20,
   `${Math.round(G.decoys[0].end - G.t)} of ${Math.round(end - at)} minutes`,
 );
+{
+  // the gear that waits for each of them
+  const G = L.newGame(6),
+    t = L.teamOf('BRAD');
+  const scout = L.P('derek');
+  check(
+    'everyone starts in their own clothes, with their gear still to be found',
+    G.people.every(p => !p.suit && G.suits[p.id] === L.SUITS[p.id].at && G.stock[G.suits[p.id]]),
+  );
+  L.wearSuit(L.teamOf('DEREK'), scout, true);
+  check('nobody can wear what is not found', !scout.suit);
+  const { x, y } = L.PLACE.CONVOY;
+  L.order(t, { kind: 'scavenge', x, y });
+  for (const q of G.patrols) Object.assign(q, { out: 1e9, x: -9000, y: -9000 });
+  for (let i = 0; i < 1500 && G.suits.derek === 'CONVOY'; i++) L.step(1);
+  check('searching the convoy finds the recon suit', G.suits.derek === '@brad');
+  L.wearSuit(L.teamOf('DEREK'), scout, true);
+  check('and it has to come home first', !scout.suit);
+  Object.assign(t, { x: G.camp.x, y: G.camp.y, tasks: [], path: [], away: false });
+  L.unload(t);
+  L.wearSuit(L.teamOf('DEREK'), scout, true);
+  check('then Derek can put it on at camp', scout.suit && G.suits.derek === 'on');
+  L.wearSuit(L.teamOf('DEREK'), scout, false);
+  check('and leave it there', !scout.suit && G.suits.derek === 'camp');
+  {
+    const old = JSON.parse(JSON.stringify(G));
+    delete old.suits;
+    L.fitKit(old);
+    check(
+      'in an older save it waits at camp',
+      Object.values(old.suits).every(v => v === 'camp'),
+    );
+  }
+}
 process.exit(bad ? 1 : 0);

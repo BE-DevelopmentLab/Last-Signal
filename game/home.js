@@ -492,7 +492,7 @@ const PHONE = { g: null, cv: null, tex: null, key: '' };
 const HANDS_OF = {
   // skin and sleeve
   brad: ['#c39a80', '#4c5140'],
-  derek: ['#c09077', '#565a3c'],
+  derek: ['#c09077', '#6f6549'],
   jake: ['#cb9f86', '#8a6b42'],
   emily: ['#c69a7e', '#6f7f86'],
   amanda: ['#d0a58c', '#64434b'],

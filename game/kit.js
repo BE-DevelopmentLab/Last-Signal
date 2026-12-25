@@ -45,6 +45,7 @@ function fitPerson(p, g = G) {
 function fitKit(g) {
   const c = g.camp;
   c.rucks = c.rucks || 0;
+  g.suits = g.suits || Object.fromEntries(Object.keys(SUITS).map(k => [k, 'camp'])); // an older save, where they already had it
   g.spent = g.spent || { decoy: [], rep: [] }; // what is left in the batteries of things that were picked up again
   for (const p of g.people) fitPerson(p, g);
   for (const t of g.teams)
@@ -227,7 +228,31 @@ function setKit(t, kit) {
     for (let n = kit[k] || 0; n > 0; n--) L.sort((a, b) => roomOn(b) - packSpace(b) - (roomOn(a) - packSpace(a)))[0].pack[k]++;
 }
 const kitOf = t => ({ food: Math.min(...t.people.map(i => P(i).pack.food)), batt: t.people.reduce((s, i) => s + P(i).pack.batt, 0) });
-// The scout's leaf hood and cape. Only a look: it hides nobody better or worse. Anyone in it from the start, or from an older save, has it on
+// ---- The gear they find (SUITS). G.suits says where each one's is: a place, '@' and whoever carries it, 'camp', or 'on' ----
+const suitAt = k => {
+    const at = G.suits[k],
+      by = at[0] === '@' && P(at.slice(1));
+    return by === undefined || (by && by.st === 'gone') ? SUITS[k].at : at; // lost with whoever carried it: there was more where it came from
+  },
+  suitsAt = id => Object.keys(G.suits).filter(k => suitAt(k) === id),
+  suitWords = L => L.map(k => `${/gear$/.test(SUITS[k].name) ? '' : 'a '}${SUITS[k].name} in ${P(k).name.split(' ')[0]}’s size`);
+// A search of a place turns it up, whoever does the searching. Returns the words for what they found
+function takeSuits(t, id) {
+  const L = suitsAt(id);
+  for (const k of L) G.suits[k] = '@' + t.people[0];
+  return suitWords(L);
+}
+function dropSuits(t) {
+  const L = Object.keys(G.suits).filter(k => t.people.includes(G.suits[k].slice(1)) && G.suits[k][0] === '@');
+  for (const k of L) G.suits[k] = 'camp';
+  return suitWords(L);
+}
+function wearSuit(t, p, on) {
+  if (!atCamp(t) || G.suits[p.id] !== (on ? 'camp' : 'on')) return;
+  G.suits[p.id] = on ? 'on' : 'camp';
+  p.suit = !!on;
+}
+// The leaf hood and cape of the recon suit can stay off
 const veilOn = p => p.veil !== false;
 function flipVeil(p) {
   p.veil = !veilOn(p);
