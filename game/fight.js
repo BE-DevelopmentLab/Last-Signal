@@ -93,6 +93,7 @@ function fEnter(t) {
   syncHouses();
   stemsNear(t);
   syncMen();
+  raidStand();
 }
 function fLeave() {
   const t = F.t;
@@ -157,6 +158,8 @@ const openGround = (x, y) =>
   (roadD(x, y) < 34 && ROADS.big.d(x, y) < 4) ||
   (ROAD[pIdx(x, y)] && roadD(x, y) < 13) ||
   Math.hypot(x - G.camp.x, y - G.camp.y) < 72 ||
+  Math.hypot(x - CAMP0.x, y - CAMP0.y) < 60 || // the yard stays open when they have gone
+  Math.hypot(x - PLACE.CABIN.x, y - PLACE.CABIN.y) < CABIN.clear ||
   PLACES.some(p => Math.hypot(x - p.x, y - p.y) < (p.kind === 'town' ? 70 : p.kind === 'hide' ? 14 : 55)) ||
   onBuilt(x, y, 14) ||
   kept(x, y);
@@ -450,6 +453,7 @@ function inTheWay(x, y, dx, dy, id, stems = F.stems) {
       mat: b.m === 'car' ? 'metal' : b.m === 'hard' ? 'stone' : 'wood',
       b,
       tall: hAt(b.x, b.y) + b.h,
+      ...(b.sill ? { top: b.h / LIFE, at: b, sill: true } : {}),
     });
   }
   for (const s of stems) {
@@ -481,7 +485,7 @@ function inTheWay(x, y, dx, dy, id, stems = F.stems) {
   return L.sort((a, b) => a.d - b.d);
 }
 // How high above the ground someone holds a gun, in map metres
-const gunUp = m => (m.low ? 4 : 6.9),
+const gunUp = m => (m.low ? (sillBy(m) ? 5.6 : 4) : 6.9),
   footAt = m => hAt(m.x, m.y) + (typeof floorAt === 'function' ? floorAt(m) : 0);
 // What a well-aimed shot along heading a meets first: a soldier your people can see, a neighbor, or whatever stops it. { d, z, q, what }
 // spot: a point in the air to shoot at, { x, y, z }
@@ -530,9 +534,12 @@ function bullet(who, a, up_, id, far, aim, L, free) {
   near.sort((x, y) => x.al - y.al);
   for (const { q, al, off } of near) {
     if (!(free && free.dry) && (!q.id || gunOf(who).pins)) q.sup = F.s + FIELD.pinned; // close enough to make soldiers keep their head down, and your people when it is a machine gun
-    const high = d => AIM[aim] - (q.low ? 0.6 : 0) + pathAt(id, d) - hold * d + (up_ * d) / BODY.scale,
-      z = free ? (path(al) - footAt(q)) / LIFE : high(al);
-    if (!free && way.some(w => w.top && w.d < al && high(w.d) < w.top)) continue;
+    const part = q.low && !free && F.s - (q.shotT ?? -9) < CABIN.duck && sillBy(q) ? 'head' : aim, // behind a sill only the head of someone who shoots shows
+      high = d => AIM[part] - (q.low ? 0.6 : 0) + pathAt(id, d) - hold * d + (up_ * d) / BODY.scale,
+      z = free ? (path(al) - footAt(q)) / LIFE : high(al),
+      // over a sill the line runs from the gun to the target, and not level with it
+      pass = w => (w.sill ? lerp(gunUp(who) / LIFE, high(al), w.d / al) : high(w.d));
+    if (!free && way.some(w => w.top && w.d < al && pass(w) < w.top)) continue;
     const v = way.reduce((s, w) => (w.d < al && !(free ? over(w) : w.top) ? s * w.keep : s), flown(id, al).v),
       r = strike(id, v, off / size, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
     if (r) return { d: al, z: path(al), q, r, path, u: off / size, h: z };
@@ -1628,7 +1635,7 @@ function foesStep(dt) {
             shoot(f, f.ah, true, {
               far: d2,
               slow: 0.7 + Math.random() * 0.7,
-              spread: (isNight() && !F.lamp ? 1.5 : 1) * (m.v > 14 ? FIELD.runHard : m.low ? 1.15 : 1),
+              spread: (isNight() && !F.lamp ? 1.5 : 1) * (m.v > 14 ? FIELD.runHard : m.low ? (sillBy(m) ? CABIN.dark[+!!sillBy(m).shut] : 1.15) : 1),
             })
           ) {
             p.shotT = F.s;

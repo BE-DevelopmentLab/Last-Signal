@@ -304,7 +304,8 @@ function showPos(t) {
     age = 0;
   if (t.people.includes(c.operator)) return { x: c.x + 38 * k, y: c.y + 2 * k, age };
   const L = G.teams.filter(q => isIdle(q) && !q.people.includes(c.operator)),
-    a = (L.indexOf(t) / L.length) * 6.283 + 0.4,
+    n = L.indexOf(t) / L.length,
+    a = atCabin() ? n * 3.3 + 0.2 : n * 6.283 + 0.4, // in the yard, and not on the roof of the house
     r = 20 * figScale() + 34;
   return { x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r, age };
 }
@@ -342,7 +343,18 @@ function syncTrucks(s) {
 let handsKey = '';
 const wreckPool = [];
 function syncHands() {
-  const key = G.seed + '|' + Object.keys(G.cars).length + '|' + Object.values(G.cars).join() + '|' + G.wrecks.length + '|' + Object.keys(G.rooms).join();
+  const key =
+    G.seed +
+    '|' +
+    Object.keys(G.cars).length +
+    '|' +
+    Object.values(G.cars).join() +
+    '|' +
+    G.wrecks.length +
+    '|' +
+    Object.keys(G.rooms).join() +
+    '|' +
+    cabinKey();
   if (key === handsKey) return;
   handsKey = key;
   syncCars();
@@ -405,7 +417,7 @@ function sync3D() {
   figN = 0;
   const c = G.camp;
   campGrp.position.set(c.x, hAt(c.x, c.y), c.y);
-  const s = clamp(V.D / 2600, 1, 2.4);
+  const s = atCabin() ? 0.8 : clamp(V.D / 2600, 1, 2.4); // beside the house it has to keep its size
   campGrp.scale.set(s, s, s);
   campGrp.fire.intensity = isNight() ? 1.6 : 0;
   RL.rocks.visible = !!UI.field;
@@ -444,6 +456,7 @@ function sync3D() {
   }
   for (const k in postPool) postPool[k].visible = told.posts.some(p => p.id === k) || seen.some(p => p.id === k);
   syncHands();
+  if (!UI.field) cabinView();
   syncTrucks(UI.field ? 1 : s);
   syncAid(UI.field ? 1 : s);
   for (const r of G.known.reps || []) {
@@ -747,7 +760,18 @@ function drawMarks(c, pr, sel, paper) {
     return q;
   };
   const cp = pr(G.camp.x, G.camp.y, 10);
-  if (cp.ok) label(G.camp.move ? 'Camp, moving' : 'Camp', cp.x, cp.y + 24, flat ? '#17508f' : '#bfe0ff', 15);
+  if (cp.ok) label(G.camp.move ? 'Camp, moving' : atCabin() ? 'The cabin' : 'Camp', cp.x, cp.y + 24, flat ? '#17508f' : '#bfe0ff', 15);
+  if (!atCabin()) {
+    const q = pr(CAMP0.x, CAMP0.y, 10);
+    if (q.ok)
+      label(
+        { burned: 'The cabin, burned', post: 'The cabin, soldiers in it' }[cabinBelieved()] || 'The cabin, empty',
+        q.x,
+        q.y + 24,
+        cabinBelieved() === 'left' ? ink : '#e0392b',
+        13,
+      );
+  }
   if (paper === 'wall') mark(G.camp, '#17508f', 'tri');
   if (G.camp.fall) {
     const q = mark(G.camp.fall, '#3f9b5a', 'dia', 6);

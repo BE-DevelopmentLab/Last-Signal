@@ -108,7 +108,7 @@ const run = (s, each) => {
 {
   const h = L.HOUSES.find(o => o.b.kind === 'store'),
     [G, t] = start(5, ['EMILY'], front(h));
-  check('last game’s doors are shut again', !L.open().length);
+  check('last game’s doors are shut again', L.open().every(o => o.b.kind === 'cabin'));
   put(front(h));
   G.stock.STORE = { food: 9, batt: 3, ammo: 2 };
   const total = Object.values(G.stock.STORE).reduce((a, b) => a + b);

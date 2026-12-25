@@ -60,8 +60,12 @@ function initTent() {
     od = M('#59604a', { roughness: 0.6 }),
     steel = M('#8b8d86', { roughness: 0.4, metalness: 0.6 }),
     paper = M('#efe9d6');
+  // the walls are canvas, or logs while they live in the cabin: drawTent shows one or the other
+  tentL.canvas = new THREE.Group();
+  tentL.logs = new THREE.Group();
+  TS.add(tentL.canvas, tentL.logs);
   const wall = (w, h, x, y, z, rx, ry) => {
-    const o = add(new THREE.PlaneGeometry(w, h, 12, 8), canvas_, x, y, z);
+    const o = add(new THREE.PlaneGeometry(w, h, 12, 8), canvas_, x, y, z, null, tentL.canvas);
     const a = o.geometry.attributes.position;
     for (let i = 0; i < a.count; i++) a.setZ(i, Math.sin(a.getX(i) * 2.2) * 0.03 + Math.sin(a.getY(i) * 3) * 0.02);
     o.geometry.computeVertexNormals();
@@ -75,7 +79,8 @@ function initTent() {
   wall(5.4, 2.6, 1.1, 2.62, 0, 1.12, -Math.PI / 2);
   for (const x of [-1.45, 1.45]) wall(1.5, 3, x, 1.3, 2.4, 0, Math.PI);
   add(new THREE.PlaneGeometry(9, 9), M('#4a3d2c'), 0, 0, 0).rotation.x = -Math.PI / 2;
-  for (const z of [-1.8, 2.2]) add(C(0.03, 0.03, 3.2, 8), wood, 0, 1.6, z); // ground and poles
+  for (const z of [-1.8, 2.2]) add(C(0.03, 0.03, 3.2, 8), wood, 0, 1.6, z, null, tentL.canvas); // ground and poles
+  logRoom({ add, B, C, M, tx }, tentL.logs);
   add(new THREE.PlaneGeometry(6, 4), (tentL.out = new THREE.MeshBasicMaterial({ color: '#223' })), 0, 1.6, 5); // daylight or dark beyond the flap
   add(B(3, 0.06, 0.95), wood, 0, 0.84, -0.78);
   for (const [x, z] of [
@@ -253,6 +258,83 @@ function initTent() {
   const cot = add(B(0.75, 0.06, 1.7), od, -1.55, 0.42, 0.7);
   add(B(0.6, 0.1, 0.3), paper, 0, 0.08, -0.65, null, cot);
 }
+// The radio room of the cabin, round the same desk: log walls, a plank floor and ceiling, a window over the bed, and the door to the main room
+function logRoom({ add, B, C, M, tx }, g) {
+  const grain = (c0, dark, n) => {
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 128;
+    const c = cv.getContext('2d'),
+      r = mulberry(n);
+    c.fillStyle = c0;
+    c.fillRect(0, 0, 512, 128);
+    for (let i = 0; i < 260; i++) {
+      c.fillStyle = i % 3 ? `rgba(${dark},${0.04 + r() * 0.09})` : 'rgba(255,226,180,.05)';
+      c.fillRect(r() * 512, r() * 128, 60 + r() * 260, 1 + r() * 1.6);
+    }
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = `rgba(${dark},.35)`;
+      c.beginPath();
+      c.ellipse(r() * 512, r() * 128, 7 + r() * 7, 3 + r() * 3, 0, 0, 7);
+      c.fill();
+    }
+    return tx(cv);
+  };
+  const logs = [1, 2, 3].map(n => new THREE.MeshStandardMaterial({ map: grain('#a07a50', '58,34,16', n), roughness: 0.85 })),
+    clay = M('#a89a80', { roughness: 1 }),
+    board = new THREE.MeshStandardMaterial({ map: grain('#8a6a48', '40,24,12', 9), roughness: 0.8 }),
+    trim = M('#c9bda4'),
+    R_ = 0.135;
+  // one wall of logs along x or along z, with a gap for a window or a door: [from, to, bottom, top]
+  const wall = (x, z, len, alongZ, gap) => {
+    const q = new THREE.Group();
+    q.position.set(x, 0, z);
+    q.rotation.y = alongZ ? Math.PI / 2 : 0;
+    g.add(q);
+    for (let i = 0; i * R_ * 1.9 < 2.5; i++) {
+      const y = 0.12 + i * R_ * 1.9,
+        cut = gap && y > gap[2] - 0.05 && y < gap[3] + 0.05,
+        runs_ = cut
+          ? [
+              [-len / 2, gap[0]],
+              [gap[1], len / 2],
+            ]
+          : [[-len / 2, len / 2]];
+      for (const [a, b] of runs_) {
+        if (b - a < 0.02) continue;
+        add(C(R_, R_, b - a, 14), logs[i % 3], (a + b) / 2, y, 0, null, q).rotation.z = Math.PI / 2;
+        add(B(b - a, 0.09, 0.14), clay, (a + b) / 2, y + R_ * 0.95, 0, null, q);
+      }
+    }
+    if (gap) {
+      const [a, b, y0, y1] = gap;
+      for (const x_ of [a, b]) add(B(0.07, y1 - y0, 0.32), trim, x_, (y0 + y1) / 2, 0, null, q);
+      add(B(b - a + 0.14, 0.07, 0.34), trim, (a + b) / 2, y1, 0, null, q);
+      if (y0 > 0.1) {
+        add(B(b - a + 0.2, 0.05, 0.4), trim, (a + b) / 2, y0, 0, null, q);
+        add(B(0.03, y1 - y0, 0.05), trim, (a + b) / 2, (y0 + y1) / 2, 0, null, q);
+        add(B(b - a, 0.03, 0.05), trim, (a + b) / 2, (y0 + y1) / 2, 0, null, q);
+      }
+    }
+    return q;
+  };
+  wall(0, -2.03, 4.6, false);
+  wall(-2.2, 0.3, 5, true, [-1.35, -0.25, 1.05, 1.95]);
+  wall(2.2, 0.3, 5, true);
+  wall(0, 2.6, 4.6, false, [-0.5, 0.5, 0, 2.02]);
+  for (let i = 0; i < 16; i++) add(B(0.285, 0.04, 5), board, -2.2 + i * 0.29, 0.005, 0.3, null, g);
+  for (let i = 0; i < 9; i++) add(B(4.6, 0.04, 0.5), board, 0, 2.62, -1.9 + i * 0.52, null, g);
+  for (const z of [-1.2, 0.3, 1.8]) add(B(4.6, 0.16, 0.14), logs[0], 0, 2.5, z, null, g);
+  // a glimpse of the main room through the door: the stove is lit
+  tentL.warm = new THREE.MeshBasicMaterial({ color: '#3a2415' });
+  add(new THREE.PlaneGeometry(1, 2), tentL.warm, 0, 1, 3.1, null, g).rotation.y = Math.PI;
+  tentL.pane = new THREE.MeshBasicMaterial({ color: '#223' });
+  add(new THREE.PlaneGeometry(1.1, 0.9), tentL.pane, -2.32, 1.5, 1.1, null, g).rotation.y = Math.PI / 2;
+  // a coat on a peg, and a shelf with jars
+  add(B(0.9, 0.04, 0.2), board, 1.2, 2.02, -1.8, null, g);
+  for (let i = 0; i < 6; i++)
+    add(C(0.045, 0.045, 0.13, 12), M(['#8a3f2c', '#7d8a4a', '#c2a14c'][i % 3], { roughness: 0.3 }), 0.85 + i * 0.14, 2.11, -1.8, null, g);
+}
 function focusTent(id) {
   UI.focus = id;
   $('room').dataset.f = id || '';
@@ -369,6 +451,9 @@ function drawTent(snap) {
   const on = campRadio(),
     day_ = daylight(),
     air = now < airT;
+  tentL.logs.visible = atCabin();
+  tentL.canvas.visible = !tentL.logs.visible;
+  tentL.pane.color.set('#0a1020').lerp(new THREE.Color('#aebdb4'), day_);
   tentL.day.intensity = lerp(0.1, 0.55, day_);
   tentL.flap.intensity = lerp(0.03, 0.5, day_);
   tentL.out.color.set('#0d1424').lerp(new THREE.Color('#b9c6b8'), day_);

@@ -10,6 +10,7 @@ function lowPart(b) {
       s = c && OVER.cars[c.kind];
     return s ? { parts: s, slide: true } : null;
   }
+  if (b.shut) return null; // a window behind shutters
   const top = b.h / LIFE;
   return top <= OVER.top ? { parts: [[-b.w / LIFE - 1, b.w / LIFE + 1, top]] } : null;
 }

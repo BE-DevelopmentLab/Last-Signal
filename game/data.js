@@ -17,7 +17,7 @@ const TUNE = {
   morseRate: 100,
   plainRate: 700, // letters a minute
   foodPerPerson: 1,
-  startFood: 20,
+  startFood: 15,
   startBatt: 9,
   startParts: 3,
   startMeds: 2,
@@ -408,6 +408,84 @@ const RAID = {
   fall: [900, 1150], // how far off the fallback is when you have not chosen one
   far: 2500, // and the furthest you can choose
   again: [500, 900], // minutes until they come back to a camp that held
+};
+// The family's cabin: cabin.js. Lengths in the lists of places are real metres from the middle of the house, across and to the front, as in INSIDE.
+// Other distances are map metres, and times are minutes. That there is a cabin, that it came from Emily's family and that losing it means living in a
+// camp is Brad's; the numbers are not
+const CABIN = {
+  behind: 52, // how far its middle stands behind the middle of the yard
+  near: 130, // a move that ends this close to it goes to it
+  clear: 80, // no big trees this close to it
+  // living in it
+  glow: 1.5, // smoke by day, light by night and the track up to it: patrols notice it from this much further than a camp
+  heal: 1.3, // wounds close this much faster in a bed
+  garden: 1, // food a day from the garden, the hens and the woods round it, while someone is there
+  bench: 0.75, // the workshop takes this share of the time
+  spoil: 0.05, // the share of its food a camp loses each day, for want of a cellar
+  leaves: { food: 0.35, batt: 0.3, parts: 0.3 }, // what stays in the cellar when they move out
+  // what a raid finds
+  walls: 1.1, // how much stronger log walls make whoever is in them, when one comparison of strength decides
+  strength: { trench: 0.12, shutters: 0.1, wires: 0.06, lookout: 0.06 }, // and what each thing built there adds to that
+  again: 1.5, // a raid that failed against it takes this much longer to come back
+  lookout: { notice: 1.35, sees: 900, every: 20, up: 9, at: [-18, 13], tall: 6.5, wide: 2.6 }, // at: where its tree stands; tall and wide in real metres
+  infirmary: 1.4,
+  sack: 4, // what each person gets out by the hidden way
+  post: 0.4, // the chance that soldiers move in instead of burning it
+  burns: [180, 1440], // minutes that it burns, and that it smokes
+  settle: 90, // minutes after that until they have
+  guards: [5, 3], // at least this many, and up to this many more less one
+  seen: [330, 110], // from how far your people see what has become of it, by day and by night
+  // on foot
+  rest: 7, // how close to a sill or a bank someone has to kneel to shoot over it
+  shift: 2.5, // seconds between looks for a better window, for whoever has nobody to shoot at
+  duck: 1.2, // after a shot, how long the head of someone kneeling at a sill still shows
+  dark: [1.6, 2.6], // how much wider soldiers shoot at a head in a dark window or over a bank, and at one behind shutters
+  slit: 0.8, // how wide a window is once it has shutters, in real metres
+  digIn: 2, // how many take the trenches when a raid begins, if there are any
+  radio: [-5.9, -2], // the desk with the military set
+  stand: [-1, -0.6], // where the one you lead stands when a raid begins
+  // where the others stand, and which way they look, in radians from the front. In front of each window
+  posts: [
+    [-4.4, 3.5, 0],
+    [-1.5, 3.5, 0],
+    [1.3, 3.5, 0],
+    [3.6, 3.5, 0],
+    [-5.3, -3.5, 3.14],
+    [3.6, -3.5, 3.14],
+    [-5.8, 1, -1.57],
+    [5.8, 1, 1.57],
+  ],
+  hatch: [3.5, -1.8],
+  hatchReach: 11,
+  crawl: 70, // how close to the hatch people have to be to follow
+  exits: [
+    [-3, -32],
+    [8, -32],
+    [-14, -30],
+    [18, -28],
+  ],
+  // banks of earth and logs in front of the trenches: [across, front, turn]
+  trench: {
+    long: 5.5,
+    thick: 0.9,
+    high: 0.85,
+    at: [
+      [-11.5, 13, -0.5],
+      [0, 18.5, 0],
+      [11.5, 13, 0.5],
+      [-13, -2, -1.57],
+      [13, -4, 1.57],
+    ],
+  },
+  // what is left when it has burned: [across, front, width, depth, height, what it is made of]
+  ruin: [
+    [-4, 4.1, 5, 0.35, 0.7, 'log'],
+    [4.6, 4.1, 3.8, 0.35, 1.05, 'log'],
+    [-6.3, -0.5, 0.35, 7, 0.9, 'log'],
+    [6.3, 1, 0.35, 5, 0.6, 'log'],
+    [-1.5, -4.1, 7, 0.35, 1.1, 'log'],
+    [-1.75, -3.95, 1.5, 1, 5.6, 'hard'],
+  ],
 };
 // People the enemy has taken: captive.js. The 48 hours and the large force are Brad's; the other numbers are not
 const RESCUE = {
@@ -812,6 +890,8 @@ const THINGS = {
   fridge: { size: [0.85, 0.75, 1.8] },
   counter: { size: [2.2, 0.65, 0.92], low: 1 },
   rack: { size: [1.7, 0.55, 1.85], name: 'gun cabinet' },
+  woodstove: { size: [0.95, 0.75, 1], low: 1 },
+  radio: { size: [1.7, 0.75, 0.8], low: 1 }, // the desk with the military set on it
 };
 // The insides. All in metres from the middle, across and to the front, as in STRUCT. door: how far across the front door is, and its width.
 // rooms: inner walls as [which way they run apart, where, middle of the gap, width of the gap]. 'v' is a wall right across, 'u' one from front to back
@@ -1008,6 +1088,42 @@ const INSIDE = {
       ['safe', -6.4, -2.9, 0],
     ],
     papers: ['desk', 'safe'],
+  },
+  // the family's cabin: the radio room and workshop, the main room with the stove, and the bunk room. back: a second door, at the back.
+  // gaps: its windows are holes in the walls that people see, shoot and climb through, with a sill this high in metres
+  cabin: {
+    door: [0, 1.3],
+    back: [1.7, 1.1],
+    gaps: 0.95,
+    rooms: [
+      ['u', -2.4, -0.6, 1.4],
+      ['u', 2.6, -0.6, 1.4],
+    ],
+    spots: [],
+    more: [
+      ['radio', -5.9, -2, 1],
+      ['shelves', -3.45, -3.9, 0],
+      ['bench', -2.85, 2.5, 3],
+      ['rack', -6.1, 3.2, 1],
+      ['woodstove', -1.75, -3.6, 0],
+      ['cupboard', 0.1, -3.95, 0],
+      ['table', -1.5, 1.4, 1],
+      ['counter', 2.2, 2.2, 3],
+      ['bed', 5.4, -3.2, 3],
+      ['bed', 5.4, -1.1, 3],
+      ['bed', 5.4, 2.9, 3],
+      ['chest', 2.9, 1.9, 1],
+    ],
+    panes: [
+      ['front', -4.4, 1.1],
+      ['front', -1.5, 1.1],
+      ['front', 1.3, 1.1],
+      ['front', 3.6, 1.1],
+      ['back', -5.3, 1.1],
+      ['back', 3.6, 1.1],
+      ['left', 1, 1.1],
+      ['right', 1, 1.1],
+    ],
   },
   // the house of the intro, from the bedroom through the storeroom to the garage. open: other openings in the front. panes: windows, as [wall, middle, width]
   ranch: {
@@ -1379,6 +1495,7 @@ const STRUCT = {
   shed: { w: 6, d: 6, h: 4, look: 'shed' },
   weigh: { w: 14, d: 7, h: 4.5, look: 'brick', m: 'hard' },
   shelter: { w: 6, d: 4, h: 3.2, look: 'shelter' },
+  cabin: { w: 13, d: 8.5, h: 6.1, porch: 2.4, look: 'logs', m: 'log' }, // the family's own: CABIN and cabin.js
 };
 // What stands at each place. The first building faces the nearest road, back from the spot on the map (back: metres further); the others are [name, metres to its right, metres behind]
 // homes: how the houses of a town are mixed. They line its roads
@@ -1407,6 +1524,7 @@ const LAYOUT = {
   QUARRY: { main: 'shed' },
   STATION: { main: 'station' },
 };
+// Where the six live when the game begins. The cabin stands behind this spot, which is its yard, and later camps have it in their middle
 const CAMP_AT = { x: 1840, y: 5000 };
 const BALD = 1560; // metres above the sea where the woods give way to grass
 const CONTACT_DEFS = [
@@ -1463,6 +1581,55 @@ const BUILDS = {
   cells: { name: 'Rebuild batteries', parts: 3, batt: 0, text: 'Two good batteries out of dead ones.' },
   stove: { name: 'Hidden stove', parts: 3, batt: 0, text: 'Warm nights with no light and little smoke. Has to be left behind if the camp moves.' },
   solar: { name: 'Solar panel', parts: 5, batt: 0, text: 'Up to one battery a day, less under cloud.' },
+  // only at the cabin, and they stay there: cabin.js
+  trench: {
+    name: 'Trenches in the yard',
+    cabin: true,
+    parts: 1,
+    batt: 0,
+    time: 600,
+    text: 'Banks of earth and logs to fight from. The house is harder to take.',
+  },
+  shutters: {
+    name: 'Heavy shutters',
+    cabin: true,
+    parts: 3,
+    batt: 0,
+    time: 240,
+    text: 'Leave a slit to shoot through. Nobody climbs in by a window.',
+  },
+  wires: {
+    name: 'Warning wires',
+    cabin: true,
+    parts: 2,
+    batt: 0,
+    time: 180,
+    text: 'Cans on a line round the clearing. Raiders are heard as early by night as by day.',
+  },
+  lookout: {
+    name: 'Lookout post',
+    cabin: true,
+    parts: 4,
+    batt: 0,
+    time: 480,
+    text: 'A platform in a tree. Shows patrols that pass by day, and gives more warning of a raid.',
+  },
+  infirmary: {
+    name: 'Infirmary corner',
+    cabin: true,
+    parts: 2,
+    batt: 0,
+    time: 240,
+    text: 'A clean bed, boiled sheets and good light. Wounds heal faster still.',
+  },
+  tunnel: {
+    name: 'Hidden way out',
+    cabin: true,
+    parts: 5,
+    batt: 0,
+    time: 1080,
+    text: 'A crawl from under the bunk room to the woods behind. If the cabin falls, everyone can still get out with the radio.',
+  },
 };
 // The colour beside each name in the lists
 const SHIRT = {
@@ -1523,6 +1690,7 @@ const COVER = {
   // heavy is .50 BMG. Only thick trees, sandbags, brick and steel stop it (Brad)
   door: { heavy: 0.98, rifle: 0.88, small: 0.7, arrow: 0 }, // car doors, glass and seats
   wood: { heavy: 0.95, rifle: 0.8, small: 0.5, arrow: 0 }, // both walls of a frame house or barn
+  log: { heavy: 0.8, rifle: 0, small: 0, arrow: 0 }, // a wall of whole logs, as good as a tree
   board: { heavy: 0.97, rifle: 0.9, small: 0.7, arrow: 0 }, // one wall of a house, a door or furniture, once you are inside
   tree: { heavy: 0.8, rifle: 0, small: 0, arrow: 0 }, // a trunk up to THICK
   engine: { heavy: 0.5, rifle: 0, small: 0, arrow: 0 },

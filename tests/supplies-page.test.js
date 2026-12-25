@@ -65,6 +65,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('s1-pack');
   // the camp panel
   await p.click('[data-camp]');
+  check('the cabin has a stove, and no fire to see to', await ev(() => !document.querySelector('[data-fire]')));
+  await ev(() => {
+    G.cabin.st = 'left'; // from here on they live in tents
+    __ls.drawLeft(true);
+  });
   await p.click('[data-fire]');
   await change('[data-ration]', 'half');
   check('fire and meals', await ev(() => G.camp.fire && G.camp.ration === 'half'));

@@ -576,11 +576,16 @@ function campBuild() {
     }
     return t;
   };
-  dome(-36, 8, 0.4, '#7d4a42');
-  dome(8, 44, 2.2, '#5f8580', 11.5, 9);
-  dome(-20, -36, 3.7, '#a6a294', 12, 9.4);
+  // what is only there when they live in tents. The rest stands in the yard of the cabin as well
+  const rough = o => {
+    o.userData.rough = true;
+    return o;
+  };
+  rough(dome(-36, 8, 0.4, '#7d4a42'));
+  rough(dome(8, 44, 2.2, '#5f8580', 11.5, 9));
+  rough(dome(-20, -36, 3.7, '#a6a294', 12, 9.4));
   // the radio tent: army canvas on a ridge pole
-  const rt = at(33, -14, 2.7),
+  const rt = rough(at(33, -14, 2.7)),
     olive = canvas_('#6d7050'),
     side = canvas_('#626548'),
     slope = k => {
@@ -663,7 +668,7 @@ function campBuild() {
     [16.4, -36, 4.6, 0.7, 5.2],
     [10, -40, 4, 0.1, 0],
   ]) {
-    const q = at(x, z, r);
+    const q = rough(at(x, z, r));
     mesh(rbox(s, s * 0.8, s, 0.08), plank, 0, y + s * 0.4, 0, q);
     for (const a of [-1, 1]) for (const b of [-1, 1]) mesh(B(0.5, s * 0.82, 0.5), plankS, a * s * 0.48, y + s * 0.4, b * s * 0.48, q);
   }
@@ -746,7 +751,7 @@ function campBuild() {
     o.geometry.computeVertexNormals();
     o.rotation.y = -0.3;
   });
-  const tp = at(17, -38, 0.35),
+  const tp = rough(at(17, -38, 0.35)),
     tg = new THREE.PlaneGeometry(24, 18, 14, 10),
     ta = tg.attributes.position;
   for (let i = 0; i < ta.count; i++) {
@@ -795,7 +800,7 @@ function campBuild() {
   tk.position.set(-58, -0.5, 36);
   tk.scale.setScalar(CAR_LIFE / 0.8); // the camp is drawn at 0.8 when on foot
   tk.rotation.y = 2.45;
-  g.add(tk);
+  g.add(rough(tk));
   for (const o of RL.fire) o.userData.live = true;
   for (const o of g.children) weld(o);
   campGrp.add(g);
@@ -805,13 +810,15 @@ function campUpdate(c) {
   // sets each thing at camp on the slope under it
   RL.tower.visible = c.mast;
   RL.pole.visible = !c.mast;
-  const key = Math.round(c.x) + ',' + Math.round(c.y);
+  const home = atCabin(),
+    key = Math.round(c.x) + ',' + Math.round(c.y) + home;
   if (key === campKey) return;
   campKey = key;
   for (const o of campGrp.props.children) {
     const x = c.x + o.position.x,
       y = c.y + o.position.z,
       u = o.userData;
+    if (o !== RL.pole && o !== RL.tower) o.visible = !(home && u.rough);
     u.r ??= o.rotation.y;
     u.y ??= o.position.y;
     const lift = u.y - hAt(c.x, c.y),

@@ -189,6 +189,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 {
   const G = fresh(),
     c = G.camp;
+  G.cabin.st = 'left'; // in a camp in the woods. The cabin has a stove
   const need = (f => (L.eatDay(), f - c.food))(c.food);
   c.fire = true;
   const warm = (f => (L.eatDay(), f - c.food))(c.food);

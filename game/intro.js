@@ -251,7 +251,7 @@ const BRIDGE = () => {
       lines: [
         [
           '',
-          'Waterfall was the word the family had agreed on. Whoever knew first would send it, and everyone would drive for the hills above Flag Pond, where Emily grew up.',
+          'Waterfall was the word the family had agreed on. It meant: get to the cabin. An old log house in the woods above Flag Pond, Tennessee, that had always been in Emily’s family.',
         ],
         ['', 'Thirty-six hours later the lights went out across America, and stayed out for six months.'],
         ['', 'China had taken Taiwan. Russia broke Ukraine. North Korea crossed into the South. Then they came here.'],
@@ -297,15 +297,16 @@ const BRIDGE = () => {
       lines: [['', 'A National Guard unit made it this far before it was wrecked. It left a beat-up radio behind. We took it.']],
     },
     {
-      place: 'The hills above Flag Pond',
+      place: 'The cabin above Flag Pond',
       hour: 16.8,
-      cam: [C.x + 55, C.y + 40, 15],
-      cam2: [C.x + 44, C.y + 32, 12],
-      see: [C.x, C.y, 7],
+      cam: [C.x + 62, C.y + 62, 24],
+      cam2: [C.x + 46, C.y + 50, 15],
+      see: [C.x - 4, C.y - 22, 8],
       fov: 42,
       cast: (s, dt) => fireside(dt),
       lines: [
-        ['', 'Two brothers, a sister, and the three they married. All six made it to the hills, and all six are still here.'],
+        ['', 'Two brothers, a sister, and the three they married. All six made it to the cabin, and all six are still here.'],
+        ['', 'You were prepared: a stove, a full cellar, a garden, and nobody in the valley who knew the way. It is home now, and it is worth defending.'],
         ['', 'You stayed alive by staying quiet. That worked until the food ran low.'],
       ],
     },
@@ -341,9 +342,9 @@ const AFTER_HUNT = got => [
         first(mateOf()),
         got ? 'We left the deer. We can go back for it tomorrow, if they do not find it first.' : 'No deer, but nobody followed us home. I will take that.',
       ],
-      [first(opOf()), `${first(HERO.id)}? You awake? Come to the radio tent. I am picking something up.`],
+      [first(opOf()), `${first(HERO.id)}? You awake? Come to the radio room. I am picking something up.`],
     ],
-    ask: [['Go to the radio tent', () => nightRadio()]],
+    ask: [['Go to the radio room', () => nightRadio()]],
   },
 ];
 const FLEET_CALL = [
@@ -1080,7 +1081,7 @@ function nightRadio() {
   const clear = () => clamp(1 - Math.abs(G.camp.freq - CALL.freq) / 0.9, 0, 1);
   runSteps([
     {
-      text: 'Look round the tent',
+      text: 'Look round the radio room',
       keys: 'Drag',
       why: 'Hold the mouse button and move. A and D turn too.',
       say: [first(opOf()), 'Mind the wire. It has been hissing all night, and then this.'],
@@ -1345,7 +1346,7 @@ const GUIDE = [
     done: () => (pairOf()?.tasks || []).some(k => k.kind === 'meet') || (pairOf()?.plan || []).some(k => k.kind === 'meet'),
   },
   {
-    text: 'Visit Jake in the radio tent',
+    text: 'Visit Jake in the radio room',
     keys: 'R',
     why: 'Calls arrive there. The enemy hears them too, so keep them short.',
     done: () => UI.room,
@@ -1359,7 +1360,7 @@ const GUIDE = [
   {
     text: 'Let time run',
     keys: 'Space',
-    why: 'Leave the tent with R first. Space stops time again, whenever you need to think.',
+    why: 'Leave the radio with R first. Space stops time again, whenever you need to think.',
     at: () => G.t,
     done: o => !UI.room && G.t > o + 6,
   },

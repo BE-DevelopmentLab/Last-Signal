@@ -11,6 +11,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `raid.js` | A raid on the camp, fought on foot |
+| `cabin.js`, `cabinview.js` | The family's cabin: what it gives, building on to it, defending, leaving and losing it; how it and its yard look |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
 | `climb.js`, `moves.js` | Getting over walls, fences and car hoods; how climbing, the knife and a lowered weapon look |
 | `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
@@ -42,7 +43,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 ## Choices made where the design left a gap
 
 - A game day lasts 10 real minutes at 1x speed.
-- Losing the camp with the military radio in it ends the game (a raid can be fought on foot, see below), but the camp can move first, at the cost of a third of its stores and the raised antenna.
+- The game starts in the family's cabin (see "The family cabin" below). Losing it, or a camp after it, with the military radio still inside ends the game (a raid can be fought on foot, see below). They can move out first, at the cost of a third of the stores and the raised antenna.
 - The map is won by the five objectives (see "The objectives" below). There is no last day.
 - The enemy is told which type of cipher is used, as in the C test. A key counts as broken at 90% of letters.
 - The liar is an enemy operator speaking from a listening post, so bearings can expose them.
@@ -57,6 +58,19 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - All six people are always loyal. A volunteer may not be (see "People and towns" below).
 
 ## Changes
+
+**The family cabin (Dec 25, 2026):** the camp at the start is now a cabin in the woods, because this family was prepared. It came from Emily's family, and "waterfall" meant "get to the cabin". If it is lost, they live in a camp, which should make you want to defend it. All of that is Brad's (Dec 24). The rest is Claude's choice and not confirmed. Rules are in `game/cabin.js`, the picture in `game/cabinview.js`, numbers in `CABIN` in `data.js`.
+
+- *Living there.* A wood stove keeps people warm, wounds heal 30% faster in a bed, the garden and the hens give 1 food a day, and the workshop takes a quarter less time. Smoke, light and the track are noticed from half again as far as a cold camp. A camp has none of this, and 5% of its food spoils each morning.
+- *Building on to it,* in the workshop: trenches in the yard, heavy shutters, warning wires, a lookout post, an infirmary corner, a hidden way out. They stay with the cabin.
+- *Fighting there.* A raid on foot starts inside. The others take the windows, two of them the trenches, and move to the window that faces the soldiers. Kneel behind a sill (Z) and only your head shows; log walls stop rifle rounds. An automatic player that only stands and shoots at two squads holds about 5 raids in 10, and 7 in 10 with trenches and shutters. In a camp in the woods it holds 3 to 5 in 10.
+- *Losing it.* If soldiers take the main room with the radio still there, the game ends, as before. If the radio is out, they burn the cabin (6 in 10) or some of them move in. A hidden way out also saves the radio, and an armload each, when a raid you left to them goes badly.
+- *Leaving and coming back.* Pick Cabin and right-click wooded ground. A third of the stores waits in the cellar. If it still stands, move back in the same way. Soldiers may find it empty and burn it, or live in it; then it must be cleared. The map shows only what someone has seen, apart from the smoke of a fire.
+- *Balance.* Twenty food at the start became 15, because the cabin gives some. The careful automatic player wins 12 of 60 games, against 11 of 60 before.
+- *Old saves* open: a game still at the first camp goes on in the cabin, one that had moved goes on in its camp.
+- The intro says what the word meant, and shows the cabin. While they live there, the screen says cabin and radio room in place of camp and radio tent.
+- The house and its burned ruin are made by `art/blender/cabin.py`.
+- Tests: `node tests/cabin.test.js` and `node tests/cabin-page.test.js shots`.
 
 **One family, new jobs (Dec 24, 2026):** Brad: Derek, Brad and Rachel are siblings; Brad is married to Emily, Derek to Amanda, Rachel to Jake. Their jobs, also Brad's: Emily is the medic (an ER nurse), Amanda the cryptographer, Jake the mechanic, Derek the scout, Brad a cop, Rachel a teacher who can learn any role and teach it, and who runs the radio. The details are Claude's choice:
 

@@ -1,7 +1,7 @@
 // The firing range, without a screen: every weapon fires, the targets behave, and the game comes back untouched. node range.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,get G(){return G},P,F,RANGE,GUNS,WEAPONS,AMMO,SOLIDS,fEnter,fStep,fLeave,lead,rangeEnter,rangeStart,rangeLeave,takeGun,wearLevel,turnTargets,fitRangeCan,wipe,groupOf,hAt,woodAt,brushAt,pathAt,LIFE,AIM,handsDo,blow,dist,footAt,gunUp}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,get G(){return G},P,F,RANGE,GUNS,WEAPONS,AMMO,SOLIDS,fEnter,syncHouses,fStep,fLeave,lead,rangeEnter,rangeStart,rangeLeave,takeGun,wearLevel,turnTargets,fitRangeCan,wipe,groupOf,hAt,woodAt,brushAt,pathAt,LIFE,AIM,handsDo,blow,dist,footAt,gunUp}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -12,6 +12,7 @@ const { F, P, RANGE } = L;
 const land = () => JSON.stringify([500, 2000, 9400, 9000].flatMap(x => [900, 5000, 9200].map(y => [L.hAt(x, y), L.woodAt(x, y), L.brushAt(x, y)])));
 const real = L.newGame(7);
 L.step(0.5);
+L.syncHouses(); // the cabin is always open
 const before = JSON.stringify(real),
   ground = land(),
   walls = L.SOLIDS.length,

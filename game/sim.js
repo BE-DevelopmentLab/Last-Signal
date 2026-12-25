@@ -54,12 +54,13 @@ const near = (a, b, r) => Math.abs(a.x - b.x) < r && Math.abs(a.y - b.y) < r && 
 const spell = s => [...s].map(d => DIGITS[+d]).join(' ');
 
 function log(kind, text, at) {
+  text = homeWords(text);
   G.log.push({ t: G.t, kind, text, x: at && at.x, y: at && at.y });
   if (G.log.length > 400) G.log.shift();
   G.logN++;
 }
 function truth(text) {
-  G.truth.push({ t: G.t, text });
+  G.truth.push({ t: G.t, text: homeWords(text) });
 } // shown only when the game is over
 
 function newGame(seed) {
@@ -203,6 +204,7 @@ function fitGame(g) {
   if (g.goal) fitGoals(g, true);
   if (g.goal) fitFolk(g);
   if (g.en) fitPace(g);
+  if (g.camp) fitCabin(g);
   if (g.camp && g.stock) fitHands(g);
   if (g.holds && g.known) fitCaptives(g);
 }
@@ -1137,7 +1139,7 @@ function raidStep(dt) {
   }
   if (!here.length || (here.length < M.length && G.t < E.asm.by)) return;
   if (!E.asm.go) E.asm.go = G.t + rr(...ENEMY.hold);
-  if (!E.asm.warned && campPeople().length && dist(E.asm, G.camp) < 1500 && R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (isNight() ? 0.5 : 1)) {
+  if (!E.asm.warned && campPeople().length && dist(E.asm, G.camp) < 1500 && R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (cabinHas('lookout') ? CABIN.lookout.warn : 1) * (isNight() ? 0.5 : 1)) {
     E.asm.warned = true;
     const n = here.reduce((s, p) => s + p.n, 0);
     for (const p of here) G.known.enemy[p.id] = { x: p.x, y: p.y, n: p.n, t: G.t, src: 'camp', doing: ', gathering' };
@@ -1341,7 +1343,7 @@ function patrolStep(p, dt) {
     p.order = null;
     p.spot = { x: G.camp.x, y: G.camp.y };
     goPatrol(p, to);
-    if (campPeople().length && R() < 0.8) {
+    if (campPeople().length && R() < (cabinHas('lookout') ? 1 : 0.8)) {
       log(
         'bad',
         `An enemy patrol came close to camp and turned back in a hurry, heading ${compass(p, to)}. Assume they saw it. Stop them before they can report, move the camp, or be ready to lose it.`,
@@ -1367,16 +1369,22 @@ function raidArrives(p) {
     };
   if (G.raid && G.raid.state === 'auto') G.raid = null;
   if (dist(G.camp, p) < RAID.same) {
-    const us = strength(campTeams().flatMap(t => alive(t))) * 1.3,
+    const us = strength(campTeams().flatMap(t => alive(t))) * 1.3 * cabinStrength(),
       foe = all.reduce((s, q) => s + q.n, 0) * 0.8;
     if (us < foe * (0.8 + R() * 0.6)) {
-      lose('camp', campPeople().length ? 'The enemy found the camp and took it.' : 'The enemy walked into an empty camp and burned it.');
+      if (cabinSlip(foe, us)) {
+        E.camp = null;
+        E.raid = 0;
+        for (const q of G.patrols) if (q.mode === 'raid') end(q, 90);
+        return;
+      }
+      lose('camp', campPeople().length ? 'The enemy found the camp and took it, and the radio with it.' : 'The enemy walked into an empty camp and burned it.');
       return;
     }
     for (const t of campTeams()) casualties(t, (foe / (foe + us)) * 0.6, true);
     for (const q of all) q.n = Math.max(2, q.n - 2 - ri(3));
     for (const q of G.patrols) if (q.mode === 'raid') end(q, 120);
-    E.raid = G.t + rr(...RAID.again);
+    E.raid = G.t + rr(...RAID.again) * (atCabin() ? CABIN.again : 1);
     E.camp = { x: G.camp.x, y: G.camp.y };
     log('bad', 'A raid on the camp was beaten off. They know where you are and will be back within the day. Move the camp.', G.camp);
     return;
@@ -1389,6 +1397,13 @@ function raidArrives(p) {
   if (c) {
     startTrack(p, c);
     truth(`${p.id} patrol raided the empty camp and followed the tracks of the people who had left it.`);
+  }
+  if (G.cabin.st === 'left' && nearCabin(p)) {
+    // smoke is all that anyone sees from far off. Without any, nobody knows
+    const lost = cabinFalls();
+    if (lost === 'burned') G.known.cabin = lost;
+    log('bad', lost === 'burned' ? 'There is black smoke over the ridge where the cabin stands. They found it empty and burned it.' : 'They have been to the cabin and found nobody. There is no smoke.', p);
+    return;
   }
   log('good', 'Smoke from the old campsite. They raided it and found nobody.', p);
 }
@@ -2073,6 +2088,7 @@ function teamStep(t, dt) {
     }
   }
   holdStep(t, dt);
+  cabinLook(t);
   for (const q of G.trucks)
     if (!q.known && !q.owner && near(t, q, 350) && canSee(t, q)) {
       q.known = true;
@@ -3390,14 +3406,16 @@ function build(id) {
   const b = BUILDS[id],
     cost = Math.max(1, b.parts - (campHas('mechanic') ? 1 : 0));
   if (G.camp.job) return 'The workshop is busy.';
-  if (['mast', 'yagi', 'set', 'solar', 'stove'].includes(id) && G.camp[id]) return 'Already built.';
+  if (b.cabin && !atCabin()) return 'That can only be built at the cabin.';
+  if ((['mast', 'yagi', 'set', 'solar', 'stove'].includes(id) && G.camp[id]) || cabinHas(id)) return 'Already built.';
   if (G.camp.parts < cost || G.camp.batt < b.batt) return `Needs ${cost} parts${b.batt ? ` and ${b.batt} batteries` : ''}.`;
   if (!campPeople().length) return 'Nobody is at camp.';
   G.camp.parts -= cost;
   G.camp.batt -= b.batt;
-  G.camp.job = { id, t: G.t + (b.time || 180) * (campHas('mechanic') ? 0.5 : 1) };
+  G.camp.job = { id, t: G.t + buildTime(id) };
   return null;
 }
+const buildTime = id => (BUILDS[id].time || 180) * (campHas('mechanic') ? 0.5 : 1) * (atCabin() ? CABIN.bench : 1);
 const buildCost = id => Math.max(1, BUILDS[id].parts - (campHas('mechanic') ? 1 : 0));
 function campStep(dt) {
   const c = G.camp;
@@ -3496,7 +3514,7 @@ function campStep(dt) {
     }
     if (!m.path.length) {
       c.move = null;
-      log('good', `The new camp is set up at ${locName(c)}.`, c);
+      if (!(nearCabin(c) && cabinBack())) log('good', `The new camp is set up at ${locName(c)}.`, c);
     }
   }
   for (const q of G.contacts)
@@ -3510,15 +3528,27 @@ function moveCamp(at) {
   const c = G.camp;
   if (c.move) return 'Already moving.';
   if (!campPeople().length) return 'Nobody is at camp to move it.';
-  if (woodAt(at.x, at.y) < 0.35) return 'Choose somewhere in the trees.';
-  const p = findPath(c, at, false);
-  c.food = Math.floor(c.food * 0.65);
-  c.batt = Math.floor(c.batt * 0.7);
-  c.parts = Math.floor(c.parts * 0.7);
+  const home = atCabin(),
+    back = !home && nearCabin(at) && !['burned', 'post'].includes(cabinBelieved());
+  if (home && nearCabin(at)) return 'They live there already.';
+  if (back) at = CAMP0;
+  else if (woodAt(at.x, at.y) < 0.35) return 'Choose somewhere in the trees.';
+  const p = findPath(c, at, false),
+    left = {};
+  for (const k in CABIN.leaves) {
+    const keep = Math.floor(c[k] * (1 - CABIN.leaves[k]));
+    left[k] = Math.floor(c[k]) - keep;
+    c[k] = keep;
+  }
+  if (home) cabinLeave(left);
   c.mast = c.stove = false;
   c.job = null;
   c.ant = 'wire';
   c.move = { path: p, pack: G.t + 60 };
+  if (home) {
+    log('warn', 'We are leaving the cabin. A third of the stores stays in the cellar, and the raised antenna on its roof. The radio is off until the camp is up.', c);
+    return null;
+  }
   log('warn', 'Packing up. A third of the stores and the raised antenna stay behind. The radio is off until the new camp is up.', c);
   return null;
 }
@@ -3584,6 +3614,7 @@ function pack(t, item, on) {
 function morning() {
   const c = G.camp;
   townDay();
+  cabinMorning();
   eatDay();
   folkMorning();
   if (c.hungry > 3) {
@@ -3626,6 +3657,7 @@ function townDay() {
 }
 function lose(why, text) {
   if (G.over) return;
+  text = homeWords(text);
   G.over = { win: false, why, text, t: G.t };
   log('bad', text);
 }

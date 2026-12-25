@@ -225,7 +225,7 @@ const ok = (n, v, x = '') => {
   await p.keyboard.press('Space');
 
   // the radio
-  ok('the radio tent, at night', await ev(() => UI.room && isNight() && step_() === 'Look round the tent'));
+  ok('the radio room, at night', await ev(() => UI.room && isNight() && step_() === 'Look round the radio room'));
   await ev(() => {
     run(0.5);
     keys.add('d');

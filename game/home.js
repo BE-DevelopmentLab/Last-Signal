@@ -393,6 +393,7 @@ function enterHome() {
   syncHouses();
   syncTrucks(1);
   syncHands();
+  cabinShut(); // the cabin's walls belong to the valley
   STAGE = homeStage;
   if (!HOME.grp) buildHome();
   HOME.saved = SOLIDS.splice(0);

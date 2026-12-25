@@ -365,7 +365,12 @@ function sound(b, i) {
     ].map(([u, v]) => hAt(b.x + c * u * b.w + q * v * b.d, b.y - q * u * b.w + c * v * b.d)),
     y = lerp(hs[0], Math.max(hs[0], hs[1], hs[2], hs[3]), 0.7),
     color = SIDING[(i * 5) % 6],
-    o = building(b.kind, { state: boarded ? 'boarded' : '', standIn: () => drawnBuilding(b.kind, color, i * 31 + 7), seed: i * 31 + 7 });
+    o = building(b.kind, {
+      state: boarded ? 'boarded' : '',
+      standIn: () => drawnBuilding(b.kind, color, i * 31 + 7),
+      seed: i * 31 + 7,
+      ...(b.kind === 'cabin' ? { lights: 1 } : {}),
+    });
   o.position.set(b.x, y, b.y);
   o.rotation.y = b.r;
   scene.add(o);
@@ -732,6 +737,7 @@ function buildPlaces() {
     if (SITE[p.id]) SITE[p.id](q, p, r, b);
     q.done();
   }
+  cabinYard();
   flagPondSigns();
   highway();
   roadside();

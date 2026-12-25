@@ -10,7 +10,7 @@ const raidOn = () => !!G.raid && G.raid.state === 'foot',
 // Raiders on their way in. True: they wait where they are for now
 function raidNear(p) {
   const c = G.camp;
-  if (!S.raidAsk || G.raid || dist(p, c) > (isNight() ? RAID.notice[1] : RAID.notice[0]) || dist(G.en.camp || p, c) > RAID.same) return false;
+  if (!S.raidAsk || G.raid || dist(p, c) > raidNotice() || dist(G.en.camp || p, c) > RAID.same) return false;
   if (!campPeople().length) return false;
   if (F.t && F.hot()) return true; // one fight at a time
   const L = G.patrols.filter(q => q.mode === 'raid' && dist(q, p) < 700),
@@ -83,7 +83,7 @@ function raidFight() {
 }
 
 // ---- Getting the radio and the stores out ----
-const radioTent = () => ({ x: G.camp.x + RAID.tent[0], y: G.camp.y + RAID.tent[1] }),
+const radioTent = () => (atCabin() ? cabinSpot(CABIN.radio) : { x: G.camp.x + RAID.tent[0], y: G.camp.y + RAID.tent[1] }), // or the radio room of the cabin
   packers = () => {
     const c = radioTent();
     return lead() && dist(lead(), c) < RAID.reach ? standing().filter(m => dist(m, c) < RAID.reach && m.v < 4 && !m.aid && !m.carry) : [];
@@ -135,9 +135,10 @@ function raidFoot(dt) {
     c = G.camp,
     L = lead();
   packStep(dt);
+  raidShift();
   if (!r.burned && !raiders().length) return raidHeld();
   if (!r.burned) {
-    const in_ = q => dist(q, c) < RAID.camp;
+    const in_ = inCamp;
     // squads far from you are one point on the map, not people
     if ((F.foes.some(f => !f.dead && in_(f) && raiders().some(p => p.id === f.p)) || raiders().some(p => !p.fight && in_(p))) && !standing().some(in_))
       r.take += dt;
@@ -176,7 +177,7 @@ function raidHeld() {
   F.pack = false;
   unload(F.t);
   for (const k of ['rep', 'scanner', 'decoy']) while (F.t.bag[k] > 0 && atCamp(F.t)) pack(F.t, k, false);
-  E.raid = G.t + rr(...RAID.again);
+  E.raid = G.t + rr(...RAID.again) * (atCabin() ? CABIN.again : 1);
   E.camp = { x: G.camp.x, y: G.camp.y };
   truth('Your people held the camp against a raid.');
   log('bad', 'We held the camp. They know where you are and will be back within the day. Search the dead, then move the camp.', G.camp);
@@ -208,6 +209,13 @@ function raidTaken() {
   }
   G.en.camp = null;
   G.en.raid = 0;
+  if (atCabin()) {
+    const lost = cabinFalls();
+    G.known.cabin = lost;
+    log('bad', lost === 'burned' ? 'They have taken the cabin and set it on fire.' : 'They have taken the cabin. Nothing is burning, so some of them may mean to stay.', c);
+    tell('They have the cabin. You have the radio: get to the fallback.');
+    return;
+  }
   log('bad', 'They have taken the camp and are burning what was left in it.', c);
   tell('They have the camp. You have the radio: get to the fallback.');
 }
@@ -243,6 +251,7 @@ function raidOut(t) {
       p.path = findPath(p, c, 'foe');
     }
   }
+  if (atCabin()) cabinLeave(null); // nothing is left in it. What becomes of it is up to the raiders
   Object.assign(c, { x: t.x, y: t.y });
   c.batt += 1; // the one in the set
   for (const k in r.sent) c[k] += r.sent[k];
@@ -306,7 +315,7 @@ function raidLoad(g) {
     if (in_ && !p.out) Object.assign(p, { raid: true, x: r.from.x, y: r.from.y, mode: 'raid', hunt: null, path: findPath(r.from, g.camp, 'foe') });
     else if (p.mode === 'hunt' && p.hunt === t.id) Object.assign(p, { mode: 'rest', hunt: null, until: g.t + 60, path: [] });
   }
-  if (r.burned || (r.set && dist(t, g.camp) > RAID.camp)) {
+  if (r.burned || (r.set && !inCamp(t))) {
     raidOut(t);
     raidLeave(t);
     return;

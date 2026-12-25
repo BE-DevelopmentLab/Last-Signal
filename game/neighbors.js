@@ -237,7 +237,7 @@ function campJobs(c) {
       q = at(Math.sin(a) * 62, Math.cos(a) * 62);
     L.push(spotFor('guard', q, a));
   }
-  return L.filter(q => !inWall(q.x, q.y, 2) && !wetAt(q.x, q.y));
+  return L.filter(q => !inWall(q.x, q.y, 2) && !wetAt(q.x, q.y) && !(atCabin() && boxD(CABIN_AT, q) < 16));
 }
 // Everyone in one town, or everyone at camp who is not with you. Made when you come near, and kept while you are about
 function peopleSet(id) {
