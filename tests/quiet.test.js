@@ -1,7 +1,7 @@
 // Knives, suppressors and bows, without a screen: who notices, who is missed, and what people carry. node quiet.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,P,F,FIELD,QUIET,WEAPONS,AMMO,fEnter,fStep,fLeave,shoot,lead,handsNear,handsDo,giveSecond,giveWeapon,fitCan,changeWeapon,build,topUp,strike,flown,pathAt,fitGame,shedGear,armUp,noiseOf,takeKit,newKit,woodAt,riverD,brushAt,isWary,ROADS,ensureFoes,clearLine,atCamp}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,P,F,FIELD,QUIET,WEAPONS,AMMO,fEnter,fStep,fLeave,shoot,lead,handsNear,handsDo,tackleOdds,tackleNear,giveSecond,giveWeapon,fitCan,changeWeapon,build,topUp,strike,flown,pathAt,fitGame,shedGear,armUp,noiseOf,takeKit,newKit,woodAt,riverD,brushAt,isWary,ROADS,ensureFoes,clearLine,atCamp}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -208,6 +208,79 @@ check('the workshop makes a pistol suppressor', gear.canp === 1);
   check('everything is hidden', brad.weapon === 'none' && !brad.second && !brad.can);
   L.armUp(t);
   check('and taken back', brad.weapon === 'ar15' && brad.second.weapon === 'bow' && brad.can === 1);
+}
+// ---- From the front, with bare hands ----
+const luck = (v, f) => {
+  const r = Math.random;
+  Math.random = () => v;
+  try {
+    return f();
+  } finally {
+    Math.random = r;
+  }
+};
+{
+  const { p, A, m } = scene('BRAD', 1, [[0, 6, Math.PI]]);
+  const q = L.handsNear().find(o => o.do === 'tackle');
+  check('a soldier who faces you can be taken down by hand', !!q && !L.handsNear().some(o => o.do === 'knife'), q && q.label);
+  luck(0.01, () => L.handsDo('tackle'));
+  run(0.8, A);
+  check('it takes a moment, and neither of them shoots meanwhile', !A[0].dead && F.deed && m.cd > 0 && A[0].cd > 0);
+  run(1.2, A);
+  const c = F.caught[0];
+  check('then the soldier lies there disarmed, a prisoner', !!c && c.down && !!c.kit && !F.foes.some(f => !f.dead) && !F.deed, said.slice(-1)[0]);
+  check(
+    'who can be searched',
+    L.handsNear().some(o => o.do === 'frisk'),
+  );
+  check('and whose patrol is one short', p.n === 0 || p.out > G.t);
+  check('nobody was killed, and nobody else heard', !F.hot() && F.taken === 1);
+}
+{
+  const { A, m } = scene('BRAD', 1, [[0, 6, Math.PI]]);
+  const hp = m.hp;
+  luck(0.99, () => L.handsDo('tackle'));
+  run(0.5, A);
+  check('when it fails they hold on for a moment', !!F.deed && m.hp === hp);
+  run(0.8, A);
+  check('then the soldier tears loose and strikes', !F.deed && !A[0].dead && m.hp === hp - QUIET.tackle.blow && !F.caught.length, said.slice(-1)[0]);
+  check('you are thrown back and cannot shoot at once', m.cd > 0.5 && Math.hypot(m.x - A[0].x, m.y - A[0].y) > 6);
+  check('and the fight is on', F.hot());
+}
+{
+  const { A, m } = scene('BRAD', 2, [
+    [0, 6, Math.PI],
+    [30, 20, 0],
+  ]);
+  luck(0.01, () => L.handsDo('tackle'));
+  check('another soldier close by hears the struggle at once', F.hot());
+  run(2, A);
+  check(
+    'but it still ends with a prisoner, unless they shoot you first',
+    F.caught.length === 1 || m.hp < 100,
+    `${F.caught.length} taken, ${Math.round(m.hp)} hp`,
+  );
+}
+{
+  const { A, m } = scene('RACHEL', 1, [[0, 6, Math.PI]]);
+  const base = L.tackleOdds(m, A[0]);
+  A[0].rel = 1;
+  const busy = L.tackleOdds(m, A[0]);
+  A[0].rel = 0;
+  m.hp = 40;
+  const hurt = L.tackleOdds(m, A[0]);
+  check(
+    'it is an even chance, better against someone reloading, worse when you are hurt',
+    base === QUIET.tackle.odds && busy > base && hurt < base,
+    [base, busy, hurt].join(' '),
+  );
+  m.hp = 100;
+  Object.assign(A[0], { x: m.x, y: m.y + 25 });
+  check('not from further off than an arm reaches', !L.tackleNear(m).length);
+}
+{
+  const { A, m } = scene('DEREK', 1, [[0, 6, Math.PI]]);
+  check('a scout is better at it', L.tackleOdds(m, A[0]) > QUIET.tackle.odds);
 }
 {
   const g = JSON.parse(JSON.stringify(L.newGame(5)));

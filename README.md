@@ -380,3 +380,13 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - With the weapon up, everyone stands ready: knees bent and the chest forward.
 - Tests: recoil against published figures in `node tests/ballistics.test.js`; the rest in `node tests/shots-page.test.js shots`.
 - Not built yet: takedowns from the front (a leg trip and a hip throw), which come next.
+
+
+**Taking a soldier down from the front (Dec 25, 2026):** the sixth change Brad approved from the same clips. It is a risk, not a new easy way. The numbers are Claude's choice (`QUIET.tackle` in `data.js`).
+
+- A soldier who has seen you and stands within arm's reach can be taken down by hand (E, "Take the … down by hand", with the chance in words). The knife is still for those who have not noticed you. Not against a gun on a tripod, not while carrying or climbing.
+- It is a leg trip or a throw over the hip, picked by chance, and takes 1.7 seconds in which neither of you can shoot.
+- The chance is 50%, 20 more for Derek and Brad, 20 more when the soldier is reloading, shaken, pinned down or looking away, 20 less when you are wounded; never below 15% or above 90%.
+- When it works the soldier is unhurt and lies there as a prisoner, like one who gave up. When it fails you are thrown back, lose 18 health, cannot shoot for 1.6 seconds, and the patrol knows where you are.
+- It is not quiet: other soldiers within 45 hear the struggle either way.
+- Rules: `tackleNear`, `tackleOdds`, `tackleStart`, `tackleStep` in `quiet.js`, offered through `handsNear` in `hands.js`. Pictures: `TAKE` in `moves.js`, the fall is `FALL.by.throw` in `dying.js`.

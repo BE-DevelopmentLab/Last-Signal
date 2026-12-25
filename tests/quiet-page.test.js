@@ -135,6 +135,73 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     for (let i = 0; i < 40; i++) fStep(1 / 30);
   });
   check('and kills without a fight', await ev(() => F.bodies.length === 1 && !F.hot()));
+  // ---- From the front, by hand ----
+  const grab = async (kind, luck) =>
+    ev(
+      ([kind, luck]) => {
+        squad(2, [
+          [0, 7, Math.PI],
+          [70, 130],
+        ]);
+        const L = lead(),
+          f = F.foes[0];
+        L.hp = 100;
+        L.h = 0;
+        f.h = Math.atan2(L.x - f.x, L.y - f.y);
+        f.alert = f.seenT = 1e9;
+        const q = G.patrols.find(p => p.id === f.q) || G.patrols[0];
+        q.fight = q.fight || { t: 0 };
+        f.cd = 9;
+        const offer = handsNear().find(o => o.do === 'tackle'),
+          rnd = Math.random;
+        Math.random = () => luck;
+        if (offer) handsDo('tackle');
+        Math.random = rnd;
+        if (F.deed && kind) F.deed.kind = f.tk.kind = kind;
+        const was = F.caught.length;
+        let low = 99,
+          n = 0;
+        while (n++ < 30 && F.deed) {
+          f.cd = 9;
+          fStep(1 / 30);
+          __ls.draw();
+        }
+        const mid = !!F.deed && F.deed.do === 'tackle';
+        while (n++ < 200 && (F.deed || n < 120)) {
+          F.foes.forEach(o => (o.cd = 9));
+          fStep(1 / 30);
+          __ls.draw();
+        }
+        const c = F.caught[F.caught.length - 1];
+        return {
+          offer: offer && offer.label,
+          mid,
+          got: F.caught.length - was,
+          hp: L.hp,
+          hot: F.hot(),
+          dead: f.dead,
+          far: c ? Math.hypot(c.x - L.x, c.y - L.y) : -1,
+        };
+      },
+      [kind, luck],
+    );
+  let tk = await grab('trip', 0);
+  await shot('tackle-trip');
+  check('a soldier who faces you can be taken down by hand', !!tk.offer && tk.mid, JSON.stringify(tk));
+  check('and ends as a prisoner at your feet, unhurt', tk.got === 1 && tk.far < 12 && tk.hp === 100, JSON.stringify(tk));
+  tk = await grab('throw', 0);
+  await shot('tackle-throw');
+  check('the throw over the hip ends the same way', tk.got === 1 && tk.far < 12, JSON.stringify(tk));
+  tk = await grab('', 0.999);
+  await shot('tackle-fails');
+  check('when it fails you are hurt, nobody is taken, and the fight is on', tk.got === 0 && tk.hp < 100 && tk.hot && !tk.dead, JSON.stringify(tk));
+  await ev(() => {
+    const L = lead();
+    L.hp = 100;
+    L.cd = L.sup = 0;
+    delete L.lost;
+    F.caught.length = 0;
+  });
   // ---- The bow ----
   await ev(() => {
     squad(2, [

@@ -753,6 +753,12 @@ function handsNear() {
       add('knife', knifeWords(f), f, -1, knifeSecs(L.id), () => {});
       A[A.length - 1].foe = f;
     }
+  // someone who has seen you, within arm's reach: quiet.js
+  if (!L.carry)
+    for (const f of tackleNear(L).slice(0, 1)) {
+      add('tackle', tackleWords(L, f), f, -1, QUIET.tackle.secs, () => {});
+      A[A.length - 1].foe = f;
+    }
   const h = houseAt(L);
   if (h && !hot)
     for (const s of spotsLeft(h)) {
@@ -831,6 +837,7 @@ function handsDo(what) {
   }
   const q = handsNear().find(o => o.do === what);
   if (!q) return;
+  if (what === 'tackle') return tackleStart(L, q.foe);
   if (!q.need) return q.go();
   F.deed = { ...q, at: 0, who: L.id };
 }
@@ -845,6 +852,7 @@ function handsStep(L, moving, dt) {
   }
   const D = F.deed;
   if (!D) return;
+  if (D.do === 'tackle') return tackleStep(L, D, dt); // once you have hold of them there is no stepping away
   if (moving || F.hot() || F.ride || D.who !== L.id || dist(L, D) > 40) {
     F.deed = null;
     return;

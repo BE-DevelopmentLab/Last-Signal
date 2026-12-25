@@ -73,6 +73,29 @@ const QUIET = {
   bow: { sure: 0, hint: 18, far: 0, flash: 0, fall: 18, heat: 0 },
   // from behind. behind: how far round from where they look you must be, in radians. secs: how long it takes, and for a scout or a soldier
   knife: { reach: 9, behind: 1.7, secs: 1.9, skilled: 1.2, fall: 13, gap: 1.9, lay: 1.7 }, // gap: how close behind them. lay: seconds to let the body down and get up, which only shows
+  // from the front, with bare hands, on a soldier who has seen you. reach: how close. secs: how long it takes. odds: the chance for an ordinary person,
+  // skilled: more for a scout or a soldier, busy: more when they are reloading, in shock, pinned or looking away by more than flank radians, hurt:
+  // less when you are wounded, and again with a bad arm. breaks: how far through they tear loose when it fails. blow: what that costs you. stun: seconds
+  // you cannot shoot after it. shove: how far you are thrown back. noise: how close other soldiers hear the struggle. fall: as for the knife, once
+  // they are down. gap: how close you stand
+  tackle: {
+    reach: 10,
+    secs: 1.7,
+    odds: 0.5,
+    skilled: 0.2,
+    busy: 0.2,
+    hurt: 0.2,
+    flank: 1,
+    least: 0.15,
+    most: 0.9,
+    breaks: 0.55,
+    blow: 18,
+    stun: 1.6,
+    shove: 5,
+    noise: 45,
+    fall: 30,
+    gap: 3.2,
+  },
   steps: 0.6, // someone walking hears this much of that
   looks: { day: 170, night: 60, wide: 1.1 }, // how far off, and how far to either side, a soldier sees another one fall
   missed: [18, 35], // before the others notice that someone is gone

@@ -17,6 +17,7 @@ const FALL = {
     arm: { legs: 0.8, push: 6, tense: 0.8, clutch: 0.8 },
     leg: { legs: 0.4, push: 4, tense: 1.1 },
     bled: { legs: 1.5, push: 0, tense: 1.5, clutch: 1.4, fold: 0.7 },
+    throw: { legs: 0, push: 0, tense: 0.2 }, // taken down by hand: quiet.js. They are not hurt, and lie where they land
     knife: { legs: 1.1, push: -3, tense: 0.9, clutch: 0.9 },
     blast: { legs: 0, push: 0, tense: 0.15 },
     car: { legs: 0, push: 0, tense: 0.15 },
@@ -153,7 +154,7 @@ function startFall(g, m) {
     was = m.was || m,
     hit = was.hitBy && F.s - was.hitBy.t < 0.35 ? was.hitBy : { zone: was.hitBy ? 'bled' : 'chest', a: (was.h || 0) + Math.PI, E: 0 },
     kind = FALL.by[hit.zone] || FALL.by.chest,
-    shot = !['knife', 'blast', 'car', 'bled'].includes(hit.zone),
+    shot = !['knife', 'blast', 'car', 'bled', 'throw'].includes(hit.zone),
     how = shot ? { ...kind, legs: kind.legs * (0.35 + Math.random() * 0.65) } : kind,
     k = FIELD.scale,
     S_ = (m.fall = {
@@ -199,6 +200,19 @@ function startFall(g, m) {
     for (const n of PT) {
       const q = 0.75 + Math.random() * 0.5 + (n[0] === 'a' || n[0] === 'k' ? 0.25 : 0);
       push(n, dx * f * 0.8 * q + any() * 9, Math.min(15, f * 0.36) * q, dz * f * 0.8 * q + any() * 9);
+    }
+  } else if (hit.zone === 'throw') {
+    // off their feet already, and going the way they were sent: backward off a leg trip, forward and over from a throw
+    const over = hit.kind === 'throw';
+    for (const n of PT) {
+      const top = n[0] === 's' || n === 'hd' || n[0] === 'e' || n[0] === 'w',
+        feet = n[0] === 'a' || n[0] === 'k';
+      push(
+        n,
+        dx * (over ? (feet ? 14 : 6) : top ? 3.5 : 1),
+        over ? (feet ? -6 : -16) : top ? -9 : feet ? 7 : -2,
+        dz * (over ? (feet ? 14 : 6) : top ? 3.5 : 1),
+      );
     }
   } else if (hit.zone === 'car') {
     const f = Math.min(60, hit.v || 20);
