@@ -72,7 +72,7 @@ const QUIET = {
   canp: { sure: 30, hint: 90, far: 200, flash: 60, fall: 22, heat: 2 },
   bow: { sure: 0, hint: 18, far: 0, flash: 0, fall: 18, heat: 0 },
   // from behind. behind: how far round from where they look you must be, in radians. secs: how long it takes, and for a scout or a soldier
-  knife: { reach: 9, behind: 1.7, secs: 1.9, skilled: 1.2, fall: 13 },
+  knife: { reach: 9, behind: 1.7, secs: 1.9, skilled: 1.2, fall: 13, gap: 1.9, lay: 1.7 }, // gap: how close behind them. lay: seconds to let the body down and get up, which only shows
   steps: 0.6, // someone walking hears this much of that
   looks: { day: 170, night: 60, wide: 1.1 }, // how far off, and how far to either side, a soldier sees another one fall
   missed: [18, 35], // before the others notice that someone is gone
@@ -455,6 +455,26 @@ const FIELD = {
   see: [185, 72], // how far a soldier spots you in the open and in the woods, before stealth, light and night
   downTime: 40,
   foeFire: 5, // downTime: seconds to reach someone who is down. foeFire: how many soldiers shoot at once
+};
+// Getting over low things on foot (climb.js). In metres and seconds
+const OVER = {
+  top: 1.35, // the highest they get over
+  wide: 1.3, // and the thickest
+  wideCar: 2.3, // they slide across a hood
+  cars: {
+    sedan: [
+      [1.2, 2.6, 0.98],
+      [-2.7, -1.8, 1.02],
+    ],
+    pickup: [[1.3, 2.6, 1.08]],
+  }, // from where to where on a car (its front is +), and how high it is there
+  square: 0.62, // how straight at it they must go: 1 is square on
+  stride: 0.2, // running, they take off this many seconds before it
+  push: 0.35, // walking, they start over after leaning on it this long
+  reach: 4, // map units from it at which Space works
+  land: { run: 4, walk: 1.2 }, // map units beyond it where they come down
+  drop: 1.4, // the ground on the far side may be this much higher or lower
+  secs: { run: 0.62, walk: 1.15, slide: 0.25 },
 };
 // Rifle scopes, with their least and most power and the one they start at. The reticles are in scopes.js, and GUNS says which gun has which
 const SCOPES = {

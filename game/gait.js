@@ -14,9 +14,10 @@ const GAIT = {
   shuffle: 0.75, // the same standing still: then they take a small step
   twist: 0.6, // and how far they turn over their feet before they step round
   stepSecs: 0.34,
-  crouch: 2.7, // how much lower the hips are when they sneak, and on one knee
+  crouch: 3.1, // how much lower the hips are when they sneak, and on one knee
   kneel: 4.3,
-  lean: 0.5, // how much of the true lean for a change of speed is shown
+  stoop: 0.3, // how much further their backs bend when they sneak, in radians. The head stays up
+  lean: 0.65, // how much of the true lean for a change of speed is shown
   tuck: 0.12,
   away: 0.3, // seconds out of sight, after which their feet are no longer where they were
   gone: 6, // map units in one picture beyond their pace: they were moved, and did not walk
@@ -160,6 +161,11 @@ function restPose(g) {
   }
   for (const k in R_.rest) g.bones[k].quaternion.copy(R_.rest[k]);
   g.bones.pelvis.position.copy(R_.at);
+  if (g.hold) {
+    g.bones.rifle.position.copy(g.hold.at);
+    g.bones.rifle.quaternion.copy(g.hold.q);
+  }
+  if (g.knife) g.knife.visible = false;
 }
 
 // ---- The state of a person ----

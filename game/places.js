@@ -792,7 +792,8 @@ function yards(own, r, single) {
     for (let u = -w - 1; u < w + 1.4; u += 1.72) {
       const v = d + (STRUCT[b.kind].porch || 0) + 1.6;
       if (Math.abs(u) < 1.5 || r() < 0.2 || !free(u, v, 5)) continue;
-      p.put(u, v, (r() - 0.5) * 0.06, o => L.push(o));
+      const q = p.put(u, v, (r() - 0.5) * 0.06, o => L.push(o));
+      HURDLES.push({ x: q.x, y: q.y, w: 4.3, d: 0.25, r: b.r, h: 4.4, m: 'fence' });
     }
     crowd(p.g, 'picket', L, o => {
       const m = surf('plank', '#c9c2b4');
@@ -1145,6 +1146,18 @@ function wireFence(p, L) {
         o.position.copy(c);
         o.rotation.y = x + y;
         posts.push(o);
+        if (last && last.distanceTo(c) < 24) {
+          const a = last.clone().add(p.g.position);
+          HURDLES.push({
+            x: (a.x + x) / 2,
+            y: (a.z + y) / 2,
+            w: Math.hypot(x - a.x, y - a.z) / 2,
+            d: 0.2,
+            r: -Math.atan2(y - a.z, x - a.x),
+            h: 6.2,
+            m: 'fence',
+          });
+        }
         if (last && last.distanceTo(c) < 24) for (const h of [2.2, 4, 5.8]) beam(p.g, last.clone().setY(last.y + h), c.clone().setY(c.y + h), 0.07, line, 3);
       }
       last = ok ? c : null;

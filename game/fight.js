@@ -291,10 +291,12 @@ function walk(m, dx, dy, sp, dt) {
     m.v = 0;
     return;
   }
+  if (m.over) return; // on the way over something: climb.js
   dx /= n;
   dy /= n;
   const back = m.eyes == null ? 1 : lerp(FIELD.backward, 1, clamp(1 + Math.cos(Math.atan2(dx, dy) - m.eyes), 0, 1)),
     v = back * sp * (m.limp ? 0.75 : 1) * (gunOf(m).slow || 1) * lerp(1, clamp(speedAt(m, { x: m.x + dx * 20, y: m.y + dy * 20 }), 0.25, 1.05), FIELD.steep);
+  if (climbs(m, dx, dy, v, dt)) return;
   let x = m.x + dx * v * dt,
     y = m.y + dy * v * dt;
   // walking for a while and getting nowhere, as between a trunk and a wall: turn the other way
@@ -559,7 +561,7 @@ function shoot(who, a, foe, opt = {}) {
   const p = foe ? null : P(who.id),
     g = gunOf(who),
     hush = p ? hushOf(p) : null; // quiet.js
-  if (who.cd > 0 || who.rel > 0) return false;
+  if (who.cd > 0 || who.rel > 0 || who.over) return false;
   if (who.mag <= 0) {
     reload(who, foe);
     return false;
@@ -686,6 +688,7 @@ function hitMan(m) {
   if (m.fatal) return manDies(m);
   if ((m.hp < 60 || m.bleed) && !p.wound) p.wound = 2880;
   if (m.hp <= 0 && !m.down) {
+    offOver(m);
     m.down = FIELD.downTime;
     m.hp = 0;
     m.bleed = 0;
@@ -697,6 +700,7 @@ function hitMan(m) {
 function manDies(m) {
   const t = F.t,
     p = P(m.id);
+  offOver(m);
   m.dead = true;
   m.down = 1e9; // nobody aims at them or tends them from here on
   drop(t, p, 'gone');
@@ -744,6 +748,7 @@ const calm = (p, rest) => {
 // hush: how close another soldier must be to hear them fall, when nothing louder gave it away. One of QUIET
 function killFoe(f, bled, hush) {
   if (F.range) return rangeDown(f, bled);
+  offOver(f);
   f.dead = true;
   f.hp = 0;
   const p = squadOf(f);
@@ -1217,6 +1222,7 @@ function fStep(dt) {
   arrowsStep();
   handsStep(L, moving, dt);
   neighborsStep(L, dt);
+  overStep(dt);
   // firing: you, then everyone else by their orders
   const mine = { aim: 'chest', far: dist(L, F.aim), z: F.aim.z, spread: (F.ads ? FIELD.held : F.aim.z != null ? FIELD.hip : 1) * (L.low || !moving ? 0.7 : 1) };
   F.wide = GUNS[P(L.id).weapon].spread * mine.spread * (L.v > 3 ? 2.2 : 1); // for the sights

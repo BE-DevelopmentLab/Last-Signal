@@ -125,6 +125,7 @@ function giveCan(g, gun, short) {
   o.position.set(at.x, at.y, far + len / 2 - 0.35);
   o.castShadow = true;
   g.top.add(o);
+  gun.attach(o); // it goes where the weapon goes
   g.muz += len - 0.35;
   if (g.muzAt) g.muzAt.z += len - 0.35;
 }

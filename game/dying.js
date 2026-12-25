@@ -214,15 +214,83 @@ function startFall(g, m) {
   // which way they go when nothing pushes them: a little to one side, and forward more often than back
   const a = (was.h || 0) + any() * 2.4;
   S_.lean = [Math.sin(a), Math.cos(a)];
+  if (hit.zone === 'knife' && was.grab) layDown(S_, was.h);
   // the gun leaves the hands
   if (g.build.gun) {
     const G_ = g.build.gun,
       w = q => g.top.localToWorld(q.clone());
-    S_.gun = { m: w(G_.m), s: w(G_.s), up: new THREE.Vector3(0, 1, 0), free: how.tense * (0.25 + Math.random() * 0.5), len: G_.m.distanceTo(G_.s) * k };
+    // from wherever they were holding it
+    const now = g.bones.rifle,
+      moved = q => q.clone().sub(G_.at).applyQuaternion(G_.q.clone().invert()).applyQuaternion(now.quaternion).add(now.position);
+    S_.gun = {
+      m: w(moved(G_.m)),
+      s: w(moved(G_.s)),
+      up: new THREE.Vector3(0, 1, 0),
+      free: how.tense * (0.25 + Math.random() * 0.5),
+      len: G_.m.distanceTo(G_.s) * k,
+    };
     S_.gun.mo = S_.gun.m.clone();
     S_.gun.so = S_.gun.s.clone();
   }
   return S_;
+}
+// Killed from behind, they are not dropped: whoever holds them (moves.js) lets them down on their back, sitting first, with the legs out in front.
+// This is where every point ends, measured like a figure from the middle of the chest: to their left, up, and toward the feet
+function layDown(S_, h) {
+  const { p, k, len } = S_,
+    x = (p.sl.x + p.sr.x) / 2,
+    y = (p.sl.z + p.sr.z) / 2,
+    sx = Math.sin(h),
+    sz = Math.cos(h),
+    back = len.bsl / k,
+    hip = back + 1,
+    to = {};
+  for (const [n, u, v, w] of [
+    ['sl', 1.85, 1.7, 0],
+    ['sr', -1.85, 1.5, 0],
+    ['hd', 0.4, 1.5, -2.3],
+    ['b', 0, 1.3, back * 0.95],
+    ['hl', 0.95, 1.2, hip],
+    ['hr', -0.95, 1.2, hip],
+    ['kl', 1.5, 2.3, hip + 3.9],
+    ['kr', -1.4, 0.9, hip + 4.1],
+    ['al', 1.8, 0.8, hip + 7.6],
+    ['ar', -2.1, 0.8, hip + 8.1],
+    ['el', 3.9, 0.7, 1.4],
+    ['wl', 4.1, 0.6, 3.8],
+    ['er', -3.4, 0.8, 1.6],
+    ['wr', -1, 2.4, 2.6],
+  ]) {
+    const X = x + (sz * u + sx * (w - 0.4)) * k,
+      Z = y + (-sx * u + sz * (w - 0.4)) * k;
+    to[n] = new THREE.Vector3(X, hAt(clamp(X, 0, W), clamp(Z, 0, W)) + v * k, Z);
+  }
+  S_.held = { secs: 0.95, to, from: Object.fromEntries(PT.map(n => [n, p[n].clone()])) };
+  S_.how = { ...S_.how, legs: 0, tense: 0.01, clutch: 0 };
+}
+function letDown(S_) {
+  const { p, o, held: H } = S_,
+    t = S_.s / H.secs;
+  for (const n of PT) {
+    const c = n[0],
+      u =
+        c === 'h' && n !== 'hd'
+          ? sstep(0, 0.72, t)
+          : c === 'k' || c === 'a'
+            ? sstep(0.05, 0.85, t)
+            : c === 'b'
+              ? sstep(0, 0.85, t)
+              : c === 'e' || c === 'w'
+                ? sstep(0, 1, t)
+                : sstep(0.08, 1, t);
+    p[n].copy(H.from[n]).lerp(H.to[n], u);
+  }
+  for (let i = 0; i < 6; i++) for (const [a, b] of TIES) tie(p, a, b, S_.len[a + b], 0);
+  for (const n of PT) {
+    p[n].y = Math.max(p[n].y, fallFloor(S_, p[n].x, p[n].z) + THICKNESS[n] * S_.k * 0.9);
+    o[n].copy(p[n]);
+    S_.b[n].copy(p[n]);
+  }
 }
 const fallFloor = (S_, x, z) => hAt(clamp(x, 0, W), clamp(z, 0, W)) + S_.floor;
 function fallStep(S_) {
@@ -238,6 +306,11 @@ function fallStep(S_) {
     face = FVEC[8].crossVectors(x, up_), // where the chest faces
     hipX = FVEC[9].subVectors(p.hl, p.hr).normalize(),
     ahead = FVEC[10].crossVectors(hipX, FVEC[11].subVectors(p.b, mid).normalize());
+  if (S_.held && s < S_.held.secs) {
+    letDown(S_);
+    if (S_.gun) gunFall(S_, s);
+    return;
+  }
   const sinks = (p.hl.y - o.hl.y + p.hr.y - o.hr.y) / 2; // how fast the hips go up or down
   for (const n of PT) {
     // a tense body is stiff, and nothing moves faster than a fall or a push could make it
@@ -480,7 +553,7 @@ function fallOn(S_, m, dt) {
   }
   let v = 0;
   for (const n of PT) v = Math.max(v, S_.p[n].distanceTo(S_.o[n]) / FALL.step);
-  S_.still = v < 1.6 && S_.s > (S_.how.legs || 0) + 0.5 ? S_.still + dt : 0;
+  S_.still = v < 1.6 && S_.s > (S_.held ? S_.held.secs : S_.how.legs || 0) + 0.5 ? S_.still + dt : 0;
   if ((S_.still > 0.35 && (!S_.gun || (S_.gun.down && Math.abs(S_.gun.m.y - S_.gun.mo.y) < 0.002))) || S_.s > FALL.most) S_.asleep = true;
 }
 // Puts a figure's bones where the points are
@@ -488,6 +561,7 @@ function layOut(g, S_) {
   const { p, k } = S_,
     by = g.bones,
     B = buildOf(g);
+  restPose(g); // it was put on its feet a moment ago, to see how they stood
   g.fell = true;
   const mid = FVEC[5].addVectors(p.hl, p.hr).multiplyScalar(0.5),
     q = axes(p.hl, p.hr, FVEC[6].subVectors(p.b, mid), FQUA[0]).multiply(B.pelvis),

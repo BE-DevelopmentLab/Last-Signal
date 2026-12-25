@@ -222,8 +222,8 @@ function knifeStep(L, D, dt) {
   if (f.dead) return void (F.deed = null);
   // held from behind: neither walks, looks nor calls
   f.heldT = F.s + 0.15;
-  const x = f.x - Math.sin(f.h) * 3,
-    y = f.y - Math.cos(f.h) * 3,
+  const x = f.x - Math.sin(f.h) * QUIET.knife.gap,
+    y = f.y - Math.cos(f.h) * QUIET.knife.gap,
     k = 1 - Math.exp(-dt * 12);
   if (!inWall(x, y, 1.3)) {
     L.x += (x - L.x) * k;
@@ -234,8 +234,12 @@ function knifeStep(L, D, dt) {
   L.low = false;
   Object.assign(D, { x: f.x, y: f.y });
   D.at += dt / D.need;
+  f.grab = f.grab || {}; // for the picture: moves.js
+  f.grab.at = Math.min(1, D.at);
+  L.grab = { by: L.id };
   if (D.at < 1) return;
   F.deed = null;
+  L.laid = { t: F.s, f };
   f.hp = 0;
   f.fatal = true;
   f.hitBy = { zone: 'knife', a: f.h, t: F.s };
