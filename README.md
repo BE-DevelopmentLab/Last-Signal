@@ -12,6 +12,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `raid.js` | A raid on the camp, fought on foot |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
+| `climb.js`, `moves.js` | Getting over walls, fences and car hoods; how climbing, the knife and a lowered weapon look |
 | `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
@@ -359,3 +360,12 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The careful automatic player wins 28 of 108 games, the same as before. It never tries a rescue, but moves the camp in time.
 - Not in yet: prisoners being moved or freed on the road, and ropes you can see.
 - Tests: `node tests/captive.test.js` checks the rules, `node tests/captive-page.test.js <folder>` plays them in the real page.
+
+**Climbing, the knife and how people carry themselves (Dec 24, 2026):** Brad sent two clips of another game and asked for improvements to "the stealth knife takedown and body mechanics and obstacles clearance". Numbers and details are Claude's choice (`OVER` in `data.js`).
+
+- Run at a barrier, a low wall or sandbags and they vault it without stopping. Walk into it and they climb it after a moment. Sneaking, they stay behind it, unless you press Space. Up to 1.35 m high and 1.3 m thick, with room to land.
+- They slide across the hood of a sedan or a pickup. Wire and picket fences, which everyone used to walk through, are climbed too.
+- Your team does the same. Soldiers do it once a fight has started. Nobody shoots on the way over, and up there anyone can see you.
+- The knife: an arm round the neck, pulled back off balance, the stab, and the body is let down on its back. The time it takes and who notices are unchanged.
+- Sneaking is lower, with a bent back. Between shots the weapon hangs low, and running it is held across the chest.
+- Tests: `node tests/climb.test.js`, and `node tests/climb-page.test.js shots` in the real page.

@@ -51,7 +51,7 @@ function goWith(t) {
   $('menu').hidden = true;
   setAfoot(t);
   toast(
-    `W A S D to move, Shift to run, Z to sneak. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    `W A S D to move, Shift to run, Z to sneak, Space to climb over what is in front of you. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
   );
   holdMouse();
@@ -553,6 +553,7 @@ function handActs(t) {
   const h = !F.ride && !hot && lead() && houseAt(lead());
   if (h && spotsLeft(h).length)
     a.push(['do:ransack', F.ransack ? 'Stop searching' : F.men.length > 1 ? `Everyone search the ${houseName(h)}` : `Search the whole ${houseName(h)}`]);
+  if (overAhead()) a.push(['over', 'Climb over (Space)']);
   if (!F.ride && !hot && t.bag.charge) a.push(['do:charge', `Place a charge (G), ${t.bag.charge} left`]);
   if (!F.ride && atCamp(t) && G.camp.gear.charge && hasRoom(t, 'charge')) a.push(['take', `Take an explosive charge, ${G.camp.gear.charge} here`]);
   const n = lead() ? chargesOn(lead()).length : 0;
@@ -630,6 +631,7 @@ function fieldAct(o) {
     fieldHud();
     return;
   }
+  if (o === 'over') return void climbNow();
   if (o.startsWith('do:') || o === 'blow' || o === 'take') {
     if (o === 'blow') {
       w = blow();
@@ -998,9 +1000,17 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     low = m.low && !lie,
     // poses change over a moment, not from one frame to the next
     soft = (key, want, rate) => (m[key] = m[key] == null ? want : m[key] + (want - m[key]) * (1 - Math.exp(-dt * rate))),
+    // sneaking they bend low over their knees, unless they have the sights up
+    stoop = soft('stp', low && (m.v || 0) > 1 && !aiming(m) ? GAIT.stoop : 0, 7),
     v = soft('sv', m.v || 0, 12),
     lo = soft('slo', low ? 1 : 0, 10);
   const real = GAIT.on && !!p.g.bones && !lie; // recorded motion: gait.js
+  if (GAIT.on && p.g.bones && p.g.hold === undefined) {
+    // what the figure is like as built, before anything moves it
+    restPose(p.g);
+    holdOf(p.g);
+    buildOf(p.g);
+  }
   if (real) m.ph = m.ph ?? 0;
   else {
     restPose(p.g);
@@ -1026,7 +1036,9 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.L.k.rotation.x = lerp(Math.max(0, -S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.top.rotation.x =
-    soft('sb', low ? 0.3 : (m.v || 0) > FIELD.ours * 1.19 ? 0.2 : 0, 10) - (low ? 0.03 : 0.07) * (m.kick || 0) + (lie ? 0 : (m.tilt || 0) + leanTo(m, dt));
+    soft('sb', low ? 0.3 + stoop : (m.v || 0) > FIELD.ours * 1.19 ? 0.26 : 0, 10) -
+    (low ? 0.03 : 0.07) * (m.kick || 0) +
+    (lie ? 0 : (m.tilt || 0) + leanTo(m, dt));
   g.top.position.y = 7.6;
   const firing = F.s - (m.shotT ?? -9) < 0.8;
   const aside = firing ? wrap((m.ah ?? m.h) - m.h) : 0,
@@ -1058,6 +1070,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
       talk: o.talk || 0,
       work: o.work,
     });
+  if (real) moveStep(g, m, dt, { v, lo, stoop, free: weapon === 'none' });
   g.visible = true;
   m.fig = g;
   m.figN = FX.n;
