@@ -181,32 +181,32 @@ const got = {};
 for (tents of [false, true]) {
   if (process.argv[3] && process.argv[3] !== (tents ? 'camp' : 'cabin')) continue;
   console.log(tents ? '     In a camp in the woods:' : '     At the cabin:');
-for (const [name, squads, h, think] of [
-  ['stand and fight', 2, 14, stay],
-  ['stand and fight three squads', 3, 14, stay],
-  ['radio, then run', 2, 14, leave(false)],
-  ['radio and stores, then run', 2, 14, leave(true)],
-  ['fight, then get out', 2, 14, late],
-  ['radio, then run, at night', 2, 23, leave(false)],
-]) {
-  const s = { held: 0, out: 0, lost: 0, foot: 0 },
-    left = [];
-  let secs = 0,
-    food = 0;
-  for (let k = 1; k <= runs; k++) {
-    const G = raid(k * 17, squads, h);
-    if (!run(60, L.raidAsks)) continue;
-    const o = play(G, think);
-    s[o.state]++;
-    secs += o.s;
-    left.push(G.people.filter(p => L.core(p) && p.st === 'ok').length);
-    if (o.state === 'out') food += G.camp.food;
+  for (const [name, squads, h, think] of [
+    ['stand and fight', 2, 14, stay],
+    ['stand and fight three squads', 3, 14, stay],
+    ['radio, then run', 2, 14, leave(false)],
+    ['radio and stores, then run', 2, 14, leave(true)],
+    ['fight, then get out', 2, 14, late],
+    ['radio, then run, at night', 2, 23, leave(false)],
+  ]) {
+    const s = { held: 0, out: 0, lost: 0, foot: 0 },
+      left = [];
+    let secs = 0,
+      food = 0;
+    for (let k = 1; k <= runs; k++) {
+      const G = raid(k * 17, squads, h);
+      if (!run(60, L.raidAsks)) continue;
+      const o = play(G, think);
+      s[o.state]++;
+      secs += o.s;
+      left.push(G.people.filter(p => L.core(p) && p.st === 'ok').length);
+      if (o.state === 'out') food += G.camp.food;
+    }
+    got[name + (tents ? ', camp' : '')] = s;
+    console.log(
+      `     ${name}: ${JSON.stringify(s)}, ${(left.reduce((a, b) => a + b, 0) / left.length).toFixed(1)} of six left, ${Math.round(secs / runs)} s, food saved ${(food / (s.out || 1)).toFixed(1)}`,
+    );
   }
-  got[name + (tents ? ', camp' : '')] = s;
-  console.log(
-    `     ${name}: ${JSON.stringify(s)}, ${(left.reduce((a, b) => a + b, 0) / left.length).toFixed(1)} of six left, ${Math.round(secs / runs)} s, food saved ${(food / (s.out || 1)).toFixed(1)}`,
-  );
-}
 }
 check('holding the camp is possible, and rare', got['stand and fight'].held < runs * 0.7);
 check('three squads are too many', got['stand and fight three squads'].held <= runs * 0.2);

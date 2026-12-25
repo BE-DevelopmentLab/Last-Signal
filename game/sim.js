@@ -1139,7 +1139,12 @@ function raidStep(dt) {
   }
   if (!here.length || (here.length < M.length && G.t < E.asm.by)) return;
   if (!E.asm.go) E.asm.go = G.t + rr(...ENEMY.hold);
-  if (!E.asm.warned && campPeople().length && dist(E.asm, G.camp) < 1500 && R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (cabinHas('lookout') ? CABIN.lookout.warn : 1) * (isNight() ? 0.5 : 1)) {
+  if (
+    !E.asm.warned &&
+    campPeople().length &&
+    dist(E.asm, G.camp) < 1500 &&
+    R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (cabinHas('lookout') ? CABIN.lookout.warn : 1) * (isNight() ? 0.5 : 1)
+  ) {
     E.asm.warned = true;
     const n = here.reduce((s, p) => s + p.n, 0);
     for (const p of here) G.known.enemy[p.id] = { x: p.x, y: p.y, n: p.n, t: G.t, src: 'camp', doing: ', gathering' };
@@ -1402,7 +1407,13 @@ function raidArrives(p) {
     // smoke is all that anyone sees from far off. Without any, nobody knows
     const lost = cabinFalls();
     if (lost === 'burned') G.known.cabin = lost;
-    log('bad', lost === 'burned' ? 'There is black smoke over the ridge where the cabin stands. They found it empty and burned it.' : 'They have been to the cabin and found nobody. There is no smoke.', p);
+    log(
+      'bad',
+      lost === 'burned'
+        ? 'There is black smoke over the ridge where the cabin stands. They found it empty and burned it.'
+        : 'They have been to the cabin and found nobody. There is no smoke.',
+      p,
+    );
     return;
   }
   log('good', 'Smoke from the old campsite. They raided it and found nobody.', p);
@@ -3546,7 +3557,11 @@ function moveCamp(at) {
   c.ant = 'wire';
   c.move = { path: p, pack: G.t + 60 };
   if (home) {
-    log('warn', 'We are leaving the cabin. A third of the stores stays in the cellar, and the raised antenna on its roof. The radio is off until the camp is up.', c);
+    log(
+      'warn',
+      'We are leaving the cabin. A third of the stores stays in the cellar, and the raised antenna on its roof. The radio is off until the camp is up.',
+      c,
+    );
     return null;
   }
   log('warn', 'Packing up. A third of the stores and the raised antenna stay behind. The radio is off until the new camp is up.', c);

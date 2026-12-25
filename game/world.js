@@ -674,7 +674,8 @@ function trees() {
     const x = rnd() * W,
       y = rnd() * W,
       w = woodAt(x, y);
-    if (rnd() > w || riverD(x, y) < 40 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85 || Math.hypot(x - PLACE.CABIN.x, y - PLACE.CABIN.y) < CABIN.clear + 12) continue;
+    if (rnd() > w || riverD(x, y) < 40 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85 || Math.hypot(x - PLACE.CABIN.x, y - PLACE.CABIN.y) < CABIN.clear + 12)
+      continue;
     const h = hAt(x, y);
     (h > 1330 + rnd() * 160 || rnd() < 0.12 ? con : hard).push([x, h, y, rnd(), rnd()]);
   }

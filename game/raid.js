@@ -212,7 +212,11 @@ function raidTaken() {
   if (atCabin()) {
     const lost = cabinFalls();
     G.known.cabin = lost;
-    log('bad', lost === 'burned' ? 'They have taken the cabin and set it on fire.' : 'They have taken the cabin. Nothing is burning, so some of them may mean to stay.', c);
+    log(
+      'bad',
+      lost === 'burned' ? 'They have taken the cabin and set it on fire.' : 'They have taken the cabin. Nothing is burning, so some of them may mean to stay.',
+      c,
+    );
     tell('They have the cabin. You have the radio: get to the fallback.');
     return;
   }
