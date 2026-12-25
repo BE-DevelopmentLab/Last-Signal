@@ -1003,7 +1003,10 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     // sneaking they bend low over their knees, unless they have the sights up
     stoop = soft('stp', low && (m.v || 0) > 1 && !aiming(m) ? GAIT.stoop : 0, 7),
     v = soft('sv', m.v || 0, 12),
-    lo = soft('slo', low ? 1 : 0, 10);
+    lo = soft('slo', low ? 1 : 0, 10),
+    // with the weapon up they stand ready: knees bent and the weight forward
+    ready = soft('rdy', !lie && !o.stand && weapon !== 'none' && aiming(m) ? 1 : 0, 8),
+    kick = lie ? 0 : kickOf(m, weapon); // the shot they have just fired: moves.js
   const real = GAIT.on && !!p.g.bones && !lie; // recorded motion: gait.js
   if (GAIT.on && p.g.bones && p.g.hold === undefined) {
     // what the figure is like as built, before anything moves it
@@ -1037,7 +1040,8 @@ function putPerson(kind, weapon, m, dt, o = {}) {
   g.R.k.rotation.x = lerp(Math.max(0, S_) * sw * 1.5 + 0.06, 1.75, lo);
   g.top.rotation.x =
     soft('sb', low ? 0.3 + stoop : (m.v || 0) > FIELD.ours * 1.19 ? 0.26 : 0, 10) -
-    (low ? 0.03 : 0.07) * (m.kick || 0) +
+    (low ? 0.01 : 0.022) * kick +
+    ready * GAIT.ready[1] * (1 - lo) +
     (lie ? 0 : (m.tilt || 0) + leanTo(m, dt));
   g.top.position.y = 7.6;
   const firing = F.s - (m.shotT ?? -9) < 0.8;
@@ -1049,7 +1053,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     m.srd = round;
   }
   const tw = m.ah != null && ((m.v || 0) > 1 || firing) && !lie ? clamp(wrap(m.ah - m.h), -1.2, 1.2) : 0;
-  g.top.rotation.y = soft('stw', tw, 12) - hip;
+  g.top.rotation.y = soft('stw', tw, 12) - hip - kick * 0.02; // the shoulder with the gun at it goes back
   g.rotation.set(lie ? -1.5 : 0, (m.h || 0) + hip + soft('srd', round, 12), 0, 'YXZ');
   g.scale.set(k, k * 1, k);
   // up on the planks of a footbridge, or down in the water
@@ -1067,10 +1071,11 @@ function putPerson(kind, weapon, m, dt, o = {}) {
       lift,
       free: weapon === 'none',
       steady: m === lead() && F.sights ? 1 : 0,
+      ready,
       talk: o.talk || 0,
       work: o.work,
     });
-  if (real) moveStep(g, m, dt, { v, lo, stoop, free: weapon === 'none' });
+  if (real) moveStep(g, m, dt, { v, lo, stoop, free: weapon === 'none', kick });
   g.visible = true;
   m.fig = g;
   m.figN = FX.n;
@@ -1103,7 +1108,12 @@ function lamps(t, nt) {
     lampAt(L.x + Math.sin(g) * 3, L.y + Math.cos(g) * 3, 7, 34, 0, -1, 0.75, WARM);
   } else lampAt(0, 0, 0, 1, 0, 1, 0, COOL);
   for (const s of F.shots)
-    if (s.first && !s.hush && F.s - s.t < 0.06) lampAt(s.x0 + Math.sin(s.a || 0) * 4, s.y0 + Math.cos(s.a || 0) * 4, 6, 60, 0, -1, nt ? 2 : 0.45, FLASH);
+    if (s.first && !s.hush && s.gun !== 'bow' && F.s - s.t < SHOTS.lit) {
+      // the flame lights whoever fired and the ground round them, for a moment: more from a big gun, and far more at night
+      const big = FLAME[s.gun] || 1.05,
+        u = 1 - ((F.s - s.t) / SHOTS.lit) ** 2;
+      lampAt(s.x0 + Math.sin(s.a || 0) * 5, s.y0 + Math.cos(s.a || 0) * 5, 7, SHOTS.reach * big, 0, -1, lerp(SHOTS.day, SHOTS.night, nt) * big * u, FLASH);
+    }
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
@@ -1322,24 +1332,30 @@ function fieldCam(L, rdt) {
   V.gx = L.x;
   V.gy = L.y;
   V.gh = foot;
-  // each shot lifts the gun, and a part of that comes back by itself
+  // each shot lifts the gun, by as much as that gun comes back at the shoulder, and a part of that comes back by itself: quickly from a light
+  // gun, slowly from a shotgun or a big rifle (recoilOf in ballistics.js)
+  const kicks = recoilOf(P(L.id).weapon);
   if (L.shotT !== V.kickT) {
     if (V.kickT != null && L.shotT > F.s - 0.2) {
-      const g = GUNS[P(L.id).weapon],
-        k = FIELD.kick * Math.sqrt(joules(g.ammo, flown(g.ammo, 0).v) * (g.pellets || 1)) * (L.low ? 0.7 : 1);
+      const k = RECOIL.climb * kicks.v * (L.low ? 0.7 : 1);
       V.fpitch -= k;
-      const x = (Math.random() - 0.5) * k * 0.7;
+      const x = (Math.random() - 0.5) * k * RECOIL.side;
       V.fyaw += x;
       V.riseX += x; // to the side it all comes back, or a long fight would slowly turn you
-      V.rise += k * 0.6;
+      V.rise += k * RECOIL.back;
+      // and the whole view is shaken for a moment
+      V.jolt = Math.min(0.03, (V.jolt || 0) + k * 0.45);
+      V.joltZ = (Math.random() - 0.5) * k * 1.6;
     }
     V.kickT = L.shotT;
   }
-  const back = V.rise * (1 - Math.exp(-rdt * 7));
+  const back = V.rise * (1 - Math.exp(-rdt * kicks.settle));
   V.rise -= back;
-  const backX = V.riseX * (1 - Math.exp(-rdt * 7));
+  const backX = V.riseX * (1 - Math.exp(-rdt * kicks.settle));
   V.riseX -= backX;
   V.fyaw -= backX;
+  V.jolt = (V.jolt || 0) * Math.exp(-rdt * 16);
+  V.joltZ = (V.joltZ || 0) * Math.exp(-rdt * 11);
   V.fpitch = clamp(V.fpitch + back, -FIELD.pitchMax, FIELD.pitchMax);
   // nobody holds a gun quite still. Lying low helps, and walking, wounds and running do not
   V.tired = lerp(V.tired || 0, L.v > FIELD.ours * 1.2 ? 1 : 0, 1 - Math.exp(-rdt * 0.5));
@@ -1373,6 +1389,10 @@ function fieldCam(L, rdt) {
   cam3.near = 1;
   cam3.position.set(P2.x, P2.y, P2.z);
   cam3.lookAt(P2.x + d.x * 100, P2.y + d.y * 100, P2.z + d.z * 100);
+  if (V.jolt > 1e-4 && !snap) {
+    cam3.rotateX(V.jolt);
+    cam3.rotateZ(V.joltZ);
+  }
   cam3.updateProjectionMatrix();
   cam3.updateMatrixWorld();
 }

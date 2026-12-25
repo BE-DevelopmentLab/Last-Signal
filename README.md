@@ -369,3 +369,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The knife: an arm round the neck, pulled back off balance, the stab, and the body is let down on its back. The time it takes and who notices are unchanged.
 - Sneaking is lower, with a bent back. Between shots the weapon hangs low, and running it is held across the chest.
 - Tests: `node tests/climb.test.js`, and `node tests/climb-page.test.js shots` in the real page.
+
+**Recoil, hits and how people stand and fall (Dec 25, 2026):** Brad sent four more clips, on "body movement, and kinetics for takedowns, along with recoil from shotguns and large rifles, and effects on targets, dying animations", and approved these five changes. The numbers are Claude's choice (`RECOIL` and `SHOTS` in `data.js`, `GAIT.ready`, `FALL.by`).
+
+- Recoil now depends on the gun. It is worked out from what leaves the barrel and what the gun weighs: an AR-15 comes back with about 4.5 joules, a .30-06 hunting rifle with 22, the shotgun with 37. The sights rise 0.4 degrees for an M4, 0.9 for the hunting rifle and 1.3 for the shotgun (they all rose about 0.4 before), and come back in a fifth of a second from an M4 but over half a second from the shotgun. As before, 60 percent comes back by itself. A fast second shot from a big gun is harder; nothing else in the rules changed, and soldiers shoot as before.
+- The shooter shows it: the gun comes back into the shoulder, the barrel rises, the chest is thrown back, more for a bigger gun. The view shakes for a moment.
+- The flame lights the shooter and the ground for a moment, more from a big gun and far more at night.
+- A hit shows as a red burst that can be seen from far off. A round that goes through someone (not one a plate stopped) throws blood on behind them, onto the ground and onto the nearest wall, vehicle or tree trunk within about 6 m.
+- A round weighs a few grams and pushes nobody over. People now drop where they stand, sooner and not all alike: only 40 percent of the old push is left.
+- With the weapon up, everyone stands ready: knees bent and the chest forward.
+- Tests: recoil against published figures in `node tests/ballistics.test.js`; the rest in `node tests/shots-page.test.js shots`.
+- Not built yet: takedowns from the front (a leg trip and a hip throw), which come next.

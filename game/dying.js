@@ -6,14 +6,16 @@ const FALL = {
   step: 1 / 120,
   most: 6, // seconds until a body lies still at the latest
   rise: 0.9, // seconds to get up again
-  // for each kind of wound: how long the legs hold, how hard it pushes, how long the body stays tense, and whether a hand goes to the wound
+  // for each kind of wound: how long the legs hold, how hard it pushes, how long the body stays tense, and whether a hand goes to the wound.
+  // A round weighs a few grams and pushes nobody over: people drop where they stand, as fast as their legs give out. SHOTS.shove in data.js
+  // is how much of the push shows. legs is the longest: each fall takes some of it, so that not everyone goes down alike
   by: {
-    head: { legs: 0.1, push: 7, tense: 0.12 },
-    heart: { legs: 0.45, push: 8, tense: 0.5, clutch: 0.7 },
-    chest: { legs: 0.75, push: 9, tense: 0.8, clutch: 1.1 },
-    belly: { legs: 0.95, push: 6, tense: 1, clutch: 1.6, fold: 1 },
-    arm: { legs: 0.9, push: 6, tense: 0.8, clutch: 0.8 },
-    leg: { legs: 0.5, push: 4, tense: 1.1 },
+    head: { legs: 0.06, push: 7, tense: 0.1 },
+    heart: { legs: 0.3, push: 8, tense: 0.35, clutch: 0.6 },
+    chest: { legs: 0.55, push: 9, tense: 0.6, clutch: 1 },
+    belly: { legs: 0.8, push: 6, tense: 0.9, clutch: 1.6, fold: 1 },
+    arm: { legs: 0.8, push: 6, tense: 0.8, clutch: 0.8 },
+    leg: { legs: 0.4, push: 4, tense: 1.1 },
     bled: { legs: 1.5, push: 0, tense: 1.5, clutch: 1.4, fold: 0.7 },
     knife: { legs: 1.1, push: -3, tense: 0.9, clutch: 0.9 },
     blast: { legs: 0, push: 0, tense: 0.15 },
@@ -150,7 +152,9 @@ function startFall(g, m) {
   const J = jointsOf(g),
     was = m.was || m,
     hit = was.hitBy && F.s - was.hitBy.t < 0.35 ? was.hitBy : { zone: was.hitBy ? 'bled' : 'chest', a: (was.h || 0) + Math.PI, E: 0 },
-    how = FALL.by[hit.zone] || FALL.by.chest,
+    kind = FALL.by[hit.zone] || FALL.by.chest,
+    shot = !['knife', 'blast', 'car', 'bled'].includes(hit.zone),
+    how = shot ? { ...kind, legs: kind.legs * (0.35 + Math.random() * 0.65) } : kind,
     k = FIELD.scale,
     S_ = (m.fall = {
       p: {},
@@ -201,7 +205,8 @@ function startFall(g, m) {
     for (const n of PT) push(n, dx * f, n[0] === 's' || n === 'hd' ? 4 : 12, dz * f);
   } else {
     // a round pushes at the spot it goes in, more to one side when it is off the middle
-    const f = how.push * clamp(Math.sqrt((hit.E || 900) / 1800), 0.6, 1.7) * (0.8 + Math.random() * 0.5) * Math.min(1.6, 1 + ((hit.n || 1) - 1) * 0.12),
+    const f =
+        how.push * SHOTS.shove * clamp(Math.sqrt((hit.E || 900) / 1800), 0.6, 1.7) * (0.8 + Math.random() * 0.5) * Math.min(1.6, 1 + ((hit.n || 1) - 1) * 0.12),
       face = Math.cos((was.h || 0) - hit.a), // 1: hit from behind
       side = clamp((hit.u || 0) / 0.22, -1, 1) * (face > 0 ? 1 : -1),
       one = { head: ['hd', 'hd'], leg: Math.random() < 0.5 ? ['kl', 'kl'] : ['kr', 'kr'], belly: ['hl', 'hr'] }[hit.zone] || ['sl', 'sr'];
