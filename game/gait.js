@@ -18,6 +18,7 @@ const GAIT = {
   kneel: 4.3,
   stoop: 0.3, // how much further their backs bend when they sneak, in radians. The head stays up
   lean: 0.65, // how much of the true lean for a change of speed is shown
+  ready: [0.75, 0.13], // with the weapon up: how much lower the hips are, and how far the chest leans over the front foot, in radians
   tuck: 0.12,
   away: 0.3, // seconds out of sight, after which their feet are no longer where they were
   gone: 6, // map units in one picture beyond their pace: they were moved, and did not walk
@@ -305,7 +306,7 @@ function moveBody(g, m, dt, w) {
 
   // ---- how low they are, and what the job does to the hips
   const kn = w.lo * (1 - go);
-  let drop = w.lo * lerp(GAIT.kneel, GAIT.crouch, go) + b.dip;
+  let drop = w.lo * lerp(GAIT.kneel, GAIT.crouch, go) + b.dip + (w.ready || 0) * GAIT.ready[0] * (1 - w.lo);
   const bend = work ? (work.bend || 0) * work.k : 0;
   H.z -= bend * 1.5; // the seat goes back as the shoulders go forward
   drop += Math.abs(bend) * 1.1;

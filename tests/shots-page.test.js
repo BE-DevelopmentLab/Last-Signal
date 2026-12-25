@@ -171,6 +171,82 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await shot(a[3] ? 'soldier' : 'ground');
   }
 
+  // ---- Recoil, the light of the flame, and blood on the wall behind ----
+  const kicks = await ev(() => {
+    const L = lead(),
+      was = P(L.id).weapon,
+      o = {};
+    for (const gun of ['m4', 'rifle', 'shotgun']) {
+      P(L.id).weapon = gun;
+      go(80, false);
+      Object.assign(L, { cd: 0, rel: 0, mag: 5 });
+      V.ads = true;
+      go(30, false);
+      for (let i = 0; i < 200; i++) fieldCam(L, 1 / 60); // the view has come to rest over the shoulder
+      const p0 = V.fpitch,
+        y0 = V.fyaw;
+      F.trigger = true;
+      fieldTick(1 / 60);
+      F.trigger = F.held = false;
+      fieldCam(L, 1 / 60);
+      const up_ = p0 - V.fpitch;
+      lamps(0, 0);
+      const lit = LU.uB.value.some((v, i) => v.w > 0 && LU.uC.value[i].x === FLASH[0]);
+      __ls.draw();
+      go(2, false);
+      const body = kickOf(L, gun);
+      for (let i = 0; i < 300; i++) {
+        fieldTick(1 / 60);
+        fieldCam(L, 1 / 60);
+      }
+      o[gun] = { up: up_, left: p0 - V.fpitch, yaw: Math.abs(wrap(V.fyaw - y0)), lit, body, r: recoilOf(gun) };
+    }
+    V.ads = false;
+    P(L.id).weapon = was;
+    go(80, false);
+    return o;
+  });
+  const deg = v => (v * 57.3).toFixed(2) + ' degrees';
+  check('a shot lifts the sights', kicks.m4.up > 0.004, deg(kicks.m4.up));
+  check('a shotgun lifts them far more than an M4', kicks.shotgun.up > kicks.m4.up * 2, deg(kicks.shotgun.up));
+  check('and a .30-06 more than an M4', kicks.rifle.up > kicks.m4.up * 1.5 && kicks.rifle.up < kicks.shotgun.up, deg(kicks.rifle.up));
+  check(
+    'part of it comes back by itself, and nothing is left to the side',
+    Object.values(kicks).every(k => k.left > k.up * 0.3 && k.left < k.up * 0.5 && k.yaw < 0.002),
+    Object.values(kicks)
+      .map(k => deg(k.left))
+      .join(', '),
+  );
+  check(
+    'the body is thrown back harder by the shotgun',
+    kicks.shotgun.body > kicks.m4.body * 2 && kicks.m4.body > 0.5,
+    `${kicks.m4.body.toFixed(1)} and ${kicks.shotgun.body.toFixed(1)}`,
+  );
+  check(
+    'the flame lights what is round it',
+    Object.values(kicks).every(k => k.lit),
+  );
+  const stain = await ev(() => {
+    const L = lead(),
+      B = SOLIDS.filter(b => b.o && b.o.isObject3D && b.o.visible !== false && b.m !== 'car' && b.w > 8 && b.d > 8).sort((a, b) => dist(a, L) - dist(b, L))[0];
+    if (!B) return null;
+    scene.updateMatrixWorld(true);
+    const n = FX.stains.length,
+      from = new THREE.Vector3(B.x + B.w + B.d + 12, hAt(B.x, B.y) + 8, B.y),
+      dir = new THREE.Vector3(-1, 0, 0);
+    stainBehind(from, dir, 0, 1);
+    const made = FX.stains.slice(n),
+      far = new THREE.Vector3(B.x + 400, hAt(B.x, B.y) + 300, B.y);
+    stainBehind(far, new THREE.Vector3(0, 1, 0), 0, 1);
+    return { n: made.length, d: made[0] ? made[0].p.distanceTo(from) : -1, faces: made[0] ? made[0].n.dot(dir) : 1, none: FX.stains.length - n - made.length };
+  });
+  check(
+    'a round that went through someone leaves blood on the wall behind',
+    stain && stain.n > 0 && stain.faces < 0,
+    stain ? `${stain.n}, ${stain.d.toFixed(1)} away` : 'no wall near',
+  );
+  check('and none where nothing is behind', stain && stain.none === 0);
+
   // ---- Guns ----
   const guns = await ev(() => {
     const L = [];
@@ -231,7 +307,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     check(`${f.z}: lies still on the ground`, f.asleep && f.high < 3.6 && f.low > -0.4, `${f.low.toFixed(1)} to ${f.high.toFixed(1)}`);
     check(
       `${f.z}: near where they stood, and not thrown up`,
-      f.far < (thrown ? 45 : 14) && f.top < (thrown ? 14 : 6.5),
+      f.far < (thrown ? 45 : 7) && f.top < (thrown ? 14 : 6.5), // a round pushes nobody over: they drop where they stand
       `${f.far.toFixed(1)} away, hips up to ${f.top.toFixed(1)}`,
     );
     check(`${f.z}: the gun is on the ground`, f.gun < 1.5, f.gun.toFixed(2));

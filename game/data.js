@@ -428,7 +428,6 @@ const FIELD = {
   fovAim: [32, 22, 46], // with the gun up and no scope: at first, and the least and most the wheel gives
   glass: [7, 2.4, 16], // and through binoculars
   sway: 0.0006, // how much the sights drift when standing still, in radians
-  kick: 0.00016, // how much the gun climbs with each shot, for each square root of a joule
   held: 0.45, // how wide shots go with the gun up, and fired from the hip
   hip: 1.6,
   meet: 560, // how close soldiers must be to be people you can hit, instead of a patrol on the map
@@ -1470,6 +1469,15 @@ const AMMO = {
   arrow: { name: 'arrow', gr: 420, fps: 280, bc: 0.075, zero: 30, sight: 0.1, cls: 3, crack: 0, cut: 7, stuck: true }, // cut: a broad head does this much more harm than a bullet with as little force. stuck: it goes through nothing
   b00: { name: '00 buckshot', gr: 53.8, fps: 1325, bc: 0.047, zero: 25, sight: 0.015, cls: 2, crack: 0.15 },
 };
+// How shots look (shotfx.js, dying.js). lit: seconds the flame lights what is round it. reach: how far, in map units, for an ordinary rifle.
+// day, night: how bright. mist: how big the burst is where a round goes into someone. spray: how many drops fly on behind them, and how far, in
+// map units, something must be behind them to be stained. shove: how much of the push of a round shows when they fall
+const SHOTS = { lit: 0.07, reach: 75, day: 0.85, night: 2.6, mist: 1, spray: 10, stain: 42, shove: 0.4 };
+// Recoil (recoilOf in ballistics.js). heat: joules a kilogram of powder gives the bullet. gas: the speed, in m/s, at which the powder gas leaves.
+// tripod: pounds a gun on a tripod weighs with it. settle: times a second the sights come back from a light gun, and heavy: joules into the shoulder at
+// which that takes twice as long. climb: radians the sights rise for each m/s the gun comes back at. back: the share of the climb that comes back by
+// itself. The rest you bring down yourself
+const RECOIL = { heat: 1.15e6, gas: 1200, tripod: 130, settle: 8, heavy: 9, climb: 0.0046, back: 0.6, side: 0.7 };
 // Body armor by NIJ level. A plate covers the chest, front and back only; soft armor wraps round. joules: how much it can soak up before it is beaten
 const NIJ = {
   2: { name: 'Level II soft vest', short: 'II', plate: false, joules: 6000 },

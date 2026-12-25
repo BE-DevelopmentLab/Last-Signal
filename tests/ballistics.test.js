@@ -1,5 +1,5 @@
 // Checks the bullets against published tables and Brad's armor rules. No screen, and quick.
-const B = require('./load.js')(['data.js', 'ballistics.js'], '({AMMO,NIJ,flown,pathAt,strike,joules,zoneAt,FPS})');
+const B = require('./load.js')(['data.js', 'ballistics.js'], '({AMMO,NIJ,flown,pathAt,strike,joules,zoneAt,FPS,recoilOf,GUNS})');
 let bad = 0;
 const ok = (c, name, got = '') => {
   if (!c) bad++;
@@ -127,4 +127,27 @@ for (const id of ['bmg', 'r556']) {
   ok(reach(id, '', 0, -0.11) && !reach(id, 'bags', 1, -0.11), `${B.AMMO[id].name} aimed at the legs is stopped by sandbags`);
   ok(reach(id, 'bags', 1), `${B.AMMO[id].name} passes over sandbags to the chest`);
 }
+// Recoil against published figures for free recoil, in joules (1 ft-lb is 1.356 J)
+const R = B.recoilOf;
+for (const [gun, lo, hi, what] of [
+  ['ar15', 3.5, 6.5, 'an AR-15 in 5.56'],
+  ['rifle', 19, 30, 'an 8 lb .30-06'],
+  ['shotgun', 30, 50, 'a 7 lb 12 gauge with 00 buckshot'],
+  ['pistol', 4, 9, 'a 2 lb 9mm pistol'],
+])
+  ok(R(gun).J > lo && R(gun).J < hi, `${what} comes back with ${lo} to ${hi} J`, R(gun).J.toFixed(1));
+ok(R('shotgun').v > R('rifle').v && R('rifle').v > R('ak').v && R('ak').v > R('ar15').v, 'shotgun, .30-06, AK, AR-15: each kicks less than the one before');
+ok(
+  R('m110').v < R('rifle').v * 0.7,
+  'the same push moves a 15 lb M110 far less than an 8 lb hunting rifle',
+  `${R('m110').v.toFixed(2)} and ${R('rifle').v.toFixed(2)} m/s`,
+);
+ok(R('shotgun').settle < R('ar15').settle / 2, 'and the sights take more than twice as long to come back from a shotgun');
+ok(R('bow').v === 0 && R('none').v === 0, 'a bow and bare hands do not kick');
+ok(
+  Object.keys(B.GUNS)
+    .concat('dshk', 'm2')
+    .every(g => R(g).v >= 0 && R(g).v < 6 && R(g).settle > 1),
+  'every gun has a sensible recoil',
+);
 process.exit(bad ? 1 : 0);

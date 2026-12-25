@@ -11,6 +11,7 @@ const MOVES = {
     front: { at: [-0.6, 3.4, 1.7], to: [0.35, -0.9, 0.1] }, // let go of
   },
   aimed: 1.2, // seconds after a shot until they lower it
+  kick: [0.2, 0.034, 0.07, 0.085], // for each m/s a gun comes back at: how far it moves back, and how far the barrel turns up. Then the same for a pistol
   blade: 1.55,
 };
 const MV = Array.from({ length: 10 }, () => new THREE.Vector3()),
@@ -35,13 +36,19 @@ function holdOf(g) {
   return H;
 }
 // Puts the weapon at a place in the space of the upper body, pointing along `to`, with these hands on it. k: how much of the way from the shoulder
-function holdGun(g, at, to, k, hands = 'lr') {
+function holdGun(g, at, to, k, hands = 'lr', kick = 0) {
   const H = g.hold,
     gun = g.bones.rifle;
-  if (!H || k < 0.004) return;
+  if (!H || (k < 0.004 && !kick)) return;
   const turn = MQ[0].setFromUnitVectors(OUTZ, MV[0].copy(to).normalize()),
     q = MQ[1].identity().slerp(turn, k),
     p = MV[1].copy(H.at).lerp(at, k);
+  if (kick) {
+    // a shot: it comes straight back into the shoulder and the barrel rises. A pistol has no shoulder behind it, and mostly flips up
+    const far = kick * MOVES.kick[H.short ? 2 : 0];
+    p.add(MV[6].set(0, far * 0.2, -far).applyQuaternion(q));
+    q.multiply(MQ[5].setFromAxisAngle(OUTX, -kick * MOVES.kick[H.short ? 3 : 1]));
+  }
   gun.position.copy(p);
   gun.quaternion.copy(q).multiply(H.q);
   if (!hands) return;
@@ -54,7 +61,16 @@ function holdGun(g, at, to, k, hands = 'lr') {
     h.quaternion.copy(up_.invert().multiply(MQ[3].copy(q).multiply(H[s].q)));
   }
 }
-const OUTZ = new THREE.Vector3(0, 0, 1);
+const OUTZ = new THREE.Vector3(0, 0, 1),
+  OUTX = new THREE.Vector3(1, 0, 0);
+// How far the shot someone has just fired has thrown their weapon back, as the speed it came back at (recoilOf in ballistics.js): at once, and
+// then it eases off, more slowly the harder it was
+function kickOf(m, weapon) {
+  const t = F.s - (m.shotT ?? -9);
+  if (t < 0 || t > 2.5) return 0;
+  const r = recoilOf(weapon);
+  return r.v ? Math.min(1, t / 0.03) * Math.exp(-t * (r.settle * 1.5 + 2)) * r.v : 0;
+}
 // Whether they have it at the shoulder
 function aiming(m) {
   if (F.s - (m.shotT ?? -9) < MOVES.aimed || m.rel > 0) return true;
@@ -80,7 +96,7 @@ function carryGun(g, m, dt, w, A) {
   at.x += beat * 0.55 * much;
   at.y += Math.abs(beat) * 0.35 * much;
   to.x += beat * 0.16 * much;
-  holdGun(g, at.clone(), to.clone(), A.carry);
+  holdGun(g, at.clone(), to.clone(), A.carry, 'lr', w.kick > 0.02 ? w.kick : 0);
 }
 
 // ---- A pose ----

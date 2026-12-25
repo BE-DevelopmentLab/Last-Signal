@@ -60,6 +60,24 @@ function flown(id, d) {
   return { v: mix('v'), y: mix('y'), t: mix('t') };
 }
 const joules = (id, v) => 0.5 * AMMO[id].gr * 6.479891e-5 * v * v;
+// How hard a gun comes back at whoever fires it. What leaves the barrel (the bullet, or all of the shot, and the powder gas behind it) pushes the
+// gun back as hard as it was pushed forward, and a heavy gun moves less for the same push. In real units: push in kg m/s, v in m/s (the speed the
+// gun comes back at), J in joules (what the shoulder takes), and settle: how many times a second the sights come back by themselves
+const RECOILS = {};
+function recoilOf(weapon) {
+  if (RECOILS[weapon]) return RECOILS[weapon];
+  const g = GUNS[weapon] || {},
+    f = (typeof FOE_GUNS !== 'undefined' && FOE_GUNS[weapon]) || {},
+    a = AMMO[g.ammo || f.ammo];
+  if (!a || !(g.mag || f.mag) || a.stuck) return (RECOILS[weapon] = { push: 0, v: 0, J: 0, settle: RECOIL.settle });
+  const kg = a.gr * 6.479891e-5 * (g.pellets || 1),
+    v0 = a.fps * 0.3048,
+    powder = (0.5 * kg * v0 * v0) / RECOIL.heat,
+    push = kg * v0 + powder * RECOIL.gas,
+    gun = (f.tripod ? RECOIL.tripod : (WEAPONS[weapon] || {}).lb || 8) * 0.4536,
+    J = (push * push) / (2 * gun);
+  return (RECOILS[weapon] = { push, v: push / gun, J, settle: RECOIL.settle / (1 + J / RECOIL.heavy) });
+}
 // Where the bullet is against the line of sight at distance d, in metres; below is negative. The sights are true at the round's zero
 function pathAt(id, d) {
   const a = AMMO[id],

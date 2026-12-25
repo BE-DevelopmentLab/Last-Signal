@@ -6,6 +6,7 @@ const FX = {
   list: [],
   seen: new WeakSet(),
   marks: [],
+  stains: [],
   speed: 4500, // map metres a second: 900 real ones
   arrow: 420,
   trail: 0.24, // seconds that the path of a round stays faintly in the air
@@ -163,6 +164,30 @@ function fxStart() {
   FX.holes.frustumCulled = false;
   FX.holes.count = 0;
   FG.add(FX.holes);
+  // blood on walls, vehicles and trunks
+  const b = new THREE.PlaneGeometry(1, 1);
+  b.attributes.uv.array.set([0.5, 0.5, 0.75, 0.5, 0.5, 0.25, 0.75, 0.25]);
+  FX.blood = new THREE.InstancedMesh(
+    b,
+    lit(
+      new THREE.MeshLambertMaterial({
+        map,
+        color: 0x3c0705,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+        polygonOffsetUnits: -4,
+      }),
+      'hole',
+    ),
+    60,
+  );
+  FX.blood.frustumCulled = false;
+  FX.blood.count = 0;
+  FG.add(FX.blood);
   FX.put = new THREE.Object3D();
   FX.ray = new THREE.Raycaster();
 }
@@ -372,6 +397,54 @@ const DUST = {
   metal: [0.5, 0.49, 0.47],
   plate: [0.45, 0.43, 0.38],
 };
+// Blood on whatever stands close behind someone a round went through: the nearest wall or vehicle as it is drawn, or the trunk of a tree
+function stainBehind(p, dir, wait, big) {
+  const flat = Math.hypot(dir.x, dir.z) || 1,
+    dx = dir.x / flat,
+    dz = dir.z / flat;
+  let best = null;
+  for (const b of SOLIDS) {
+    if (!b.o || !b.o.isObject3D || b.o.visible === false) continue;
+    const along = (b.x - p.x) * dx + (b.y - p.z) * dz,
+      wide = b.w + b.d;
+    if (along < -wide || along > SHOTS.stain + wide || Math.abs((b.x - p.x) * dz - (b.y - p.z) * dx) > wide) continue;
+    FX.ray.set(p, dir);
+    FX.ray.near = 0.5;
+    FX.ray.far = best ? best.d : SHOTS.stain;
+    const q = FX.ray.intersectObject(b.o, true)[0];
+    if (!q || !q.face) continue;
+    const n = q.face.normal.clone().transformDirection(q.object.matrixWorld);
+    if (n.dot(dir) > 0) n.negate();
+    best = { p: q.point.clone(), n, d: q.distance };
+  }
+  for (const t of F.stems || []) {
+    const ex = t[0] - p.x,
+      ez = t[1] - p.z,
+      al = ex * dx + ez * dz,
+      off = ex * dz - ez * dx;
+    if (al < 1 || Math.abs(off) >= t[2] * 0.9) continue;
+    const d = (al - Math.sqrt(t[2] * t[2] - off * off)) / flat,
+      at = p.clone().addScaledVector(dir, d);
+    if (d < 0.5 || d > (best ? best.d : SHOTS.stain) || at.y > hAt(t[0], t[1]) + t[3] || at.y < hAt(t[0], t[1])) continue;
+    best = { p: at, n: new THREE.Vector3(at.x - t[0], 0, at.z - t[1]).normalize(), d, round: true };
+  }
+  if (!best) return;
+  // smaller and fainter the further it had to fly
+  const k = 1 - (best.d / SHOTS.stain) * 0.6;
+  for (let i = 0; i < (best.round ? 1 : 2); i++) {
+    const u = new THREE.Vector3(fxAny(), fxAny(), fxAny()).multiplyScalar(i * 1.6);
+    u.addScaledVector(best.n, -u.dot(best.n));
+    FX.stains.push({
+      p: best.p.clone().add(u).addScaledVector(best.n, 0.05),
+      n: best.n,
+      s: (best.round ? 1.1 : 1.5 + Math.random() * 1.6) * k * Math.sqrt(big) * (i ? 0.6 : 1),
+      wait: wait + best.d / 60,
+      a: Math.random() * 6,
+    });
+  }
+  while (FX.stains.length > 60) FX.stains.shift();
+  FX.fresh = true;
+}
 // What happens where it lands, a moment later
 function strikeFx(o, s, wait, dir) {
   const { p, n, mat } = o,
@@ -389,7 +462,19 @@ function strikeFx(o, s, wait, dir) {
         .multiplyScalar(speed * (0.4 + Math.random() * 0.9)),
     at = () => p.clone();
   if (mat === 'flesh') {
-    for (let i = 0; i < 3; i++)
+    // one pellet of nine does a ninth of it
+    const shot = GUNS[s.gun] && GUNS[s.gun].pellets ? 0.4 : 1;
+    // a burst the moment it goes in, seen from a long way off, then the mist that hangs there
+    speck({
+      wait,
+      at: at(),
+      s: [1.2 * SHOTS.mist * shot, 3.4 * SHOTS.mist * Math.sqrt(big) * (shot < 1 ? 0.7 : 1)],
+      life: 0.11,
+      col: [0.62, 0.05, 0.03],
+      a: 0.85,
+      cell: oneCell(FXC.drop),
+    });
+    for (let i = 0; i < (shot < 1 ? 2 : 4); i++)
       speck({
         wait,
         at: at(),
@@ -398,10 +483,10 @@ function strikeFx(o, s, wait, dir) {
           .multiplyScalar((i - 0.6) * 7)
           .add(new THREE.Vector3(fxAny() * 4, 1 + fxAny() * 3, fxAny() * 4)),
         drag: 6,
-        s: [0.5, 2.1 + Math.random()],
-        life: 0.32 + Math.random() * 0.2,
-        col: [0.33, 0.03, 0.02],
-        a: 0.5,
+        s: [0.6, (2.3 + Math.random()) * SHOTS.mist],
+        life: 0.34 + Math.random() * 0.22,
+        col: [0.36, 0.03, 0.02],
+        a: 0.55,
         cell: oneCell(FXC.puff),
       });
     for (let i = 0; i < 9; i++)
@@ -421,6 +506,27 @@ function strikeFx(o, s, wait, dir) {
         long: 0.02,
         blood: Math.random() < 0.5,
       });
+    // a round that went through takes blood with it: onto the ground behind them, and onto the wall or the tree it reaches
+    if (!s.plate && s.gun !== 'bow') {
+      for (let i = 0; i < SHOTS.spray * Math.min(1.5, big) * shot; i++)
+        speck({
+          wait,
+          at: at(),
+          v: dir
+            .clone()
+            .multiplyScalar(22 + Math.random() * 40)
+            .add(new THREE.Vector3(fxAny() * 9, 2 + Math.random() * 8, fxAny() * 9)),
+          fall: 1,
+          s: [0.12 + Math.random() * 0.2, 0.1],
+          life: 1.1,
+          col: [0.3, 0.02, 0.015],
+          a: 0.95,
+          cell: oneCell(FXC.drop),
+          long: 0.022,
+          blood: Math.random() < 0.6,
+        });
+      if (Math.random() < shot) stainBehind(p, dir, wait, big);
+    }
     return;
   }
   if (mat === 'water') {
@@ -640,6 +746,17 @@ function fxStep(dt) {
     });
     FX.holes.count = FX.marks.length;
     FX.holes.instanceMatrix.needsUpdate = true;
+    FX.stains.forEach((q, i) => {
+      if ((q.wait -= dt) > 0) FX.fresh = true;
+      o.position.copy(q.p);
+      o.quaternion.setFromUnitVectors(FXZ, q.n);
+      o.rotateZ(q.a);
+      o.scale.setScalar(q.wait > 0 ? 1e-4 : q.s);
+      o.updateMatrix();
+      FX.blood.setMatrixAt(i, o.matrix);
+    });
+    FX.blood.count = FX.stains.length;
+    FX.blood.instanceMatrix.needsUpdate = true;
   }
 }
 const FXA = new THREE.Vector3(),
@@ -647,9 +764,11 @@ const FXA = new THREE.Vector3(),
 function fxClear() {
   FX.list = [];
   FX.marks = [];
+  FX.stains = [];
   if (!FX.mesh) return;
   FX.mesh.geometry.instanceCount = 0;
   FX.holes.count = 0;
+  FX.blood.count = 0;
 }
 
 // Empty cases and blood stay on the ground until you leave: two shapes, each drawn once however many there are

@@ -193,11 +193,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       step(30);
       o.down = tip();
       step(30, () => void (L.shotT = F.s)); // through the scope they would not see themselves
+      step(22); // the shot has kicked the barrel up, and it has come back
       o.up = tip();
       return o;
     });
     check('sneaking is lower than walking', r.hidden.hip < r.careful.hip - 0.25 && r.hidden.head < 1.4 && r.careful.head > 1.45, JSON.stringify(r));
-    check('the weapon hangs low until they shoot', r.down < -0.4 && Math.abs(r.up) < 0.02);
+    check('the weapon hangs low until they shoot', r.down < -0.4 && Math.abs(r.up) < 0.02, r.down.toFixed(2) + ' and ' + r.up.toFixed(3));
   }
   // ---- The knife ----
   await ev(() => {
