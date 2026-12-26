@@ -567,6 +567,380 @@ const RESCUE = {
   see: [260, 110], // from how far your people make them out, by day and by night
   cut: 4, // seconds to cut them loose
 };
+// Family moments: talks by the stove or the fire, arguments over risky orders, grief, and a husband or wife who begs to go on the rescue. The rules are
+// in family.js. Brad asked for these four kinds; every number and every word here is not from Brad. Times in minutes, mood from 0 to 100.
+// In the words {a} is who speaks first and {b} the other one, or the one it is about; {he} {him} {his} are {b}, and {kin} is what {b} is to {a}
+const KIN = {
+  couples: [
+    ['brad', 'emily'],
+    ['derek', 'amanda'],
+    ['jake', 'rachel'],
+  ],
+  blood: ['derek', 'brad', 'rachel'], // brothers and sister
+  women: ['emily', 'amanda', 'rachel'],
+  fire: {
+    hours: [19, 23], // when people sit up
+    first: 600, // before the first talk
+    gap: [1440, 2880], // between one and the next: when something has happened, and when nothing has
+    lasts: 180, // how long they sit there if you do not come
+    tries: 2, // how many evenings they try
+  },
+  argue: {
+    gap: 1440, // between one argument and the next
+    worn: 30, // mood under which somebody is too worn out to be sent
+    fresh: 480, // how old a sighting of soldiers may be, and how close to where one person is sent alone after dark
+    near: 700,
+    go: -7, // for whoever is overruled
+    along: 4,
+    off: [4, -3], // for whoever asked, and for the one who has to stay
+    back: 6, // for both, when they come home whole
+    hurt: -5, // for the one who warned you, when they come home hurt
+    worst: -9, // and when they do not come home
+    jobs: ['sabotage', 'truck', 'jplans', 'jcar', 'jcatch', 'jquiet', 'jtruck', 'jbook'], // orders that people argue about however fit they are
+  },
+  plea: {
+    yes: 6,
+    no: -10,
+    wait: [-3, 480], // and when they ask again
+    last: 16, // hours left when someone who was refused asks once more
+    keep: 900, // how long you have to let them go once you know where, after you said yes
+    broken: -14,
+    together: 15, // for both, when it was the husband or wife who came
+    others: 7, // and when it was somebody else
+    lost: [-6, -14], // for the one left behind, when you let them try, and when you did not
+    odds: 0.08, // a rescue goes better with someone who will not turn back
+    hurt: 0.25, // and costs more if it fails
+  },
+  grief: {
+    after: 30, // before anyone says anything
+    mourn: [7200, 4320], // how long a husband or wife, and a brother or sister, do not get over it by themselves
+    bye: 8,
+    stop: 180, // what the workshop loses while everyone stands at the marker
+    rest: [2880, 14, -14], // two days at home, and what it does if you keep to it, or do not
+    work: -8,
+    later: 4320, // and three days on
+    at: [1, -9.6], // where the markers stand behind the cabin, in metres across and to the front, and how far apart
+    apart: 1.8,
+  },
+  // what someone in mourning says when you talk to them at camp
+  mourning: ['Not now. Please.', 'I keep listening for the door.', 'I am still here. That is all I can tell you.', 'Give me something to do with my hands.'],
+  // on: only after something happened, and before the ones without it. whole: only with all six there. from: not before this day. Each is heard once in a game.
+  // ask: what you say, what it does in words, who answers and how, and what it does: all and pair are mood, food is days of food
+  talks: {
+    cabin: {
+      who: ['emily', 'brad'],
+      lines: [
+        [0, 'My grandfather cut these logs. He used to say the stove had to be fed before anybody else was.'],
+        [1, 'He would not like what we keep under the floor.'],
+        [0, 'He would ask why we did not bring more.'],
+      ],
+      ask: [
+        ['Ask about her grandfather', 'They stay up a while', [0, 'He was wrong about almost everything, and never once about weather.'], { pair: 5 }],
+        ['Send everyone to bed', 'It is a long day tomorrow', [1, 'You heard. I will bank the fire.'], { all: 2 }],
+      ],
+    },
+    raid: {
+      on: 1,
+      whole: 1,
+      who: ['rachel', 'jake'],
+      lines: [
+        [0, 'I counted the shots. I did not mean to. I got to sixty and then I was only counting us.'],
+        [1, 'And?'],
+        [0, 'All here. I counted twice.'],
+      ],
+      ask: [
+        [
+          'Open the good jar of peaches',
+          'Two days of food, and everyone eats together',
+          [1, 'If this is what it takes to get peaches, I want it noted that I object.'],
+          { food: 2, all: 7 },
+        ],
+        ['Set a double watch', 'They may come back tonight', [0, 'I will take the first one. I would not sleep anyway.'], { all: 1 }],
+      ],
+    },
+    tents: {
+      on: 1,
+      who: ['emily', 'brad'],
+      lines: [
+        [0, 'There was a pencil mark on the kitchen door for every summer I was a child. I never took a picture of it.'],
+        [1, 'We got out, Em. All of that was wood.'],
+        [0, 'I know what it was.'],
+      ],
+      ask: [
+        ['Promise her we will go back', 'She will hold on to it', [0, 'Do not say it to be kind. Say it if you mean it.'], { pair: 6 }],
+        ['Tell her this is home now', 'Everyone has to hear it', [0, 'Then somebody had better fix that tent pole.'], { all: 3 }],
+      ],
+    },
+    freed: {
+      on: 1,
+      lines: [
+        [0, 'They kept asking about you. All of you, by name. I told them you were dead.'],
+        [1, 'And did they believe it?'],
+        [0, 'I nearly did.'],
+      ],
+      ask: [
+        ['Let {a} tell all of it', 'It is hard to hear, and better out', [1, 'We are listening. Take as long as you need.'], { pair: 8, all: -1 }],
+        ['Let {a} sleep', 'There is time for it later', [1, 'Come on. The bed by the wall is warm.'], { pair: 5 }],
+      ],
+    },
+    hunger: {
+      on: 1,
+      who: ['amanda', 'rachel'],
+      lines: [
+        [0, 'I have worked it out three ways, and the shelf comes up short in all of them.'],
+        [1, 'I used to tell my class nobody goes hungry in this country.'],
+        [0, 'You believed it. That is not the same as lying.'],
+      ],
+      ask: [
+        ['Say how much is left, to the last can', 'No secrets, even bad ones', [0, 'Good. I would rather be scared of a number than of a shelf.'], { all: 4 }],
+        ['Say it will be all right', 'It is only a small lie', [1, 'You sound like me in front of the class.'], { pair: -2, all: 1 }],
+      ],
+    },
+    hurt: {
+      on: 1,
+      lines: [
+        [0, 'Hold still. You are worse than the drunks on a Saturday night.'],
+        [1, 'It does not hurt.'],
+        [0, 'That is what they said, too.'],
+      ],
+      ask: [
+        ['Tell {b} to stay off it', '{b} hears that you mean it', [1, 'Two days. Then I am going mad, and I am taking you with me.'], { pair: 5 }],
+        ['Ask when {b} can walk', 'There is work waiting', [0, 'When I say so. Ask me again and it will be a day longer.'], { pair: -3, all: 1 }],
+      ],
+    },
+    fight: {
+      on: 1,
+      lines: [
+        [0, 'One of them had a letter on him. I cannot read it. I keep thinking that I should be able to read it.'],
+        [1, 'Put it in the stove.'],
+        [0, 'I tried. It is still in my pocket.'],
+      ],
+      ask: [
+        ['Sit with {a} for a while', 'Nobody has to say anything', [0, 'Thank you for not telling me it was them or us. I know it was.'], { pair: 6 }],
+        ['Say it was them or us', 'It is true, and it does not help much', [0, 'I know. I know that.'], { pair: 1, all: 1 }],
+      ],
+    },
+    suit: {
+      on: 1,
+      who: ['amanda', 'derek'],
+      lines: [
+        [0, 'I married a man, and now I live with a bush.'],
+        [1, 'You walked right past me by the woodpile.'],
+        [0, 'I walked past a bush. I say good morning to some of them now, to be safe.'],
+      ],
+      ask: [
+        ['Laugh with them', 'It has been a while', [1, 'I am married to a woman who beats me at everything. Let me have this one.'], { all: 5 }],
+        ['Ask if it keeps him warm', 'He has thought about it', [1, 'It keeps me alive. Warm is what the stove is for.'], { pair: 4 }],
+      ],
+    },
+    contact: {
+      on: 1,
+      who: ['derek', 'emily'],
+      lines: [
+        [0, 'They looked at me like I had come up out of the ground.'],
+        [1, 'You did. We all did. They thought this place was empty.'],
+        [0, 'She gave me an egg, Em. One egg, in a cloth. She has nothing, and she gave me an egg.'],
+      ],
+      ask: [
+        ['Send something back to them', "A day's food, and they will hear of it", [1, 'I will wrap it. In the same cloth.'], { food: 1, all: 4, trust: 4 }],
+        ['Keep it to ourselves', 'We need every bite', [0, 'Then I am the one who has to look at her next time.'], { pair: -2 }],
+      ],
+    },
+    friends: {
+      on: 1,
+      who: ['brad', 'derek'],
+      lines: [
+        [0, 'So there are others. All this time I thought we were the last fools in the county.'],
+        [1, 'They are frightened, Brad. One of them could not hold his cup.'],
+        [0, 'Good. Those are the ones who are careful.'],
+      ],
+      ask: [
+        ['Drink to them', 'A quiet evening, and a good one', [1, 'To the other fools.'], { all: 5 }],
+        ['Warn them not to talk of it', 'What nobody knows, nobody can tell', [0, 'Agreed. Not even among ourselves, outside.'], { all: 1 }],
+      ],
+    },
+    lesson: {
+      on: 1,
+      who: ['rachel'],
+      lines: [
+        [0, 'You held the pencil wrong all week. I did not say so.'],
+        [1, 'You said so four times.'],
+        [0, 'I said it kindly four times.'],
+      ],
+      ask: [
+        ['Ask who is next', 'She has a list', [0, 'Everyone. Nobody leaves this family without passing.'], { all: 4 }],
+        ['Thank her', 'Nobody has, yet', [0, 'Oh. Well. Do your homework.'], { pair: 6 }],
+      ],
+    },
+    colonel: {
+      on: 1,
+      who: ['amanda', 'brad'],
+      lines: [
+        [0, 'It was easier before he had a name. He was only a call sign that woke me up at night.'],
+        [1, 'A name is good. You can find a man who has a name.'],
+        [0, 'That is what he says about us.'],
+      ],
+      ask: [
+        ['Say he will not find us', 'They want to believe it', [0, 'He is careful, and so am I. We will see which of us gets bored.'], { all: 3 }],
+        ['Say she is right', 'And that is why we are quiet', [1, 'Then we stay quiet. And we learn where he sleeps.'], { pair: 4 }],
+      ],
+    },
+    guilt: {
+      on: 1,
+      who: ['emily', 'brad'],
+      lines: [
+        [0, 'I have cut bullets out of people. I never wondered before if it was one of ours.'],
+        [1, 'Nobody meant it.'],
+        [0, 'Nobody down there will care what we meant.'],
+      ],
+      ask: [
+        ['Say we will make it right', 'It will cost food, and time', [1, 'Then I am the one who carries it down there.'], { all: 4 }],
+        ['Say it is done', 'Nobody answers', [0, 'It is not done. Go to bed.'], { all: -4 }],
+      ],
+    },
+    rain: {
+      who: ['jake', 'derek'],
+      lines: [
+        [0, 'Listen to that. Twenty years I fixed roofs for beer, and I never once sat under one and thought about it.'],
+        [1, 'They will not be out in this.'],
+        [0, 'They will. They have a sergeant.'],
+      ],
+      ask: [
+        ['Let the fire burn high', 'Dry socks for everyone', [1, 'Now I can feel my feet. I am not sure I wanted to.'], { all: 4 }],
+        ['Ask what the roof needs', 'He has a list', [0, 'Tin, nails, and somebody to hold the ladder who is not Derek.'], { pair: 4 }],
+      ],
+    },
+    fleet: {
+      from: 4,
+      who: ['jake', 'amanda'],
+      lines: [
+        [0, 'Say they come. Marines on the beach, flags, all of it. What do you do the first morning?'],
+        [1, 'Read a newspaper. A whole one, with a crossword nobody died to bring me.'],
+        [0, 'I want to fix a car that has nothing wrong with it but the radio.'],
+      ],
+      ask: [
+        ['Say what you would do', 'It is a good evening for it', [1, 'That is a terrible plan. I love it.'], { all: 5 }],
+        ['Say they have to hear us first', 'It is true', [0, 'Then I had better go and look at that antenna.'], { all: 1 }],
+      ],
+    },
+    school: {
+      from: 5,
+      who: ['rachel', 'jake'],
+      lines: [
+        [0, 'It is a school day. I woke up and thought I was late.'],
+        [1, 'You were up at four. You reorganized the seeds.'],
+        [0, 'By the alphabet. It took eleven minutes, and then I was not late for anything.'],
+      ],
+      ask: [
+        [
+          'Ask about her class',
+          'She remembers every name',
+          [0, 'There was a boy who ate chalk. I think about him more than I think about the President.'],
+          { pair: 6 },
+        ],
+        ['Ask her to teach us something', 'Tonight, by the fire', [0, 'Sit up straight, then. All of you. Yes, you too.'], { all: 4 }],
+      ],
+    },
+    brothers: {
+      from: 7,
+      who: ['derek', 'brad'],
+      lines: [
+        [0, 'You still talk in your sleep. The same word, over and over.'],
+        [1, 'What word?'],
+        [0, 'It is a name. I never asked whose. I figured you would say.'],
+      ],
+      ask: [
+        ['Leave the two of them alone', 'It is not for you', [1, 'He carried the radio. He was nineteen. Sit down, I will tell you.'], { pair: 9 }],
+        ['Stay and listen', 'He says less, and everyone hears it', [1, 'Someone I knew in the Army. He would have liked it here.'], { all: 3 }],
+      ],
+    },
+    photo: {
+      from: 9,
+      whole: 1,
+      who: ['amanda', 'derek'],
+      lines: [
+        [0, 'I left the wedding pictures on the piano. I packed four pounds of batteries, and I left those.'],
+        [1, 'I remember it fine. You were an hour late, and it rained on the cake.'],
+        [0, 'It was twenty minutes.'],
+      ],
+      ask: [
+        ['Ask who was there', 'All of them were', [1, 'Everyone in this room. Jake danced. We do not speak of it.'], { all: 5 }],
+        ['Say we will get them back', 'She knows better', [0, 'No. But thank you. I have the man who was in them.'], { pair: 5 }],
+      ],
+    },
+  },
+  // over risky orders. why: hurt, worn, alone or danger
+  argument: {
+    hurt: [
+      [0, 'You are sending {b} out? {He} is still bleeding through the bandage.'],
+      [1, 'I can walk.'],
+      [0, 'I did not ask you. I am asking whoever gave the order.'],
+    ],
+    worn: [
+      [0, 'Look at {him}. {He} has not finished a meal or a sentence in days, and you want {him} out there?'],
+      [1, 'I am fine.'],
+      [0, 'You put your boots on the wrong feet this morning.'],
+    ],
+    alone: [
+      [0, 'Alone, in the dark, and there were soldiers down there today. Whose idea was that?'],
+      [1, 'One is quieter than two.'],
+      [0, 'One is one. If something happens, who is going to tell us?'],
+    ],
+    danger: [
+      [0, 'No. Send somebody else, or send nobody. That is my {kin}.'],
+      [1, 'Somebody has to do it.'],
+      [0, 'Somebody always has to. Why does it always have to be you?'],
+    ],
+    go: [0, 'Then I have said what I had to say. If {he} does not come back, I will say it again.'],
+    along: [0, 'Fine. Then I am going too. I would rather be out there than standing at the window.'],
+    off: [1, 'We could have done it. Next time let me finish a sentence before you say no for me.'],
+  },
+  begging: {
+    emily: 'I sew up everyone in this family. I have never asked for anything. I am asking now. Let me go and get him.',
+    brad: 'I took an oath to bring other people home. She is my wife. Do not tell me to sit here.',
+    amanda: 'I have read everything they sent today, twice. Not one word says he is dead. So he is not. Let me go.',
+    derek: 'I can track a deer for two days in the rain. You think I cannot find my wife? Say yes. Please.',
+    rachel: 'I have been calm all day. I am a teacher, I can be calm in a fire. I am finished being calm. Send me.',
+    jake: 'I cannot fix this from here. Everything else I can fix from here. Please. She would come for me.',
+    where: 'We do not even know where they have {him}.',
+    then: 'We will. And when we do, I want to be the one who goes.',
+    know: 'They have {him} at {place}. There are {hours} hours left.',
+    hurt: 'You are hurt yourself.',
+    walk: 'I can stand up. That is all it takes.',
+    again: 'You said no. There are {hours} hours left, and I am asking again. After that I will not have anything to ask you for.',
+    seen: 'You said to wait. I have waited. Is it time?',
+    yes: 'Thank you. I will not do anything stupid. I will bring {him} home.',
+    wait: 'I can wait. I am counting, though. You should know that I am counting.',
+    no: 'You had better be right. I hope you are. I hope you never have to stand here and be me.',
+  },
+  mourners: {
+    couple: [
+      [0, 'I set out a cup for {him} this morning. I did it without thinking. Then I did not know how to put it back.'],
+      [1, 'Then leave it out.'],
+      [0, 'I heard what you all said when you thought I was asleep. I am not going to break. I just cannot find my hands.'],
+    ],
+    blood: [
+      [0, 'I taught {him} how to cross a creek without getting wet. {He} always got wet.'],
+      [1, 'I know. We all heard about it, every time.'],
+      [0, 'I would give anything to hear {him} complain about it.'],
+    ],
+    away: [0, 'They are saying Asheville. Nobody comes back from Asheville. So do not tell me {he} is alive, unless you know it.'],
+    alone: [0, 'It is very quiet with only us here.'],
+    bye: [0, 'There is nothing to bury. But there ought to be a place to stand.'],
+    time: [0, 'Two days. All right. I will be some use to you after that.'],
+    work: [0, 'Fine. Give me something heavy to carry.'],
+  },
+  table: {
+    lines: [
+      [0, 'I wore {his} coat today. It still has a list in the pocket. Nails, lamp oil, something I cannot read.'],
+      [0, 'I am going to get the nails.'],
+    ],
+    ask: [
+      ['Sit down beside {a}', 'Until the fire is low', [0, 'You do not have to say anything. Nobody has the right thing to say.'], { pair: 7 }],
+      ['Leave {a} the evening', 'Some of it has to be done alone', [0, 'Good night.'], { pair: 3 }],
+    ],
+  },
+};
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {
   maxPeople: 6,

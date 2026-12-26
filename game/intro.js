@@ -123,7 +123,9 @@ function askNow(q) {
   if (FILM.asked === q) return;
   FILM.asked = q;
   $('film').classList.add('asking');
-  $('filmAsk').innerHTML = q.ask.map((a, i) => `<button class="big ${i ? '' : 'on'}" data-ask="${i}">${esc(a[0])}</button>`).join('');
+  $('filmAsk').innerHTML = q.ask
+    .map((a, i) => `<button class="big ${i ? '' : 'on'}" data-ask="${i}">${esc(a[0])}${a[2] ? `<small>${esc(a[2])}</small>` : ''}</button>`)
+    .join('');
 }
 function endFilm() {
   if (!FILM.on) return;
@@ -1276,7 +1278,7 @@ function skipStep() {
 }
 // Keys: a scene takes them all, a lesson leaves only those it teaches
 function introKey(k) {
-  if (!UI.intro) return false;
+  if (!UI.intro && !FILM.on) return false;
   if (UI.cast) {
     if (+k >= 1 && +k <= 6) beHero(CAST[+k - 1]);
     return true;
@@ -1286,7 +1288,8 @@ function introKey(k) {
       const b = $('filmAsk').querySelector('button');
       if (b && FILM.shots[FILM.i].ask.length === 1) b.click();
       else filmOn();
-    } else if (k === 'escape') filmSkip();
+    } else if (+k >= 1 && $('filmAsk').children[k - 1]) $('filmAsk').children[k - 1].click();
+    else if (k === 'escape') filmSkip();
     return true;
   }
   if (k === 'n') {

@@ -105,6 +105,7 @@ function fEnter(t) {
 function fLeave() {
   const t = F.t;
   if (t) {
+    if (!F.range && F.bodies.some(b => b.kit)) kinNote('fight', t.people);
     sumHaul();
     handsLeave();
     hushLeave(t);

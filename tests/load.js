@@ -24,6 +24,7 @@ const fs = require('fs'),
       'quiet.js',
       'ambush.js',
       'named.js',
+      'family.js',
       'range.js',
     ],
   }; // files that need each other
