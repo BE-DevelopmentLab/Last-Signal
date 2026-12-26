@@ -70,22 +70,30 @@ const SKY = {
   hard: [0.4, 1], // how hard it comes down at its worst
   before: 5, // hours that clouds come in ahead of it
   haze: 0.75, // the most cloud on a dry day
+  // some fronts bring snow. odds: for the first front, the second and so on, the last one for all after it. deep: hours of the heaviest snow until it is ankle-deep, as deep as it gets
+  // stays: hours until most of it has melted again, in the valley and on the crests. low, high: those two in metres above the sea
+  snow: { odds: [0, 0.6, 0.6, 0.5], deep: 5, stays: [26, 80], low: 720, high: 1250, cold: 28, night: 0.5 }, // cold: °F while it falls. night: how much less of it melts in the dark
   dries: 7, // hours until wet ground is mostly dry
   // chance of fog in the morning, after a dry day and after rain. top: how high it reaches, in metres above the sea. The cabin stands at 922, Flag Pond at 698, the ledge above the gap at 1217
   fog: { dry: 0.25, damp: 0.7, top: [840, 990], edge: 70 },
   temp: { mean: 47, off: 5, fall: 0.3, front: 8, swing: 11, rain: 38, floor: 700, lapse: 1.1 }, // fall: a day. front: how much colder behind the rain. lapse: for each 100 m up
   // what it does, at its worst
-  sight: { rain: 0.3, fog: 0.3 }, // rain: how much shorter anyone sees. fog: the share that is left
+  sight: { rain: 0.3, snow: 0.4, fog: 0.3 }, // rain, snow: how much shorter anyone sees while it falls. fog: the share that is left
   quiet: 0.5, // how much less far steps, shots and voices carry in heavy rain
+  hush: [0.35, 0.15], // and in heavy snow, and over snow that lies
   nose: 0.5, // and how much worse a dog smells
   mud: 0.12, // how much slower everyone walks
+  wade: 0.2, // and in ankle-deep snow, away from roads. On roads half of that
+  plain: 1, // how much plainer boot prints are in ankle-deep snow
+  fills: 0.02, // how fast heavy snow covers prints, a minute
   soft: 0.3, // how much plainer boot prints are in wet ground once the rain has stopped
   wash: 0.027, // how fast heavy rain takes prints away, a minute
   gone: 0.08,
   shade: 0.75, // what clouds take from a solar panel
   forage: 0.35, // and heavy rain from hunting and gathering
-  indoors: 0.5, // from this much rain neighbors stay in
-  lose: { rain: 0.01, fog: 0.03 }, // chance a minute, added, that soldiers lose people out of their sight
+  buried: 0.45, // and ankle-deep snow
+  indoors: 0.5, // from this much rain or snow neighbors stay in
+  lose: { rain: 0.01, snow: 0.015, fog: 0.03 }, // chance a minute, added, that soldiers lose people out of their sight
   // people outdoors get cold: from 0 to 100, faster the colder it feels
   cold: {
     under: 42, // °F, as it feels, below which someone gets colder
@@ -96,6 +104,7 @@ const SKY = {
     roof: 14, // how close to a building they must stop to be in it, in metres
     leaves: 0.6, // how much of the rain comes through thick woods
     soaks: 1.2, // hours of heavy rain until they are wet through
+    flakes: 0.3, // how much of that heavy snow does
     dries: 6,
     most: 55, // as cold as anyone gets in dry clothes
     back: 5, // how much they get back in a mild hour
@@ -110,16 +119,21 @@ const SKY = {
     rain: 'It has begun to rain. Steps carry less far, and tracks wash out.',
     'heavy rain': 'It is raining hard. Nobody hears or sees far, and nobody stays dry.',
     fog: 'Fog lies in the low ground. Down there nobody sees far, soldiers included.',
+    snow: 'It has begun to snow. While it falls it covers your tracks. Once it stops, every step shows.',
+    'heavy snow': 'It is snowing hard. Nobody sees far, and prints fill in within the hour.',
+    clears: 'It has stopped snowing. From now on anyone who crosses open ground leaves a trail a child could follow.',
     stops: 'The rain has stopped. The ground is soft, and boots leave plain prints.',
   },
   // ?weather=rain in the address holds one kind, for a look at it
   force: {
-    clear: { rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0 },
-    cloudy: { rain: 0, cloud: 1, fog: 0, wind: 0.4, wet: 0 },
-    rain: { rain: 0.5, cloud: 1, fog: 0, wind: 0.4, wet: 1 },
-    storm: { rain: 1, cloud: 1, fog: 0, wind: 0.8, wet: 1 },
-    fog: { rain: 0, cloud: 0.3, fog: 1, wind: 0.05, wet: 0.4, top: 990 },
-    cold: { rain: 0, cloud: 0.05, fog: 0, wind: 0.3, wet: 0 },
+    clear: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0 },
+    cloudy: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 1, fog: 0, wind: 0.4, wet: 0 },
+    rain: { snow: 0, lie: 0, crest: 0, rain: 0.5, cloud: 1, fog: 0, wind: 0.4, wet: 1 },
+    storm: { snow: 0, lie: 0, crest: 0, rain: 1, cloud: 1, fog: 0, wind: 0.8, wet: 1 },
+    fog: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.3, fog: 1, wind: 0.05, wet: 0.4, top: 990 },
+    cold: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.05, fog: 0, wind: 0.3, wet: 0 },
+    snow: { snow: 0.8, lie: 0.75, crest: 1, rain: 0, cloud: 1, fog: 0, wind: 0.35, wet: 0, temp: 28 },
+    white: { snow: 0, lie: 0.9, crest: 1, rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0, temp: 30 }, // the morning after
   },
 };
 // Killing without a sound: quiet.js. Distances in map metres, times in real seconds. None of the numbers are from Brad
@@ -943,6 +957,7 @@ const KIN = {
 };
 // Going with a team in third person. Distances in map metres; people are drawn larger than life so they read against the hills
 const FIELD = {
+  nvg: 200, // how far off night vision goggles show a soldier
   maxPeople: 6,
   anyTime: false, // anyTime: true lets you join a team you have no radio contact with
   minPerSec: 0.2,
@@ -1107,7 +1122,26 @@ const TROOPS = {
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
 // What a dead soldier may be carrying, as chances. canr, canp: a suppressor on a marksman, and on a squad leader. Their weapon is always there. kit: medicine on a medic. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
-const LOOT = { nade: 0.2, smoke: 0.1, ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, canr: 0.35, canp: 0.2, vestMin: 30, vest: 70, vestLv: 4 };
+const LOOT = {
+  nade: 0.2,
+  smoke: 0.1,
+  ammo: 0.5,
+  meds: 0.2,
+  kit: 2,
+  food: 0.4,
+  uni: 0.5,
+  canr: 0.35,
+  canp: 0.2,
+  vestMin: 30,
+  vest: 70,
+  vestLv: 4,
+  // what they wear that is worth taking (WEARS), by army and by what a soldier does. all: anyone in that army
+  worn: {
+    coalition: { all: { helmet: 0.3 }, marksman: { leafhood: 0.6, nvg: 0.25 }, leader: { nvg: 0.25 }, medic: { aidbag: 0.6 } },
+    un: { all: { unhelmet: 0.5, nvg: 0.2 }, leader: { nvg: 0.5 }, medic: { aidbag: 1 } },
+    police: { all: { dutybelt: 0.6 }, riot: { helmet: 0.4 }, leader: { aidbag: 0.4 } },
+  },
+};
 const GEAR = {
   vest: { name: 'plate vest', many: 'plate vests', load: 2 },
   uni: { name: 'uniform', many: 'uniforms', load: 1 },
@@ -1124,6 +1158,7 @@ const GEAR = {
   lever: { name: 'lever action rifle', many: 'lever action rifles', load: 1 },
   pistol: { name: 'pistol', many: 'pistols', load: 0 },
   bow: { name: 'hunting bow', many: 'hunting bows', load: 1 },
+  soft: { name: 'soft vest', many: 'soft vests', load: 1 }, // the police wear these: level II, light, no pouches
   arrows: { name: 'bundle of arrows', many: 'bundles of arrows', load: 0.5 }, // ammunition for the bow, six to a bundle
   canr: { name: 'rifle suppressor', many: 'rifle suppressors', load: 0.5 }, // see QUIET
   canp: { name: 'pistol suppressor', many: 'pistol suppressors', load: 0 },
@@ -1694,6 +1729,9 @@ const FINDS = {
     ['smoke', 6],
     ['canp', 5],
     ['canr', 4],
+    ['helmet', 5],
+    ['aidbag', 4],
+    ['nvg', 2],
   ],
 };
 // What the team does with its weapons when you are not firing for them, and how it moves
@@ -1776,46 +1814,190 @@ const PEOPLE = [
     bio: 'Sister of Brad and Derek, married to Jake. Taught school. Learns anything, and can teach it to anyone. Runs the radio.',
   },
 ];
-// The gear that waits somewhere in the valley for each of them, as Brad asked on Dec 24, 2026: they begin in their own clothes, find it, and put it on
-// at camp like a ruck. Only a look: the plates are gone from the carriers, and nobody is harder to see in it. at: a place with a stock, in PLACE_DEFS
-const SUITS = {
-  derek: {
+// What people can wear beside armor, a ruck and a uniform. Brad, Dec 25, 2026: "gear that can be found and or worn by any player. Its up to the player to
+// decide who gets what and what suits each role best." So each is ordinary gear (it goes into GEAR below) with a use of its own. The numbers are Claude's.
+// slot: one thing in each. short: what it does, for the list to choose from. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
+// hide: how far off someone is seen, as a share: [lying or standing still, moving]. Clothes and a hood both count. room: more spaces in the pockets. aid: how much faster they dress wounds.
+// handy: the share of the time that charges, wires and wrecking take. eyes: how much further they make things out on the map. gain: dB on the group's radio
+// night: they see in the dark. hard: a helmet, which stops handguns, buckshot and splinters
+const WEARS = {
+  ghillie: {
+    slot: 'suit',
+    name: 'ghillie suit',
+    many: 'ghillie suits',
+    load: 2,
+    lb: 8,
+    model: 'scout',
+    leaves: true,
+    wears: 'Ghillie suit: netting full of dead leaves and grass over camouflage, with a hood',
+    short: 'hides best',
+    does: 'Harder to see than in anything else, above all lying still, but not in snow. It has its own hood, so a leaf hood adds nothing',
+    hide: [0.55, 0.8],
+    hint: 'Deer hunters around the orchard and the sawmill sat out whole days without being seen.',
+  },
+  recon: {
+    slot: 'suit',
     name: 'recon suit',
-    at: 'CONVOY',
-    wears: 'Helmet, leaf hood and cape, face mask, camouflage, knee pads',
+    many: 'recon suits',
+    load: 2,
+    lb: 5,
+    model: 'scout',
+    wears: 'Camouflage jacket and trousers, carrier, knee pads',
+    short: 'hides',
+    does: 'Harder to see, moving or still. Goes with a leaf hood',
+    hide: [0.86, 0.88],
     hint: 'The Guard had scouts with the convoy that was wrecked. Their gear may still be in the trucks.',
   },
-  emily: {
-    name: 'medic’s gear',
-    at: 'STATION',
-    wears: 'Helmet with red crosses, gray-blue jacket, carrier with bandage pouches, blue gloves',
-    hint: 'The ambulance crew at the fire station had helmets and carriers for bad calls.',
-  },
-  brad: {
-    name: 'patrol gear',
-    at: 'SCHOOL',
+  patrol: {
+    slot: 'suit',
+    name: 'set of patrol gear',
+    many: 'sets of patrol gear',
+    load: 2,
+    lb: 5,
+    model: 'bradwar',
     wears: 'Field cap, headset, olive jacket, carrier, camouflage trousers',
+    short: '2 more spaces',
+    does: '2 more spaces in its pouches',
+    room: 2,
     hint: 'A Guard unit slept at the old school, and left in a hurry.',
   },
-  jake: {
-    name: 'mechanic’s gear',
-    at: 'GARAGE',
+  medgear: {
+    slot: 'suit',
+    name: 'set of medic’s gear',
+    many: 'sets of medic’s gear',
+    load: 2,
+    lb: 5,
+    model: 'emilywar',
+    wears: 'Gray-blue jacket, carrier with bandage pouches, blue gloves',
+    short: 'dresses wounds faster',
+    does: 'Dresses wounds half again as fast',
+    aid: 1.5,
+    hint: 'The ambulance crew at the fire station had carriers for bad calls.',
+  },
+  mechgear: {
+    slot: 'suit',
+    name: 'set of mechanic’s gear',
+    many: 'sets of mechanic’s gear',
+    load: 2,
+    lb: 6,
+    model: 'jakewar',
     wears: 'Wool cap, goggles, canvas work coat, black carrier, tool belt, knee pads',
+    short: 'faster sabotage',
+    does: 'Charges, wires and wrecking take a third less time',
+    handy: 0.67,
     hint: 'Tate fixed trucks for the Guard, and was paid in whatever they had.',
   },
-  amanda: {
-    name: 'map reader’s gear',
-    at: 'TOWER',
+  mapgear: {
+    slot: 'suit',
+    name: 'set of map reader’s gear',
+    many: 'sets of map reader’s gear',
+    load: 2,
+    lb: 4,
+    model: 'amandawar',
     wears: 'Wool cap, headset, scarf, wine-red jacket, carrier with a map case',
-    hint: 'Somebody watched the valley from the fire tower, with maps and a headset.',
+    short: 'sees further',
+    does: 'Sees patrols from further off on the map, and counts them better',
+    eyes: 1.15,
+    hint: 'Somebody watched the valley from the fire tower, night and day, with maps and a headset.',
   },
-  rachel: {
-    name: 'radio operator’s gear',
-    at: 'HAMSHACK',
-    wears: 'Blue hooded jacket, headset, spectacles, carrier with two radios',
+  radiogear: {
+    slot: 'suit',
+    name: 'set of radio operator’s gear',
+    many: 'sets of radio operator’s gear',
+    load: 2,
+    lb: 5,
+    model: 'rachelwar',
+    wears: 'Blue hooded jacket, headset, carrier with two radios',
+    short: 'radio reaches further',
+    does: 'A longer antenna: the group’s radio reaches further, for the enemy’s ears too',
+    gain: 3,
     hint: 'Whoever ran the ham shack also went out with radios on their chest.',
   },
+  helmet: {
+    slot: 'head',
+    name: 'helmet',
+    many: 'helmets',
+    load: 1,
+    lb: 3,
+    wears: 'a helmet',
+    short: 'stops pistol rounds',
+    does: 'Stops one pistol round or buckshot to the head, and some grenade splinters. No rifle round',
+    hard: 0.7,
+  },
+  unhelmet: {
+    slot: 'head',
+    name: 'blue helmet',
+    many: 'blue helmets',
+    load: 1,
+    lb: 3,
+    wears: 'a peacekeeper’s blue helmet',
+    short: 'stops pistol rounds, easy to see',
+    does: 'Stops the same as any helmet, but blue is easier to see',
+    hard: 0.7,
+    hide: [1.1, 1.1],
+  },
+  leafhood: {
+    slot: 'over',
+    name: 'leaf hood',
+    many: 'leaf hoods',
+    load: 0.5,
+    lb: 2,
+    wears: 'a leaf hood and cape, with a face mask',
+    short: 'hides',
+    does: 'Harder to see, above all while still, but not in snow. Goes over any clothes and any helmet',
+    hide: [0.8, 0.92],
+    hint: 'Miller hunted turkeys behind the farm, and the store sold to hunters. Enemy marksmen wear leaf hoods too.',
+  },
+  nvg: {
+    slot: 'eyes',
+    name: 'night vision goggles',
+    many: 'night vision goggles',
+    load: 0.5,
+    lb: 1,
+    wears: 'night vision goggles',
+    short: 'sees in the dark',
+    does: 'Sees soldiers in the dark, without a light that gives you away',
+    night: true,
+  },
+  aidbag: {
+    slot: 'belt',
+    name: 'aid pouch',
+    many: 'aid pouches',
+    load: 0.5,
+    lb: 2,
+    wears: 'an aid pouch',
+    short: 'dresses wounds faster',
+    does: 'Dresses wounds a quarter faster',
+    aid: 1.25,
+  },
+  dutybelt: {
+    slot: 'belt',
+    name: 'duty belt',
+    many: 'duty belts',
+    load: 0.5,
+    lb: 2,
+    wears: 'a duty belt',
+    short: '1 more space',
+    does: '1 more space',
+    room: 1,
+  },
 };
+const WEAR_SLOTS = { suit: 'Clothes', over: 'Hood', head: 'Head', eyes: 'Eyes', belt: 'Belt' };
+// Where some of it waits. The rest is on the enemy: see LOOT.worn
+const WEAR_AT = {
+  CONVOY: { recon: 1, leafhood: 1, helmet: 1 },
+  ORCHARD: { ghillie: 1 },
+  SAWMILL: { ghillie: 1 },
+  FARM: { leafhood: 1 },
+  STORE: { leafhood: 1 },
+  SCHOOL: { patrol: 1, helmet: 1 },
+  CLINIC: { aidbag: 1 },
+  STATION: { medgear: 1, aidbag: 1 },
+  GARAGE: { mechgear: 1 },
+  TOWER: { mapgear: 1, nvg: 1 },
+  HAMSHACK: { radiogear: 1 },
+};
+for (const k in WEARS) GEAR[k] = { name: WEARS[k].name, many: WEARS[k].many, load: WEARS[k].load };
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
 // rounds: what someone usually carries. per: rounds in one magazine, box, drum or belt, whose name is in pack. lb: weight in pounds
 const WEAPONS = {
@@ -1853,6 +2035,7 @@ const CARRY = {
     scanner: 1,
     found: 1,
     vest: 18,
+    soft: 5,
     uni: 4,
     ruck: 5,
     arrows: 0.5,

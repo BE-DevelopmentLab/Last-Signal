@@ -13,8 +13,8 @@ const MODEL_TINT = { pickup: '#cfcac0', pickupkept: '#cfcac0', pickupjunk: '#cfc
     un: 'un',
     police: 'police',
   },
-  // the same six in the gear they find
-  MODEL_WAR = { scout: 'scout', 'police officer': 'bradwar', medic: 'emilywar', mechanic: 'jakewar', cryptographer: 'amandawar', teacher: 'rachelwar' },
+  // who has each kind of helmet. Emily's gear has one with red crosses
+  MODEL_HELM = { helmet: 'scout', unhelmet: 'un' },
   MODEL_VOL = { rifle: 'volrifle', shotgun: 'volshotgun', pistol: 'volpistol', none: ['volnone', 'volnone2'] },
   // whose grip goes with each weapon. The weapon comes from them too, unless it is one of MODEL_KIT, which are in the gear model
   MODEL_GUN = {
@@ -259,6 +259,53 @@ function clearBack(a, keep, under, find) {
   g.setIndex(out);
   return g;
 }
+// The same corners with only some of the triangles
+function shapeOf(a, keep) {
+  const g = new THREE.BufferGeometry();
+  for (const k in a.attributes) g.setAttribute(k, a.attributes[k]);
+  g.setIndex(keep);
+  return g;
+}
+// The loose pieces a shape is made of. find: which piece a corner belongs to. box: how large each is, how many triangles it has (n),
+// and whether it hangs on the head. isHead: which bones are the head
+function loose(a, isHead) {
+  const pos = a.attributes.position.array,
+    si = a.attributes.skinIndex,
+    sw = a.attributes.skinWeight,
+    n = pos.length / 3,
+    up = new Uint32Array(n).map((_, i) => i),
+    find = i => {
+      while (up[i] !== i) i = up[i] = up[up[i]];
+      return i;
+    },
+    same = new Map(),
+    ix = a.index.array;
+  // corners in the same spot belong together, and so do the corners of a triangle
+  for (let i = 0; i < n; i++) {
+    const k = pos[i * 3].toFixed(3) + pos[i * 3 + 1].toFixed(3) + pos[i * 3 + 2].toFixed(3);
+    if (same.has(k)) up[find(i)] = find(same.get(k));
+    else same.set(k, i);
+  }
+  for (let t = 0; t < ix.length; t += 3) {
+    up[find(ix[t])] = find(ix[t + 1]);
+    up[find(ix[t + 1])] = find(ix[t + 2]);
+  }
+  const box = new Map();
+  for (const i of ix) {
+    const r = find(i),
+      b = box.get(r) || { x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9, n: 0, head: false };
+    b.n += 1 / 3;
+    b.x0 = Math.min(b.x0, pos[i * 3]);
+    b.x1 = Math.max(b.x1, pos[i * 3]);
+    b.y0 = Math.min(b.y0, pos[i * 3 + 1]);
+    b.y1 = Math.max(b.y1, pos[i * 3 + 1]);
+    b.z0 = Math.min(b.z0, pos[i * 3 + 2]);
+    b.z1 = Math.max(b.z1, pos[i * 3 + 2]);
+    if (isHead) for (let c = 0; c < 4; c++) if (isHead[si.array[i * 4 + c]] && sw.array[i * 4 + c] > 127) b.head = true;
+    box.set(r, b);
+  }
+  return { find, box };
+}
 // For the leaves of the scout's cape: seen from both sides, and lit the same on both
 function bothSides(m) {
   const f = m.onBeforeCompile;
@@ -384,63 +431,105 @@ function model(name) {
     g.setIndex(keep);
     return (cuts[piece + head] = g);
   };
-  // a shape without the ruck on its back, or only the ruck: the loose pieces that hang behind the shoulders
-  copy.ruck = (piece, only) => {
-    const key = piece + (only ? 'ruck' : 'bare');
+  // what is on the shoulders, piece by piece: 'me' is the face, eyes, hair, spectacles and mask, 'gear' is hats, helmets and headsets,
+  // 'dome' is only the shell of a helmet, which fills a hood from the inside when there is no helmet under it.
+  // Nobody named the pieces, so where they are and how large tells them apart
+  copy.headOf = (piece, want) => {
+    const key = piece + want;
+    if (cuts[key]) return cuts[key];
+    const a = copy.cut(piece, true),
+      { find, box } = loose(a),
+      mine = b => (b.y0 < 1.65 && b.n > 400) || (b.y0 > 1.66 && b.y1 < 1.71 && b.z1 > 0.05 && Math.max(Math.abs(b.x0), Math.abs(b.x1)) < 0.085),
+      ix = a.index.array,
+      keep = [];
+    const dome = b => b.n > 1400 && b.y0 > 1.65 && b.y1 > 1.84;
+    for (let t = 0; t < ix.length; t += 3) {
+      const b = box.get(find(ix[t]));
+      if (want === 'dome' ? dome(b) : mine(b) === (want === 'me')) keep.push(ix[t], ix[t + 1], ix[t + 2]);
+    }
+    return (cuts[key] = shapeOf(a, keep));
+  };
+  // the cape of leaves once more, lower down: a skirt of them that moves with the legs, for a ghillie suit
+  copy.skirt = piece => {
+    const key = piece + 'skirt';
     if (cuts[key]) return cuts[key];
     const q = J.nodes.find(n => n.name === piece),
       a = geo[q.mesh],
-      pos = a.attributes.position.array,
-      { skinIndex: si, skinWeight: sw } = a.attributes,
-      head = J.skins[q.skin].joints.map(j => J.nodes[j].name === 'head'),
-      n = pos.length / 3,
-      up = new Uint32Array(n).map((_, i) => i),
-      find = i => {
-        while (up[i] !== i) i = up[i] = up[up[i]];
-        return i;
-      },
-      same = new Map(),
+      { find, box } = loose(a),
+      bone = n => J.skins[q.skin].joints.findIndex(j => J.nodes[j].name === n),
+      hips = bone('pelvis'),
+      legs = [bone('thigh_l'), bone('thigh_r')],
+      { position, normal, uv } = a.attributes,
+      ix = a.index.array,
+      out = { position: [], normal: [], uv: [], skinIndex: [], skinWeight: [] },
+      keep = [];
+    // the leaves over the arms, twice: for the sides, and a quarter turn round for the front and back
+    for (const turn of [0, 1]) {
+      const at = new Map();
+      for (const i of ix) {
+        const r = find(i);
+        if (box.get(r).y0 > SKIRT.below || r % 2 !== turn) continue;
+        if (!at.has(i)) {
+          const x0 = position.getX(i),
+            z0 = position.getZ(i),
+            x = turn ? z0 : x0,
+            z = turn ? -x0 : z0,
+            d = Math.hypot(x, z) || 1,
+            k = (SKIRT.in + d * SKIRT.out) / d, // the arms held the cape out, and here there are none
+            y = SKIRT.top - (SKIRT.below - position.getY(i)) * SKIRT.long,
+            leg = Math.round(255 * clamp((SKIRT.top - 0.08 - y) / 0.25, 0, 1) * clamp(Math.abs(x * k) / 0.06, 0, 1));
+          at.set(i, out.position.length / 3);
+          out.position.push(x * k, y, z * k);
+          out.normal.push(turn ? normal.getZ(i) : normal.getX(i), normal.getY(i), turn ? -normal.getX(i) : normal.getZ(i), 0);
+          out.uv.push(uv.getX(i), uv.getY(i));
+          out.skinIndex.push(hips, legs[+(x < 0)], 0, 0);
+          out.skinWeight.push(255 - leg, leg, 0, 0);
+        }
+        keep.push(at.get(i));
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    for (const k in out) {
+      const o = a.attributes[k];
+      g.setAttribute(k, new THREE.BufferAttribute(new o.array.constructor(out[k]), o.itemSize, o.normalized));
+    }
+    g.setIndex(keep);
+    return (cuts[key] = g);
+  };
+  // a shape without the ruck on its back, or only the ruck: the loose pieces that hang behind the shoulders. headless: and without the head
+  copy.ruck = (piece, only, headless) => {
+    const key = piece + (only ? 'ruck' : 'bare') + (headless ? 'headless' : '');
+    if (cuts[key]) return cuts[key];
+    const q = J.nodes.find(n => n.name === piece),
+      a = headless ? copy.cut(piece, false) : geo[q.mesh],
+      { find, box } = loose(
+        a,
+        J.skins[q.skin].joints.map(j => J.nodes[j].name === 'head'),
+      ),
       ix = a.index.array;
-    // corners in the same spot belong together, and so do the corners of a triangle
-    for (let i = 0; i < n; i++) {
-      const k = pos[i * 3].toFixed(3) + pos[i * 3 + 1].toFixed(3) + pos[i * 3 + 2].toFixed(3);
-      if (same.has(k)) up[find(i)] = find(same.get(k));
-      else same.set(k, i);
-    }
-    for (let t = 0; t < ix.length; t += 3) {
-      up[find(ix[t])] = find(ix[t + 1]);
-      up[find(ix[t + 1])] = find(ix[t + 2]);
-    }
-    const box = new Map();
-    for (const i of ix) {
-      const r = find(i),
-        b = box.get(r) || { x0: 9, x1: -9, y0: 9, y1: -9, z0: 9, z1: -9, head: false };
-      b.x0 = Math.min(b.x0, pos[i * 3]);
-      b.x1 = Math.max(b.x1, pos[i * 3]);
-      b.y0 = Math.min(b.y0, pos[i * 3 + 1]);
-      b.y1 = Math.max(b.y1, pos[i * 3 + 1]);
-      b.z0 = Math.min(b.z0, pos[i * 3 + 2]);
-      b.z1 = Math.max(b.z1, pos[i * 3 + 2]);
-      for (let c = 0; c < 4; c++) if (head[si.array[i * 4 + c]] && sw.array[i * 4 + c] > 127) b.head = true;
-      box.set(r, b);
-    }
     const isRuck = b => !b.head && b.y0 > 1 && b.z1 < 0 && b.z0 + b.z1 < -0.13 && Math.abs(b.x0 + b.x1) < 0.4,
       keep = [];
     for (let t = 0; t < ix.length; t += 3) if (isRuck(box.get(find(ix[t]))) === !!only) keep.push(ix[t], ix[t + 1], ix[t + 2]);
-    if (!only && ['jake', 'emily', 'rachel', 'bradwar', 'jakewar', 'emilywar', 'rachelwar'].includes(name)) {
+    if (!only && ['jake', 'emily', 'rachel', 'scout', 'bradwar', 'jakewar', 'emilywar', 'rachelwar'].includes(name)) {
       const under = [...box.values()].filter(isRuck);
       return (cuts[key] = clearBack(a, keep, under, find));
     }
-    const g = new THREE.BufferGeometry();
-    for (const k in a.attributes) g.setAttribute(k, a.attributes[k]);
-    g.setIndex(keep);
-    return (cuts[key] = g);
+    return (cuts[key] = shapeOf(a, keep));
   };
   // one piece of this model for someone else. All the people have the same bones, so what bends goes on their skeleton
   copy.lend = (piece, by, head) => {
     const q = J.nodes.find(n => n.name === piece),
       s = J.skins[q.skin],
-      shape = head === 'ruck' ? copy.ruck(piece, true) : head ? copy.cut(piece, true) : geo[q.mesh],
+      shape =
+        head === 'ruck'
+          ? copy.ruck(piece, true)
+          : head === 'skirt'
+            ? copy.skirt(piece)
+            : head === 'me' || head === 'gear' || head === 'dome'
+              ? copy.headOf(piece, head)
+              : head
+                ? copy.cut(piece, true)
+                : geo[q.mesh],
       o = s ? new THREE.SkinnedMesh(shape, bent) : new THREE.Mesh(shape, still);
     o.castShadow = o.receiveShadow = true;
     o.userData.live = true;
@@ -499,15 +588,85 @@ function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-family.
   s.onload = s.onerror = done;
   document.body.append(s);
 }
+// Small things that are built here and hang on one bone: goggles, and what is on a belt. In metres, as someone stands at rest, and one shape each
+const HANG_MADE = {},
+  hangShape = (key, make) => {
+    if (HANG_MADE[key]) return HANG_MADE[key];
+    const g = new THREE.Group();
+    make((geo, color, x, y, z, rx = 0, ry = 0) => {
+      const o = new THREE.Mesh(geo, wear(color));
+      o.position.set(x, y, z);
+      o.rotation.set(rx, ry, 0);
+      g.add(o);
+      return o;
+    });
+    weldPerson(g);
+    return (HANG_MADE[key] = g);
+  },
+  box3 = (w, h, d) => new THREE.BoxGeometry(w, h, d),
+  tube3 = (r, l) => new THREE.CylinderGeometry(r, r * 0.92, l, 12),
+  HANG = {
+    // over the eyes at night, pushed up out of the way by day
+    nvg: down =>
+      hangShape('nvg' + down, add => {
+        const y = down ? 1.69 : 1.825,
+          z = down ? 0.15 : 0.155,
+          a = Math.PI / 2 + (down ? 0 : -0.75);
+        for (const s of [-1, 1]) {
+          add(tube3(0.021, 0.07), '#23251f', s * 0.032, y, z, a);
+          add(tube3(0.017, 0.074), '#2f4a3c', s * 0.032, y, z, a);
+        }
+        add(box3(0.05, 0.022, 0.03), '#2c2f27', 0, y + 0.012, z - 0.012, a - Math.PI / 2);
+        add(box3(0.018, down ? 0.09 : 0.03, 0.014), '#2c2f27', 0, down ? 1.755 : 1.81, down ? 0.135 : 0.13, down ? -0.25 : 0);
+      }),
+    aidbag: () =>
+      hangShape('aidbag', add => {
+        add(box3(0.06, 0.13, 0.13), '#5b5f45', 0.215, 0.93, -0.02);
+        add(box3(0.066, 0.03, 0.135), '#4b4f39', 0.215, 0.985, -0.02);
+        add(box3(0.004, 0.062, 0.062), '#d9d4c4', 0.247, 0.925, -0.02);
+        add(box3(0.004, 0.048, 0.016), '#9b2a22', 0.25, 0.925, -0.02);
+        add(box3(0.004, 0.016, 0.048), '#9b2a22', 0.25, 0.925, -0.02);
+      }),
+    dutybelt: () =>
+      hangShape('dutybelt', add => {
+        const b = add(new THREE.CylinderGeometry(1, 1, 0.05, 28, 1, true), '#1d1d1f', 0, 0.985, 0.0);
+        b.scale.set(0.196, 1, 0.152);
+        add(box3(0.05, 0.05, 0.012), '#a8a294', 0, 0.985, 0.155);
+        for (const [x, z, w, h] of [
+          [0.1, 0.142, 0.05, 0.085],
+          [-0.1, 0.142, 0.05, 0.085],
+          [-0.19, 0.04, 0.045, 0.1],
+        ])
+          add(box3(w, h, 0.04), '#262527', x, 0.965, z, 0, Math.atan2(x, z));
+        add(tube3(0.018, 0.15), '#1a1a1b', 0.205, 0.93, 0.03);
+      }),
+  };
+function hang(skeleton, bone, shape) {
+  const o = shape.clone();
+  o.applyMatrix4(skeleton.boneInverses[skeleton.bones.indexOf(bone)]); // from the ground they stand on to the bone
+  bone.add(o);
+}
 let turnN = 0;
 const modelWho = (kind, weapon) => (!MODEL_GUN[weapon] ? null : kind === 'volunteer' ? MODEL_VOL[weapon] || 'volrifle' : MODEL_WHO[kind]);
-// Which model has them in the gear they found (SUITS in data.js), when they wear it and it has arrived. o.suit: they do
-const warGear = (kind, o) => (o.suit && MODEL_WAR[kind] && hasModel(MODEL_WAR[kind]) ? MODEL_WAR[kind] : null);
+// The models that what they found takes (WEARS in data.js), once those have arrived. suit: the clothes, on anyone, under their own head.
+// leaves: the hood and cape, with the face covered. helm: whose helmet. All null when they are in a uniform or in their own things
+function foundGear(o) {
+  const w = !o.uni && o.suit && WEARS[o.suit].model,
+    suit = w && hasModel(w) ? w : null,
+    h = o.head && (o.uni ? 'foe' : o.head === 'helmet' && suit === 'emilywar' ? suit : MODEL_HELM[o.head]);
+  return { suit, leaves: !!o.leaves && !o.uni && hasModel('scout'), helm: h && hasModel(h) ? h : null };
+}
+const HATTED = ['bradwar', 'jakewar', 'amandawar', 'rachelwar']; // these come with a cap or a headset
+// below: the part of the cape that is used. top: where it hangs from now. in: how close to the body, all in metres. long, out: shares of the cape's own length and width
+const SKIRT = { below: 1.42, top: 1.04, long: 1.25, in: 0.13, out: 0.28 };
 function modelPerson(name, kind, weapon, o) {
   if (Array.isArray(name)) name = name[turnN++ % name.length];
-  if (!o.uni && !o.who) name = warGear(kind, o) || name;
-  const own = name;
-  if (o.uni) name = 'foe'; // a captured uniform: a soldier's clothes under their own head
+  const own = name,
+    { suit, leaves, helm } = foundGear(o),
+    swap = suit || leaves || helm || o.uni; // the head is put together from pieces
+  if (o.uni)
+    name = 'foe'; // a captured uniform: a soldier's clothes under their own head
+  else if (suit) name = suit;
   // hangs the skeleton on the same hips, knees and waist that the code-drawn people move by
   const { g: body, by } = model(name)(),
     g = new THREE.Group(),
@@ -530,21 +689,34 @@ function modelPerson(name, kind, weapon, o) {
     if (by.rifle) by.rifle.parent.remove(by.rifle);
     body.add((by.rifle = gun));
   }
-  const veiled = kind === 'foe' && o.role === 'marksman';
-  if (o.uni || veiled) {
+  const veiled = kind === 'foe' && o.role === 'marksman',
+    bare = o.ruck === false && !o.uni;
+  if (veiled) {
     by[name].geometry = model(name).cut(name, false);
-    body.add(veiled ? model('gear').lend('sniper', by) : model(own).lend(own, by, true));
+    body.add(model('gear').lend('sniper', by));
+  } else if (swap) {
+    by[name].geometry = bare ? model(name).ruck(name, false, true) : model(name).cut(name, false);
+    body.add(leaves ? model('scout').lend('scout', by, 'me') : model(own).lend(own, by, 'me'));
+    if (helm) body.add(model(helm).lend(helm, by, 'gear'));
+    else if (suit && HATTED.includes(suit)) body.add(model(suit).lend(suit, by, 'gear'));
+    else if (!leaves) body.add(model(own).lend(own, by, 'gear'));
+    if (leaves && !helm) body.add(model('scout').lend('scout', by, 'dome'));
+    if (leaves && !by.veil) body.add((by.veil = model('scout').lend('veil', by)));
+    if (leaves && WEARS[o.suit]?.leaves) body.add(model('scout').lend('veil', by, 'skirt'));
   }
+  if (by.veil) by.veil.visible = leaves;
   // a ruck of their own comes with the model. Someone without one gets an ordinary one, and someone who left it at camp has a bare back
-  if (o.ruck === false && !o.uni) by[name].geometry = model(name).ruck(name, false);
-  else if (o.ruck && (o.uni || !model(own).ruck(own, true).index.count)) {
-    const from = model(own).ruck(own, true).index.count ? own : 'brad';
+  const ruckOf = suit || own;
+  if (bare && !swap) by[name].geometry = model(name).ruck(name, false);
+  else if (o.ruck && (o.uni || !model(ruckOf).ruck(ruckOf, true).index.count)) {
+    const from = model(ruckOf).ruck(ruckOf, true).index.count ? ruckOf : 'brad';
     body.add(model(from).lend(from, by, 'ruck'));
   }
   for (const k of MODEL_ROLE[o.role] || []) if (k !== 'band' || kind !== 'police') body.add(model('gear').lend(k, by));
-  if (by.veil) by.veil.visible = o.veil !== false;
   if (by.vest) by.vest.visible = !!o.vest;
-  else if (o.vest && !Object.values(MODEL_WAR).includes(own)) body.add(model('foe').lend('vest', by)); // their gear has a carrier of its own
+  else if (o.vest) body.add(model('foe').lend('vest', by));
+  if (o.eyes) hang(by[name].skeleton, by.head, HANG.nvg(o.eyes === 'down'));
+  if (o.belt) hang(by[name].skeleton, by.pelvis, HANG[o.belt]());
   body.scale.setScalar(10);
   g.add(body);
   g.updateMatrixWorld(true);
@@ -566,7 +738,7 @@ function modelPerson(name, kind, weapon, o) {
   g.top.updateMatrixWorld(true);
   g.top.attach(by.spine);
   if (by.rifle) g.top.attach(by.rifle);
-  g.who = o.uni ? 'foe' : own;
+  g.who = name;
   g.muz = gun ? gun.muzzle * 10 : MUZZLE[weapon];
   if (gun) g.muzAt = new THREE.Vector3(gun.position.x, gun.position.y, gun.position.z + g.muz);
   g.bones = by; // neighborsview.js puts their arms to work

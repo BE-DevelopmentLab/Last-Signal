@@ -10,12 +10,13 @@ function fitHands(g) {
   g.said = g.said || {};
   if (g.stock) fitQuiet(g);
   if (g.stock) fitAmbush(g);
+  if (g.stock) fitWear(g);
   if (g.charges) return;
   g.charges = [];
   // the quarry kept some for blasting, and the convoy was carrying some
   if (g.stock) for (const [id, n] of Object.entries({ QUARRY: 3, CONVOY: 1 })) if (g.stock[id]) g.stock[id].charge = n;
 }
-const handy = id => (knows(P(id), 'mechanic', 'soldier') ? HANDS.handy : 1),
+const handy = id => (knows(P(id), 'mechanic', 'soldier') ? HANDS.handy : 1) * wornBest([P(id)], 'handy'),
   fixer = id => knows(P(id), 'mechanic');
 // Always the same number from 0 to 1 for the same thing in the same game
 const lot = (a, b = 0) => mulberry(((G.seed | 0) * 31 + a * 7919 + b * 104729) | 0)();
@@ -317,12 +318,9 @@ function searchSpot(m, s, dt) {
     H.haul[k] = (H.haul[k] || 0) + haul[k];
     if (stock) stock[k] -= haul[k];
   }
-  // the gear that waits here for one of them: the last place to look has it for certain
-  const suit = stock && suitsAt(s.h.b.at).length && R() * placeSpots(s.h.b.at) < 1.5 ? takeSuits(t, s.h.b.at) : [];
-  H.suit = [...(H.suit || []), ...suit];
   room.done.push(s.k);
   H.n++;
-  const found = [foundWords(haul), ...suit].filter(Boolean).join(', ');
+  const found = foundWords(haul);
   let say = found ? `Found ${found} in the ${name}.` : `Nothing in the ${name}.`;
   if (took && who === 'lived') {
     const o = G.towns.find(q => q.id === s.h.b.at);
@@ -352,7 +350,7 @@ function sumRoom(i) {
     all = !spotsLeft(h).length,
     stock = own === 'stock' && G.stock[h.b.at],
     empty = stock && !Object.values(stock).some(v => v > 0),
-    got = [foundWords(haul), ...(H.suit || [])].filter(Boolean).join(', ');
+    got = foundWords(haul);
   observe(F.t, {
     ...(stock ? { kind: 'place', id: h.b.at, v: empty ? 'empty' : loadWords(stock) || 'some left' } : { kind: 'fact' }),
     x: h.b.x,

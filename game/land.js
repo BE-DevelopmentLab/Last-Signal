@@ -126,7 +126,9 @@ const GROUND_F = `{ vec2 p = vFW.xz, uv = p / 46.; vec4 big = nz(p, 90.), a = nz
   vec3 grass = gr.rgb * mix(vec3(1.), vec3(1.16, .98, .82), smoothstep(.3, .75, big.x)) * vec3(.93, .87, .9); vec3 c = (le.rgb * mix(vec3(1.), vec3(1.16, .92, .74), smoothstep(.4, .7, big.y)) * wl + di.rgb * wd + grass * wg) / (wl + wd + wg);
   if (m.b > .02) { float w = dot(p, vec2(.94, .34)) * .42, row = mix(.5 + .5 * sin(w * 6.2832), .5, smoothstep(.15, .7, fwidth(w))); vec3 st = mix(di.rgb * .82, vec3(.62, .52, .34) * (.55 + gr.a * .7), smoothstep(.35, .75, row + (f.y - .5) * .7)); c = mix(c, st, smoothstep(.25, .6, m.b + (b.z - .5) * .4)); }
   if (m.a > .02) { float crack = 1. - smoothstep(.0, .02, abs(b.x - .5 + (f.x - .5) * .12)); vec3 tar = vec3(.29, .285, .275) * (.72 + di.a * .45 + (a.x - .5) * .3) * (1. - crack * .22); c = mix(c, tar, smoothstep(.45, .7, m.a + (f.w - .5) * .35)); }
-  c *= .74 + big.z * .3 + b.z * .18; diffuseColor.rgb = c * .98; }\n`;
+  c *= .74 + big.z * .3 + b.z * .18; c *= .98;
+  if (uSnow.y > 0.) { float sd = snowOn(vFW), k = smoothstep(0., .4, sd * 2.1 - .4 - (b.y - .5) * .9 - (f.z - .5) * .5 - m.r * .3 - m.g * .25 - m.a * .35); c = mix(c, ${SNOW_WHITE} * (.93 + b.x * .1 + f.x * .05), k * (1. - m.a * .35) * (.86 + .14 * smoothstep(.5, .9, sd))); }
+  diffuseColor.rgb = c; }\n`;
 function riverMat() {
   const m = new THREE.MeshPhongMaterial({ color: '#2f3a32', specular: '#7d8a8c', shininess: 60, transparent: true });
   m.onBeforeCompile = s => {

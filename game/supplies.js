@@ -204,7 +204,15 @@ function supplyTask(t, k) {
       each = alive(t).reduce((s, p) => s + (p.wound ? 0 : knows(p, 'scout') ? f.scout : f.other), 0),
       n = Math.min(
         room('food'),
-        Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * (1 - SKY.forage * weather().rain) * rr(0.7, 1.3)),
+        Math.round(
+          each *
+            fresh *
+            lerp(f.open, 1, woodAt(t.x, t.y)) *
+            (isNight() ? f.night : 1) *
+            (1 - SKY.forage * weather().rain) *
+            (1 - SKY.buried * snowAt(t)) *
+            rr(0.7, 1.3),
+        ),
       );
     G.picked.push({ x: t.x, y: t.y, t: G.t });
     t.carry.food += n;
