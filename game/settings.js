@@ -24,6 +24,7 @@ const KEYS = [
       ['z', 'Sneak'],
       [' ', 'Climb over, or pause'],
       ['x', 'Other shoulder'],
+      ['alt', 'Hold to look round: the view turns, the body and the aim stay'],
       ['b', 'Binoculars'],
       ['l', 'Light'],
     ],

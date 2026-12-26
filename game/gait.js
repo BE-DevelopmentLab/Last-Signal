@@ -18,6 +18,8 @@ const GAIT = {
   kneel: 4.3,
   stoop: 0.3, // how much further their backs bend when they sneak, in radians. The head stays up
   lean: 0.65, // how much of the true lean for a change of speed is shown
+  calm: 0.02, // the moment of a recorded wait at which your own people stand, as a part of the whole of it
+  nod: [0.1, 0.03], // and how far their heads turn and nod meanwhile, in radians
   rock: 0.4, // how much of the recorded rocking of the chest is kept when they walk or run
   ready: [0.75, 0.13], // with the weapon up: how much lower the hips are, and how far the chest leans over the front foot, in radians
   tuck: 0.12,
@@ -252,7 +254,8 @@ function moveBody(g, m, dt, w) {
   if (!dt) b.clock = F.s + b.seed * 60;
   const talk = (b.talk = fresh ? w.talk || 0 : b.talk + ((w.talk || 0) - b.talk) * (1 - Math.exp(-dt * 5))) * (1 - go);
   mixStart();
-  mixIn(b.wait, b.clock / CLIP[b.wait].secs, (1 - go) * (1 - talk));
+  // your own people stand still while they wait: only others shift about and look round (calm)
+  mixIn(b.wait, w.calm ? GAIT.calm : b.clock / CLIP[b.wait].secs, (1 - go) * (1 - talk));
   mixIn(b.say, b.clock / CLIP[b.say].secs, (1 - go) * talk);
   mixIn(name(i), b.ph, go * (1 - mix) * (1 - back));
   mixIn(name(i + 1), b.ph, go * mix * (1 - back));
@@ -533,6 +536,13 @@ function moveBody(g, m, dt, w) {
       by[c].quaternion.copy(R_.undo[c]).multiply(U).multiply(D).multiply(R_.built[c]);
     }
   } else for (const [c] of UPPER) by[c].quaternion.copy(R_.rest[c]);
+  // standing, your own people move only the head, a little
+  if (w.calm && go < 1 && by.head) {
+    const t = b.clock + b.seed * 40;
+    by.head.quaternion.multiply(
+      GQ[7].setFromEuler(GE.set(Math.sin(t * 0.43) * GAIT.nod[1] * (1 - go), (Math.sin(t * 0.29) + 0.4 * Math.sin(t * 0.71)) * GAIT.nod[0] * (1 - go), 0)),
+    );
+  }
   b.H = b.H || new THREE.Vector3();
   b.H.copy(H);
   return b;

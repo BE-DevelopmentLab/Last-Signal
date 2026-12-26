@@ -150,10 +150,15 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     const back = go();
     keys.add('shift');
     V.ads = false;
-    return { back, run: go() };
+    const run = go();
+    keys.add('alt');
+    const free = go();
+    keys.delete('alt');
+    return { back, run, free };
   });
   check('stepping back they keep facing where you aim', r.back.aim < 0.2 && r.back.feet > 2.5, JSON.stringify(r.back));
-  check('running they look where they go, and are quicker', r.run.feet < 0.3 && r.run.v > r.back.v * 1.6, JSON.stringify(r.run));
+  check('running they still face where the view points', r.run.aim < 0.2, JSON.stringify(r.run));
+  check('with the key to look round held they look where they go, and are quicker', r.free.feet < 0.3 && r.free.v > r.back.v * 1.6, JSON.stringify(r.free));
   check('no errors', !errs.length, errs.join(' | '));
   await b.close();
   srv.close();

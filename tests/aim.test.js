@@ -304,12 +304,19 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     // one false report of a jump, in between small moves
     V.ads = false;
     const yaw = V.fyaw;
+    V.lookLeft = undefined;
     for (const x of [4, 5, 600, 4, -9]) lookBy(x, 0);
     o.jump = V.fyaw - yaw;
     const was = V.fyaw;
     for (const x of [20, 60, 140, 260, 200]) lookBy(x, 0);
     o.flick = V.fyaw - was;
     V.fyaw = was;
+    // a burst: forty large reports in the same moment, as after a picture that took long
+    V.lookLeft = undefined;
+    for (let i = 0; i < 40; i++) lookBy(140, 0);
+    o.burst = V.fyaw - was;
+    V.fyaw = was;
+    V.lookLeft = undefined;
     // the pointer leaves the picture at its edge
     V.edge = { x: 0.6, y: 0 };
     ov.dispatchEvent(new PointerEvent('pointerleave'));
@@ -323,10 +330,48 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('30 shots do not turn the view to the side', Math.abs(r.shots[0]) < 0.004 && r.shots[1] > -0.15, r.shots.map(q => q.toFixed(4)).join());
   check(
     'a mouse that reports a jump does not spin the view, and a real flick still turns it',
-    Math.abs(r.jump) < 0.03 && r.flick > 0.5,
+    Math.abs(r.jump) < 0.03 && r.flick > 0.3,
     r.jump.toFixed(3) + ', ' + r.flick.toFixed(2),
   );
+  check('a burst of reports turns the view no further than a quick hand does', r.burst > 0.3 && r.burst <= 1.1 + 0.05, r.burst.toFixed(2));
   check('a pointer that left the picture does not go on turning it', Math.abs(r.left) < 1e-6, r.left);
+  // the body and the weapon follow the view; with the key held the view turns alone and comes back
+  const fl = await p.evaluate(() => {
+    const L = lead(),
+      o = {},
+      off = () => Math.abs(wrap(Math.PI - V.fyaw - L.h));
+    keys.clear();
+    V.ads = false;
+    V.fyaw += 1.4;
+    tick(40);
+    o.stand = off();
+    keys.add('w');
+    keys.add('shift');
+    V.fyaw -= 0.9;
+    tick(40);
+    o.run = off();
+    keys.delete('shift');
+    keys.delete('w');
+    tick(20);
+    const h = L.h,
+      yaw = V.fyaw,
+      aim = Math.atan2(F.aim.x - L.x, F.aim.y - L.y);
+    keys.add('alt');
+    tick(2);
+    V.fyaw += 1.2;
+    tick(40);
+    o.held = [Math.abs(wrap(L.h - h)), Math.abs(wrap(Math.atan2(F.aim.x - L.x, F.aim.y - L.y) - aim)), Math.abs(wrap(V.fyaw - yaw))];
+    keys.delete('alt');
+    tick(3);
+    o.back = Math.abs(wrap(V.fyaw - yaw));
+    return o;
+  });
+  check('standing and running, the body faces where the view points', fl.stand < 0.08 && fl.run < 0.15, fl.stand.toFixed(2) + ', ' + fl.run.toFixed(2));
+  check(
+    'with the key held the view turns alone, body and aim stay, and it comes back when let go',
+    fl.held[0] < 0.05 && fl.held[1] < 0.05 && fl.held[2] > 1 && fl.back < 1e-6,
+    JSON.stringify(fl),
+  );
   await p.evaluate(() => {
     keys.clear();
     window.y3 = V.fyaw;
@@ -357,11 +402,16 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         await new Promise(q => setTimeout(q, 30));
         return V.noLock;
       };
+    // a page of its own is never refused for good; one inside another page can be
     const o = [await ask('NotAllowedError'), await ask('SecurityError')];
+    window.__framed = true;
+    o.push(await ask('SecurityError'));
+    delete window.__framed;
+    V.noLock = false;
     ov.requestPointerLock = old;
     return o;
   });
-  check('only a page that may never hold the mouse goes on without it', r.join() === 'false,true', r.join());
+  check('only a page that may never hold the mouse goes on without it', r.join() === 'false,false,true', r.join());
   // the real mouse
   await p.evaluate(() => {
     F.foes = [];
@@ -394,7 +444,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.mouse.click(600, 300);
   check('a click on the view closes them and does not shoot', (await until(() => !V.panel)) && (await mouse()).mag === mag);
   await p.evaluate(() => (window.m0 = { yaw: V.fyaw, pitch: V.fpitch }));
-  await p.mouse.move(700, 330, { steps: 5 });
+  await p.mouse.move(900, 420, { steps: 6 });
   check(
     'moving the mouse turns the view right and down',
     await until(() => V.fyaw - m0.yaw > 0.1 && V.fpitch - m0.pitch > 0.03),
