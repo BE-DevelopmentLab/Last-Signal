@@ -46,6 +46,7 @@ SOURCES = {
     251401: (1661766, 'felix.blume', 'Dynamite explosion in the mountain'),
     855248: (71257, 'qubodup', 'Real Bullet Flyby Sound'),
     218305: (1480854, 'SpliceSound', '01-20 Footsteps, sneakers on dry leaves'),
+    453168: (6253486, 'florianreichelt', 'footsteps in fresh snow'),
     521587: (9395330, 'Fission9', 'Hiking Boot Footsteps on Grass'),
     521588: (9395330, 'Fission9', 'Hiking Boot Footsteps on Gravel'),
     530589: (9250976, 'Nox_Sound', 'Footsteps, Boots, Gritty Ground (Gravel)'),
@@ -119,6 +120,7 @@ CUTS = {
     # steps
     'leaves': dict(level=S, pick=(218305, 7, 0.42), af='highpass=f=120'),
     'grass': dict(level=S, cuts=[(521587, t, 0.36) for t in (0.08, 0.78, 1.47, 2.26, 3.04, 3.78)]),
+    'snow': dict(level=S, pick=(453168, 6, 0.5), af='highpass=f=70'),
     'gravel': dict(level=S, cuts=[(521588, 0.08, 0.4), (521588, 0.84, 0.36), (521588, 1.55, 0.36), (521588, 2.22, 0.4), (530589, 6.33, 0.4), (530589, 9.39, 0.4)]),
     'hard': dict(level=-14.5, cuts=[(521590, t, 0.3) for t in (0.08, 0.67, 1.24, 1.79, 2.38, 2.99)]),
     'wood': dict(level=-12, cuts=[(521589, t, 0.33) for t in (0.08, 0.51, 0.91, 1.38, 1.8, 2.24)]),

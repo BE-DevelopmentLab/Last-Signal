@@ -317,6 +317,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     if ((OPEN.length && houseAt(m)) || onPlanks(m.x, m.y)) return 'wood';
     if (wetAt(m.x, m.y)) return 'water';
     if (ROADS.big.d(m.x, m.y) < 4) return 'hard';
+    if (snowAt(m) > 0.3) return 'snow';
     if (roadD(m.x, m.y) < 11) return pavedAt(m) ? 'hard' : 'gravel';
     if (inLot(m.x, m.y)) return 'gravel';
     return woodAt(m.x, m.y) > 0.3 ? 'leaves' : 'grass';
@@ -530,9 +531,11 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     DESK.ambG.gain.setTargetAtTime(UI.title ? 0 : inside ? SOUND.inside : foot ? 1 : SOUND.map, t, 0.4);
     DESK.amb.frequency.setTargetAtTime(inside ? 900 : 16000, t, 0.2);
     hold('wind', 'wind', story ? 0 : SOUND.wind * gust * blow, { secs: 1 });
-    hold('rustle', 'rustle', SOUND.rustle * gust * gust * blow * (0.25 + wood * 0.75), { secs: 0.8 });
+    hold('rustle', 'rustle', SOUND.rustle * gust * gust * blow * (0.25 + wood * 0.75) * (1 - 0.5 * w.lie), { secs: 0.8 });
     hold('creek', 'creek', SOUND.creek.vol * fade(Math.max(0, riverD(q.x, q.y) - RIVER_W), SOUND.creek.reach), { secs: 0.6 });
-    hold('crickets', 'crickets', isNight() && !hush ? SOUND.crickets * late * clamp((w.temp - 34) / 10, 0, 1) * (1 - w.rain) : 0, { secs: hush ? 0.3 : 3 });
+    hold('crickets', 'crickets', isNight() && !hush ? SOUND.crickets * late * clamp((w.temp - 34) / 10, 0, 1) * (1 - Math.max(w.rain, w.snow)) : 0, {
+      secs: hush ? 0.3 : 3,
+    });
     const c = G.camp,
       e = foot && isNight() ? earAt(c) : null;
     hold('fire', 'fire', e ? SOUND.fire.vol * fade(e.d, SOUND.fire.reach) : 0, { pan: e ? e.pan : 0 });
@@ -542,7 +545,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
       play('thunder', { x: EAR.x + Math.sin(a) * 60, y: EAR.y + Math.cos(a) * 60 }, { vol: SOUND.thunder, reach: 6000, amb: true, wait: SKYV.struck.wait });
       SKYV.struck = null;
     }
-    if (!foot || inside || hush || w.rain > 0.15) return; // birds sit still in the rain
+    if (!foot || inside || hush || Math.max(w.rain, w.snow) > 0.15) return; // birds sit still in rain and snow
     ears.call -= 0.2;
     if (ears.call > 0) return;
     ears.call = span_(SOUND.call.every);

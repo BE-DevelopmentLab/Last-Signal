@@ -129,6 +129,63 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('rain is one thing more to draw', storm.cost[0] <= clear.cost[0] + 2 && storm.cost[1] < clear.cost[1] + 20000, `${clear.cost} and ${storm.cost}`);
   check('fog is hardly any work', fog.cost[1] < clear.cost[1] + 20000, `${fog.cost}`);
   check('drops stay where they are when time does', await ev(() => [wetU.wetFell.value.x, wetU.wetFell.value.y].every(Number.isFinite)));
+  // snow: on the map, on foot, underfoot
+  await ev(() => sky('white'));
+  const white = await ev(() => cost());
+  await shot('9-snow-that-lies');
+  check('snow that lies is nothing more to draw', white[0] <= clear.cost[0] + 2 && white[1] < clear.cost[1] + 20000, `${white}`);
+  check('and nothing falls then', await ev(() => !SKYV.rain.visible && LU.uSnow.value.x > 0.8));
+  const trail = await ev(() => {
+    const L = lead(),
+      at = { x: L.x, y: L.y };
+    F.keys = F.keys || {};
+    for (let i = 0; i < 240; i++) {
+      // a straight line across open ground, as if someone held the key
+      L.x = at.x + i * 0.2;
+      L.v = 12;
+      L.dir = L.h = Math.PI / 2;
+      L.figN = FX.n;
+      L.ph = i * 0.2;
+      F.s += 1 / 60;
+      bootPrints(true, weather());
+    }
+    __ls.draw();
+    const P_ = SKYV.prints,
+      n = P_.count;
+    Object.assign(L, at);
+    return { n, seen: P_.visible, sides: new Set(P_.list.map(q => Math.sign(q.y - at.y))).size };
+  });
+  check('people leave prints, left and right', trail.n > 8 && trail.seen && trail.sides === 2, JSON.stringify(trail));
+  await shot('10-prints');
+  const furrow = await ev(() => {
+    const L = lead(),
+      b = { x: L.x + 5, y: L.y + 4 },
+      n = SKYV.prints.list.length;
+    F.drag = { who: L.id, b };
+    for (let i = 0; i < 60; i++) {
+      b.x += 0.3;
+      bootPrints(true, weather());
+    }
+    F.drag = null;
+    return [SKYV.prints.list.length - n, SKYV.prints.list.filter(q => q.drag).length];
+  });
+  check('a body dragged along leaves a furrow', furrow[0] === furrow[1] && furrow[0] > 9 && furrow[0] < 16, furrow.join());
+  await ev(() => sky('snow'));
+  await shot('11-snow-falling');
+  check('it snows', await ev(() => SKYV.rain.visible && wetU.wetFlake.value === 1));
+  check(
+    'new snow fills the prints',
+    await ev(() => {
+      F.s += 300;
+      __ls.draw();
+      return SKYV.prints.count === 0;
+    }),
+  );
+  await ev(() => {
+    sky('clear');
+    __ls.draw();
+  });
+  check('without snow there are none', await ev(() => !SKYV.prints.visible && LU.uSnow.value.y === 0));
   // how long a picture takes. This computer draws without a graphics card, so only the difference says something
   const ms = await ev(() => {
     const px = new Uint8Array(4),
@@ -139,7 +196,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
         return performance.now() - t;
       },
-      T = { clear: [], storm: [], fog: [] };
+      T = { clear: [], storm: [], fog: [], snow: [], white: [] };
     for (let i = 0; i < 7; i++)
       for (const k in T) {
         sky(k);
@@ -147,7 +204,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       }
     return Object.fromEntries(Object.entries(T).map(([k, L]) => [k, Math.round(L.sort((a, b) => a - b)[3])]));
   });
-  check('weather does not slow the picture down', ms.storm < ms.clear * 1.25 && ms.fog < ms.clear * 1.25, JSON.stringify(ms));
+  check(
+    'weather does not slow the picture down',
+    ms.storm < ms.clear * 1.25 && ms.fog < ms.clear * 1.25 && ms.snow < ms.clear * 1.25 && ms.white < ms.clear * 1.25,
+    JSON.stringify(ms),
+  );
   await ev(() => {
     G.t = 1440 + 22 * 60;
     sky('storm');
@@ -163,6 +224,16 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   check('it does not rain in the cabin', await ev(() => !!houseAt(lead()) && wetU.wetTurn.value.w === 1));
   await shot('7-indoors');
+  check(
+    'nor does snow lie in there',
+    await ev(() => {
+      sky('white');
+      __ls.draw();
+      const r = LU.uTurn.value.w === 1 && LU.uRoom.value.z > 1 && wetU.wetTurn.value.w === 1;
+      return r;
+    }),
+  );
+  await shot('12-indoors-in-snow');
   // from a ridge above the fog
   await ev(() => {
     leaveField(' ');

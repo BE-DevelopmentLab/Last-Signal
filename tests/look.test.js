@@ -1,5 +1,5 @@
 // Saves views of the valley from the map and on foot, with what each costs to draw. node look.test.js <folder> <scene,scene>
-// WEATHER=storm (or rain, fog, cloudy, cold) in front shows them in that weather
+// WEATHER=storm (or rain, snow, white, fog, cloudy, cold) in front shows them in that weather
 const { chromium, three, crane } = require('./env.js'),
   http = require('http'),
   fs = require('fs'),

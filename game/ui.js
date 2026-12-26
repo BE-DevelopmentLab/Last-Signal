@@ -721,7 +721,8 @@ function routeTo(p, straight, near = picking()) {
   let min = w ? w.min : 0;
   for (let i = 1; i < pts.length; i++)
     min +=
-      dist(pts[i - 1], pts[i]) / (TUNE.ours * TRAVEL[how].speed * burden(t) * (isNight() ? 0.75 : 1) * slog() * Math.max(0.25, speedAt(pts[i - 1], pts[i])));
+      dist(pts[i - 1], pts[i]) /
+      (TUNE.ours * TRAVEL[how].speed * burden(t) * (isNight() ? 0.75 : 1) * slog(pts[i]) * Math.max(0.25, speedAt(pts[i - 1], pts[i])));
   return {
     x: p.x,
     y: p.y,

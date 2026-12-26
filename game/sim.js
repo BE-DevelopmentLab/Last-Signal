@@ -1039,12 +1039,12 @@ function layTracks() {
       if (G.tlast) delete G.tlast[t.id];
       continue;
     }
-    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1) * printsLeft());
+    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1) * printsLeft(t));
   }
   if (G.camp.move && G.t > G.camp.move.pack) drop('CAMP', G.camp, 8, 1);
   while (T.length && G.t - T[0].t > ENEMY.fade * 1.7) T.shift();
 }
-const lasts = p => ENEMY.fade * (p.dog ? 1.7 : 1);
+const lasts = p => ENEMY.fade * (p.dog || snowAt(p) > 0.4 ? 1.7 : 1); // prints in snow can be read as long as a dog can smell them
 function freshTrack(p, r, ok = () => true) {
   let b = null;
   for (const k of G.tracks) if (G.t - k.t < lasts(p) && near(k, p, r) && ok(k) && (!b || k.t > b.t)) b = k;
@@ -1243,7 +1243,7 @@ function patrolStep(p, dt) {
   }
   const night = isNight();
   let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'track' ? 0.85 : p.mode === 'route' ? (night && G.en.alert < ENEMY.dogs ? 0.6 : 0.9) : 1.05);
-  sp *= slog();
+  sp *= slog(p);
   if (p.raid && raidOn()) sp *= RAID.rush;
   if (p.mode === 'tosearch' && p.goal.rush) sp *= p.goal.rush;
   if (p.mode === 'hunt') {
@@ -2192,7 +2192,7 @@ function teamStep(t, dt) {
     if (isWatching(t)) watchOn(t, t.tasks[0], dt);
     return;
   }
-  let sp = (t.truck ? TUNE.walk : TUNE.ours) * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1) * burden(t) * slog();
+  let sp = (t.truck ? TUNE.walk : TUNE.ours) * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1) * burden(t) * slog(t);
   const k = t.tasks[0];
   if (t.truck && k && k.how === 'hidden') parkTruck(t);
   const how = t.truck ? 'drive' : (k && k.how) || 'careful';
