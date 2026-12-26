@@ -228,6 +228,99 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   );
   await p.waitForTimeout(300);
   await p.screenshot({ path: `${out}/7-phone.jpg`, type: 'jpeg', quality: 88 });
+  // ---- A shelf in a building: the same, with what the search found ----
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await ev(() => {
+    openKit(false);
+    S.choose = true;
+    F.bodies = [];
+    const h = HOUSES.find(o => o.b.kind === 'store'),
+      L = lead();
+    window.shop = h;
+    G.stock.STORE = { food: 9, batt: 3, ammo: 4, parts: 3, meds: 2 };
+    openHouse(h);
+    syncHouses();
+    for (const m of F.men) Object.assign(m, { x: h.spots[0].stand.x, y: h.spots[0].stand.y });
+    Object.assign(UI.field, { x: L.x, y: L.y });
+    V.fyaw = headTo(L, h.spots[0]);
+    F.cell = '';
+  });
+  await run(0.3);
+  check(
+    'inside, the button says to hold E',
+    await ev(() => houseAt(lead()) === shop && /Search the \w+ \(hold E\)/.test($('facts').textContent)),
+    await ev(() => $('facts').textContent.slice(0, 120)),
+  );
+  // one thing after another, until one of them holds something
+  let found = false;
+  for (let i = 0; i < 8 && !found; i++) {
+    await ev(i => {
+      const s = spotsLeft(shop)[0],
+        L = lead();
+      if (s) Object.assign(L, { x: s.stand.x, y: s.stand.y });
+      window.spot = s;
+    }, i);
+    await run(0.2);
+    await p.keyboard.down('e');
+    await run(1);
+    if (i === 0) {
+      check('the bar fills while E is held', await ev(() => !!F.deed && !!F.deed.spot && F.deed.at > 0.1 && !$('fbar').hidden && !UI.kit));
+      await shot('8-shelf-holding');
+    }
+    await run(2.2);
+    await p.keyboard.up('e');
+    await run(0.1);
+    found = await ev(() => !!F.loot);
+  }
+  check(
+    'held to the end, the Kit screen opens with what it holds',
+    found && (await ev(() => UI.kit && F.loot.house === shop && !!document.querySelector('#kit .kgrid[data-body] [data-loot]'))),
+  );
+  check('nothing was taken by itself', await ev(() => Object.values(G.stock.STORE).reduce((a, b) => a + b) === 21));
+  const first = await ev(() => {
+    const e = document.querySelector('#kit [data-loot]');
+    return {
+      k: e.dataset.loot,
+      as: e.dataset.as,
+      n: document.querySelectorAll('#kit [data-loot]').length,
+      have: kitTeam().carry[e.dataset.as] || 0,
+      stock: G.stock.STORE[e.dataset.loot],
+    };
+  });
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${out}/9-shelf.jpg`, type: 'jpeg', quality: 88 });
+  await drag(`#kit [data-loot=${first.k}]`, '#kit .kgrid[data-grid=pack]', 0.6, 0.3);
+  check(
+    'one thing dragged over is yours, and the place has one less',
+    await ev(
+      f =>
+        (kitTeam().carry[f.as] || 0) === f.have + 1 && G.stock.STORE[f.k] === f.stock - 1 && document.querySelectorAll('#kit [data-loot]').length === f.n - 1,
+      first,
+    ),
+  );
+  await p.keyboard.press('Escape');
+  await run(0.2);
+  check('Esc shuts it', await ev(() => !UI.kit && !F.loot));
+  if (first.n > 1)
+    check(
+      'what was left can be gone through again',
+      await ev(() => /Go through the \w+ again \(hold E\)/.test($('facts').textContent)),
+      await ev(() => $('facts').textContent.slice(0, 120)),
+    );
+  // ---- Everyone searches: nothing is taken, and it is all laid out at the end ----
+  const c0 = await ev(() => JSON.stringify(kitTeam().carry));
+  await ev(() => fieldAct('do:ransack'));
+  for (let i = 0; i < 60 && (await ev(() => F.ransack)); i++) await run(1);
+  await run(0.2);
+  check(
+    'when everyone has searched, all they found is laid out and nothing was taken',
+    await ev(c => UI.kit && !!F.loot && JSON.stringify(kitTeam().carry) === c && document.querySelectorAll('#kit .kcase, #kit .kopened').length >= 1, c0),
+    await ev(() => JSON.stringify([UI.kit, !!F.loot, F.ransack, spotsLeft(shop).length, houseSpots(shop).length])),
+  );
+  check('a shut thing shows a drawing of itself', await ev(() => [...document.querySelectorAll('#kit .kcase')].every(e => e.querySelector('svg'))));
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${out}/10-store.jpg`, type: 'jpeg', quality: 88 });
+  await ev(() => openKit(false));
   check('no errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(bad ? `${bad} FAILED` : 'all ok');
   await b.close();
