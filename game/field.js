@@ -1637,6 +1637,7 @@ function fieldMarks(c, t, L, nt, whole) {
   handMarks(c, L, at);
   ambushMarks(c, L, at);
   neighborMarks(c, L, at);
+  livingMarks(c, L, at);
   compassStrip(c);
   // how much is left in the gun, beside the one who fires, for a moment after each shot
   if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
