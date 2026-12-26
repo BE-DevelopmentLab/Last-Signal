@@ -796,6 +796,7 @@ function handsNear() {
     }
   const h = houseAt(L);
   cabinHands(L, h, hot, add);
+  wildHands(L, hot, add);
   if (h && !hot)
     for (const s of spotsLeft(h)) {
       const d = Math.min(dist(L, s.stand), boxD(s.box, L));

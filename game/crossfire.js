@@ -8,7 +8,10 @@ const armedFolk = S_ => S_.people.filter(m => FOLK_GUNS[m.who] && !m.down && !go
 // Everyone from the towns who is out of doors near q, and could be hit
 function folkAbout(q) {
   if (LIVES.game !== G) return [];
-  return [...LIVES.sets.values()].filter(S_ => !S_.camp && dist(S_, q) < DAILY.near).flatMap(S_ => S_.people.filter(m => !m.in && !m.down && !gone(m)));
+  return [...LIVES.sets.values()]
+    .filter(S_ => !S_.camp && dist(S_, q) < DAILY.near)
+    .flatMap(S_ => S_.people.filter(m => !m.in && !m.down && !gone(m)))
+    .concat(roadFolk());
 }
 const helpersNear = q => folkAbout(q).filter(m => m.help);
 // Would a shot at something d away pass close to one of them, or go on into them? Your people hold their fire then. You can still take the shot
@@ -26,6 +29,7 @@ function folkInLine(who, a, d) {
 // ---- Someone is hit ----
 // dies: whether it kills them. Otherwise they are hurt, and not about for ten days
 function folkHit(m, ours, dies) {
+  if (m.road) return roadHit(m, ours); // a family on the road: living.js
   const S_ = peopleSet(m.town),
     o = townOf(m.town),
     N = FOLK.shot,

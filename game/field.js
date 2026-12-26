@@ -220,6 +220,20 @@ function fieldAim() {
     far = t;
     F.pick = null;
   }
+  // and a deer
+  F.game = null;
+  if (F.wild)
+    for (const e of F.wild.herds.values())
+      for (const m of e.A) {
+        const ex = m.x - o.x,
+          ey = m.y - o.z,
+          t = (ex * dx + ey * dy) / flat,
+          up_ = yAt(t) - hAt(m.x, m.y);
+        if (m.mood === 'down' || t < from || t > far || Math.abs(ex * dy - ey * dx) > 2.6 || up_ < 0 || up_ > 6) continue;
+        far = t;
+        F.pick = null;
+        F.game = m;
+      }
   F.aim = { x: o.x + d.x * far, y: o.z + d.z * far, z: yAt(far) };
 }
 const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),
@@ -229,7 +243,7 @@ const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),
 // ---- Controls ----
 // The mouse turns the view, so the page holds on to it. Where a page may not (some frames forbid it), the view also turns while the pointer is at the edge
 const heldMouse = () => document.pointerLockElement === ov,
-  busy = () => UI.kit || UI.room || V.panel;
+  busy = () => UI.kit || UI.room || V.panel || meetAsks();
 function holdMouse() {
   V.panel = false;
   if (!ov.requestPointerLock) V.noLock = true;
@@ -626,7 +640,7 @@ function fieldActs(t) {
       if (mate) a.push(['resupply', 'Give supplies to ' + mate.id]);
       a.push(['stash', 'Hide a cache']);
     }
-    if (!pl) a.push(['forage', 'Hunt and gather']);
+    if (!pl) a.push(['forage', 'Trap and gather'], ['hunt', 'Hunt deer for some hours']);
     a.push(['hide', 'Lie low 3 hours'], ['cover', 'Cover our tracks']);
     if (t.obs.length) a.push(['report', 'Report to camp']);
     a.push(['return', 'Head home']);
@@ -718,6 +732,7 @@ function fieldAct(o) {
                 'stash',
                 'fetch',
                 'forage',
+                'hunt',
                 'resupply',
                 'shed',
                 'arm',
@@ -814,7 +829,7 @@ function fieldHud() {
           : note > 0.05
             ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
             : seen.length
-              ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
+              ? `<b class="k-warn">${seen.every(f => squadOf(f)?.band) ? `${seen.length} looter${seen.length > 1 ? 's' : ''}` : troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
               : t.hide > G.t
                 ? 'Lying low'
                 : F.ride
@@ -962,7 +977,7 @@ function initField() {
   scene.add(FG);
 }
 // The patrol with a dog has it out in front of its first soldier in sight
-let dogG = null;
+let dogM = null; // the tracking dog of the nearest patrol, as it is drawn
 function drawDog(t, dt) {
   const p = G.patrols.find(q => q.dog && !q.out && dist(q, t) < 1000);
   let at = null;
@@ -971,19 +986,11 @@ function drawDog(t, dt) {
     if (f) at = { x: f.x, y: f.y, h: f.h || 0, v: f.v || 0 };
     else if (!p.fight && !F.foes.some(q => q.p === p.id) && seesFoe(t, p)) at = { x: p.x, y: p.y, h: p.path[0] ? headTo(p, p.path[0]) : 0, v: 0 };
   }
-  if (!at) {
-    if (dogG) dogG.visible = false;
-    return;
-  }
-  if (!dogG) FG.add((dogG = realDog()));
+  if (!at) return void (dogM = null);
   const x = at.x + Math.sin(at.h + 0.35) * 7,
     y = at.y + Math.cos(at.h + 0.35) * 7;
-  dogG.visible = true;
-  dogG.ph = (dogG.ph || 0) + at.v * dt * 0.9;
-  dogG.position.set(x, hAt(x, y), y);
-  dogG.rotation.y = at.h;
-  dogG.scale.setScalar(FIELD.scale);
-  dogG.legs.forEach((l, i) => (l.rotation.x = Math.sin(dogG.ph + (i % 3 ? Math.PI : 0)) * clamp(at.v / 13, 0, 1) * 0.6));
+  if (!dogM || dogM.p !== p.id) dogM = { p: p.id };
+  drawBeast('guarddog', Object.assign(dogM, { x, y, h: at.h, v: at.v, mood: p.fight ? 'bark' : at.v > 1 ? 'walk' : 'look' }), dt);
 }
 let peopleN = 0;
 function putPerson(kind, weapon, m, dt, o = {}) {
@@ -1104,7 +1111,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     if (m.fall) getUp(g, m, dt);
   }
   if (weapon === 'bow') bowStep(g, m, dt);
-  if (GAIT.on && g.bones) dress(g, m, g.who, dt, weapon !== 'none');
+  if (GAIT.on && g.bones && !o.kid) dress(g, m, g.who, dt, weapon !== 'none');
   return g;
 }
 let lampN = 0;
@@ -1280,11 +1287,11 @@ function drawField() {
     if (F.range || (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6)))
       // a trunk that hides them for an instant does not make them blink
       putPerson(TROOPS[squadOf(f)?.army || 'coalition'].look, FOE_GUNS[f.gun].tripod && !f.set ? 'none' : f.gun, f, dt, {
-        vest: F.range ? !!F.range.lv : !f.folk,
+        vest: F.range ? !!F.range.lv : !f.folk && !squadOf(f)?.band,
         dead: f.dead,
         role: f.role,
         who: f.who,
-        ruck: f.folk ? false : undefined,
+        ruck: f.folk || squadOf(f)?.band ? false : undefined,
       });
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && (seesFoe(t, p) || (revealed() && !p.out && dist(t, p) < WATCHED.foot)) && standing().length) {
@@ -1295,6 +1302,8 @@ function drawField() {
     }
   drawDog(t, dt);
   if (UI.intro) drawDeer(dt);
+  drawLiving(dt);
+  beastsEnd();
   if (FILM.on) filmCast(rdt);
   else if (!STAGE) drawNeighbors(dt);
   if (STAGE) homeNeighbor(dt);
@@ -1556,7 +1565,7 @@ function fieldMarks(c, t, L, nt, whole) {
         c,
         f0,
         L,
-        `${p.town ? A.length + ' with guns from town' : troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`,
+        `${p.town ? A.length + ' with guns from town' : p.band ? `${A.length} looter${A.length > 1 ? 's' : ''}` : troops(A.length)}, ${Math.round(dist(f0, L) / 5) * 5} m`,
         p.fight ? '#ff8b7d' : '#ffd27a',
         13,
       );
@@ -1630,6 +1639,7 @@ function fieldMarks(c, t, L, nt, whole) {
   handMarks(c, L, at);
   ambushMarks(c, L, at);
   neighborMarks(c, L, at);
+  livingMarks(c, L, at);
   compassStrip(c);
   // how much is left in the gun, beside the one who fires, for a moment after each shot
   if (F.who && up(L) && L.shotT > now - 1.6 && !L.rel) {
@@ -1826,6 +1836,10 @@ function sights(c, L, at) {
     // how far the round will have dropped there, in the mils of the glass. The sights are true at 100 m
     const drop = scope && !scopeOf(L).window && far > 130 ? (-pathAt(g.ammo, far) / far) * 1000 : 0;
     halo(c, name(on) + (drop >= 0.1 ? `, hold ${drop.toFixed(1)}` : ''), X, under, '#ffffff', 13);
+    under += 16;
+  }
+  if (F.game && !on && !block) {
+    halo(c, `Deer, ${Math.round(far / 5) * 5} m`, X, under, '#ffffff', 13);
     under += 16;
   }
   if (folk) {

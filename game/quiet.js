@@ -178,7 +178,8 @@ function hushed(p, f, fall, b) {
 function lastGone(p, t) {
   if (p.raid) raidQuit(p);
   if (p.lp) {
-    if (!p.law && !p.lp.who) {
+    if (p.band) bandEnds(p);
+    else if (!p.law && !p.lp.who) {
       p.lp.back = G.t + 1440;
       truth(`The guards of ${p.id} were killed one by one. New ones came a day later.`);
     }
@@ -191,7 +192,7 @@ function hushStep(p, L) {
     const hid = hidden(gapBody.get(p.gap)); // with nothing to find, they are less sure of what happened
     notice(p, p.gap);
     p.gap = null;
-    alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
+    if (!p.band) alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
     tell(`They have noticed that someone is missing, and are going to look.${hid ? ' There is no body where they fell.' : ''}`);
   }
   if (F.s < (p.seekT || 0)) return;
@@ -206,10 +207,11 @@ function hushStep(p, L) {
     p.gap = null;
     p.keen = F.s + QUIET.keen; // from here on they see more
     notice(p, b);
+    if (p.band) return tell('They have found the body. They know someone is close.');
     alertUp(ENEMY.up.kill);
     heat(b, 30);
     bheat(b, 20);
-    if (!p.law) dispatch(b, 200, 'search', 2);
+    if (!p.law && !p.band) dispatch(b, 200, 'search', 2);
     tell('They have found the body. They know someone is close.');
   }
 }
@@ -218,7 +220,7 @@ function hushLeave(t) {
   for (const p of G.patrols.concat(F.guards)) {
     if (p.gap && !p.fight && p.n > 0) {
       const hid = hidden(gapBody.get(p.gap));
-      alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
+      if (!p.band) alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
       if (!hid) dispatch(p.gap, 300, 'search', rr(...QUIET.later));
     }
     for (const k of ['gap', 'lure', 'keen', 'seekT']) delete p[k];
