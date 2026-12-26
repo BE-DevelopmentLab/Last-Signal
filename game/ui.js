@@ -573,7 +573,8 @@ const panelChange = e => {
   else if (d.gun) giveWeapon(t, P(d.gun), e.target.value);
   else if (d.can) w = fitCan(t, P(d.can), e.target.checked);
   else if (d.second) w = giveSecond(t, P(d.second), e.target.value);
-  else if (d.vest) giveVest(t, P(d.vest), e.target.checked);
+  else if (d.vest) giveVest(t, P(d.vest), e.target.type === 'checkbox' ? e.target.checked : e.target.value);
+  else if (d.wear) w = wearIt(t, P(d.on), d.wear, e.target.value);
   else if ('uni' in d) wearUni(t, e.target.checked);
   else if ('want' in d) t.want = e.target.value;
   else if ('policy' in d || 'stance' in d) {

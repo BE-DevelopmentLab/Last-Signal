@@ -1259,6 +1259,7 @@ function drawField() {
       dead: true,
       role: b.role,
       who: b.who,
+      ...b.on,
       ruck: b.who ? false : undefined,
       vest: b.vest && !(b.empty && b.kit && !b.kit.vest),
     });

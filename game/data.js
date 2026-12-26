@@ -1124,8 +1124,8 @@ const LOOT = {
   // what they wear that is worth taking (WEARS), by army and by what a soldier does. all: anyone in that army
   worn: {
     coalition: { all: { helmet: 0.3 }, marksman: { leafhood: 0.6, nvg: 0.25 }, leader: { nvg: 0.25 }, medic: { aidbag: 0.6 } },
-    un: { all: { helmet: 0.5, nvg: 0.2 }, medic: { aidbag: 1 } },
-    police: { all: { dutybelt: 0.6 } },
+    un: { all: { unhelmet: 0.5, nvg: 0.2 }, leader: { nvg: 0.5 }, medic: { aidbag: 1 } },
+    police: { all: { dutybelt: 0.6 }, riot: { helmet: 0.4 }, leader: { aidbag: 0.4 } },
   },
 };
 const GEAR = {
@@ -1802,8 +1802,8 @@ const PEOPLE = [
 ];
 // What people can wear beside armor, a ruck and a uniform. Brad, Dec 25, 2026: "gear that can be found and or worn by any player. Its up to the player to
 // decide who gets what and what suits each role best." So each is ordinary gear (it goes into GEAR below) with a use of its own. The numbers are Claude's.
-// slot: one thing in each. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. covers: hides the face, so whoever wears it looks the same
-// hide: how far off someone is seen, as a share: [lying or standing still, moving]. room: more spaces in the pockets. aid: how much faster they dress wounds.
+// slot: one thing in each. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
+// hide: how far off someone is seen, as a share: [lying or standing still, moving]. Clothes and a hood both count. room: more spaces in the pockets. aid: how much faster they dress wounds.
 // handy: the share of the time that charges, wires and wrecking take. eyes: how much further they make things out on the map. gain: dB on the group's radio
 // night: they see in the dark. hard: a helmet, which stops handguns, buckshot and splinters
 const WEARS = {
@@ -1814,9 +1814,9 @@ const WEARS = {
     load: 2,
     lb: 8,
     model: 'scout',
-    covers: true,
-    wears: 'Ghillie suit: netting full of leaves, grass and burlap, from hood to ankles',
-    does: 'The hardest to see, above all lying still',
+    leaves: true,
+    wears: 'Ghillie suit: netting full of dead leaves and grass over camouflage, with a hood',
+    does: 'Harder to see than in anything else, above all lying still. It has its own hood, so a leaf hood adds nothing',
     hide: [0.55, 0.8],
     hint: 'Deer hunters around the orchard and the sawmill sat out whole days without being seen.',
   },
@@ -1825,14 +1825,11 @@ const WEARS = {
     name: 'recon suit',
     many: 'recon suits',
     load: 2,
-    lb: 6,
+    lb: 5,
     model: 'scout',
-    covers: true,
-    veil: true,
-    wears: 'Helmet, leaf hood and cape, face mask, camouflage, knee pads',
-    does: 'Harder to see, moving or still. Less so with the hood and cape off',
-    hide: [0.7, 0.8],
-    bare: 0.9, // both, without the hood and cape
+    wears: 'Camouflage jacket and trousers, carrier, knee pads',
+    does: 'Harder to see, moving or still. Goes with a leaf hood',
+    hide: [0.86, 0.88],
     hint: 'The Guard had scouts with the convoy that was wrecked. Their gear may still be in the trucks.',
   },
   patrol: {
@@ -1842,7 +1839,7 @@ const WEARS = {
     load: 2,
     lb: 5,
     model: 'bradwar',
-    wears: 'Headset, olive jacket, carrier, camouflage trousers',
+    wears: 'Field cap, headset, olive jacket, carrier, camouflage trousers',
     does: '2 more spaces in its pouches',
     room: 2,
     hint: 'A Guard unit slept at the old school, and left in a hurry.',
@@ -1866,7 +1863,7 @@ const WEARS = {
     load: 2,
     lb: 6,
     model: 'jakewar',
-    wears: 'Canvas work coat, black carrier, tool belt, knee pads',
+    wears: 'Wool cap, goggles, canvas work coat, black carrier, tool belt, knee pads',
     does: 'Charges, wires and wrecking take a third less time',
     handy: 0.67,
     hint: 'Tate fixed trucks for the Guard, and was paid in whatever they had.',
@@ -1878,10 +1875,10 @@ const WEARS = {
     load: 2,
     lb: 4,
     model: 'amandawar',
-    wears: 'Wine-red jacket, headset, carrier with a map case',
+    wears: 'Wool cap, headset, scarf, wine-red jacket, carrier with a map case',
     does: 'Sees patrols from further off on the map, and counts them better',
     eyes: 1.15,
-    hint: 'Somebody watched the valley from the fire tower, with maps and a headset.',
+    hint: 'Somebody watched the valley from the fire tower, night and day, with maps and a headset.',
   },
   radiogear: {
     slot: 'suit',
@@ -1905,16 +1902,27 @@ const WEARS = {
     does: 'Stops one pistol round or buckshot to the head, and some grenade splinters. No rifle round',
     hard: 0.7,
   },
-  leafhood: {
+  unhelmet: {
     slot: 'head',
+    name: 'blue helmet',
+    many: 'blue helmets',
+    load: 1,
+    lb: 3,
+    wears: 'a peacekeeper’s blue helmet',
+    does: 'Stops the same as any helmet, but blue is easier to see',
+    hard: 0.7,
+    hide: [1.1, 1.1],
+  },
+  leafhood: {
+    slot: 'over',
     name: 'leaf hood',
     many: 'leaf hoods',
     load: 0.5,
-    lb: 1,
-    wears: 'a leaf hood',
-    does: 'Harder to see while lying or standing still',
-    hide: [0.82, 0.95],
-    hint: 'Miller hunted turkeys behind the farm. Enemy marksmen wear leaf hoods too.',
+    lb: 2,
+    wears: 'a leaf hood and cape, with a face mask',
+    does: 'Harder to see, above all while still. Goes over any clothes and any helmet',
+    hide: [0.8, 0.92],
+    hint: 'Miller hunted turkeys behind the farm, and the store sold to hunters. Enemy marksmen wear leaf hoods too.',
   },
   nvg: {
     slot: 'eyes',
@@ -1947,17 +1955,19 @@ const WEARS = {
     room: 1,
   },
 };
-const WEAR_SLOTS = { suit: 'Clothes', head: 'Head', eyes: 'Eyes', belt: 'Belt' };
+const WEAR_SLOTS = { suit: 'Clothes', over: 'Hood', head: 'Head', eyes: 'Eyes', belt: 'Belt' };
 // Where some of it waits. The rest is on the enemy: see LOOT.worn
 const WEAR_AT = {
-  CONVOY: { recon: 1, helmet: 1 },
+  CONVOY: { recon: 1, leafhood: 1, helmet: 1 },
   ORCHARD: { ghillie: 1 },
   SAWMILL: { ghillie: 1 },
   FARM: { leafhood: 1 },
-  SCHOOL: { patrol: 1 },
+  STORE: { leafhood: 1 },
+  SCHOOL: { patrol: 1, helmet: 1 },
+  CLINIC: { aidbag: 1 },
   STATION: { medgear: 1, aidbag: 1 },
   GARAGE: { mechgear: 1 },
-  TOWER: { mapgear: 1 },
+  TOWER: { mapgear: 1, nvg: 1 },
   HAMSHACK: { radiogear: 1 },
 };
 for (const k in WEARS) GEAR[k] = { name: WEARS[k].name, many: WEARS[k].many, load: WEARS[k].load };

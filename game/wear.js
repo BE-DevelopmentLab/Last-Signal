@@ -1,6 +1,6 @@
 // What people wear beside armor, a ruck and a uniform: found, taken from the dead, and given to whoever the player likes. Rules only, no screen.
 // What there is, what each does and where it is are WEARS, WEAR_AT and LOOT.worn in data.js. Each is also ordinary GEAR, so packs, stores and bodies hold it like the rest.
-// p.worn[slot] is what someone has on: suit, head, eyes, belt. p.veil === false: the leaf hood and cape of the recon suit are off
+// p.worn[slot] is what someone has on: suit, over, head, eyes, belt
 const wornIn = (p, slot) => (p && p.worn && WEARS[p.worn[slot]] ? p.worn[slot] : null),
   wornList = p =>
     Object.keys(WEAR_SLOTS)
@@ -17,12 +17,13 @@ const wornIn = (p, slot) => (p && p.worn && WEARS[p.worn[slot]] ? p.worn[slot] :
   seesDark = p => wornList(p).some(k => WEARS[k].night),
   // what is left of a group's sight at night
   nightEyes = (t, dark) => (alive(t).some(seesDark) ? lerp(dark, 1, 0.6) : dark);
-// How far off someone is seen in what they wear, as a share. The best counts, not all of it together. uni: they have a uniform over it
+// How far off someone is seen in what they wear, as a share. uni: they have a uniform over it
 function hideBy(p, still, uni) {
+  const own = WEARS[wornIn(p, 'suit')];
   let r = 1;
   for (const k of wornList(p)) {
     const w = WEARS[k];
-    if (w.hide && !(uni && w.slot === 'suit')) r = Math.min(r, w.veil && !veilOn(p) ? w.bare : w.hide[still ? 0 : 1]);
+    if (w.hide && !(uni && w.slot !== 'head') && !(w.slot === 'over' && own && own.leaves)) r *= w.hide[still ? 0 : 1];
   }
   return r;
 }
@@ -31,15 +32,23 @@ function hideOf(t, still) {
   const L = alive(t).map(p => hideBy(p, still, dressed(t)));
   return L.length ? (L.reduce((s, v) => s + v, 0) / L.length + Math.max(...L)) / 2 : 1;
 }
-// The leaf hood and cape of the recon suit can stay off
-const veilOn = p => p.veil !== false;
-function flipVeil(p) {
-  p.veil = !veilOn(p);
+// How they look in it, for realPerson. plain: at home among friends, where nobody sits in a hood and a helmet
+function wornLook(p, plain) {
+  const s = wornIn(p, 'suit'),
+    leaves = !!(s && WEARS[s].leaves);
+  if (plain) return { suit: leaves ? null : s };
+  return {
+    suit: s,
+    leaves: leaves || !!wornIn(p, 'over'),
+    head: wornIn(p, 'head'),
+    eyes: wornIn(p, 'eyes') && (isNight() ? 'down' : 'up'),
+    belt: wornIn(p, 'belt'),
+  };
 }
 // A helmet, on one of your own. It stops one round and is done for
 const helmOf = q => {
   const p = q.id && P(q.id);
-  return p && wornIn(p, 'head') === 'helmet' ? p : null;
+  return p && wornIn(p, 'head') ? p : null; // both kinds stop the same
 };
 function helmGone(q) {
   const p = helmOf(q);
@@ -79,6 +88,18 @@ function wearIt(t, p, slot, k) {
   if (s !== t.bag) for (const q of ['food', 'batt', 'meds']) while (packSpace(p) > roomOn(p) && p.pack[q] > 0) p.pack[q]--;
   return null;
 }
+// Someone died: the others take what they can use, for there is not much of it. Returns what they took
+function leaveWorn(t, p) {
+  const L = [];
+  for (const k of wornList(p)) {
+    if (t.people.length && hasRoom(t, k)) {
+      t.bag[k] = (t.bag[k] || 0) + 1;
+      L.push(k);
+    }
+  }
+  if (t.people.length) p.worn = {};
+  return L;
+}
 // What your people have had in their hands, so that the Kit screen stops telling where to look for it
 function knowWear(k) {
   if (!WEARS[k] || !G.known) return;
@@ -106,12 +127,19 @@ function fitWear(g) {
       at = g.suits ? g.suits[who] : 'camp', // a game from before they had to be found
       p = g.people.find(q => q.id === who),
       by = at && at[0] === '@' && g.teams.find(t => t.people.includes(at.slice(1)));
-    if (at === 'on' && p) p.worn.suit = k;
-    else if (at === 'camp') g.camp.gear[k] = (g.camp.gear[k] || 0) + 1;
-    else if (by) by.bag[k] = (by.bag[k] || 0) + 1;
+    // Derek's and Emily's sets came with a helmet, and Derek's with a leaf hood. Those are things of their own now
+    const set = who === 'derek' ? [k, 'leafhood', 'helmet'] : who === 'emily' ? [k, 'helmet'] : [k];
+    if (at === 'on' && p) for (const i of set) p.worn[WEARS[i].slot] = i;
+    else if (at === 'camp') for (const i of set) g.camp.gear[i] = (g.camp.gear[i] || 0) + 1;
+    else if (by) for (const i of set) by.bag[i] = (by.bag[i] || 0) + 1;
     else put(at && g.stock[at] ? at : Object.keys(WEAR_AT).find(id => WEAR_AT[id][k]), k);
     if (at === 'on' || at === 'camp') g.known.wear[k] = 1;
+    if (at === 'on' && who === 'derek' && p.veil === false) {
+      p.worn.over = null;
+      g.camp.gear.leafhood = (g.camp.gear.leafhood || 0) + 1;
+    }
     if (p) delete p.suit;
+    if (p) delete p.veil;
   }
   delete g.suits;
 }

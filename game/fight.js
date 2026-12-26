@@ -721,13 +721,14 @@ function hitMan(m) {
 }
 function manDies(m) {
   const t = F.t,
-    p = P(m.id);
+    p = P(m.id),
+    on = wornLook(p);
   offOver(m);
   m.dead = true;
   m.down = 1e9; // nobody aims at them or tends them from here on
   drop(t, p, 'gone');
   log('bad', `${p.name} is dead.`, m);
-  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, empty: true, was: m, fall: m.fall, t0: F.s });
+  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, on, empty: true, was: m, fall: m.fall, t0: F.s });
   F.men = F.men.filter(q => q !== m);
   if (F.who === m.id) F.who = null;
   if (!t.people.length || !leads(t).length) lostTeam();

@@ -16,6 +16,8 @@ const KIT_NAME = {
     nade: ['hand grenade', 'hand grenades', 'Thrown on foot with I, or put on the end of a tripwire'],
     smoke: ['smoke grenade', 'smoke grenades', 'Thrown on foot with O, to get away behind'],
     trip: ['tripwire', 'tripwires', 'Put up on foot with U. Needs a hand grenade or a charge on its end'],
+    ...Object.fromEntries(Object.keys(WEARS).map(k => [k, [WEARS[k].name, WEARS[k].many, WEARS[k].does]])),
+    soft: ['soft vest', 'soft vests', 'What the police wear: stops handguns and buckshot, no rifle. Light, without pouches'],
     vest: ['plate vest', 'plate vests', 'Not worn, only carried'],
     arrows: ['bundle of arrows', 'bundles of arrows', 'Six arrows for a bow'],
     canr: ['rifle suppressor', 'rifle suppressors', 'Fits any rifle, but no shotgun or machine gun'],
@@ -57,6 +59,11 @@ const KIT_NAME = {
     bow: 'M7 3c9 4 9 14 0 18M7 3v18M3 12h17M17 9.5l3 2.5-3 2.5',
     arrows: 'M4 20L18 6M14 5l5 0 0 5M8 20L20 8M4 20l-1-3M4 20l3 1',
     canr: 'M2 10h14v4H2zM16 11h6v2h-6zM5 10v4M8 10v4',
+    suit: 'M9 3h6l5 4-1 6h-3v8h-3v-6h-2v6H8v-8H5L4 7zM9 3l3 4 3-4',
+    over: 'M12 3c5 0 6 5 6 9l3 7-4-1-2 3-3-2-3 2-2-3-4 1 3-7c0-4 1-9 6-9zM9 9a3 3 0 0 1 6 0v3a3 3 0 0 1-6 0z',
+    head: 'M4 14a8 8 0 0 1 16 0v2H4zM6 16v3M18 16v3M4 12h16',
+    eyes: 'M4 8h6v9H4zM14 8h6v9h-6zM10 11h4M5.5 8V5h3v3M15.5 8V5h3v3',
+    belt: 'M2 9h20v5H2zM10 8h4v7h-4zM4 14v4h4v-4M16 14v4h4v-4',
     ruck: 'M7 8a5 5 0 0 1 10 0v12H7zM9 13h6v5H9zM10 4V2h4v2M7 11H4v7h3M17 11h3v7h-3',
   };
 const kitIcon = (k, p) => {
@@ -69,13 +76,17 @@ const kitIcon = (k, p) => {
             : p && WEAPONS[p.weapon].pack && WEAPONS[p.weapon].pack[0] !== 'box'
               ? 'mag'
               : 'box'
-          : KIT_ICON[k]
-            ? k
-            : k === 'frs' || k === 'found'
-              ? 'ham'
-              : WEAPONS[k]
-                ? 'gun'
-                : 'parts';
+          : WEARS[k]
+            ? WEARS[k].slot
+            : KIT_ICON[k]
+              ? k
+              : k === 'frs' || k === 'found'
+                ? 'ham'
+                : k === 'soft'
+                  ? 'vest'
+                  : WEAPONS[k]
+                    ? 'gun'
+                    : 'parts';
     return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${KIT_ICON[i]}"/></svg>`;
   },
   kitWord = (k, n, p) => {
@@ -84,7 +95,13 @@ const kitIcon = (k, p) => {
     return q ? q[+(n !== 1)] : GEAR[k] ? (n > 1 ? GEAR[k].many : GEAR[k].name) : k;
   },
   cap1 = s => s[0].toUpperCase() + s.slice(1),
-  wears = (t, p) => (dressed(t) ? 'A captured uniform' : (p.suit ? SUITS[p.id] : PEOPLE.find(q => q.id === p.id) || p).wears || 'Their own work clothes'),
+  // clothes first, then whatever else they have on
+  wears = (t, p) => {
+    const own = (PEOPLE.find(q => q.id === p.id) || p).wears || 'Their own work clothes',
+      suit = wornIn(p, 'suit'),
+      more = wornList(p).filter(k => k !== suit && !(dressed(t) && WEARS[k].slot === 'over'));
+    return [dressed(t) ? 'A captured uniform' : suit ? WEARS[suit].wears : own, ...more.map(k => WEARS[k].wears)].join(', ');
+  },
   // "30 rounds each", said once so that nobody has to guess what a magazine or a box holds
   unitOf = w => (w === 'shotgun' ? 'shells' : w === 'bow' ? 'arrows' : 'rounds'),
   magLine = p => (gunPer(p) ? `${WEAPONS[p.weapon].pack[0]} of ${gunPer(p)} ${unitOf(p.weapon)}` : '');
@@ -171,8 +188,21 @@ function kitPerson(t, p, home, sure) {
       ? `<select data-gun="${p.id}" aria-label="Weapon for ${esc(p.name)}">${guns.map(k => `<option value="${k}" ${k === p.weapon ? 'selected' : ''}>${WEAPONS[k].name}${k === p.weapon ? '' : ` (${g[k]})`}</option>`).join('')}</select>`
       : `<b>${w.name}</b>`
   }<span class="dim small">${gunPer(p) ? (sure ? `${p.ammo} ${unitOf(p.weapon)} in all, ${gunPer(p)} to a ${WEAPONS[p.weapon].pack[0]}` : 'One ' + magLine(p)) : 'Nothing to shoot with'}</span>${p.weapon === 'none' ? '' : `<span class="dim small">${cap1(AMMO[GUNS[p.weapon].ammo].name)}, ${gunWorks(p.weapon)}, ${sightName(p)}</span>`}</div>${kitCan(t, p, sure)}</div>${kitSecond(t, p, sure)}`;
-  h += `<div class="kgun">${kitIcon('vest')}<div><b>${lv}</b><span class="dim small">${p.armor > 0 ? `Its pouches hold ${CARRY.vest} more` : UI.intro ? 'Your old vest hangs in the cabinet' : 'Taken from soldiers, when you find some'}</span></div>${home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
-  if (sure && SUITS[p.id] && !UI.intro) h += kitSuit(p, home);
+  const vests = home && !UI.intro ? ['vest', 'soft'].filter(k => g[k] > 0 || (p.armor > 0 && vestOf(p) === k)) : [],
+    line =
+      p.armor > 0
+        ? room.vest
+          ? `Its pouches hold ${CARRY.vest} more`
+          : 'Stops handguns, no rifle. No pouches'
+        : UI.intro
+          ? 'Your old vest hangs in the cabinet'
+          : 'Taken from soldiers and police, when you find some';
+  h += `<div class="kgun">${kitIcon('vest')}<div>${
+    vests.length
+      ? `<select data-vest="${p.id}" aria-label="Armor for ${esc(p.name)}"><option value="">No armor</option>${vests.map(k => (p.armor > 0 && vestOf(p) === k ? `<option value="${k}" selected>${lv}</option>` : `<option value="${k}">${cap1(GEAR[k].name)} (${g[k]})</option>`)).join('')}</select>`
+      : `<b>${lv}</b>`
+  }<span class="dim small">${line}</span></div>${UI.intro && home && (p.armor > 0 || g.vest > 0) ? `<label><input type="checkbox" data-vest="${p.id}" ${p.armor > 0 ? 'checked' : ''}> Wear</label>` : ''}</div>`;
+  if (!UI.intro) h += kitWorn(t, p, sure);
   if (!sure) return h + '<p class="small dim">You will know what is left in their ruck when you next hear from them.</p>';
   if (home && !UI.intro) h += kitShoots(p, guns);
   if (gunPer(p)) h += kitBelt(p, belt, home);
@@ -190,19 +220,31 @@ function kitPerson(t, p, home, sure) {
     )}.</p>`;
   return h;
 }
-// The gear somebody found for them, or a word about where to look
-function kitSuit(p, home) {
-  const s = SUITS[p.id],
-    at = suitAt(p.id),
-    name = cap1(s.name);
-  if (at === 'on')
-    return `<div class="krow"><h4>${name}: worn${home ? '<button data-suit="0">Leave it at camp</button>' : ''}</h4>${
-      p.id === 'derek' ? `<h4>Leaf hood and cape: ${veilOn(p) ? 'on' : 'off'}<button data-veil="1">${veilOn(p) ? 'Take off' : 'Put on'}</button></h4>` : ''
-    }</div>`;
-  if (at === 'camp')
-    return `<div class="krow"><h4>${name}: at camp${home ? '<button data-suit="1">Put it on</button>' : ''}</h4><p class="small dim">The plates are gone, so it stops no bullets.</p></div>`;
-  return `<div class="krow"><h4>${name}: ${at[0] === '@' ? 'on its way to camp' : 'not found'}</h4>${at[0] === '@' ? '' : `<p class="small dim">${s.hint}</p>`}</div>`;
+// What was found and can go on anyone: a line for each part of the body, with what there is to put on it and what that does
+function kitWorn(t, p, sure) {
+  const s = gearOf(t),
+    can = kitHands(t, sure),
+    rows = Object.keys(WEAR_SLOTS).map(slot => {
+      const now = wornIn(p, slot),
+        L = Object.keys(WEARS).filter(k => WEARS[k].slot === slot && (k === now || (can && s[k] > 0)));
+      if (!L.length) return '';
+      const none = slot === 'suit' ? 'Their own clothes' : `Nothing on the ${slot === 'over' ? 'shoulders' : slot}`,
+        does = does_;
+      return `<div class="kgun">${kitIcon(L[0])}<div>${
+        can
+          ? `<select data-wear="${slot}" data-on="${p.id}" aria-label="${WEAR_SLOTS[slot]} for ${esc(p.name)}"><option value="">${none}</option>${L.map(k => `<option value="${k}" title="${does(k)}" ${k === now ? 'selected' : ''}>${cap1(WEARS[k].name)}${k === now ? '' : ` (${s[k]})`}</option>`).join('')}</select>`
+          : `<b>${cap1(WEARS[now].name)}</b>`
+      }<span class="dim small">${now ? `${does(now)}. ${WEARS[now].lb} pounds` : L.map(k => `${cap1(WEARS[k].name)}: ${does(k).replace(/^./, c => c.toLowerCase())}`).join('. ')}</span></div></div>`;
+    }),
+    look = atCamp(t) ? wearHints() : [];
+  return (
+    rows.join('') +
+    (look.length
+      ? `<details class="kshoot"><summary>Gear anyone can wear, still to be found</summary>${look.map(k => `<p class="small"><b>${cap1(WEARS[k].name)}.</b> ${does_(k)}. <span class="dim">${esc(WEARS[k].hint)}</span></p>`).join('')}<p class="small dim">Soldiers, peacekeepers and police wear helmets, night vision goggles and belts worth taking.</p></details>`
+      : '')
+  );
 }
+const does_ = k => esc(WEARS[k].does);
 const KIT_BANGS = ['charge', 'nade', 'smoke', 'trip'];
 // Charges, grenades and wires are packed one click at a time. When no more can go in, the next click puts them all back
 const moreBangs = (t, k) => G.camp.gear[k] > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR[k].load);
@@ -341,8 +383,6 @@ function kitClick(e) {
   else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = packOne(t, p, d.less, -1);
   else if (d.gear) w = pack(t, d.gear, KIT_BANGS.includes(d.gear) ? moreBangs(t, d.gear) : !t.bag[d.gear]);
-  else if (d.veil) flipVeil(p);
-  else if (d.suit) wearSuit(t, p, d.suit === '1');
   else if (d.take) giveWeapon(t, p, d.take);
   else if (d.home) {
     const on = !t.bag[d.home];

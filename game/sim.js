@@ -2879,7 +2879,10 @@ function drop(t, p, st, stop) {
       cap: [{ id: p.id }],
       text: `${p.name} was captured, and led off to the ${compass(t, s)}. We have ${RESCUE.hours} hours to get them back, before they give away the camp. Assume the enemy will learn our keys sooner.`,
     });
-  } else observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is dead.` });
+  } else {
+    const L = leaveWorn(t, p);
+    observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is dead.${L.length ? ` We brought away ${L.map(k => gearWords(k, 1)).join(', ')}.` : ''}` });
+  }
 }
 function clash(p, t, ours) {
   const read = p.readKey;
