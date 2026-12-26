@@ -116,6 +116,23 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     );
   }
 
+  // the chest of someone with free hands, at the pace the player usually moves
+  const rock = await ev(() => {
+    const m = { x: level.x, y: level.y, h: 0 },
+      up = new THREE.Vector3(),
+      q = new THREE.Quaternion(),
+      gi = new THREE.Quaternion(),
+      A = [];
+    walker(m, 3, ahead(15.8), (g, t) => {
+      if (t < 1) return;
+      g.getWorldQuaternion(gi).invert();
+      g.top.getWorldQuaternion(q);
+      up.set(0, 1, 0).applyQuaternion(q).applyQuaternion(gi);
+      A.push(Math.acos(Math.min(1, up.y)));
+    });
+    return Math.max(...A);
+  });
+  check('at a jog the chest stays near upright', rock < 0.16 && rock > 0.02, ((rock * 180) / Math.PI).toFixed(1) + ' degrees at most');
   const hill = await ev(() => {
     const m = { x: steep.x, y: steep.y, h: 0 },
       A = [];
