@@ -68,7 +68,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   // ---- The Kit screen ----
   await p.waitForSelector('[data-can="brad"]');
   await p.click('[data-can="brad"]');
-  await p.selectOption('[data-second="brad"]', 'bow');
+  await p.click('.kslot[data-slot=second]');
+  await p.click('.kopen [data-k=bow]');
   check('the Kit screen fits a suppressor and gives a second weapon', await ev(() => P('brad').can === 1 && P('brad').second?.weapon === 'bow'));
   await p.waitForTimeout(2500);
   await p.screenshot({ path: `${out}/kit.jpg`, type: 'jpeg', quality: 88 });

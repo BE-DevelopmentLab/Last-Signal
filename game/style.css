@@ -1201,7 +1201,7 @@ select[data-want] {
   left: calc(var(--lw) + 24px);
   right: calc(var(--rw) + 24px);
   top: 62px;
-  max-width: 860px;
+  max-width: 960px;
   max-height: calc(100% - 86px - var(--bar, 0px));
   display: flex;
   flex-direction: column;
@@ -1216,7 +1216,7 @@ select[data-want] {
 .onfoot #kit {
   left: 50%;
   right: auto;
-  width: min(860px, calc(100vw - 24px));
+  width: min(960px, calc(100vw - 24px));
   max-height: calc(100% - 76px);
   transform: translateX(-50%);
   z-index: 6;
@@ -1238,11 +1238,19 @@ select[data-want] {
 }
 .kbody {
   display: grid;
-  grid-template-columns: minmax(150px, 190px) minmax(230px, 1.3fr) minmax(190px, 1fr);
+  grid-template-columns: minmax(130px, 170px) minmax(290px, 1.4fr) minmax(190px, 1fr);
   gap: 16px;
   padding: 12px 14px;
-  overflow-y: auto;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
   min-height: 0;
+}
+.klook,
+.kman,
+.kside {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 1px 6px 6px 1px;
 }
 #kit h3 {
   margin: 8px 0 2px;
@@ -1301,47 +1309,258 @@ select[data-want] {
   display: flex;
   gap: 6px;
 }
-.krow {
-  margin: 10px 0;
-}
+/* Slots: what they hold and wear */
 .kslots {
-  display: flex;
-  gap: 4px;
-}
-.kslots.belt .kitem {
-  flex: 1 1 0;
-}
-.kslots i {
-  flex: 1 1 0;
-  height: 58px;
-  border: 1px dashed var(--line);
-  border-radius: 6px;
-}
-.kslots.over .kitem {
-  border-color: var(--bad);
-}
-.kitem {
   display: grid;
-  grid-template: 26px 22px / 24px auto;
-  place-content: center;
-  align-items: center;
-  column-gap: 5px;
-  min-width: 0;
-  height: 58px;
-  padding: 2px;
-  overflow: hidden;
-  background: var(--p2);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  text-align: center;
+  grid-template-columns: repeat(auto-fill, minmax(calc(64px * var(--text)), 1fr));
+  gap: 5px;
+  margin-bottom: 8px;
 }
-.kitem span {
-  grid-column: 1/-1;
+.kslot {
+  display: grid;
+  grid-template-rows: auto 30px auto;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 3px;
+  background: var(--p2);
+  font-weight: 400;
+}
+.kslot:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.kslot.none > svg {
+  opacity: 0.25;
+}
+.kslot small {
+  color: var(--dim);
+  font-size: calc(11px * var(--text));
+}
+.kslot small i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--acc);
+  vertical-align: middle;
+}
+.kslot svg,
+.kslot img {
+  align-self: center;
+}
+.kslot img {
+  max-width: 100%;
+  max-height: 30px;
+}
+.kslot span {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: calc(12px * var(--text));
+}
+.kslot.on,
+.kslot.kover {
+  background: #3a4a46;
+  border-color: var(--acc);
+  color: inherit;
+}
+.kopen {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 1px solid var(--acc);
+  border-radius: 8px;
+}
+.kopen h4 {
+  align-items: baseline;
+}
+.kopen button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 10px;
+  text-align: left;
   font-weight: 400;
+}
+.kopen img {
+  width: 84px;
+  flex: none;
+}
+.kopen small {
+  display: block;
+  color: var(--dim);
+  font-size: calc(12px * var(--text));
+}
+.kabout {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.kabout label {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+/* Pockets, pouches and packs: grids of squares. --sq is one square, --x --y --w --h are counted in squares */
+#kit {
+  --sq: 32px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.kbags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 8px 0;
+}
+.kgrid {
+  position: relative;
+  width: calc(var(--sq) * var(--w));
+  height: calc(var(--sq) * var(--h));
+  background-color: #141d1b;
+  background-image: linear-gradient(to right, #ffffff17 1px, transparent 1px), linear-gradient(to bottom, #ffffff17 1px, transparent 1px);
+  background-size: var(--sq) var(--sq);
+  box-shadow: 0 0 0 1px var(--line);
+  border-radius: 3px;
+}
+.kthing {
+  position: absolute;
+  left: calc(var(--sq) * var(--x) + 1px);
+  top: calc(var(--sq) * var(--y) + 1px);
+  width: calc(var(--sq) * var(--w) - 1px);
+  height: calc(var(--sq) * var(--h) - 1px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 1px;
+  overflow: hidden;
+  background: #3b4a47;
+  border: 1px solid #63766f;
+  border-radius: 4px;
+  color: #eef3ef;
+  font-weight: 400;
+}
+button.kthing[data-thing] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.kthing.food,
+.kshape.food {
+  background: #4d4528;
+  border-color: #8d7d45;
+}
+.kthing.med,
+.kshape.med {
+  background: #55302f;
+  border-color: #a0605c;
+}
+.kthing.air,
+.kshape.air {
+  background: #2b4457;
+  border-color: #56809f;
+}
+.kthing.ammo,
+.kshape.ammo {
+  background: #45392c;
+  border-color: #8c7257;
+}
+#kit .kthing.on {
+  color: #fff;
+  background: #60706b;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+#kit .kthing svg {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  min-height: 0;
+  flex: 0 1 34px;
+  aspect-ratio: 1;
+}
+.kthing.turned svg,
+.kthing.turned img {
+  transform: rotate(90deg);
+}
+.kthing img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+  flex: 1 1 0;
+  pointer-events: none;
+}
+.kthing.turned img {
+  width: calc(var(--sq) * var(--h));
+  height: calc(var(--sq) * var(--w));
+  flex: none;
+}
+.kthing span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(11px * var(--text));
+  line-height: 1.2;
+}
+.kthing img + span,
+.kthing.turned span {
+  display: none;
+}
+.kthing b {
+  font-size: calc(11px * var(--text));
+  line-height: 1;
+}
+.kghost {
+  z-index: 9;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.kland {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--sq) * var(--x));
+  top: calc(var(--sq) * var(--y));
+  width: calc(var(--sq) * var(--w));
+  height: calc(var(--sq) * var(--h));
+  background: #a5dd9a55;
+  outline: 2px solid var(--good);
+  outline-offset: -2px;
+  pointer-events: none;
+}
+.kland.no {
+  background: #ff8b7d44;
+  outline-color: var(--bad);
+}
+.kover {
+  outline: 2px solid var(--good);
+}
+/* stays in view while the grids scroll */
+.kpick {
+  position: sticky;
+  bottom: -7px;
+  z-index: 3;
+  margin: 0 -2px;
+  padding: 6px 2px 8px;
+  background: #1d2826;
+}
+#kit.dragging .kpick {
+  position: static;
+}
+.kpick .row {
+  flex-wrap: wrap;
 }
 .kload {
   display: flex;
@@ -1360,21 +1579,64 @@ select[data-want] {
   display: block;
   height: 100%;
 }
+/* The stores: each thing at half size, so that its squares show */
 .kstore {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
   margin-bottom: 8px;
 }
-.kadd {
-  display: flex;
-  gap: 9px;
+.ktile {
+  position: relative;
+  display: grid;
+  grid-template-rows: 60px auto;
+  justify-items: center;
   align-items: center;
-  width: 100%;
-  padding: 3px 10px;
-  text-align: left;
+  flex: 1 0 calc(84px * var(--text));
+  max-width: 180px;
+  min-width: 0;
+  padding: 4px;
+  background: #1a2523;
+  font-weight: 400;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
-.kadd span {
-  flex: 1;
+.ktile > b {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  font-size: calc(13px * var(--text));
+}
+.ktile small {
+  max-width: 100%;
+  font-size: calc(12px * var(--text));
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.ktile.on {
+  border-color: var(--acc);
+}
+.kshape {
+  --sq: 19px;
+  display: grid;
+  place-items: center;
+  width: calc(var(--sq) * var(--w));
+  height: calc(var(--sq) * var(--h));
+  overflow: hidden;
+  background: #3b4a47;
+  border: 1px solid #63766f;
+  border-radius: 3px;
+}
+#kit .kshape svg {
+  width: 100%;
+  height: 100%;
+  max-width: 30px;
+  max-height: 30px;
+}
+.kshape img {
+  width: 100%;
 }
 .kside h4 {
   margin-top: 10px !important;
@@ -1522,7 +1784,18 @@ select[data-want] {
     max-height: calc(100% - 70px);
     z-index: 6;
   }
+  #kit {
+    --sq: min(38px, calc((100vw - 52px) / 9));
+  }
+  .klook,
+  .kman,
+  .kside {
+    overflow: visible;
+    padding: 0;
+  }
   .kbody {
+    overflow-y: auto;
+    grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr);
   }
   .klook canvas {
@@ -1956,6 +2229,16 @@ p.demo {
 .kshoot text {
   font-size: calc(9px * var(--text));
   fill: #a9b8b2;
+}
+/* the table of guns stands above the rest, so here it all scrolls as one */
+.intro .kbody {
+  grid-template-rows: none;
+  overflow-y: auto;
+}
+.intro .klook,
+.intro .kman,
+.intro .kside {
+  overflow: visible;
 }
 .intro .kshoot {
   grid-column: 1 / -1;

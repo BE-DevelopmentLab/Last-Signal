@@ -158,7 +158,7 @@ const stay = (G, u, p, x = {}) => Object.assign(u, { x: p.x, y: p.y, mode: 'stay
   const more = L.capOf(t) - c;
   p.trade = 'hunter';
   L.volunteerMorning();
-  check('trades matter: farmhands carry more, hunters bring food', more === 8 + FOLK.farmhand && G.camp.food === f + 1);
+  check('trades matter: farmhands carry more, hunters bring food', more === 32 + 4 * FOLK.farmhand && G.camp.food === f + 1);
 }
 {
   const G = start(9),

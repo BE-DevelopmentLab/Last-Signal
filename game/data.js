@@ -294,10 +294,10 @@ const FOLK = {
     quiet: 1440,
     lost: 6, // for each of its volunteers killed or taken
   },
-  // hunter: 1 food a day. mechanic: 1 part every other day at camp. nurse: wounds heal faster. veteran: fights like a trained soldier. farmhand: carries 3 more
+  // hunter: 1 food a day. mechanic: 1 part every other day at camp. nurse: wounds heal faster. veteran: fights like a trained soldier. farmhand: packs better, so 2 more rows in any pack
   trades: ['hunter', 'mechanic', 'nurse', 'veteran', 'farmhand', 'farmhand', 'neighbor', 'neighbor'],
   nurse: 1.4,
-  farmhand: 3,
+  farmhand: 2,
   // Someone from a town hit by a bullet or a charge. What it does is what Brad asked for; how much is not from Brad
   shot: {
     dies: 60, // damage from which a hit kills them. Head and heart always do
@@ -1205,38 +1205,39 @@ const LOOT = {
   vestLv: 4,
   // what they wear that is worth taking (WEARS), by army and by what a soldier does. all: anyone in that army
   worn: {
-    coalition: { all: { helmet: 0.3 }, marksman: { leafhood: 0.6, nvg: 0.25 }, leader: { nvg: 0.25 }, medic: { aidbag: 0.6 } },
-    un: { all: { unhelmet: 0.5, nvg: 0.2 }, leader: { nvg: 0.5 }, medic: { aidbag: 1 } },
+    coalition: { all: { helmet: 0.3, ruck: 0.12 }, marksman: { leafhood: 0.6, nvg: 0.25 }, leader: { nvg: 0.25 }, medic: { aidbag: 0.6 } },
+    un: { all: { unhelmet: 0.5, nvg: 0.2, ruck: 0.12 }, leader: { nvg: 0.5 }, medic: { aidbag: 1 } },
     police: { all: { dutybelt: 0.6 }, riot: { helmet: 0.4 }, leader: { aidbag: 0.4 } },
   },
 };
 const GEAR = {
-  vest: { name: 'plate vest', many: 'plate vests', load: 2 },
-  uni: { name: 'uniform', many: 'uniforms', load: 1 },
-  ak: { name: 'AK rifle', many: 'AK rifles', load: 1 },
-  m4: { name: 'M4', many: 'M4s', load: 1 },
-  rpk: { name: 'RPK', many: 'RPKs', load: 2 },
-  pkm: { name: 'PKM', many: 'PKMs', load: 4 },
-  m249: { name: 'M249', many: 'M249s', load: 3 },
-  m110: { name: 'M110', many: 'M110s', load: 1 },
-  svd: { name: 'SVD Dragunov', many: 'SVD Dragunovs', load: 1 },
-  ar15: { name: 'AR-15', many: 'AR-15s', load: 1 },
-  rifle: { name: 'hunting rifle', many: 'hunting rifles', load: 1 },
-  shotgun: { name: 'shotgun', many: 'shotguns', load: 1 },
-  lever: { name: 'lever action rifle', many: 'lever action rifles', load: 1 },
-  pistol: { name: 'pistol', many: 'pistols', load: 0 },
-  bow: { name: 'hunting bow', many: 'hunting bows', load: 1 },
-  soft: { name: 'soft vest', many: 'soft vests', load: 1 }, // the police wear these: level II, light, no pouches
-  arrows: { name: 'bundle of arrows', many: 'bundles of arrows', load: 0.5 }, // ammunition for the bow, six to a bundle
-  canr: { name: 'rifle suppressor', many: 'rifle suppressors', load: 0.5 }, // see QUIET
-  canp: { name: 'pistol suppressor', many: 'pistol suppressors', load: 0 },
-  charge: { name: 'explosive charge', many: 'explosive charges', load: 2 }, // placed on foot, see CHARGE
-  nade: { name: 'hand grenade', many: 'hand grenades', load: 0.5 }, // this and the next two: see AMBUSH
-  smoke: { name: 'smoke grenade', many: 'smoke grenades', load: 0.5 },
-  trip: { name: 'tripwire', many: 'tripwires', load: 0.5 },
+  vest: { name: 'plate vest', many: 'plate vests', size: [4, 4] },
+  uni: { name: 'uniform', many: 'uniforms', size: [3, 3] },
+  ak: { name: 'AK rifle', many: 'AK rifles', size: [6, 2] },
+  m4: { name: 'M4', many: 'M4s', size: [6, 2] },
+  rpk: { name: 'RPK', many: 'RPKs', size: [7, 2] },
+  pkm: { name: 'PKM', many: 'PKMs', size: [8, 3] },
+  m249: { name: 'M249', many: 'M249s', size: [7, 3] },
+  m110: { name: 'M110', many: 'M110s', size: [7, 2] },
+  svd: { name: 'SVD Dragunov', many: 'SVD Dragunovs', size: [8, 2] },
+  ar15: { name: 'AR-15', many: 'AR-15s', size: [6, 2] },
+  rifle: { name: 'hunting rifle', many: 'hunting rifles', size: [6, 2] },
+  shotgun: { name: 'shotgun', many: 'shotguns', size: [6, 2] },
+  lever: { name: 'lever action rifle', many: 'lever action rifles', size: [6, 2] },
+  pistol: { name: 'pistol', many: 'pistols', size: [2, 1] },
+  bow: { name: 'hunting bow', many: 'hunting bows', size: [6, 2] },
+  soft: { name: 'soft vest', many: 'soft vests', size: [3, 3] }, // the police wear these: level II, light, no pouches
+  arrows: { name: 'bundle of arrows', many: 'bundles of arrows', size: [3, 1] }, // ammunition for the bow, six to a bundle
+  canr: { name: 'rifle suppressor', many: 'rifle suppressors', size: [2, 1] }, // see QUIET
+  canp: { name: 'pistol suppressor', many: 'pistol suppressors', size: [1, 1] },
+  charge: { name: 'explosive charge', many: 'explosive charges', size: [3, 2] }, // placed on foot, see CHARGE
+  nade: { name: 'hand grenade', many: 'hand grenades', size: [1, 1] }, // this and the next two: see AMBUSH
+  smoke: { name: 'smoke grenade', many: 'smoke grenades', size: [1, 2] },
+  trip: { name: 'tripwire', many: 'tripwires', size: [1, 1] },
+  carbatt: { name: 'car battery', many: 'car batteries', size: [2, 2] }, // starts a car that has stood too long, or charges radio batteries at camp: CARRY.car
 };
-// A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
-const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
+// A captured truck. range: metres of fuel. seen: easier to spot
+const TRUCK = { range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
 // What people do with their hands on foot: doors, drawers, prisoners, charges and driving. The rules are in hands.js.
 // Times in seconds, distances in map metres. handy: how much faster a mechanic or a soldier cuts wires and sets charges
 const HANDS = {
@@ -1458,16 +1459,16 @@ const TALK = {
     good: ['We are getting somewhere. I can feel it.', 'Say the word and I will go.', 'I slept six hours. I feel like a king.'],
   },
 };
-// Things that can be driven. load: how much more the group can carry. speed: against an army truck. off: the share of it left off the road
+// Things that can be driven. load: how much more the group can carry, in squares. speed: against an army truck. off: the share of it left off the road
 const VEHICLES = {
-  truck: { name: 'army truck', load: 40, seats: 8, speed: 1, off: 0.45, turn: 1.1, l: 36, w: 10.6 },
-  pickup: { name: 'pickup', load: 20, seats: 6, speed: 1.2, off: 0.5, turn: 1.6, l: 29, w: 10.6 },
-  sedan: { name: 'car', load: 8, seats: 5, speed: 1.3, off: 0.25, turn: 1.7, l: 29, w: 10.6 },
-  van: { name: 'van', load: 24, seats: 6, speed: 1.1, off: 0.25, turn: 1.4, l: 30, w: 10.5 },
-  bus: { name: 'school bus', load: 30, seats: 20, speed: 0.8, off: 0.2, turn: 0.9, l: 56, w: 12.6 },
-  tractor: { name: 'tractor', load: 4, seats: 2, speed: 0.4, off: 0.8, turn: 1.6, l: 18, w: 10.5 },
-  f150: { name: 'F-150', load: 20, seats: 5, speed: 1.35, off: 0.55, turn: 1.6, l: 31, w: 10.8 },
-  atv: { name: 'four-wheeler', load: 4, seats: 2, speed: 0.9, off: 0.75, turn: 2.2, l: 10.5, w: 6 },
+  truck: { name: 'army truck', load: 240, seats: 8, speed: 1, off: 0.45, turn: 1.1, l: 36, w: 10.6 },
+  pickup: { name: 'pickup', load: 120, seats: 6, speed: 1.2, off: 0.5, turn: 1.6, l: 29, w: 10.6 },
+  sedan: { name: 'car', load: 48, seats: 5, speed: 1.3, off: 0.25, turn: 1.7, l: 29, w: 10.6 },
+  van: { name: 'van', load: 144, seats: 6, speed: 1.1, off: 0.25, turn: 1.4, l: 30, w: 10.5 },
+  bus: { name: 'school bus', load: 180, seats: 20, speed: 0.8, off: 0.2, turn: 0.9, l: 56, w: 12.6 },
+  tractor: { name: 'tractor', load: 24, seats: 2, speed: 0.4, off: 0.8, turn: 1.6, l: 18, w: 10.5 },
+  f150: { name: 'F-150', load: 120, seats: 5, speed: 1.35, off: 0.55, turn: 1.6, l: 31, w: 10.8 },
+  atv: { name: 'four-wheeler', load: 24, seats: 2, speed: 0.9, off: 0.75, turn: 2.2, l: 10.5, w: 6 },
 };
 // What stands inside. [width, depth, height] in metres, what it is called when it can be searched, and low if people see over it
 const THINGS = {
@@ -1786,6 +1787,7 @@ const FINDS = {
     ['food', 12],
     ['batt', 16],
     ['ammo', 12],
+    ['carbatt', 8],
   ],
   army: [
     ['ammo', 40],
@@ -1884,8 +1886,8 @@ const PEOPLE = [
 ];
 // What people can wear beside armor, a ruck and a uniform. Brad, Dec 25, 2026: "gear that can be found and or worn by any player. Its up to the player to
 // decide who gets what and what suits each role best." So each is ordinary gear (it goes into GEAR below) with a use of its own. The numbers are Claude's.
-// slot: one thing in each. short: what it does, for the list to choose from. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
-// hide: how far off someone is seen, as a share: [lying or standing still, moving]. Clothes and a hood both count. room: more spaces in the pockets. aid: how much faster they dress wounds.
+// slot: one thing in each. short: what it does, for the list to choose from. size: squares when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
+// hide: how far off someone is seen, as a share: [lying or standing still, moving]. Clothes and a hood both count. grid: squares of its own, for what they carry. aid: how much faster they dress wounds.
 // handy: the share of the time that charges, wires and wrecking take. eyes: how much further they make things out on the map. gain: dB on the group's radio
 // night: they see in the dark. hard: a helmet, which stops handguns, buckshot and splinters
 const WEARS = {
@@ -1893,7 +1895,7 @@ const WEARS = {
     slot: 'suit',
     name: 'ghillie suit',
     many: 'ghillie suits',
-    load: 2,
+    size: [4, 3],
     lb: 8,
     model: 'scout',
     leaves: true,
@@ -1907,7 +1909,7 @@ const WEARS = {
     slot: 'suit',
     name: 'recon suit',
     many: 'recon suits',
-    load: 2,
+    size: [3, 3],
     lb: 5,
     model: 'scout',
     wears: 'Camouflage jacket and trousers, carrier, knee pads',
@@ -1920,20 +1922,20 @@ const WEARS = {
     slot: 'suit',
     name: 'set of patrol gear',
     many: 'sets of patrol gear',
-    load: 2,
+    size: [3, 3],
     lb: 5,
     model: 'bradwar',
     wears: 'Field cap, headset, olive jacket, carrier, camouflage trousers',
-    short: '2 more spaces',
-    does: '2 more spaces in its pouches',
-    room: 2,
+    short: '8 more squares',
+    does: 'Pouches of its own, 8 squares',
+    grid: [4, 2],
     hint: 'A Guard unit slept at the old school, and left in a hurry.',
   },
   medgear: {
     slot: 'suit',
     name: 'set of medic’s gear',
     many: 'sets of medic’s gear',
-    load: 2,
+    size: [3, 3],
     lb: 5,
     model: 'emilywar',
     wears: 'Gray-blue jacket, carrier with bandage pouches, blue gloves',
@@ -1946,7 +1948,7 @@ const WEARS = {
     slot: 'suit',
     name: 'set of mechanic’s gear',
     many: 'sets of mechanic’s gear',
-    load: 2,
+    size: [3, 3],
     lb: 6,
     model: 'jakewar',
     wears: 'Wool cap, goggles, canvas work coat, black carrier, tool belt, knee pads',
@@ -1959,7 +1961,7 @@ const WEARS = {
     slot: 'suit',
     name: 'set of map reader’s gear',
     many: 'sets of map reader’s gear',
-    load: 2,
+    size: [3, 3],
     lb: 4,
     model: 'amandawar',
     wears: 'Wool cap, headset, scarf, wine-red jacket, carrier with a map case',
@@ -1972,7 +1974,7 @@ const WEARS = {
     slot: 'suit',
     name: 'set of radio operator’s gear',
     many: 'sets of radio operator’s gear',
-    load: 2,
+    size: [3, 3],
     lb: 5,
     model: 'rachelwar',
     wears: 'Blue hooded jacket, headset, carrier with two radios',
@@ -1985,7 +1987,7 @@ const WEARS = {
     slot: 'head',
     name: 'helmet',
     many: 'helmets',
-    load: 1,
+    size: [2, 2],
     lb: 3,
     wears: 'a helmet',
     short: 'stops pistol rounds',
@@ -1996,7 +1998,7 @@ const WEARS = {
     slot: 'head',
     name: 'blue helmet',
     many: 'blue helmets',
-    load: 1,
+    size: [2, 2],
     lb: 3,
     wears: 'a peacekeeper’s blue helmet',
     short: 'stops pistol rounds, easy to see',
@@ -2008,7 +2010,7 @@ const WEARS = {
     slot: 'over',
     name: 'leaf hood',
     many: 'leaf hoods',
-    load: 0.5,
+    size: [2, 2],
     lb: 2,
     wears: 'a leaf hood and cape, with a face mask',
     short: 'hides',
@@ -2020,7 +2022,7 @@ const WEARS = {
     slot: 'eyes',
     name: 'night vision goggles',
     many: 'night vision goggles',
-    load: 0.5,
+    size: [2, 1],
     lb: 1,
     wears: 'night vision goggles',
     short: 'sees in the dark',
@@ -2031,7 +2033,7 @@ const WEARS = {
     slot: 'belt',
     name: 'aid pouch',
     many: 'aid pouches',
-    load: 0.5,
+    size: [2, 2],
     lb: 2,
     wears: 'an aid pouch',
     short: 'dresses wounds faster',
@@ -2042,15 +2044,62 @@ const WEARS = {
     slot: 'belt',
     name: 'duty belt',
     many: 'duty belts',
-    load: 0.5,
+    size: [2, 2],
     lb: 2,
     wears: 'a duty belt',
-    short: '1 more space',
-    does: '1 more space',
-    room: 1,
+    short: '4 more squares',
+    does: 'Pouches of its own, 4 squares',
+    grid: [2, 2],
+  },
+  // Brad, Dec 25, 2026: "The ruck would be like a 9x9 grid of squares", "a backpack would only be a 4x6 grid". The other two are Claude's
+  ruck: {
+    slot: 'back',
+    name: 'ruck',
+    many: 'rucks',
+    size: [3, 3],
+    lb: 6,
+    wears: 'a ruck',
+    short: '9 by 9 squares',
+    does: 'The biggest there is, 81 squares',
+    grid: [9, 9],
+    hint: 'Soldiers carry them. The Guard left some in the convoy and at the old school.',
+  },
+  hikepack: {
+    slot: 'back',
+    name: 'hiking pack',
+    many: 'hiking packs',
+    size: [3, 3],
+    lb: 4,
+    wears: 'a hiking pack',
+    short: '6 by 8 squares',
+    does: 'Tall and light, 48 squares',
+    grid: [6, 8],
+    hint: 'The store sold them to people who walked the trail, and hunters used them too.',
+  },
+  backpack: {
+    slot: 'back',
+    name: 'backpack',
+    many: 'backpacks',
+    size: [2, 3],
+    lb: 2,
+    wears: 'a backpack',
+    short: '4 by 6 squares',
+    does: 'Everyone has one, 24 squares',
+    grid: [4, 6],
+  },
+  satchel: {
+    slot: 'back',
+    name: 'shoulder bag',
+    many: 'shoulder bags',
+    size: [2, 2],
+    lb: 1,
+    wears: 'a shoulder bag',
+    short: '4 by 3 squares',
+    does: 'Small, and weighs next to nothing, 12 squares',
+    grid: [4, 3],
   },
 };
-const WEAR_SLOTS = { suit: 'Clothes', over: 'Hood', head: 'Head', eyes: 'Eyes', belt: 'Belt' };
+const WEAR_SLOTS = { suit: 'Clothes', over: 'Hood', head: 'Head', eyes: 'Eyes', belt: 'Belt', back: 'Pack' };
 // Where some of it waits. The rest is on the enemy: see LOOT.worn
 const WEAR_AT = {
   CONVOY: { recon: 1, leafhood: 1, helmet: 1 },
@@ -2065,7 +2114,18 @@ const WEAR_AT = {
   TOWER: { mapgear: 1, nvg: 1 },
   HAMSHACK: { radiogear: 1 },
 };
-for (const k in WEARS) GEAR[k] = { name: WEARS[k].name, many: WEARS[k].many, load: WEARS[k].load };
+// Packs that wait somewhere. Apart from the rest, because games saved before Dec 26, 2026 get these too
+const PACK_AT = {
+  CONVOY: { ruck: 2 },
+  SCHOOL: { ruck: 1, satchel: 1 },
+  STORE: { hikepack: 1 },
+  ORCHARD: { hikepack: 1 },
+  STATION: { backpack: 1 },
+  GARAGE: { carbatt: 2 },
+  QUARRY: { carbatt: 1 },
+};
+const PACK_START = { brad: 'ruck', derek: 'ruck' }; // everyone else begins with a backpack
+for (const k in WEARS) GEAR[k] = { name: WEARS[k].name, many: WEARS[k].many, size: WEARS[k].size };
 // fire: strength in a fight. noise: how far away a patrol will hear it, in metres. use: rounds spent in a fight on the map
 // rounds: what someone usually carries. per: rounds in one magazine, box, drum or belt, whose name is in pack. lb: weight in pounds
 const WEAPONS = {
@@ -2084,12 +2144,29 @@ const WEAPONS = {
   bow: { name: 'Hunting bow', fire: 0.5, noise: 0, rounds: 12, use: 3, per: 6, pack: ['bundle', 'bundles'], lb: 4 },
   none: { name: 'Unarmed', fire: 0, noise: 0, rounds: 0, use: 0, per: 0, lb: 0 },
 };
-// What people can carry. pockets, vest and ruck: spaces in each. What they usually carry for their gun is on the belt and takes none
+// What people can carry, in squares. Everything has a size, [wide, high], and can be turned. Brad, Dec 25, 2026: "ammo would be 1 square, but a magazine
+// for an M4 would be 2 squares, a radio battery 1 square but a car battery would be 4 squares". The other sizes are Claude's.
+// What they usually carry for their gun is on the belt and takes no squares. Packs and pouches that are worn have their grid in WEARS, and gear its size in GEAR
 const CARRY = {
-  pockets: 2,
-  vest: 3,
-  ruck: 6,
-  space: { food: 1, batt: 1, meds: 1, parts: 1, ammo: 0.5, rep: 2, decoy: 2 }, // for one of each. ammo: a magazine or a box. Gear is in GEAR
+  pockets: [4, 2],
+  vest: [3, 2], // three pouches for a rifle magazine each
+  size: {
+    food: [2, 2],
+    batt: [1, 1],
+    meds: [1, 2],
+    parts: [2, 2],
+    ammo: [1, 1],
+    rep: [3, 4],
+    decoy: [3, 3],
+    ham: [1, 2],
+    frs: [1, 2],
+    scanner: [2, 2],
+    found: [1, 2],
+    foundf: [1, 2],
+  },
+  mags: { pistol: [1, 1], rpk: [2, 2], pkm: [2, 2], m249: [2, 2], rifle: [1, 1], shotgun: [1, 1], lever: [1, 1], bow: [3, 1] }, // one magazine or box, by gun
+  mag: [1, 2], // and for any other
+  car: 4, // radio batteries that a car battery charges, once it is at camp
   lb: {
     food: 2,
     batt: 3,
@@ -2105,7 +2182,9 @@ const CARRY = {
     vest: 18,
     soft: 5,
     uni: 4,
-    ruck: 5,
+    foundf: 0.5,
+    charge: 8,
+    carbatt: 35,
     arrows: 0.5,
     canr: 1,
     canp: 0.5,
@@ -2118,22 +2197,22 @@ const CARRY = {
   most: 0.4, // and the most they lose
   takeUp: 10, // minutes to pick up a decoy or a repeater
 };
-// What else stands in the storeroom of the intro, beside what the game itself uses: [name, spaces, pounds, what whoever packs it says]
+// What else stands in the storeroom of the intro, beside what the game itself uses: [name, size, pounds, what whoever packs it says]
 const HOME_GEAR = {
-  sleeping: ['Sleeping bag', 2, 4, 'It gets cold up there.'],
-  tentbag: ['Tent', 2, 5, 'A roof, wherever we stop.'],
-  tarpbag: ['Tarp', 1, 2, 'Half a tent, at half the weight.'],
-  stove: ['Camp stove', 1, 2, 'Hot food, with hardly any smoke.'],
-  filter: ['Water filter', 1, 1, 'Any creek is drinking water with this. Best pound in here.'],
-  water: ['Two gallons of water', 2, 17, 'Seventeen pounds. There is water where we are going.'],
-  cans: ['Box of canned food', 2, 15, 'A lot to eat, and a lot to carry.'],
-  coat: ['Winter coat', 1, 3, 'I will want this at three in the morning.'],
-  rope: ['Rope', 1, 4, 'Somebody always needs rope.'],
-  axe: ['Hatchet', 1, 3, 'Firewood, and more besides.'],
-  maps: ['Paper maps', 1, 1, 'A phone is no map without a signal.'],
-  crank: ['Hand-crank radio', 1, 2, 'It hears the news, and needs no socket.'],
-  laptop: ['Laptop', 1, 5, 'If this is what I think it is, there will be nowhere to plug it in.'],
-  album: ['Photo album', 1, 4, 'I know. But I will not get these back.'],
+  sleeping: ['Sleeping bag', [3, 3], 4, 'It gets cold up there.'],
+  tentbag: ['Tent', [4, 2], 5, 'A roof, wherever we stop.'],
+  tarpbag: ['Tarp', [2, 2], 2, 'Half a tent, at half the weight.'],
+  stove: ['Camp stove', [2, 2], 2, 'Hot food, with hardly any smoke.'],
+  filter: ['Water filter', [1, 2], 1, 'Any creek is drinking water with this. Best pound in here.'],
+  water: ['Two gallons of water', [3, 2], 17, 'Seventeen pounds. There is water where we are going.'],
+  cans: ['Box of canned food', [3, 3], 15, 'A lot to eat, and a lot to carry.'],
+  coat: ['Winter coat', [3, 2], 3, 'I will want this at three in the morning.'],
+  rope: ['Rope', [2, 2], 4, 'Somebody always needs rope.'],
+  axe: ['Hatchet', [1, 3], 3, 'Firewood, and more besides.'],
+  maps: ['Paper maps', [1, 2], 1, 'A phone is no map without a signal.'],
+  crank: ['Hand-crank radio', [2, 1], 2, 'It hears the news, and needs no socket.'],
+  laptop: ['Laptop', [3, 2], 5, 'If this is what I think it is, there will be nowhere to plug it in.'],
+  album: ['Photo album', [2, 3], 4, 'I know. But I will not get these back.'],
 };
 // How people cross the ground. speed and seen are multipliers
 const TRAVEL = {

@@ -313,7 +313,7 @@ function volunteerMorning() {
     const store = atCamp(t) ? G.camp : t.carry,
       n = tradesOf(t, 'hunter'),
       m = atCamp(t) ? tradesOf(t, 'mechanic') : 0;
-    if (n && (atCamp(t) || loadOf(t) + n <= capOf(t))) store.food += n;
+    if (n && (atCamp(t) || hasRoom(t, 'food', n))) store.food += n;
     if (m && day() % 2) G.camp.parts += m;
   }
   for (const p of heldPeople()) {
@@ -349,6 +349,8 @@ const notorious = p => (p.fame || 0) >= FOLK.fame.known,
   wanted = p => (p.fame || 0) - (p.hid || 0) >= FOLK.fame.known, // as far as your people know
   held_ = b => Object.values(b).some(v => v > 0);
 // Nobody in the group has anything a soldier would ask about. Food and medicine are no crime
+// A pack is no crime either
+const gearOn = p => wornList(p).filter(k => WEARS[k].slot !== 'back');
 const bare = t =>
   !t.radio &&
   !t.truck &&
@@ -356,7 +358,7 @@ const bare = t =>
   !t.carry.batt &&
   !t.carry.ammo &&
   !t.carry.parts &&
-  alive(t).every(p => p.weapon === 'none' && !p.second && !(p.armor > 0) && !wornList(p).length);
+  alive(t).every(p => p.weapon === 'none' && !p.second && !(p.armor > 0) && !gearOn(p).length);
 // By day they pass for people from the valley. After dark nobody has any business being out
 const looksPlain = t => !isNight() && bare(t) && !alive(t).some(notorious);
 const gearNear = (t, r = 200) => G.gear.filter(g => (g.camp ? atCamp(t) : dist(g, t) < r));
@@ -386,9 +388,18 @@ function shedGear(t, id = G.nextId++) {
       carry: { batt: c.batt, ammo: c.ammo, parts: c.parts },
     };
   for (const p of alive(t)) {
-    if (p.weapon !== 'none' || p.armor > 0 || wornList(p).length)
-      g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, sight: p.sight, second: p.second, armor: p.armor || 0, lv: p.lv, worn: p.worn };
-    p.worn = {};
+    if (p.weapon !== 'none' || p.armor > 0 || gearOn(p).length)
+      g.who[p.id] = {
+        weapon: p.weapon,
+        ammo: p.ammo,
+        can: p.can,
+        sight: p.sight,
+        second: p.second,
+        armor: p.armor || 0,
+        lv: p.lv,
+        worn: { ...p.worn, back: null },
+      };
+    p.worn = { back: packOf(p) };
     p.weapon = 'none';
     p.ammo = p.armor = p.can = 0;
     p.second = p.sight = null;

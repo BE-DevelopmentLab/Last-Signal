@@ -1,7 +1,7 @@
 // Food, batteries, caches, foraging and camp upkeep, one situation at a time and without a screen: node supplies.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,fitGame,setKit,packOne,wearRuck,burden,layout,stowed,giveWeapon,giveVest,topUp,pack,build,moveCamp,supplyDays,hungry,eatDay,giveRadio,campGlow,healRate,setWeak,daysLeft,loadOf,capOf,campRadio,findPath,woodAt,wetAt,dist,PLACE,SUPPLY,TUNE,W}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,fitGame,setKit,packOne,burden,layout,giveWeapon,giveVest,topUp,pack,build,moveCamp,supplyDays,hungry,eatDay,giveRadio,campGlow,healRate,setWeak,daysLeft,loadOf,capOf,campRadio,findPath,woodAt,wetAt,dist,PLACE,SUPPLY,TUNE,W}})()`,
 );
 const { SUPPLY, PLACE, dist } = L;
 let bad = 0;
@@ -251,7 +251,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   for (const k of ['cond', 'ration', 'fire', 'stove', 'solar', 'sky']) delete s.camp[k];
   for (const p of s.people) delete p.pack;
   L.fitGame(s);
-  check('older saves are filled in', s.camp.cond > 0 && s.people.every(p => p.pack.food === 1 && p.ruck) && s.known.caches.length === 0);
+  check('older saves are filled in', s.camp.cond > 0 && s.people.every(p => p.pack.food === 1 && p.worn.back) && s.known.caches.length === 0);
 }
 console.log(bad ? bad + ' failed' : 'all good');
 process.exit(bad ? 1 : 0);

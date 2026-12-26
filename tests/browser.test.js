@@ -75,7 +75,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-now=group]');
   console.log('group', await ev(() => teamOf('EMILY').people.join()));
   await p.click('[data-kit-open]');
-  await p.selectOption('[data-radio]', 'frs');
+  await p.click('.kslot[data-slot=radio]');
+  await p.click('.kopen [data-k=frs]');
   await p.click('[data-kit-close]');
   await p.click('[data-how=hidden]');
   await cam('STORE', 3300);
