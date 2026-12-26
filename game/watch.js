@@ -53,8 +53,15 @@ function watchNote(text, at) {
   WATCH.log.push({ t: G.t, text, x: at && at.x, y: at && at.y });
   if (WATCH.log.length > WATCHED.log) WATCH.log.shift();
 }
-const alertLevel = () => [ENEMY.block0, ENEMY.dogs, ENEMY.allOut].filter(v => G.en.alert > v).length;
-const ALERT = ['calm', 'they close roads ahead of you', 'and one patrol gets a dog', 'and raids bring three patrols'];
+const alertLevel = () => [ENEMY.block0, JAM.from, DRONE.from, ENEMY.dogs, ENEMY.allOut].filter(v => G.en.alert > v).length;
+const ALERT = [
+  'calm',
+  'they close roads ahead of you and learn when you call',
+  'and they jam your radio',
+  'and a drone flies by day',
+  'and one patrol gets a dog',
+  'and raids bring three patrols',
+];
 function watchStep() {
   if (!WATCH.on) return;
   if (WATCH.game !== G) watchNew();
@@ -187,6 +194,28 @@ function watchMarks({ c, pr, mark, label, line, flat, ink, paper }) {
     const q = isHeld(p) && !(G.known.taken[p.id] || {}).at && mark(siteOf(p.cap.site), '#ffd27a', 'dia', 7);
     if (q) label(`${p.name} is held here`, q.x, q.y - 14, amber, 12.5);
   }
+  const d = G.drone,
+    j = G.en.jam;
+  if (d) {
+    line([d, d.mode === 'home' ? d.home : d.mode === 'watch' ? d.last : d.at], path, 1.5, [2, 5]);
+    ring(d, DRONE.see, flat ? 'rgba(154,82,0,.8)' : 'rgba(255,210,122,.75)', 1.4);
+    const q = mark(d, '#ff6a55', '', 6);
+    if (q)
+      label(
+        `Drone, ${d.mode === 'watch' ? 'has seen ' + d.on : d.mode === 'home' ? 'flying back' : 'looking for you'}, ${Math.max(0, Math.round(d.air))} min of battery`,
+        q.x,
+        q.y + 20,
+        red,
+        12.5,
+      );
+  }
+  if (j) {
+    const at = j.kind === 'area' ? j : G.posts.find(p => p.id === j.post);
+    if (j.kind === 'area') ring(j, j.r, amber, 2, [2, 5]);
+    const q = pr(at.x, at.y, 10);
+    if (q.ok)
+      label(`${j.kind === 'area' ? 'Every channel jammed here' : `Jams ${j.freq.toFixed(2)}`}, ${inHours(j.until - G.t)} more`, q.x, q.y + 36, amber, 12);
+  }
   namedTrue({ c, pr, mark, label, line, flat });
   livingTrue({ mark, label, line, flat });
   if (!G.goal.cell) {
@@ -271,6 +300,7 @@ function drawWatch(force) {
       row = (id, name, n, text) =>
         `<button class="foe${WATCH.follow === id ? ' sel' : ''}" data-f="${esc(id)}" aria-pressed="${WATCH.follow === id}"><b>${esc(name)}</b><span class="st">${n}</span><small>${esc(text)}</small></button>`;
     h += `<p class="small">Alert ${a} of 100: ${ALERT.slice(alertLevel() ? 1 : 0, alertLevel() + 1).join(', ')}</p><div class="meter"><i style="width:${a}%"></i></div>`;
+    if (G.en.habit) h += `<p class="small">They expect your call at about ${oclock(G.en.habit.h)}.</p>`;
     for (const p of G.patrols) {
       const e = !p.out && p.path.length ? p.path[p.path.length - 1] : null;
       h += row(

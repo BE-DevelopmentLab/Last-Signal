@@ -271,6 +271,7 @@ function loseChance(p, t) {
   if (safeHouse(t)) c = Math.max(c, STEALTH.house);
   if (has(t, 'scout')) c *= 1.5;
   if (p.dog && !wetAt(t.x, t.y)) c *= 0.5;
+  if (droneSees(t)) c *= 0.2; // somebody tells them where to look
   return c;
 }
 // Out of sight, they can only guess where you have got to. A dog knows
