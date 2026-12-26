@@ -209,6 +209,26 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return its;
   });
   check('one of the six can be sent too', six.some(o => /^gfind:/.test(o)) && six.some(o => /^glead:/.test(o)), six.filter(o => /^g/.test(o)).join());
+  const give = await ev(() => {
+    const id = UI.grp,
+      g = liveGroups()[0],
+      t = teamOf('BRAD'),
+      was = [g.radio, t.bag.frs];
+    pickTeams(['BRAD']);
+    const none = choices(g.rep).its.some(i => /^gradio:/.test(i[0]));
+    g.radio = null;
+    t.bag.frs = 1;
+    const its = choices(g.rep).its.filter(i => /^gradio:/.test(i[0]));
+    g.radio = was[0];
+    t.bag.frs = was[1];
+    pickGroup(id);
+    return { none, its, task: its[0] && folkOrder(its[0][0]) };
+  });
+  check(
+    'a team with a spare radio is offered to give it to a group without one',
+    give.its.length === 1 && /^Give the .* a radio$/.test(give.its[0][1]) && give.task.kind === 'gdeliver' && give.task.give,
+    JSON.stringify(give),
+  );
   await over(await ev(() => liveGroups()[0].rep), 1500);
   await shot('5-last-known');
   s = await over(await ev(() => PLACE.RICECREEK));

@@ -1144,5 +1144,7 @@ function folkOrder(o) {
           ? { kind, to: x }
           : kind === 'gfind'
             ? { kind: 'gdeliver', to: x, task: null }
-            : { kind };
+            : kind === 'gradio'
+              ? { kind: 'gdeliver', to: x, task: null, give: true }
+              : { kind };
 }

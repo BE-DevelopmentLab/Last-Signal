@@ -241,6 +241,12 @@ function groupOrders(p, town, ts) {
         `Find out about the ${g.name}`,
         'They look where it was last heard, then ask in its town, bring back its news and give it your code',
       ]);
+    if (t && radioFor(g, t))
+      its.push([
+        `gradio:${g.id}`,
+        `Give the ${g.name} a radio`,
+        `They take the spare ${t.bag.ham > 0 ? 'ham handheld' : 'walkie-talkie'} from their pack to the group, with today's code and the key list, and come home`,
+      ]);
     its.push([
       `glead:${g.id}`,
       `Take command of the ${g.name}`,
@@ -258,7 +264,7 @@ function groupOrders(p, town, ts) {
 }
 // Where such an order is carried out, if it is not where the click was
 const groupSpot = o => {
-  const g = /^g(lead|find):/.test(o) && grpOf(o.slice(6));
+  const g = /^g(lead|find|radio):/.test(o) && grpOf(o.slice(o.indexOf(':') + 1));
   return g ? { x: g.rep.x, y: g.rep.y } : null;
 };
 // Marks on the map: where each group is, or was when last heard

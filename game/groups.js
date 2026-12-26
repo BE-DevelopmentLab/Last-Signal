@@ -272,11 +272,18 @@ Object.assign(GOAL_TASK, {
     const g = grpOf(k.to);
     if (g && !g.over && !ledBy(g) && dist(g, t) < 380) {
       groupGiven(g, k.task);
+      const gave = k.give && groupRadio(g, t);
       groupNews(g, t);
       gsay(
         t,
         'good',
-        k.task ? `Found the ${g.name} and passed on the order.` : `Found the ${g.name}: ${g.people.length} of them. ${groupDoing(g)}.`,
+        gave
+          ? `Found the ${g.name} and left them a ${gave === 'ham' ? 'ham handheld' : 'walkie-talkie'}, today's code and the key list.`
+          : k.give
+            ? `Found the ${g.name}, but we had no better radio to leave them.`
+            : k.task
+              ? `Found the ${g.name} and passed on the order.`
+              : `Found the ${g.name}: ${g.people.length} of them. ${groupDoing(g)}.`,
         'FOUND THE GROUP AT',
         groupSeenBy(g),
       );
@@ -509,6 +516,21 @@ function chooseLeader(town, i, o = {}) {
 }
 
 // ---------- A group on its own ----------
+// A spare radio out of the team's pack for a group that has none, or a ham handheld for one with only a walkie-talkie
+// (theirs comes back with the team). Says which was left, or null
+function radioFor(g, t) {
+  const k = t.bag.ham > 0 ? 'ham' : t.bag.frs > 0 ? 'frs' : null;
+  return k && (!g.radio || (g.radio === 'frs' && k === 'ham')) ? k : null;
+}
+function groupRadio(g, t) {
+  const k = radioFor(g, t);
+  if (!k) return null;
+  t.bag[k]--;
+  if (g.radio) t.bag[g.radio] = (t.bag[g.radio] || 0) + 1;
+  Object.assign(g, { radio: k, charge: Math.max(g.charge || 0, 60), key: t.key, sched: [...(t.sched || [])] });
+  truth(`The ${g.name} was handed a ${k === 'ham' ? 'ham handheld' : 'walkie-talkie'}.`);
+  return k;
+}
 function groupFree(g, t) {
   t.people = t.people.filter(i => !g.people.includes(i));
   // the radio they came with, or a spare of the team's if they had none

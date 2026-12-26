@@ -1,7 +1,7 @@
 // Resistance groups, one situation at a time: node groups.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,fitGame,townOf,grpOf,groupIn,liveGroups,ledBy,ledGroups,members,raiseBar,makeOffer,grp,chooseLeader,groupOrder,groupLink,groupReach,groupStep,groupsTick,groupSeen,groupOwn,groupQuit,loseMember,groupNews,groupNow,lastCheck,grpOf,hour,dist,newKey,room,endGroup,drop,deliver,tryReport,isNight,roadKind,GROUP_DO,S,PLACE,GROUPS,P,dbg:()=>G}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,fitGame,townOf,grpOf,groupIn,liveGroups,ledBy,ledGroups,members,raiseBar,makeOffer,grp,chooseLeader,groupOrder,groupLink,groupReach,radioFor,folkOrder,groupStep,groupsTick,groupSeen,groupOwn,groupQuit,loseMember,groupNews,groupNow,lastCheck,grpOf,hour,dist,newKey,room,endGroup,drop,deliver,tryReport,isNight,roadKind,GROUP_DO,S,PLACE,GROUPS,P,dbg:()=>G}})()`,
 );
 const { PLACE, GROUPS } = L;
 let bad = 0;
@@ -565,6 +565,21 @@ const outAt = (g, q) => Object.assign(g, { x: q.x, y: q.y, there: true, work: 0 
   }
   check('a hothead does not always wait for dark', early > 8 && early < 26, `${early} of 40`);
   check('a careful leader calls off a raid on too many guards, about half the time', off > 10 && off < 30, `${off} of 40`);
+}
+{
+  // a radio for a group raised without one
+  const { G, g, t } = raised(41, { spare: 0 });
+  check('raised without a spare, a group has no radio', !g.radio && L.radioFor(g, t) === null);
+  t.bag.frs = 1;
+  check('a team with a spare can give one', L.radioFor(g, t) === 'frs');
+  t.tasks = [{ ...L.folkOrder('gradio:' + g.id), x: g.x, y: g.y, how: 'hidden' }];
+  run(G, 300, () => said(G, /left them a walkie-talkie/));
+  check('the spare goes to the group, with the code', g.radio === 'frs' && !t.bag.frs && g.key === t.key && said(G, /left them a walkie-talkie/));
+  t.bag.ham = 1;
+  t.tasks = [{ ...L.folkOrder('gradio:' + g.id), x: g.x, y: g.y, how: 'hidden' }];
+  run(G, 300, () => g.radio === 'ham');
+  check('a ham handheld takes the place of a walkie-talkie, which comes back', g.radio === 'ham' && !t.bag.ham && t.bag.frs === 1);
+  check('and then there is nothing better to give', L.radioFor(g, t) === null);
 }
 console.log(bad ? bad + ' failed' : 'all passed');
 process.exit(bad ? 1 : 0);
