@@ -13,6 +13,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
 | `raid.js` | A raid on the camp, fought on foot |
 | `cabin.js`, `cabinview.js` | The family's cabin: what it gives, building on to it, defending, leaving and losing it; how it and its yard look |
+| `convoy.js` | The convoy between Flag Pond and the truck stop, attacks on it, and how losses are replaced after a week |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
 | `living.js`, `livingview.js` | The living valley: deer, dogs, hunting, families and looters on the road, children; how they look and move |
 | `groups.js`, `groupsview.js` | Resistance groups: raising one in a town, choosing its leader, orders by radio or runner, what it does by itself, live or last known on the map |
@@ -162,7 +163,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 - *Learning about them.* It starts with a rumor, then what someone looks like, a name, habits, a place and a time. It comes from people in towns (live there, ask by order, or talk to them on foot), papers and prisoners, enemy traffic you can read, the resistance, the line for UN aid, and your own eyes. Town talk is right 3 times in 4. Two sources that agree, or seeing it yourself, settle a thing. More > People of interest shows what is known, who said it, and what others say. Habits and places differ in every game.
 - *Colonel Ri Tae-gwang* sleeps at the truck stop and is driven out every third day. Steal his papers by night (his codes for as long as he suspects nothing, his posts, his travels), or stop his car. Without him orders take twice as long for two days, then Major Choe Yong-su takes over: towns are searched, and alert falls half as fast.
-- *Corporal Pak Jong-min* walks with one of the patrols and hides what he steals. Find it and give it back (30 trust), kill him quietly (his patrol may search that town), or catch him alone and make him talk: word of two patrols every morning, until his own side finds out.
+- *Corporal Pak Jong-min* walks with the patrol on foot and hides what he steals. Find it and give it back (30 trust), kill him quietly (his patrol may search that town), or catch him alone and make him talk: word of two patrols every morning, until his own side finds out.
 - *Captain Adrian Voss* sells UN medicine on the evenings after the aid truck comes. Buy from him, and he may sell you too. With his ledger, show it to everyone (8 trust in every town, more aid, nobody handed over) or make him look away (nobody handed over, and he says where captured people are held).
 - *What towns ask for.* A town with 35 trust or more asks for one thing at a time, and which comes first differs: stop a supply truck, walk a family to Higgins Creek by night, or copy the codebook at the Flag Pond post office.
 - *On foot* all three can be met, fought, taken from behind or taken prisoner. The desk in the truck stop building has the colonel's papers.
@@ -248,15 +249,26 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Body armor follows NIJ levels: coalition IV, UN III, police II. How fast plates crack and wounds bleed are choices, in `NIJ` and `WOUND` in `data.js`.
 - Test: `node tests/look.test.js <folder> <scene,scene>`. List map scenes before foot scenes. `WHY=1` lists what each kind of object costs.
 
+**The first map made easier, and the convoy (Dec 26, 2026):** Brad: "this is the first map and should be easier so the player can get a feel for the game. Asheville will be harder." Rules are in `game/convoy.js`, numbers in `ENEMY` and `CONVOY` in `data.js`.
+
+- Asked for by Brad: two patrols of 5 to 7, one of them a convoy that goes back and forth between Flag Pond and the truck stop two or three times a day and can be attacked; two listening posts with 5 to 7 guards; the truck stop as it was; soldiers who are killed are not replaced for a week, because the new ones come from Asheville; the colonel, the supply truck, the UN and the police stay. Everything below is Claude's choice.
+- The convoy is two trucks with the whole patrol in them. It leaves the truck stop at about 08:45 and 12:30, and on half of the days at about 16:00 too, never at quite the same minute. It stands in Flag Pond for half an hour to an hour, drives back, and spends the night at the truck stop.
+- Attack it on foot anywhere by the road: at the first shot, or when it runs over a tripwire or a charge, the trucks stop and everyone gets out. On the map, "Ambush patrols" beside the road and a resistance group's "Stop a convoy" work on it. When nobody is left, the trucks and what is in them are yours.
+- At the truck stop the convoy's soldiers rest: only the sentries there keep watch, and scouting the place is possible while the trucks are in. On the road they may see someone close by, stop and give chase.
+- The convoy is not sent on searches and does not answer calls. It joins a raid only when the alert is above 70, and the large force.
+- The other patrol walks the whole valley, about one round every 28 hours. A normal raid is that one patrol. With only one, road blocks and house searches are rarer.
+- Losses are made good a week after each one, at the truck stop: a patrol walks or drives there to fetch the new soldiers. Help called during a fight comes out of the truck stop's own guards and is missing there afterwards.
+- A game saved before this keeps going: one patrol (Pak's, if he walks with one) and the convoy stay, the others leave, and guards are cut to 7.
+
 **Enemy behavior (Dec 22, 2026):** patrols follow a pattern you can learn, react to what you do, and have to work together. Numbers are in `ENEMY` in `data.js`; Brad has not confirmed them.
 
-- Each of the four patrols walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
+- The patrol on foot walks the same round of places in the same order. Watching a place tells you about how often a patrol stops there.
 - People on foot leave tracks for 8 hours. Patrols that cross them may follow, all the way home. Hidden travel leaves fewer, roads show little, and water breaks the trail. Nobody leaves tracks within 300 m of camp.
 - After a chase, they search outward from where they lost you, first the way you were running.
-- They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring all four patrols.
+- They have a hidden alert level. Being seen, losing soldiers and burned posts raise it; quiet days lower it. As it climbs, a second patrol closes the road ahead of you, then one patrol gets a tracking dog, then raids bring the convoy's soldiers too.
 - Where your people have been seen twice, a patrol may lie in wait.
 - A patrol that finds the camp has to walk to a listening post or the bridge to report. Wipe it out first and the camp stays secret. If the report arrives, raiders gather out of sight and attack together. Someone at camp may spot them gathering. If you moved out late, they follow the camp's tracks.
-- A wiped-out patrol is gone for a day, and the others go looking for it. An attack within 2.6 km of a town can bring a house search there, which costs 15 trust and one possible volunteer.
+- A wiped-out patrol is gone for a week, and any other goes looking for it. An attack within 2.6 km of a town can bring a house search there, which costs 15 trust and one possible volunteer.
 - With both listening posts burned, orders to patrols take twice as long.
 - Not in yet: artillery. The drone is below.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
@@ -502,7 +514,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - A rescued person is wounded and has an empty weapon.
 - Within a day a prisoner is made to talk about the keys, as before, and may be used to call you or may get away. They hold out about the camp until the 48 hours are up. Before, a patrol went to search near the camp as soon as they talked.
 - "Last camp" is read as the camp as that person knew it: where it was when they were taken, or where it was moving to. Move it in time and the force finds an empty site, though it may follow your tracks.
-- The force is every patrol that is free, up to four, each brought up to eight soldiers. It gathers and attacks like any raid, so it can be fought on foot. If a raid on another place was planned, that comes afterwards.
+- The force is every patrol that is free, the convoy's soldiers among them, each brought up to eight soldiers. It gathers and attacks like any raid, so it can be fought on foot. If a raid on another place was planned, that comes afterwards.
 - Someone captured in an older save gets 48 hours from when the save is opened.
 - The careful automatic player wins 28 of 108 games, the same as before. It never tries a rescue, but moves the camp in time.
 - Not in yet: prisoners being moved or freed on the road, and ropes you can see.

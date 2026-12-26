@@ -164,7 +164,7 @@ const loud = G => ({ id: 'camp', x: G.posts[0].x + 500, y: G.posts[0].y, h: 4, k
   G.camp.scanner = true;
   const k = L.enemyKey();
   k.known = true;
-  for (const id of ['JADE', 'IRON']) {
+  for (const id of ['JADE', 'OPAL']) {
     L.addIntercept({ t: G.t, c: [1, 2, 3], k: k.id, freq: k.freq, at: PLACE.STORE, pid: id, plain: 'x' }, null);
     L.patrolLost(
       G.patrols.find(p => p.id === id),

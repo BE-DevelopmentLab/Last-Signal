@@ -4,7 +4,8 @@ const FACTION = {
   name: 'North Korean',
   short: 'NK',
   adj: 'North Korean',
-  patrol: ['JADE', 'IRON', 'PINE', 'OPAL'], // one based at the bridge, two at the listening posts, one at the truck stop
+  patrol: ['JADE', 'OPAL'], // Brad, Dec 26, 2026: the first map has one patrol that walks the valley and one that is the convoy
+  convoy: 'OPAL', // drives between the truck stop and Flag Pond, see CONVOY
 };
 // The story opens on October 25, 2030. At Flag Pond the sun is then up from 07:50 to 18:43 daylight time, with half an hour of twilight on either side
 const DATE = { y: 2030, m: 9, d: 25 }; // m counts from 0
@@ -442,7 +443,10 @@ const ENEMY = {
   calm: 14, // alert lost in a quiet day
   block0: 20, // alert from which a second patrol closes the road ahead of you
   dogs: 45, // alert from which one patrol has a tracking dog, and they walk as fast by night as by day
-  allOut: 70, // alert from which a raid brings three patrols, not two
+  allOut: 70, // alert from which the soldiers of the convoy join a raid
+  squad: [5, 7], // soldiers in a patrol, and guards at a listening post (Brad)
+  fresh: 10080, // a week before a soldier who was killed is replaced (Brad). They come from Asheville
+  keep: 4, // the truck stop sends help to a fight only while it has more than this many
   dogStay: 1440,
   rest: [20, 90], // at each stop of a round
   weak: 3, // a patrol smaller than this goes back for replacements
@@ -510,6 +514,29 @@ const DRONE = {
   send: { reach: 4500, after: [1, 4], every: 3, r: 130 }, // the patrol it calls, and how often it tells them where you are now
   shot: { near: 260, chance: 0.06, ammo: 6, size: 1.5, search: [4, 12] }, // people told to fight shoot at it: the chance a minute. size: how close a round must pass, on foot
   wreck: { lasts: 1440, parts: 2, batt: 1, secs: 4 },
+};
+// The convoy: convoy.js. Two or three runs a day between these two places, and that it can be attacked, are Brad's. Minutes and map metres
+const CONVOY = {
+  from: 'TRUCKSTOP',
+  to: 'FLAGPOND',
+  at: [8.75, 12.5, 16], // hours at which it leaves
+  shift: 0.6, // earlier or later than that, in hours
+  third: 0.5, // chance that a day has all three runs, not two
+  late: 3, // hours after which a run that was missed is not made up for
+  stay: [30, 60], // in Flag Pond
+  speed: 4, // times walking speed
+  trucks: 2,
+  gap: 85, // between them
+  board: 40,
+  reach: 160, // how close to the road people must lie to spring an ambush by order
+  idle: 90, // metres within which its soldiers notice someone while they rest at the truck stop
+  eyes: 0.45, // how far soldiers see from a moving truck, against on foot
+  notice: 0.3, // chance, each half minute that somebody is in sight, that they notice
+  hurt: 2, // at most this many are lost when an ambush by order fails
+  show: 1100, // on foot, how far off the trucks can be seen
+  front: 70, // the driver sees whoever is this close ahead
+  blast: 0.8, // the share of those in a truck that is blown up who die
+  wire: 5,
 };
 const JAM = {
   from: 30, // alert

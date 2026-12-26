@@ -62,6 +62,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await p.screenshot({ path: `${out}/${n}.jpg`, type: 'jpeg', quality: 82 });
   };
   await p.click('#tn');
+  // the first map has one patrol that walks; two more, to have several about
+  await ev(() => {
+    G.patrols.splice(1, 0, ...['IRON', 'PINE'].map((id, i) => ({ ...G.patrols[0], id, x: G.posts[i].x, y: G.posts[i].y, path: [], beat: undefined })));
+  });
   await ev(() => {
     group(['BRAD', 'EMILY', 'AMANDA', 'RACHEL'].map(teamOf));
     for (const q of G.patrols) {

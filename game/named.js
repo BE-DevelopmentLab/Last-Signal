@@ -51,7 +51,15 @@ function fitNamed(g) {
       unit = (who, o) => ({ id: 'LP' + who.toUpperCase(), who, x: -9000, y: -9000, path: [], mode: 'off', guards: 0, until: 0, met: {}, down: 0, ...o });
     Object.assign(g.named, {
       ri: { st: 'ok', look: pick(N.look.ri), name: N.name.ri[0], stay: 'TRUCKSTOP', trip: newTrip() },
-      pak: { st: 'ok', look: pick(N.look.pak), name: N.name.pak[0], patrol: pick(g.patrols).id, town: pick(N.robs.towns), stash, night: ri(N.stash.every) },
+      pak: {
+        st: 'ok',
+        look: pick(N.look.pak),
+        name: N.name.pak[0],
+        patrol: pick(g.patrols.filter(p => !p.convoy)).id,
+        town: pick(N.robs.towns),
+        stash,
+        night: ri(N.stash.every),
+      },
       voss: { st: 'ok', look: pick(N.look.voss), name: N.name.voss[0], sells: N.sells[0], deal: pick(N.deal.at.filter(q => q !== stash)) },
       u: { ri: unit('ri'), pak: unit('pak'), voss: unit('voss', { army: 'un', kind: 'un' }), truck: unit('truck') },
       items: { loot: stash, ledger: 'deal' }, // a place, '@' and whoever carries it, 'camp', or 'gone'

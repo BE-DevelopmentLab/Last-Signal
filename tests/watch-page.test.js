@@ -101,6 +101,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('w1b-start');
   await ev(() => {
     newGame(5);
+    // the first map has one patrol that walks; two more, to have several to look at
+    G.patrols.splice(1, 0, ...['IRON', 'PINE'].map((id, i) => ({ ...G.patrols[0], id, x: G.posts[i].x, y: G.posts[i].y, path: [], beat: undefined })));
     resetUI();
     Object.assign(V, { tx: 5000, ty: 5000, D: 9500, pitch: 1.1, yaw: 0 });
     order(teamOf('DEREK'), [{ kind: 'move', x: 3700, y: 4300, how: 'fast' }], { face: true });

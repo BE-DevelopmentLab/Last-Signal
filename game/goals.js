@@ -99,11 +99,7 @@ function goalStep(dt) {
       r.life -= dt;
       if (r.life <= 0) truth('A repeater ran out of battery.');
     }
-  for (const h of G.holds)
-    if (h.back && G.t > h.back) {
-      h.back = 0;
-      h.guards = h.full;
-    }
+  for (const h of G.holds) freshGuards(h, h.full);
   for (const r of G.known.reps) {
     if (r.decoy) continue;
     const left = r.t + GOALS.repLife - G.t;

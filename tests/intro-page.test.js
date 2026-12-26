@@ -274,7 +274,7 @@ const ok = (n, v, x = '') => {
   // the real game, and its lessons
   ok(
     'the real game begins, on day 1 and paused',
-    await ev(() => !UI.intro && !UI.field && !UI.room && !FILM.on && G.t === 450 && !UI.speed && G.patrols.length > 2 && G.teams.length === 6),
+    await ev(() => !UI.intro && !UI.field && !UI.room && !FILM.on && G.t === 450 && !UI.speed && G.patrols.length === 2 && G.teams.length === 6),
   );
   const lesson = () => ev(() => (guideStep(), G.guide ? $('coach').querySelector('b').textContent : ''));
   ok('lesson: the map', /Look over/.test(await lesson()));

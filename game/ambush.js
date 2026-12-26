@@ -81,6 +81,7 @@ function crosses(c, a, b) {
 function findOdds(p, c) {
   const D = AMBUSH.wire.find;
   return (
+    (p.ride ? CONVOY.eyes : 1) *
     ((isNight() ? D.night : D.day) + (p.keen > F_s() || ['search', 'track'].includes(p.mode) ? D.keen : 0) + (p.dog ? D.dog : 0)) *
     lerp(1, D.brush, brushAt(c.x, c.y)) *
     clearAir(c) *
@@ -91,7 +92,10 @@ const F_s = () => (typeof F !== 'undefined' && F.t ? F.s : 1e12);
 // Traps close to whoever is on foot go by what each soldier does. All others go by the map
 const byFoot = c => typeof F !== 'undefined' && !!F.t && !F.range && dist(c, F.t) < FIELD.meet;
 function wiresFoot() {
-  const W_ = G.charges.filter(c => c.how === 'wire' && byFoot(c));
+  const W_ = G.charges.filter(c => c.how === 'wire' && byFoot(c)),
+    van = theConvoy(),
+    hit = van && W_.find(c => convoyWire(van, c));
+  if (hit) return goOff(hit);
   for (const f of F.foes) {
     const was = footLast.get(f);
     footLast.set(f, { x: f.x, y: f.y });

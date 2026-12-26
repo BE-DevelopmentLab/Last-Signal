@@ -21,6 +21,14 @@ const only = (G, ...ids) => {
   for (const p of G.patrols) if (!ids.includes(p.id)) Object.assign(p, { out: 1e9, x: -9000, y: -9000 });
   return G.patrols.filter(p => ids.includes(p.id));
 };
+// The first map has one patrol that walks. What several do together is tried with a second one
+const second = (G, id = 'IRON') => {
+  const p = G.patrols[0],
+    q = { ...p, id, x: PLACE.TRUCKSTOP.x, y: PLACE.TRUCKSTOP.y, path: [] };
+  delete q.beat;
+  G.patrols.splice(1, 0, q);
+  return q;
+};
 const many = (n, f) => {
   let k = 0;
   for (let i = 1; i <= n; i++) k += !!f(L.newGame(i * 101), i);
@@ -31,11 +39,11 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 
 {
   const G = L.newGame(5),
-    all = G.patrols.flatMap(p => L.roundOf(p)),
+    all = L.roundOf(G.patrols[0]),
     p = G.patrols[0],
     b = L.roundOf(p),
     n = Object.values(PLACE).filter(q => !['peak', 'hide', 'home'].includes(q.kind)).length;
-  check('every place is on exactly one round', all.length === n + 2, `${all.length} stops`);
+  check('the round takes in every place and both listening posts', all.length === n + 2, `${all.length} stops`);
   check('people can learn how often a patrol comes', L.roundAt(b[0]) >= 2 && L.roundAt({ x: 50, y: 50 }) === 0, `every ${L.roundAt(b[0])} h`);
 }
 {
@@ -73,6 +81,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 {
   const n = many(20, G => {
     G.en.alert = 40;
+    second(G);
     const [p] = [G.patrols[0]],
       t = L.teamOf('BRAD');
     Object.assign(t, { x: 4200, y: 3600 });
@@ -86,6 +95,7 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 {
   let kept = 0;
   const n = many(12, G => {
+    second(G);
     const p = G.patrols[0];
     p.spot = { x: G.camp.x, y: G.camp.y };
     L.reportCamp(p);
@@ -99,13 +109,15 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
 {
   const G = L.newGame(3),
     p = G.patrols[0];
+  second(G);
   Object.assign(p, { mode: 'report', spot: { x: G.camp.x, y: G.camp.y }, path: [{ x: 4000, y: 4000 }] });
   L.patrolLost(p, { x: 4000, y: 3500 });
   run(G, 600);
   check('stop the one that saw the camp and it stays secret', !G.en.camp);
   check('the others go looking for the lost patrol', G.en.alert > 0 && p.out > 0);
-  run(G, 1000);
-  check('a lost patrol comes back after a day', !p.out && p.x > 0);
+  p.out = G.t + 5; // a week later: convoy.test.js
+  run(G, 10);
+  check('a lost patrol comes back', !p.out && p.x > 0);
 }
 {
   // leave well before the raid, or only just before it
@@ -134,7 +146,9 @@ const said = (G, re) => G.log.some(l => re.test(l.text)),
   o.pool = 5;
   const t = L.teamOf('AMANDA');
   Object.assign(t, { station: 'FLAGPOND', x: PLACE.FLAGPOND.x, y: PLACE.FLAGPOND.y });
-  L.patrolLost(G.patrols[2], { x: PLACE.FLAGPOND.x + 300, y: PLACE.FLAGPOND.y });
+  second(G);
+  second(G, 'PINE');
+  L.patrolLost(G.patrols[0], { x: PLACE.FLAGPOND.x + 300, y: PLACE.FLAGPOND.y });
   G.posts.forEach(p => (p.down = 0));
   // both others may be busy with the search, so free one
   for (const p of G.patrols) if (!p.out && !p.order) Object.assign(p, { mode: 'rest', until: 1e9 });

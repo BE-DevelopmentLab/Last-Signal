@@ -28,10 +28,9 @@ function raid(seed, squads = 2, h = 14, ask = true) {
     for (const t of G.teams) Object.assign(t, { x: G.camp.x, y: G.camp.y });
   }
   G.t = h * 60;
-  G.patrols.forEach((p, i) => {
-    if (i >= squads) return Object.assign(p, { out: 1e9, x: -9000, y: -9000, path: [] });
-    Object.assign(p, { n: 6, truck: false });
-  });
+  // the first map has one patrol that walks, so more squads are copies of it
+  const one = G.patrols.find(p => !p.convoy);
+  G.patrols = Array.from({ length: squads }, (_, i) => ({ ...one, id: ['JADE', 'IRON', 'PINE'][i], n: 6, truck: false }));
   let a = seed * 0.7;
   const c = G.camp;
   while (L.wetAt(c.x + Math.cos(a) * 850, c.y + Math.sin(a) * 850)) a += 0.3;
