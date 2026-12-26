@@ -217,6 +217,7 @@ function watchMarks({ c, pr, mark, label, line, flat, ink, paper }) {
       label(`${j.kind === 'area' ? 'Every channel jammed here' : `Jams ${j.freq.toFixed(2)}`}, ${inHours(j.until - G.t)} more`, q.x, q.y + 36, amber, 12);
   }
   namedTrue({ c, pr, mark, label, line, flat });
+  livingTrue({ mark, label, line, flat });
   if (!G.goal.cell) {
     const q = mark(G.cell, '#6fd08c', '', 5);
     if (q && close) label('The resistance meets here', q.x, q.y + 19, ink, 12);

@@ -1150,6 +1150,9 @@ const ROLES = {
   medic: { name: 'medic', gun: 'ak', power: 1, want: 10, mark: 'medic' },
   riot: { name: 'officer with a shotgun', gun: 'shotgun', power: 1, want: 0 }, // police
   neighbor: { name: 'neighbor with a gun', gun: 'rifle', power: 1, want: 0, mark: 'neighbor' }, // from a town that is against you
+  looter: { name: 'looter', gun: 'shotgun', power: 1, want: 0, mark: 'looter' }, // these three belong to nobody: living.js
+  lootrifle: { name: 'looter with a rifle', gun: 'rifle', power: 1, want: 10, mark: 'looter' },
+  lootpistol: { name: 'looter with a pistol', gun: 'pistol', power: 1, want: 0, mark: 'looter' },
 };
 // leaderless: seconds a squad hesitates when its leader falls. quit: the share left when a squad pulls back, with a leader and without. dress: seconds a medic needs for a wound
 const SQUAD = { leaderless: [0.8, 1.8], quit: [0.34, 0.4], dress: 4, eyes: 1.2, setUp: 4 }; // eyes: how much further a marksman sees. setUp: seconds to get a tripod gun ready
@@ -1182,6 +1185,7 @@ const TROOPS = {
     special: ['riot'],
   }, // none in the valley yet either
   town: { name: 'armed neighbors', lv: 2, power: 0.7, look: 'volunteer', squad: ['neighbor'], special: ['neighbor'] }, // no armor. See crossfire.js
+  looters: { name: 'looters', lv: 2, power: 0.75, look: 'volunteer', squad: ['lootrifle', 'looter', 'lootpistol', 'looter'], special: ['looter'] }, // nor these
 };
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
@@ -2596,5 +2600,124 @@ const NAMED = {
     truck: { to: ['BRIDGE', 'STATION', 'CLINIC'], hours: [10, 14, 17], guards: 3, trust: 12 },
     family: { n: [2, 3], mins: 20, pace: 0.8, trust: 15, run: 0.35 }, // run: chance that they are lost when a patrol gives chase
     book: { mins: 30, trust: 8 },
+  },
+};
+
+// The living valley: deer, dogs, hunting, and the people met between towns. The rules are in living.js.
+// Distances in map metres, times in minutes, unless it says otherwise. None of the numbers are from Brad
+const WILDS = {
+  deer: {
+    cell: 900, // the woods are divided into squares this wide, and each may have one herd
+    stay: 180, // then they are somewhere else
+    chance: { day: 0.26, dusk: 0.5, night: 0.34 }, // that a square has one. dusk: also at dawn
+    n: [1, 4],
+    buck: 0.35, // chance that one of them has antlers
+    clear: { town: 420, place: 260, road: 90, camp: 420 }, // how far they keep from people
+    near: 150, // how close a group on the map must pass to startle them
+    rate: { fast: 0.5, careful: 0.17, hidden: 0.04, drive: 0.6 }, // chance a minute, right beside them
+    tell: 750, // a patrol this close may see them run
+    come: 0.35, // and this is the chance that it wonders why
+    warn: 900, // your people see deer running from soldiers this far off
+    off: 170, // how far out the patrol is about where you were
+    rest: 45, // before the same group can startle others
+    // on foot. How far off they notice someone, by how that person moves; look: how much further off they lift their heads
+    foot: { fast: 175, careful: 105, hidden: 48, still: 40 },
+    look: 1.45,
+    think: [0.5, 1.4], // seconds between seeing you and running
+    run: 50, // a second
+    see: 420, // how far off they are drawn
+    shot: 700, // a shot sends off all of them within this
+    hits: { half: 2.7, wide: 0.9, low: 2.3, top: 5.6 }, // the body, side on and end on, and from which height to which
+    note: 330, // a patrol this close sees them go
+    noteCome: 0.75,
+  },
+  hunt: {
+    work: 210,
+    // chance to get a deer: with anyone who has a gun, with a scout, for each further hunter (two at most)
+    base: 0.36,
+    scout: 0.24,
+    each: 0.07,
+    bow: 0.6, // with a bow the chance is this much of it, but nobody hears
+    night: 0.35,
+    open: 0.35, // in open country instead of in the woods
+    rain: 0.4, // rain, or snow while it falls, takes this much of the chance
+    trail: 0.3, // snow that lies shows where they went
+    herd: 0.25, // added when deer really are close by
+    food: [6, 9],
+    dress: 7, // seconds on foot
+    heat: 10,
+    come: [6, 20], // minutes until a patrol that heard the shot is sent
+    heard: 0.7, // chance that one is, for a single shot
+    least: 250, // from a town or a place
+  },
+  dogs: {
+    homes: { FLAGPOND: 2, RICEBEND: 2, RICECREEK: 1, HIGGINS: 1, FARM: 1 },
+    names: { FLAGPOND: ['Biscuit', 'Duke'], RICEBEND: ['Sadie', 'Copper'], RICECREEK: ['Bo'], HIGGINS: ['Belle'], FARM: ['Rusty'] },
+    near: 270, // on the map: how close a group comes before they bark
+    rate: { fast: 0.95, careful: 0.6, hidden: 0.3, drive: 1 }, // chance each time a group comes in, by night
+    day: 0.45, // by day strangers are common, and people take less notice
+    know: 50, // trust from which the dogs of a town know you
+    hear: 850, // a patrol this close hears it
+    come: 0.28,
+    again: 240,
+    warn: 480, // soldiers this close to a town where you are set them off
+    fed: 4320, // how long a dog remembers who fed it
+    // on foot
+    foot: { fast: 150, careful: 95, hidden: 42, still: 30 },
+    dark: 1.25,
+    bark: [0.5, 1.6], // seconds between barks
+    note: 330, // soldiers this close turn to look
+    noteCome: 0.35, // chance, every three seconds of barking
+    walk: 9,
+    run: 34,
+    feed: 1.5, // seconds
+  },
+  bands: {
+    meet: 260, // on the map, when there is a clear view
+    foot: 330, // from here on they are people on foot
+    pace: 48, // metres a minute
+    first: { refugees: [500, 1300], looters: [1500, 3000] },
+    every: { refugees: [700, 1700], looters: [1800, 3600] },
+    most: 4, // about at the same time
+    known: 720, // how long what was reported stays on the map
+    wait: 240, // before the same group meets the same people again
+    talk: 26, // on foot
+    out: { n: [2, 4], kids: [0, 2] }, // a family on the road. The children walk with them and nothing can hit them
+    news: 2600, // soldiers they may have passed
+    off: 260,
+    feed: 2, // days of food
+    trust: { feed: 7, point: 3, shot: -12 },
+    stays: 0.5, // chance that someone who was helped takes up with the town they reach
+    sells: { feed: 0.04, point: 0.12, pass: 0.06, slip: 0 }, // chance that one of them tells soldiers where you were
+    tail: 0.12, // chance that soldiers are following them
+    tailed: 380,
+  },
+  looters: {
+    n: [2, 4],
+    stay: [150, 420], // at each place they go through
+    keep: 0.5, // of what they find there is left
+    cache: 70, // they find a cache this close to their way
+    lives: 4320, // before they leave the valley
+    sees: { fast: 0.85, careful: 0.5, hidden: 0.18, drive: 1 }, // chance that they have seen you as well
+    scare: { base: 0.28, each: 0.32, most: 0.9 }, // holding them up: chance that they give in when you are as strong as they are, and added for each time stronger
+    pay: 2, // days of food
+    away: { base: 0.65, hidden: 0.15 }, // slipping off when they have seen you
+    loot: { food: [1, 4], ammo: [0, 2], meds: [0, 1], batt: [0, 1] },
+    thanks: 6, // trust in the closest town, when they are finished
+    thanksReach: 3500,
+    risk: { won: 0.35, lost: 0.7 },
+    shot: 0.1, // of that risk is death, and this is a wound
+    wound: 0.6,
+  },
+  kids: {
+    of: 4, // one child for this many people in a town, three at most
+    most: 3,
+    out: [8.5, 17.2], // hours
+    from: 16, // how far from their own door they play
+    walk: 7,
+    run: 21,
+    shy: 95, // armed strangers this close send them in
+    soldiers: 420,
+    in: [50, 120], // seconds
   },
 };
