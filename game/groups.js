@@ -270,10 +270,12 @@ Object.assign(GOAL_TASK, {
     const C = GROUPS.convoy,
       R_ = roadKind(k);
     if (!R_) return say_(t, 'warn', 'There is no road here to watch.');
-    if (grp(() => R()) >= (R_.come * dt) / 60)
+    const real = convoyAt(k, C.road);
+    if (!real && grp(() => R()) >= (R_.come * dt) / 60)
       return waited(t, k, dt, C.wait) ? say_(t, 'info', `Eight hours by the road near ${locName(t)}, and nothing worth stopping came by.`) : false;
-    const n = grp(() => between(R_.guards)),
+    const n = real ? real.n : grp(() => between(R_.guards)),
       r = springOn(t, n, t);
+    if (real) convoyHit(real, t, r === 'win');
     if (r === 'gone') return true;
     if (r === 'win') {
       const haul = grp(() => rollHaul(C.haul)),
@@ -286,8 +288,8 @@ Object.assign(GOAL_TASK, {
       convoyCost(t, n);
       if (loadWords(rest))
         sawCache(t, addCache(t, rest), { tone: 'good', say: 'CACHE AT', text: `What we could not carry is hidden here: ${loadWords(rest)}.` });
-      say_(t, 'good', `Stopped a truck with ${n} guards near ${locName(t)}. In it: ${loadWords(haul)}.`, null, 'STOPPED A TRUCK AT');
-    } else say_(t, 'bad', `A truck came with ${n} guards, and they drove through us.`);
+      say_(t, 'good', `Stopped ${real ? 'the convoy' : 'a truck'} with ${n} guards near ${locName(t)}. In it: ${loadWords(haul)}.`, null, 'STOPPED A TRUCK AT');
+    } else say_(t, 'bad', `${real ? 'The convoy' : 'A truck'} came with ${n} guards, and they drove through us.`);
     thenHome(t, k);
     return true;
   },
@@ -734,7 +736,6 @@ const GROUP_DO = {
     } else {
       const down = Math.min(n, Math.max(1, Math.round(ps.length * rr(0.3, 0.7))));
       T.guards -= down;
-      T.back = G.t + 2880;
       alertUp(ENEMY.up.kill * down);
       reprisal(T, 'the soldiers there were attacked');
       dispatch(T, 600, 'search', rr(20, 60));
@@ -755,18 +756,20 @@ const GROUP_DO = {
       gnote(g, { kind: 'fact', tone: 'warn', x: k.x, y: k.y, say: 'NOTHING AT', text: `There is no road at ${locName(k)} to watch.` });
       return true;
     }
-    if (R() >= (R_.come * dt) / 60) {
+    const real = convoyAt(k, C.road);
+    if (!real && R() >= (R_.come * dt) / 60) {
       if (g.work < C.wait) return false;
       gnote(g, { kind: 'fact', x: k.x, y: k.y, say: 'NOTHING AT', text: `Eight hours by the road near ${locName(k)}, and nothing worth stopping came by.` });
       return true;
     }
-    const n = between(R_.guards),
+    const n = real ? real.n : between(R_.guards),
       us = strength(members(g)) * ODDS.ambush * (0.5 + 0.6 * g.skill),
       foe = foeStrength(n),
       win = R() < Math.min(0.9, (us / (us + foe)) * 1.25),
       lost = groupLosses(g, C.risk[win ? 0 : 1] * (foe / (foe + us)) * 2);
+    if (real) convoyHit(real, k, win);
     if (!groupCheck(g)) return true;
-    truth(`The ${g.name} ${win ? 'stopped' : 'failed to stop'} a truck with ${n} guards near ${locName(k)}.`);
+    truth(`The ${g.name} ${win ? 'stopped' : 'failed to stop'} ${real ? 'the convoy' : 'a truck'} with ${n} guards near ${locName(k)}.`);
     if (win) {
       const haul = rollHaul(C.haul);
       convoyCost(k, n);
@@ -775,12 +778,19 @@ const GROUP_DO = {
         ...groupCache(g, haul),
         tone: 'good',
         say: 'STOPPED A TRUCK AT',
-        text: `Stopped a truck with ${n} guards near ${locName(k)}. In it: ${loadWords(haul)}. It is hidden outside ${groupHome(g).name}.${lost}`,
+        text: `Stopped ${real ? 'the convoy' : 'a truck'} with ${n} guards near ${locName(k)}. In it: ${loadWords(haul)}. It is hidden outside ${groupHome(g).name}.${lost}`,
       });
     } else {
       alertUp(ENEMY.up.seen);
       dispatch(k, 300, 'search', rr(8, 25));
-      gnote(g, { kind: 'fact', tone: 'bad', x: k.x, y: k.y, say: 'CONTACT AT', text: `A truck came with ${n} guards, and they drove through us.${lost}` });
+      gnote(g, {
+        kind: 'fact',
+        tone: 'bad',
+        x: k.x,
+        y: k.y,
+        say: 'CONTACT AT',
+        text: `${real ? 'The convoy' : 'A truck'} came with ${n} guards, and they drove through us.${lost}`,
+      });
     }
     return true;
   },

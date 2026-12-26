@@ -83,7 +83,7 @@ const until = (G, t) => {
       );
     }
   }
-  check('a large force: more patrols than a raid brings', n >= 3 && men >= 24, `${n} patrols, ${men} soldiers`);
+  check('a large force: more patrols than a raid brings', n >= 2 && men >= 16, `${n} patrols, ${men} soldiers`);
   check('it finds an empty campsite', !G.over && said(G, /raided it and found nobody/));
 }
 {

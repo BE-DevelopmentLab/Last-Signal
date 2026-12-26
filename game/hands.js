@@ -695,6 +695,7 @@ function explode(c, w) {
     for (const b of SOLIDS) if (b.m === 'hard' && wallHit(at.x, at.y, (q.x - at.x) / d, (q.y - at.y) / d, d, b) < d - 0.5) k = 0.3;
     return (d < CHARGE.kill ? 250 : 170 * Math.max(0, 1 - (d - CHARGE.kill) / (CHARGE.hurt - CHARGE.kill))) * k;
   };
+  w.foes += convoyBlast(at, CHARGE.wreck * 0.6);
   for (const f of F.foes.slice()) {
     if (f.dead) continue;
     const v = force(f);

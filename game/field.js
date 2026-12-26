@@ -1374,7 +1374,7 @@ function drawField() {
         ruck: f.folk || squadOf(f)?.band ? false : undefined,
       });
   for (const p of G.patrols)
-    if (!p.fight && !F.foes.some(f => f.p === p.id) && (seesFoe(t, p) || (revealed() && !p.out && dist(t, p) < WATCHED.foot)) && standing().length) {
+    if (!p.fight && !p.ride && !F.foes.some(f => f.p === p.id) && (seesFoe(t, p) || (revealed() && !p.out && dist(t, p) < WATCHED.foot)) && standing().length) {
       const R_ = rolesOf(p),
         A = farOff(p, dt);
       for (let i = 0; i < Math.min(8, p.n); i++)
@@ -1700,8 +1700,9 @@ function fieldMarks(c, t, L, nt, whole) {
   for (const p of G.patrols)
     if (!p.fight && !F.foes.some(f => f.p === p.id) && seesFoe(t, p)) {
       const q = at(p.x, p.y, 12);
-      if (q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H) halo(c, `${troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, q.x, q.y - 14, '#ffd27a', 13);
-      else edge(c, p, L, `${troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, '#ffd27a', 13);
+      if (q.x > 0 && q.x < V.W && q.y > 50 && q.y < V.H)
+        halo(c, `${p.ride ? 'Convoy' : troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, q.x, q.y - 14, '#ffd27a', 13);
+      else edge(c, p, L, `${p.ride ? 'Convoy' : troops(p.n)}, ${Math.round(dist(p, L) / 10) * 10} m`, '#ffd27a', 13);
     }
   for (const p of G.posts)
     if (t.seen[p.id] && dist(p, L) < 1100) {

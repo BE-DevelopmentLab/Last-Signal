@@ -34,9 +34,17 @@ const DOES = {
 };
 const LAW_DOES = { go: 'driving out', stay: 'stopped', home: 'driving home' };
 const inHours = m => (m < 90 ? Math.max(1, Math.round(m)) + ' min' : Math.round(m / 60) + ' h');
+const isRest = p => p.mode === 'rest' && !p.path.length;
 const patrolDoes = p => {
   if (p.out > G.t) return `wiped out, new soldiers in ${inHours(p.out - G.t)}`;
   if (p.fight) return 'in a firefight';
+  if (p.convoy && p.ride) return `driving to ${convoyEnd(p).name}`;
+  if (p.convoy && isRest(p))
+    return p.leg === 'back'
+      ? `stopped in ${PLACE[CONVOY.to].name}`
+      : p.n < ENEMY.weak
+        ? 'waiting for new soldiers'
+        : `at the truck stop, leaves in ${inHours(nextRun(p))}`;
   const who = p.mode === 'hunt' ? p.hunt : p.mode === 'track' && p.tk ? (p.tk.id === 'CAMP' ? 'from the camp' : 'of ' + p.tk.id) : '';
   return (DOES[p.mode] || p.mode) + (who ? ' ' + who : '');
 };
@@ -60,7 +68,7 @@ const ALERT = [
   'and they jam your radio',
   'and a drone flies by day',
   'and one patrol gets a dog',
-  'and raids bring three patrols',
+  'and the soldiers of the convoy join raids',
 ];
 function watchStep() {
   if (!WATCH.on) return;

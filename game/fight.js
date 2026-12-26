@@ -713,7 +713,7 @@ function reload(m, foe) {
 }
 function noise(who, w) {
   // everyone close hears the first shot; patrols further off are sent to look
-  for (const p of squads()) if (!p.fight && dist(p, who) < 330 * quieter()) alarm(p, 'noise');
+  for (const p of squads()) if (!p.fight && dist(p, who) < (p.ride ? 480 : 330) * quieter()) alarm(p, 'noise');
   if (F.s - F.noiseT < 25) return;
   F.noiseT = F.s;
   heat(F.t, 25);
@@ -835,6 +835,7 @@ function alarm(p, why) {
   // this patrol knows you are here
   if (p.fight || !F.t) return;
   const t = F.t;
+  getDown(p);
   ensureFoes(p);
   // their radio operator starts calling at once; if that person falls first, no help comes
   p.fight = { x: p.x, y: p.y, call: p.raid ? 0 : F.s + lerp(...FIELD.callAfter, Math.random()), help: 0 }; // raiders have nobody left to call
@@ -875,15 +876,15 @@ function alarm(p, why) {
   });
   tryReport(t);
 }
-// Nobody is left of this patrol. New ones come a day later
+// Nobody is left of this patrol. New ones come a week later
 function patrolGone(p, t) {
   p.truck = false;
   for (const q of G.trucks) if (q.owner === p.id) q.owner = null;
-  calm(p, 1440);
-  p.n = 5 + ri(3);
+  calm(p, ENEMY.fresh);
+  p.n = newSquad();
   patrolLost(p, t);
   F.foes = F.foes.filter(f => f.p !== p.id);
-  truth(`${p.id} patrol was wiped out, and replaced a day later.`);
+  truth(`${p.id} patrol was wiped out, and replaced a week later.`);
 }
 function endFight(p) {
   // dead, driven off, or shaken off
@@ -915,13 +916,13 @@ function endFight(p) {
   const sure = p.fight.help || p.fight.came;
   F.after = L.length || sure ? { at: Math.max(sure || 0, F.s + lerp(...FIELD.helpAfter, Math.random())), id: p.id, x: t.x, y: t.y } : null;
   for (const q of G.trucks) if (q.owner === p.id && gone) q.owner = null; // nobody left to drive it off
+  if (p.convoy && gone) Object.assign(p, { afoot: true, parked: null }); // the trucks stay where they are
   if (p.lp) {
     p.lp.guards = p.n;
     if (p.law) lawHurt(p.lp, gone, t);
     else if (p.band) bandEnds(p);
-    else if (gone) p.lp.back = G.t + 1440;
     calm(p, 0);
-    if (!p.n && !p.law && !p.lp.who && !p.band) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
+    if (!p.n && !p.law && !p.lp.who && !p.band) truth(`The guards of ${p.id} were wiped out. New ones came a week later.`);
   } else if (p.n < 2) {
     patrolGone(p, t);
   } else if (gone) {
@@ -970,7 +971,7 @@ function ensureFoes(p) {
       seen: false,
       chk: Math.random() * 0.2,
     });
-    if (p.lp) stepOut(F.foes[F.foes.length - 1]);
+    if (p.lp || p.convoy) stepOut(F.foes[F.foes.length - 1]);
   }
 }
 
@@ -1032,6 +1033,8 @@ function comeBack(L) {
     p = squads().find(q => q.id === a.id);
   F.after = null;
   if (!p || p.fight || p.lp || dist(a, L) > 330) return;
+  const more = sendHelp(Math.round(lerp(...FIELD.helpSize, Math.random())));
+  if (!more) return;
   const at = helpFrom(p);
   F.foes = F.foes.filter(f => f.p !== p.id);
   Object.assign(p, {
@@ -1041,7 +1044,11 @@ function comeBack(L) {
     order: null,
     path: [{ x: a.x, y: a.y }],
     fh: headTo(at, a),
-    n: Math.min(8, p.n + Math.round(lerp(...FIELD.helpSize, Math.random()))),
+    n: p.n + more,
+  });
+  Object.assign(p, {
+    had: p.n,
+    ride: false,
   });
   if (at.road && Math.random() < FIELD.helpTruck * wheels()) {
     G.trucks = G.trucks.filter(q => q.owner !== p.id);
@@ -1052,10 +1059,12 @@ function comeBack(L) {
 }
 function moreSoldiers(p) {
   const L = lead(),
-    at = helpFrom(p);
+    at = helpFrom(p),
+    n = sendHelp(Math.round(lerp(...FIELD.helpSize, Math.random())));
+  p.fight.help = 0;
+  if (!n) return;
   if (at.road && Math.random() < FIELD.helpTruck * wheels()) newTruck(at, p.id);
-  const n = Math.round(lerp(...FIELD.helpSize, Math.random())),
-    i0 = Math.max(0, ...F.foes.filter(f => f.p === p.id).map(f => f.i)) + 1;
+  const i0 = Math.max(0, ...F.foes.filter(f => f.p === p.id).map(f => f.i)) + 1;
   for (let i = 0; i < n; i++) {
     const s = slot(i, 0);
     F.foes.push({
@@ -1564,13 +1573,14 @@ function foesStep(dt) {
     const L0 = lead();
     if (!L0) return;
     const d = dist(p, L0);
+    if (p.convoy && convoyFoot(p, dt)) continue;
     if (!p.fight && d > FIELD.meet) {
-      if (p.truck) G.trucks = G.trucks.filter(q => q.owner !== p.id);
+      if (p.truck && !p.convoy) G.trucks = G.trucks.filter(q => q.owner !== p.id);
       F.foes = F.foes.filter(f => f.p !== p.id);
       p.note = 0;
       continue;
     }
-    if (p.truck) patrolTruck(p, dt);
+    if (p.truck && !p.convoy) patrolTruck(p, dt);
     if (p.path[0]) p.fh = headTo(p, p.path[0]);
     ensureFoes(p);
     const L = F.foes.filter(f => f.p === p.id && !f.dead);

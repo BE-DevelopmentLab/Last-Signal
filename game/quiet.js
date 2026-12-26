@@ -184,8 +184,7 @@ function lastGone(p, t) {
   if (p.lp) {
     if (p.band) bandEnds(p);
     else if (!p.law && !p.lp.who) {
-      p.lp.back = G.t + 1440;
-      truth(`The guards of ${p.id} were killed one by one. New ones came a day later.`);
+      truth(`The guards of ${p.id} were killed one by one. New ones came a week later.`);
     }
     calm(p, 0);
   } else patrolGone(p, t);
