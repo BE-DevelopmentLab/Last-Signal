@@ -118,6 +118,9 @@ const KIT = { key: '', turn: 0.45, who: null, at: 0, shown: '', pick: null, slot
 const kitTeam = () => (UI.field ? UI.field : sels().length === 1 ? sels()[0] : null);
 function openKit(on = !UI.kit) {
   itemPictures();
+  if (!on && UI.field && F.loot) bodyShut();
+  KIT.body = null;
+  KIT.loot = !!(on && UI.field && F.loot);
   UI.kit = on;
   KIT.key = '';
   KIT.pick = KIT.slot = null;
@@ -415,6 +418,37 @@ function kitStores(t, p) {
     h += `<div class="row small"><label><input type="checkbox" data-uni ${dressed(t) ? 'checked' : ''}> Wear captured uniforms. Harder to pick out from a distance</label></div>`;
   return h;
 }
+// ---- A body that is being gone through (loot.js): each of its bags is shut until it is opened, and its things are dragged over ----
+const bodyWho = b => ({ weapon: b.w && WEAPONS[b.w] ? b.w : 'ak' }),
+  samePut = (a, b) => a && b && a.k === b.k && a.at === b.at && a.x === b.x && a.y === b.y;
+function kitBody(t, p) {
+  const b = F.loot,
+    L = bodyLayout(b),
+    who = bodyWho(b),
+    pick = KIT.body && L.put.find(q => samePut(q, KIT.body)),
+    thing = q => {
+      const name = kitName(q.as, 1, who),
+        on = samePut(q, KIT.body);
+      return `<button class="kthing ${tintOf(q.as)}${on ? ' on' : ''}${q.r ? ' turned' : ''}" style="--x:${q.x};--y:${q.y};${gridBox(q.w, q.h)}" title="${esc(name)}, ${q.w} by ${q.h}" aria-label="${esc(name)}" aria-pressed="${on}" data-loot="${q.k}" data-as="${q.as}" data-at="${q.at}" data-x="${q.x}" data-y="${q.y}" data-r="${q.r || 0}">${kitFace(q.as, who)}</button>`;
+    },
+    bag = g => {
+      const in_ = L.put.filter(q => q.at === g.at);
+      if (!b.open[g.at])
+        return `<button class="kcase" data-case="${g.at}" aria-expanded="false" title="Click to open"><span class="kshape" style="${gridBox(2, 2)}">${kitFace(g.pic, who)}</span><b>${g.name}</b><small>Shut. Click to open</small></button>`;
+      return `<div class="kbag kopened"><h4><button class="klid" data-case="${g.at}" aria-expanded="true" title="Click to shut">${g.name}</button><span class="dim">${in_.length ? in_.length + (in_.length > 1 ? ' things' : ' thing') : 'empty'}</span></h4><div class="kgrid" data-body="${g.at}" style="${gridBox(g.w, g.h)};--sq:min(32px, calc(236px / ${g.w}))">${in_.map(thing).join('')}</div></div>`;
+    };
+  let h = `<h4>The body</h4><p class="small dim">Open each, then drag what you want to your own squares.</p><div class="kcases">${L.grids.map(bag).join('')}</div>`;
+  if (pick) {
+    const as = pick.as,
+      slot = slotFor(as),
+      lb = poundsOf(as);
+    h += `<div class="kpick"><p><b>${esc(kitName(as, 1, who))}.</b> <span class="dim">${pick.w} by ${pick.h} squares, ${lb} pound${lb === 1 ? '' : 's'}</span></p><div class="row"><button data-body-take>Take it</button>${slot && slot !== 'radio' ? `<button data-body-wear="${slot}">${WEAPONS[as] ? 'Take it in hand' : 'Put it on'}</button>` : ''}${t.people
+      .filter(i => i !== p.id)
+      .map(i => `<button data-body-take="${i}">Give to ${esc(first(i))}</button>`)
+      .join('')}</div></div>`;
+  } else if (!bodyKeys(b).length) h += '<p class="small dim">There is nothing left on them.</p>';
+  return h + `<h4>Supplies</h4>${supplyLine(t, true)}`;
+}
 function kitOrders(t) {
   const opt = (v, now, text) => `<option value="${v}" ${v === now ? 'selected' : ''}>${text}</option>`;
   let h = '';
@@ -436,6 +470,12 @@ function drawKit(force) {
   const ae = document.activeElement;
   if (KIT.drag || (!force && ae && el.contains(ae) && ae.tagName === 'SELECT')) return;
   if (!t.people.includes(KIT.who)) KIT.who = t.people[0];
+  if (KIT.loot && !(UI.field && F.loot)) {
+    // they stepped away from the body, or shooting began
+    KIT.loot = false;
+    return openKit(false);
+  }
+  KIT.loot = !!(UI.field && F.loot);
   const p = P(KIT.who),
     home = atCamp(t) && !t.away,
     sure = !!UI.field || fresh(t),
@@ -450,7 +490,7 @@ function drawKit(force) {
           )
         : ''
     }<div class="klook"><canvas id="kitpic" width="420" height="600" aria-label="${esc(p.name)}, seen from the front. Drag to turn"></canvas><h3>${esc(p.name)}</h3><p class="small"><b>${esc(trade)}.</b> ${core(p) ? SKILL[p.skill] + '.' : ''}${esc(alsoCan(p))}</p><p class="small dim">Wears: ${esc(wears(t, p).replace(/^./, c => c.toLowerCase()))}.${p.kit ? ` Always has: ${esc(p.kit.toLowerCase().replace('morse', 'Morse'))}.` : ''}</p><p class="small">${sure && p.wound ? '<span class="k-bad">Wounded.</span> ' : ''}${wanted(p) ? '<span class="k-bad">The soldiers know this face.</span> ' : ''}${sure ? `<span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${bearsUp(p)}.</span>` : ''}${sure && hungry(t) ? ' <span class="k-bad">Hungry.</span>' : ''}${sure && coldWord(p) ? ` <span class="k-bad" title="They walk slower and fight worse until they have been warm">${coldWord(p)}.</span>` : ''}</p>${many && core(p) && leads(t).length > 1 && !UI.field ? `<button data-off="${p.id}">Split off from the group</button>` : ''}</div>
-    <div class="kman">${kitPerson(t, p, home, sure)}</div><div class="kside">${home ? kitStores(t, p) : `<h4>Supplies</h4>${supplyLine(t, sure)}`}${kitOrders(t)}</div></div>`;
+    <div class="kman">${kitPerson(t, p, home, sure)}</div><div class="kside${UI.field && F.loot ? ' kloot' : ''}">${home ? kitStores(t, p) : UI.field && F.loot ? kitBody(t, p) : `<h4>Supplies</h4>${supplyLine(t, sure)}`}${kitOrders(t)}</div></div>`;
   el.hidden = false;
   h = keyWords(homeWords(h), 'foot');
   if (h !== KIT.key) {
@@ -492,6 +532,17 @@ function kitClick(e) {
   } else if (d.back) {
     UI.intro && HOME_GEAR[d.back] ? homeGear(t, p, d.back) : backBag(t, d.back);
     KIT.pick = null;
+  } else if (d.case) {
+    F.loot.open[d.case] = !F.loot.open[d.case];
+    KIT.body = null;
+  } else if (d.loot) {
+    const q = { k: d.loot, at: d.at, x: +d.x, y: +d.y };
+    KIT.body = samePut(KIT.body, q) ? null : q;
+    KIT.pick = null;
+  } else if ('bodyTake' in d || d.bodyWear) {
+    const q = KIT.body;
+    w = !q || !F.loot ? null : d.bodyWear ? bodyWear(t, p, F.loot, q.k, d.bodyWear) : bodyTake(t, d.bodyTake ? P(d.bodyTake) : p, F.loot, q.k);
+    if (!w) KIT.body = null;
   } else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = putBack(t, p, d.less, pick);
   else if (d.gear) w = packBag(t, p, d.gear);
@@ -542,22 +593,24 @@ function dropKit() {
   for (const e of document.querySelectorAll('#kit .kland, #kit .kover')) e.classList.contains('kland') ? e.remove() : e.classList.remove('kover');
 }
 function dragStart(e) {
-  const b = e.target.closest('.kthing[data-thing], .ktile[data-from]'),
+  const b = e.target.closest('.kthing[data-thing], .kthing[data-loot], .ktile[data-from]'),
     t = kitTeam();
   if (!b || b.disabled || e.button || !t || KIT.drag) return;
   const d = b.dataset,
     box = b.getBoundingClientRect(),
-    thing = d.thing && { k: d.thing, at: d.at, x: +d.x, y: +d.y, r: +d.r };
+    thing = d.thing && { k: d.thing, at: d.at, x: +d.x, y: +d.y, r: +d.r },
+    loot = d.loot && { k: d.loot, as: d.as, r: +d.r };
   KIT.drag = {
+    loot,
     id: e.pointerId,
     el: b,
     thing,
-    k: thing ? thing.k : d.from === 'ammo' ? 'mags' : d.from,
+    k: thing ? thing.k : loot ? loot.as : d.from === 'ammo' ? 'mags' : d.from,
     from: d.from,
-    r: thing ? thing.r : 0,
+    r: thing ? thing.r : loot ? loot.r : 0,
     // where in it the finger is, in squares
-    gx: thing ? (e.clientX - box.left) / box.width : 0.5,
-    gy: thing ? (e.clientY - box.top) / box.height : 0.5,
+    gx: thing || loot ? (e.clientX - box.left) / box.width : 0.5,
+    gy: thing || loot ? (e.clientY - box.top) / box.height : 0.5,
     x0: e.clientX,
     y0: e.clientY,
     on: false,
@@ -575,7 +628,7 @@ function dragMove(e) {
     KIT.slot = null;
     d.ghost = document.createElement('div');
     d.ghost.className = 'kghost kthing ' + tintOf(d.k);
-    d.ghost.innerHTML = kitFace(d.k, p);
+    d.ghost.innerHTML = kitFace(d.k, d.loot ? bodyWho(F.loot) : p);
     $('kit').appendChild(d.ghost);
     // held near the top or the bottom, what is there scrolls
     d.roll = setInterval(() => {
@@ -642,8 +695,9 @@ function dragMove(e) {
   const slot = find('.kslot'),
     who = find('header [data-person]'),
     side = d.thing && find('.kside');
-  if (slot && slotFor(d.thing ? d.k : d.from, slot.dataset.slot) === slot.dataset.slot) d.to = { slot: slot.dataset.slot };
-  else if (who && d.thing && who.dataset.person !== p.id) d.to = { who: who.dataset.person };
+  if (slot && slotFor(d.thing || d.loot ? d.k : d.from, slot.dataset.slot) === slot.dataset.slot) d.to = { slot: slot.dataset.slot };
+  else if (who && (d.thing || d.loot) && who.dataset.person !== p.id) d.to = { who: who.dataset.person };
+  else if (side && UI.field && F.loot) d.to = { body: 1 };
   else if (side && atCamp(kitTeam()) && !kitTeam().away) d.to = { store: 1 };
   if (d.to) (slot || who || side).classList.add('kover');
 }
@@ -660,7 +714,14 @@ function dragEnd(e) {
   const to = d.to;
   let w = null;
   KIT.pick = null;
-  if (to && to.at) {
+  if (d.loot) {
+    const b = UI.field && F.loot;
+    KIT.body = null;
+    if (b && to && to.at) w = bodyTake(t, p, b, d.loot.k, to);
+    else if (b && to && to.slot) w = bodyWear(t, p, b, d.loot.k, to.slot);
+    else if (b && to && to.who) w = bodyTake(t, P(to.who), b, d.loot.k);
+  } else if (to && to.body) w = bodyLeave(t, p, F.loot, d.thing);
+  else if (to && to.at) {
     if (d.thing) w = moveThing(t, p, d.thing, p, to);
     else if (UI.intro && HOME_GEAR[d.from]) {
       w = packAt(t, p, d.from, to);

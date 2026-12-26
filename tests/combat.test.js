@@ -160,13 +160,49 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   console.log('after', await ev(() => JSON.stringify([F.hot(), F.bodies.length, F.men.map(m => Math.round(m.hp))])));
   await ev(() => fieldHud());
   await shot('4-bodies');
-  await p.keyboard.press('e');
+  // by hand now: beside one of them, E held until what they have is laid out, then one thing at a time
+  await ev(() => {
+    const b = F.bodies.find(b => b.foe && !b.empty),
+      L = lead();
+    Object.assign(L, { x: b.x + 5, y: b.y });
+    F.go = { x: 0, y: 0 };
+  });
+  await run(0.2);
+  await ev(() => bodyStart(true)); // as the button does. The key takes whatever is closest, and their truck may be
   await run(2);
   await shot('5-searching');
+  await run(1.4);
+  await ev(() => __ls.draw());
+  check(
+    'holding E lays out what the body has',
+    await ev(() => !!F.loot && UI.kit && !!document.querySelector('#kit .kcase')),
+    await ev(() =>
+      JSON.stringify([
+        !!F.loot,
+        !!F.look,
+        UI.kit,
+        F.hot(),
+        F.men.some(m => m.down),
+        !!bodyNear(),
+        F.tend,
+        F.bodies.map(b => [b.foe, b.empty, Math.round(dist(b, lead())), b.look]),
+      ]),
+    ),
+  );
+  await ev(() => {
+    const b = F.loot,
+      t = UI.field;
+    for (const k of bodyKeys(b)) for (let n = b.kit[k]; n > 0; n--) bodyTake(t, P(lead().id), b, k);
+    openKit(false);
+    // the automatic player goes through the rest, as it always has
+    F.strip = true;
+  });
+  const say0 = await ev(() => document.getElementById('toast').textContent);
+  check('and you are told what you took', /^Searched a body\. Took /.test(say0), say0);
   for (let i = 0; i < 40 && (await ev(() => F.strip)); i++) await run(1);
   const say = await ev(() => document.getElementById('toast').textContent);
   await shot('6-searched');
-  check('and you are told what they had', /^Searched .*Took /.test(say) && (await ev(() => G.log.some(l => /: Searched .*Took /.test(l.text)))), say);
+  check('and you are told what they had', /^Searched /.test(say) && (await ev(() => G.log.some(l => /: Searched .*Took /.test(l.text)))), say);
   const got = await ev(() =>
     JSON.stringify({ bag: UI.field.bag, carry: UI.field.carry, vests: F.men.filter(m => m.ar > 0).length, guns: F.men.map(m => P(m.id).weapon) }),
   );
