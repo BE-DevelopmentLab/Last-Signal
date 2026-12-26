@@ -1,7 +1,9 @@
 // A game controller (Xbox, PlayStation and others the browser knows). On foot the sticks walk and look and the buttons stand for keys.
 // Everywhere else the left stick moves a pointer that clicks whatever it is on, so every screen works without its own controls.
 const PAD = { on: false, was: [], stick: null, gas: 0, steer: 0, run: false, x: 0, y: 0, down: null, held: new Map(), id: '' };
-const PADSET = { stuck: 0.5, wake: 0.35, dead: 0.18, look: 900, point: 950, edge: 26, zoom: 1.2, scroll: 900 };
+// on: false, because for now the game is played with keyboard and mouse alone (Brad, Dec 26, 2026: "no other controllers are allowed at this time").
+// Nothing is read from any device then. Set it to true to bring controllers back
+const PADSET = { on: false, stuck: 0.5, wake: 0.35, dead: 0.18, look: 900, point: 950, edge: 26, zoom: 1.2, scroll: 900 };
 // Button number: [name, normal key or what it does, in words]. The numbers are the browser's own order
 const PADS = {
     foot: {
@@ -58,6 +60,7 @@ const padTable = () =>
 // Only what the browser knows to be laid out like a game controller. Windows also reports wheels, flight sticks, some headsets and drawing tablets
 // as controllers, and their axes rest anywhere: one of those once walked the character and turned the view by itself
 function pads(all) {
+  if (!PADSET.on) return [];
   try {
     return [...(navigator.getGamepads() || [])].filter(p => p && p.connected && (all || p.mapping === 'standard'));
   } catch (e) {
@@ -67,6 +70,7 @@ function pads(all) {
 }
 const padFound = () => {
   const p = pads()[0];
+  if (!PADSET.on) return 'Controllers are switched off for now. The game is played with keyboard and mouse.';
   return p
     ? 'Connected: ' + p.id.replace(/\s*\(.*/, '')
     : pads(true).length

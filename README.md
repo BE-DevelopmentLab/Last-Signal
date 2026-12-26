@@ -560,3 +560,15 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Where a page may not hold the mouse, the pointer at the edge turns the view only for `FIELD.edgeSecs` after the mouse last moved, and only a page inside another page is ever treated that way.
 - Inside buildings (Brad, Dec 26: "the only time it gets off is inside of buildings"): the body turned toward the spot the view lands on, and near a wall, seen from over the shoulder, that spot lies up to 14 degrees to one side. Not aiming, they now face the way the view points (`F.heading`); aiming and shooting still go to the spot.
 - In small rooms (Brad, Dec 26: "it still gets a little weird inside of buildings like the ham radio shack"): while turning, the view slipped out through the open door and jumped back in at the next wall, up to 6 map units in one picture. Inside, the view now stays within the outer walls of the building (`inRoom`, `FIELD.wallIn`), the spot over the shoulder slides along a wall, and past a shelf or a doorpost it comes closer quickly instead of at once (`FIELD.easeIn`). Measured in the ham shack, turning all the way round: no jump above 0.8, never outside.
+
+**Movement and camera on foot, as rebuilt (Dec 26, 2026):** Brad: "rather than go through and find each bug can we just rebuild the movement and camera aspect of this game?" These are the rules now, and nothing else may move the view or the character:
+
+- W A S D set the way they go, seen from where the body faces. Shift runs, Z sneaks.
+- The mouse turns the body, the weapon and the point of aim together (`F.follow`, `F.heading`). The speed is in Settings (Mouse, on foot) and unchanged.
+- Holding Alt, the mouse turns only the view. Body, aim and the way they walk stay, and the view comes back when Alt is let go (`V.look`).
+- The view is over the shoulder; X changes the shoulder.
+- Walls bring the view closer: outdoors what is behind it, indoors the walls of the building (`clearTo`, `inRoom`, `thingsBehind`). It never goes through a roof.
+- The wheel sets how far back the view is, between `FIELD.distMin` and `FIELD.distMax`, the same indoors and out. Coming closer starts from where the walls have put the view, so it answers at once indoors.
+- With no hand on the mouse or the keys, nothing moves. Taken out for that: the sights drifting with the gun up, the view turning with the pointer at the edge of the screen, the wider picture when running and indoors. What a shot does to the view (recoil) stays, because it answers a click.
+- Controllers are switched off (`PADSET.on` in `pad.js`): nothing is read from any device. Touch on a phone is unchanged.
+- The `?off=` switches of PR 82 are gone again.

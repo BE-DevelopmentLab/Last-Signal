@@ -297,7 +297,6 @@ function freeMouse() {
   if (heldMouse()) document.exitPointerLock();
 }
 document.addEventListener('pointerlockchange', () => {
-  V.edge = null;
   if (heldMouse()) V.hadLock = true;
   else if (UI.field && F.talk) talkKey('escape');
   else if (UI.field && !busy() && !FILM.on) openPanel(true); // Esc gives the mouse back
@@ -327,7 +326,11 @@ function fieldZoom(f) {
     else if (s.over) s.over = f > 1 || !rest;
     else if (f > 1 && s.p <= q.power[0] && rest) s.over = true;
     else s.p = clamp(s.p / f, q.power[0], q.power[1]);
-  } else V.fD = clamp(V.fD * f, FIELD.distMin, FIELD.distMax);
+  } else {
+    // coming closer starts from where the view really is, so that the wheel also answers at once with a wall behind
+    const from = f < 1 && !F.ride && V.back != null ? Math.min(V.fD, V.back + 0.5) : V.fD;
+    V.fD = clamp(from * f, FIELD.distMin, FIELD.distMax);
+  }
 }
 function lookFar(on = !V.glass) {
   V.glass = on && !F.ride;
@@ -343,8 +346,6 @@ function fieldKeys(dt) {
   if (k('-')) fieldZoom(1 + dt);
   const px = 620 * dt;
   turnView((k('arrowright') + k('.') - k('arrowleft') - k(',')) * px, (k('arrowdown') - k('arrowup')) * px * 0.6);
-  // where the page may not hold the mouse: only while a hand is on it. A pointer left lying at the edge turns nothing
-  if (!heldMouse() && V.edge && !busy() && performance.now() - (V.moveT || 0) < FIELD.edgeSecs * 1000) turnView(V.edge.x * px, V.edge.y * px * 0.6);
   let f = k('w') - k('s'),
     r = k('d') - k('a');
   const st = stick || (F.ride ? null : PAD.stick); // a finger, or the left stick of a controller
@@ -574,8 +575,6 @@ function lookBy(x, y) {
   turnView(x * f, y * f * (SET.flip ? -1 : 1));
 }
 ov.addEventListener('mousedown', e => UI.field && e.button === 1 && e.preventDefault()); // or some browsers start to scroll
-// off the picture, the view must not go on turning
-ov.addEventListener('pointerleave', () => (V.edge = null));
 function fieldMove(e) {
   if (thumb && thumb.id === e.pointerId) {
     turnView((e.clientX - thumb.x0) * 2.2, (e.clientY - thumb.y0) * 2.2);
@@ -594,8 +593,6 @@ function fieldMove(e) {
   }
   if (e.pointerType === 'touch' || busy()) return true;
   lookBy(e.movementX || 0, e.movementY || 0);
-  const at = (v, n) => (v < 14 ? -1 : v > n - 14 ? 1 : 0) * 0.6;
-  V.edge = V.noLock ? { x: at(e.clientX, V.W), y: at(e.clientY, V.H) } : null;
   if (e.button !== -1 || !e.buttons) mouseButtons(e);
   return true;
 }
@@ -610,7 +607,6 @@ $('ffire').addEventListener('pointerdown', () => ((F.trigger = true), (V.let = f
 for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('ffire').addEventListener(k, () => (V.let = true));
 addEventListener('blur', () => {
   F.trigger = V.lb = V.ads = false;
-  V.edge = null;
 });
 
 // What E does: the closest thing, with the dead first when a body is closer than anything else
@@ -1408,13 +1404,12 @@ function fieldCam(L, rdt) {
   }
   const car = F.ride,
     eye1 = V.glass || scoped(),
-    indoors = !car && !!houseAt(L),
     k_ = clamp(V.fD / FIELD.dist, 0.7, 1),
     gun = car
       ? { ...FIELD.car, dist: FIELD.car.dist * clamp(V.fD / FIELD.dist, ...FIELD.car.zoom) }
       : V.ads
         ? { ...FIELD.gunUp, dist: Math.min(FIELD.gunUp.dist, V.fD) }
-        : { dist: indoors ? Math.min(V.fD, FIELD.distIn) : V.fD, up: FIELD.over.up * k_, side: FIELD.over.side * k_ },
+        : { dist: V.fD, up: FIELD.over.up * k_, side: FIELD.over.side * k_ }, // the wheel sets how far back, indoors and out; walls only bring it closer
     snap = window.__still || Math.hypot(L.x - V.fx3, L.y - V.fy3) > 60,
     // the person moved during this frame too. Counting that keeps them still on the screen when frames take uneven time
     chase = (x, from, to, rate) => {
@@ -1429,13 +1424,7 @@ function fieldCam(L, rdt) {
     ['sS', eye1 || car ? 0 : gun.side * V.side],
     [
       'sF',
-      V.glass
-        ? V.zg
-        : scoped() && !scopeOf(L).window
-          ? powerFov(scopeSet(L).p)
-          : V.ads
-            ? V.za
-            : (indoors ? FIELD.fovIn : FIELD.fov) + (L.v > FIELD.ours * 1.2 && !car ? 5 : 0),
+      V.glass ? V.zg : scoped() && !scopeOf(L).window ? powerFov(scopeSet(L).p) : V.ads ? V.za : FIELD.fov, // the same standing, running and indoors: the picture changes only when a hand changes it
     ],
   ])
     V[k] += (to - V[k]) * e;
@@ -1470,12 +1459,10 @@ function fieldCam(L, rdt) {
   V.jolt = (V.jolt || 0) * Math.exp(-rdt * 16);
   V.joltZ = (V.joltZ || 0) * Math.exp(-rdt * 11);
   V.fpitch = clamp(V.fpitch + back, -FIELD.pitchMax, FIELD.pitchMax);
-  // nobody holds a gun quite still. Lying low helps, and walking, wounds and running do not
-  V.tired = lerp(V.tired || 0, L.v > FIELD.ours * 1.2 ? 1 : 0, 1 - Math.exp(-rdt * 0.5));
-  const sway =
-      window.__still || !(V.ads || V.glass) ? 0 : FIELD.sway * (L.low ? 0.3 : 1) * (L.v > 1 ? 3 : 1) * (P(L.id).wound || L.arm ? 2 : 1) * (1 + 2 * V.tired),
-    yaw = V.fyaw + sway * (Math.sin(F.s * 0.83) + 0.5 * Math.sin(F.s * 2.1 + 1)),
-    pitch = V.fpitch + sway * (Math.sin(F.s * 1.27 + 2) + 0.4 * Math.sin(F.s * 2.9)),
+  // the view points exactly where the mouse put it: nothing drifts or sways by itself (Brad, Dec 26, 2026: "there should be no movement without
+  // inputs from keyboard or mouse"). What a shot does to it, above, is the one thing that answers a click
+  const yaw = V.fyaw,
+    pitch = V.fpitch,
     cp = Math.cos(pitch),
     d = { x: cp * Math.sin(yaw), y: -Math.sin(pitch), z: -cp * Math.cos(yaw) },
     H = { x: V.fx3, y: V.sH, z: V.fy3 },
@@ -1485,8 +1472,7 @@ function fieldCam(L, rdt) {
     room = car || eye1 ? null : houseAt({ x: V.fx3, y: V.fy3 }),
     keep = (a, b, slide) => (room ? inRoom(room, a, b, slide) : b),
     T1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: Math.min(H.y + V.sU, lid), z: H.z + Math.sin(yaw) * V.sS }),
-    // (and for a moment after stepping out, so that the door is no jump either)
-    P1 = keep(H, inGently(H, T1, !snap && (room ? ((V.roomT = F.s), true) : F.s - (V.roomT ?? -9) < 0.6), rdt), true),
+    P1 = keep(H, inGently(H, T1, !snap, rdt), true),
     B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
     open = keep(P1, clearTo(P1, B)),
     // under a ceiling, looking down brings it closer, but not into the person's back
@@ -1841,12 +1827,6 @@ function sights(c, L, at) {
   ov.style.cursor = busy() ? 'default' : 'none';
   if (!busy() && !V.touch && !V.noLock && !heldMouse() && ov.requestPointerLock && !UI.title && !FILM.on && !PAD.on)
     halo(c, 'Click to look round with the mouse', X, V.H * 0.3, '#ffe48a', 14);
-  if (V.edge && (V.edge.x || V.edge.y) && !heldMouse()) {
-    // the page may not hold the mouse: a mark shows why the view goes on turning
-    const x = V.edge.x ? (V.edge.x < 0 ? 26 : V.W - 26) : X,
-      y = V.edge.x ? Y : V.edge.y < 0 ? 60 : V.H - 40;
-    halo(c, V.edge.x ? (V.edge.x < 0 ? '◀' : '▶') : V.edge.y < 0 ? '▲' : '▼', x, y, '#ffe48a', 22);
-  }
   if (scope && scopeOf(L).window) sightWindow(c, X, Y);
   else if (scope || V.glass) {
     const r = V.H * 0.46;
