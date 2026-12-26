@@ -285,6 +285,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
           window.__pad = {
             connected: true,
             id: 'Test pad (STANDARD GAMEPAD)',
+            index: 0,
+            mapping: 'standard',
             axes: [0, 1, 2, 3].map(i => a[i] || 0),
             buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: d.includes(i), value: d.includes(i) ? 1 : 0 })),
           };
@@ -299,6 +301,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         PAD.x = r.left + r.width / 2;
         PAD.y = r.top + r.height / 2;
       }, sel);
+  await pad();
+  check('a controller that nobody touches takes nothing over', await ev(() => !PAD.on));
   await pad([1, 0]);
   check('a moved stick shows the pointer', await p.isVisible('#padcur'));
   await ev(() => pickTeams([]));
@@ -366,6 +370,76 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('the Menu button pauses', await ev(() => UI.speed === 0));
   await p.keyboard.press('l');
   check('a key brings the keyboard back', await ev(() => !PAD.on));
+  // a stick that is held or lies off the middle when the keyboard takes over does not take it back
+  await pad([0, -1]);
+  await p.keyboard.press('l');
+  const yaw0 = await ev(() => V.fyaw);
+  for (let i = 0; i < 5; i++) await pad([0, -1, 0.3, 0]);
+  check('after a key, a stick that only lies where it lay leaves the keyboard in charge', await ev(y => !PAD.on && !PAD.stick && V.fyaw === y, yaw0));
+  await pad([0, 0.2]);
+  await pad([0, 1]);
+  check('and a stick that is really pushed takes over again', await ev(() => PAD.on));
+  await p.keyboard.press('l');
+  // Windows calls many things a controller: a wheel or a flight stick whose axes rest at the end of their travel
+  const odd = await ev(() => {
+    const y = V.fyaw,
+      L = lead(),
+      at = [L.x, L.y];
+    PAD.rest = null;
+    for (let i = 0; i < 30; i++) {
+      window.__pad = {
+        connected: true,
+        id: 'Some wheel',
+        index: 1,
+        mapping: '',
+        axes: [0.4, -1, -1, 1, 0.7],
+        buttons: Array.from({ length: 12 }, () => ({ pressed: false, value: 0 })),
+      };
+      padStep(1 / 60);
+      fieldKeys(1 / 60);
+    }
+    return { on: PAD.on, stick: PAD.stick, turned: V.fyaw - y, drive: [UI.field.drive.x, UI.field.drive.y], found: padFound() };
+  });
+  check('a device that is no game controller moves nothing', !odd.on && !odd.stick && odd.turned === 0 && !odd.drive[0] && !odd.drive[1], JSON.stringify(odd));
+  check('and the settings say so', /not a game controller/.test(odd.found), odd.found);
+  // a real one whose sticks were off the middle when it was plugged in
+  const worn = await ev(() => {
+    const y = V.fyaw,
+      mk = (axes, down = []) => ({
+        connected: true,
+        id: 'Worn pad',
+        index: 2,
+        mapping: 'standard',
+        axes,
+        buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })),
+      });
+    PAD.rest = null;
+    for (let i = 0; i < 20; i++) {
+      window.__pad = mk([0.24, 0, 0.3, -1]);
+      padStep(1 / 60);
+      fieldKeys(1 / 60);
+    }
+    const quiet = !PAD.on && V.fyaw === y;
+    window.__pad = mk([0.24, 0, 0.3, -1], [4]);
+    padStep(1 / 60);
+    const on = PAD.on;
+    for (let i = 0; i < 20; i++) {
+      window.__pad = mk([0.24, 0, 0.3, -1]);
+      padStep(1 / 60);
+      fieldKeys(1 / 60);
+    }
+    const still = V.fyaw === y && !PAD.stick;
+    window.__pad = mk([0.24, 0, 1, -1]);
+    padStep(1 / 60);
+    const turns = V.fyaw !== y;
+    if (V.glass) lookFar(false);
+    return { quiet, on, still, turns };
+  });
+  check(
+    'a worn stick is measured from where it rests, and one stuck at its end is not read',
+    worn.quiet && worn.on && worn.still && worn.turns,
+    JSON.stringify(worn),
+  );
   await ev(() => {
     window.__pad = null;
     padStep(0.1);
