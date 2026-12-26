@@ -530,3 +530,10 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - A blow that is caught goes like a failed takedown: you are thrown back, lose 18 health, and the patrol knows. Soldiers within 45 hear it either way.
 - The intro's storeroom hatchet (`HOME_GEAR.axe`) is still only something to pack; the new keys are `hatchet` and `fellaxe`, because everything in `HOME_GEAR` is taken out of `GEAR` when the intro ends.
 - Rules: `bladeOf`, `hackNear`, `hackOdds`, `hackStart`, `hackStep` in `quiet.js`. Pictures: `CHOP`, `giveBlade` in `moves.js`, the fall is `FALL.by.chop`.
+
+**Devices that are no controller (Dec 26, 2026):** Brad, on mouse and keyboard: "the mouse is just moving all over i cant control the character at all". Since controllers came in, anything the computer reports as one took over as soon as one of its axes was off the middle, and again in the next picture after every key or mouse movement. Windows reports wheels, flight sticks and some headsets, mice and tablets that way, with axes that rest at the end of their travel. With such a device the view turned, the character walked, the mouse was not held, and the keys for walking were ignored; measured in the intro: 14 map units walked and 227 degrees turned in 2 seconds, with nothing pressed. That such a device is plugged into Brad's computer is a guess; the fault itself is certain.
+
+- Only what the browser knows to be laid out as a game controller is read (`mapping` is `standard`). Settings names any other device and says that it is left alone.
+- Sticks are measured from where they lay when the controller was first seen, so a worn stick does not creep, and an axis that rests beyond half its travel is not read.
+- A controller takes over only when a button is pressed or a stick is pushed away from where it lay when the keyboard or the mouse last took over (`PADSET.wake`).
+- Checked too: with the keyboard, 400 random moves in the intro's house, also with pictures a second apart, never end inside a wall.
