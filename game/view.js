@@ -490,6 +490,7 @@ function estimate(t) {
         wait:
           {
             ...SUPPLY.work,
+            ...JOB_WAIT,
             scavenge: 75,
             observe: 240,
             meet: 30,
@@ -790,6 +791,7 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(G.goal.cell, '#6fd08c', '', 5);
     if (q) label('Come after dark', q.x, q.y + 19, ink, 12);
   }
+  if (!revealed()) namedMarks({ mark, label, flat, ink });
   for (const [id, k] of Object.entries(G.known.taken)) {
     const q = k.at && mark(k.at, '#ffd27a', 'dia', 7);
     if (q) label(`${first(id)} held here, ${hoursLeft(k)} h left`, q.x, q.y - 14, ink, 13);

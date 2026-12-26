@@ -94,6 +94,7 @@ function watchStep() {
 function watchFigures() {
   for (const p of G.patrols) if (!p.out) figure(p.x, p.y, new Array(Math.min(9, p.n)).fill('foe'), 1);
   for (const h of liveHolds()) figure(h.x, h.y, new Array(Math.min(9, h.guards)).fill('foe'), 1);
+  for (const u of Object.values(G.named.u)) if (unitOut(u)) figure(u.x, u.y, new Array(u.guards).fill(u.army ? 'un' : 'foe'), 1);
   for (const u of G.law) if (lawHere(u)) figure(u.x, u.y, new Array(Math.min(9, u.guards)).fill(u.kind === 'un' ? 'un' : 'police'), 1);
 }
 // Drawn with the same tools as the rest of the map, so that labels keep clear of each other. Called from drawMarks
@@ -186,6 +187,7 @@ function watchMarks({ c, pr, mark, label, line, flat, ink, paper }) {
     const q = isHeld(p) && !(G.known.taken[p.id] || {}).at && mark(siteOf(p.cap.site), '#ffd27a', 'dia', 7);
     if (q) label(`${p.name} is held here`, q.x, q.y - 14, amber, 12.5);
   }
+  namedTrue({ c, pr, mark, label, line, flat });
   if (!G.goal.cell) {
     const q = mark(G.cell, '#6fd08c', '', 5);
     if (q && close) label('The resistance meets here', q.x, q.y + 19, ink, 12);
@@ -208,6 +210,7 @@ function watchFoot(c, t, L) {
   for (const p of G.posts) if (!t.seen[p.id]) say(p, 'Listening post', FOE);
   for (const h of liveHolds()) if (!F.foes.some(f => f.p === h.id && f.seen && !f.dead)) say(h, `${h.guards} soldiers at ${h.id}`, FOE);
   for (const u of G.law) if (lawHere(u) && !F.foes.some(f => f.p === u.id && f.seen && !f.dead)) say(u, lawName(u), '#b9dcff');
+  for (const u of namedHere()) if (NAMED.people[u.who] && !F.foes.some(f => f.p === u.id && f.seen && !f.dead)) say(u, NAMED.people[u.who].short, '#f0cdfb');
   for (const f of F.foes) {
     if (f.dead || f.seen) continue;
     const q = proj(f.x, f.y, 8.5);

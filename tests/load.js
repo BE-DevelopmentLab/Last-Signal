@@ -22,6 +22,7 @@ const fs = require('fs'),
       'cabin.js',
       'captive.js',
       'quiet.js',
+      'named.js',
       'range.js',
     ],
   }; // files that need each other

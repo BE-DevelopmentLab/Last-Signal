@@ -1811,3 +1811,96 @@ const RANGE = {
   // the order they are listed in
   list: ['pistol', 'shotgun', 'lever', 'bow', 'ar15', 'm4', 'ak', 'rifle', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'dshk', 'm2'],
 };
+// The three on the other side who are known by name, and the jobs people ask of you. Rules in named.js, the page in namedview.js.
+// Brad decided on an officer, a soldier who robs homes and a corrupt peacekeeper. The names and everything else here are suggestions.
+// What is heard may be wrong. right: how often each kind of source has it right. Two that agree, or your own eyes, settle a thing
+const NAMED = {
+  right: { town: 0.75, prisoner: 0.85, papers: 0.95, friends: 0.9 },
+  hear: 0.3, // chance each morning that a town you live in, or that has a radio, tells you something
+  ask: { mins: 90, tells: [0.55, 0.9], talk: 0.15 }, // asking on purpose: the chance of an answer, from a wary town to one that is with you, and that a wary one talks about it
+  line: 0.4, // chance that people in the aid line talk about the captain
+  see: [450, 220], // from how far they are known by sight, by day and by night
+  waits: 4320, // the longest your people lie in wait for somebody
+  spot: 260, // how close an order must be to its place on the map
+  people: {
+    ri: {
+      title: 'The officer who signs as Seventeen',
+      name: 'Colonel Ri Tae-gwang',
+      short: 'Colonel Ri',
+      was: 'Commands the Korean forces in the valley',
+      rumor: 'Every order to the soldiers here is signed with a number, Seventeen. Nobody says the name.',
+      topics: ['look', 'name', 'stay', 'trip'],
+      guards: 4, // with him in the car and at each stop
+    },
+    pak: {
+      title: 'The soldier with the rings',
+      name: 'Corporal Pak Jong-min',
+      short: 'Corporal Pak',
+      was: 'Robs homes as he likes',
+      rumor: 'One of the soldiers takes what he wants from people’s homes, and wears their wedding rings.',
+      topics: ['look', 'name', 'patrol', 'town', 'stash'],
+    },
+    voss: {
+      title: 'The crooked peacekeeper',
+      name: 'Captain Adrian Voss',
+      short: 'Captain Voss',
+      was: 'Runs the UN aid truck',
+      rumor: 'The UN aid truck leaves the border full and gets here half empty. Somebody is selling the rest.',
+      topics: ['look', 'name', 'sells', 'deal'],
+    },
+  },
+  topic: {
+    look: 'Looks',
+    name: 'Name',
+    stay: 'Sleeps',
+    trip: 'Travels',
+    patrol: 'Patrol',
+    town: 'Robs homes in',
+    stash: 'Hides it',
+    sells: 'Sells',
+    deal: 'Meets buyers',
+  },
+  // [what is so, or one of them picked for each game, and what is wrongly said]
+  look: {
+    ri: ['Walks with a cane', 'Never without black gloves', 'Tall, with a scar through one eyebrow', 'Grey hair, and a coat to his ankles'],
+    pak: ['A burn on the back of one hand', 'A chipped front tooth', 'Very young, with a shaved head', 'Whistles when he walks'],
+    voss: ['A red beard', 'Clean boots, whatever the weather', 'A gold watch over his sleeve', 'Smokes small cigars'],
+  },
+  name: {
+    ri: ['Colonel Ri Tae-gwang', 'Colonel Ryu Tae-hwan', 'General Ri Gwang-su'],
+    pak: ['Corporal Pak Jong-min', 'Corporal Paek Jong-su', 'Sergeant Pak Sang-min'],
+    voss: ['Captain Adrian Voss', 'Captain Andrew Foss', 'Major Adrian Vos'],
+  },
+  sells: ['Medicine, and the names people give for aid', 'Medicine. He never gives the soldiers a name'],
+  stay: ['TRUCKSTOP', 'BRIDGE', 'STATION', 'SCHOOL'],
+  trips: { to: ['BRIDGE', 'STATION', 'SCHOOL', 'CLINIC'], hours: [9, 12, 15, 18], every: 3, stay: 150 }, // days between, and minutes he stays
+  robs: { towns: ['FLAGPOND', 'RICEBEND', 'RICECREEK'], chance: 0.35, usual: 0.75, hour: 14 }, // each day, and how often it is his usual town
+  stash: { at: ['FARM', 'ORCHARD', 'SAWMILL', 'QUARRY', 'GARAGE'], hours: [21, 23], every: 2 },
+  deal: { at: ['CLINIC', 'GARAGE', 'STATION', 'ORCHARD'], hours: [19, 22] }, // on the evening of each day the UN comes
+  plans: {
+    mins: 40,
+    odds: { base: 0.3, report: 0.2, scout: 0.15, away: 0.15, each: 0.06, book: 0.15 }, // each: for everyone past the second. book: easier at the post office
+    near: 60, // on foot, how close to the building they have to stand
+    missed: 0.25, // chance that he sees his papers have been gone through
+  },
+  car: { near: 350, late: 2880, slow: 2, new: 2880 }, // after his death: minutes that orders take longer, how many times as long, and until the next one comes
+  next: { name: 'Major Choe Yong-su', calm: 0.5, up: 20 }, // who comes after him: how fast alert falls then, and what it rises by
+  grab: { base: 0.65, strong: 0.15, each: 0.05, most: 0.9 }, // taking the corporal alone. strong: a soldier or a police officer
+  revenge: 0.6, // chance that his patrol takes his death out on the town he robbed
+  turned: { found: 0.06, next: 0.5 }, // a day, and when the next officer arrives: he is found out
+  loot: { trust: 30, other: 12 }, // for bringing it to those it was taken from, or to somebody else
+  buy: { for: { batt: 1, ammo: 2 }, meds: 2, food: 3, lots: 3, sold: 0.3, fame: 12, waits: 5760 }, // waits: they wait this long for him, because the UN does not come every day
+  ledger: 40,
+  expose: { trust: 8, fame: 15, food: 1.5 }, // food: how much more aid there is under an honest officer
+  squeeze: { ends: 0.06, fame: 15 },
+  jobs: {
+    first: [3, 4], // days before a town first asks
+    every: [2, 4],
+    trust: 35,
+    due: 4320,
+    list: ['truck', 'family', 'book'],
+    truck: { to: ['BRIDGE', 'STATION', 'CLINIC'], hours: [10, 14, 17], guards: 3, trust: 12 },
+    family: { n: [2, 3], mins: 20, pace: 0.8, trust: 15, run: 0.35 }, // run: chance that they are lost when a patrol gives chase
+    book: { mins: 30, trust: 8 },
+  },
+};

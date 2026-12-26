@@ -590,6 +590,7 @@ function fieldActs(t) {
   }
   if (pl && pl.id === GOALS.town) a.push(['signs', 'Look for signs of a resistance']);
   if (town && town.known) a.push(...townOrders(town, t).filter(q => !/^aid:/.test(q[0])));
+  a.push(...jobOrders(t).filter(q => !a.some(b => b[0] === q[0])));
   if (G.goal.cell && dist(G.goal.cell, t) < 100) a.push(...friendOrders());
   if (G.goal.cell && !G.goal.res && dist(G.goal.cell, t) < 100) a.push(['cell', 'Wait for whoever left the note']);
   if (dist(t, PLACE[GOALS.gap]) < GOALS.near) a.push(['overwatch', 'Keep overwatch from here']);
@@ -692,7 +693,7 @@ function fieldAct(o) {
       at =
         o === 'observe' && post
           ? post
-          : /^friends/.test(o) ||
+          : /^(friends|job)/.test(o) ||
               [
                 'relay',
                 'repeater',
@@ -1256,6 +1257,7 @@ function drawField() {
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
       putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p), suit: !!p.suit, veil: veilOn(p) });
     }
+  drawGuests(t, dt);
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
   for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false, suit: !!P(c.id).suit, veil: veilOn(P(c.id)) });
   drawHands(room, dt);
@@ -1522,7 +1524,8 @@ function fieldMarks(c, t, L, nt, whole) {
         c.lineTo(q.x + 5, q.y - 11);
         c.stroke();
       }
-      if (f !== F.on && ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
+      if (f !== F.on && namedTag(f.named) && dist(f, L) < 320) halo(c, namedTag(f.named), q.x, q.y - 26, '#f0cdfb', 12.5);
+      else if (f !== F.on && ROLES[f.role].mark && dist(f, L) < 260) halo(c, ROLES[f.role].mark, q.x, q.y - 26, '#ffe48a', 11.5);
       if (F.volley > now && F.mark === f) halo(c, 'target', q.x, q.y - 16, '#ff5b47', 12);
       if (now - (f.hurtT ?? -9) < 1) {
         c.fillStyle = '#0b110f';
@@ -1739,7 +1742,7 @@ function sights(c, L, at) {
   }
   let under = Y + 34;
   const name = f => {
-    const n = F.range ? f.name : f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
+    const n = F.range ? f.name : namedTag(f.named) ? namedTag(f.named) : f.folk || far < 260 || V.sF < 20 ? ROLES[f.role]?.name || 'soldier' : 'soldier';
     return `${n[0].toUpperCase() + n.slice(1)}, ${Math.round(far / 5) * 5} m`;
   };
   if (!armed || V.glass) {

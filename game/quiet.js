@@ -170,7 +170,7 @@ function hushed(p, f, fall, b) {
   // the last of them
   if (p.raid) raidQuit(p);
   if (p.lp) {
-    if (!p.law) {
+    if (!p.law && !p.lp.who) {
       p.lp.back = G.t + 1440;
       truth(`The guards of ${p.id} were killed one by one. New ones came a day later.`);
     }

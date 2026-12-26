@@ -331,7 +331,7 @@ function searchSpot(m, s, dt) {
   }
   if (s.h.plan.papers && s.h.plan.papers.includes(s.kind) && !room.read && R() < HANDS.papers) {
     room.read = true;
-    say = papers(t, `the ${name} in the ${houseName(s.h)}`) || say;
+    say = (s.h.b.at === 'TRUCKSTOP' && deskOfRi(t)) || papers(t, `the ${name} in the ${houseName(s.h)}`) || say;
   }
   tell(say);
   if (!spotsLeft(s.h).length) {
@@ -376,6 +376,8 @@ function papers(t, where) {
     observe(t, { kind: 'fact', x: s.x, y: s.y, tone: 'good', say: 'FRIEND HELD AT', cap: capNews([c]), text });
     return text;
   }
+  const named = namedPapers(t, where);
+  if (named) return named;
   const post = G.posts.filter(p => !t.seen[p.id] && !G.known.posts.some(q => q.id === p.id) && !t.obs.some(e => e.kind === 'post' && e.id === p.id))[0];
   if (post) {
     const text = `A map from ${where} marks a listening post at ${locName(post)}.`;
@@ -414,7 +416,7 @@ function frisked(m, who) {
 // Soldiers who are left behind, hurt or alone, when the rest pull back
 function giveUps(p, gone) {
   F.caught = F.caught || [];
-  if (!gone || p.law || p.lp || !lead()) return;
+  if (!gone || p.law || (p.lp && p.lp.who !== 'pak') || !lead()) return;
   const L = F.foes.filter(f => f.p === p.id && !f.dead);
   for (const f of L) {
     if ((f.hp > 60 && L.length > 1) || dist(f, lead()) > 160 || Math.random() > HANDS.yield) continue;
@@ -426,6 +428,7 @@ function giveUps(p, gone) {
       v: 0,
       low: true,
       role: f.role,
+      named: f.named,
       army: p.army,
       kit: newKit(f.role, p.army, f.ar, f.lv, FOE_GUNS[f.gun].tripod ? roleGun('rifle', p.army) : f.gun),
     });
@@ -435,11 +438,14 @@ function giveUps(p, gone) {
 function friskSoldier(m, q) {
   const haul = {};
   q.done = true;
+  const who = q.named || (q.was && q.was.named);
   takeKit(F.t, q.kit, P(m.id), haul);
   F.searched++;
   for (const k in haul) F.haul[k] = (F.haul[k] || 0) + haul[k];
   const news = q.role === 'leader' || R() < HANDS.papers ? papers(F.t, 'the prisoner') : null,
     w = haulText(haul);
+  if (who) namedCaught(who, F.t);
+  if (who) return void (tell(caughtWords(who)), sumHaul());
   tell(`${w ? `Took ${w}.` : 'Nothing worth taking.'}${news ? ' ' + news : ''} You tied their hands. Someone will find them.`);
   sumHaul();
 }
