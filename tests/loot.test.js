@@ -164,7 +164,7 @@ const count = (o, k) => o.put.filter(q => q.k === k).length;
   run(0.1);
   check('inside the store', L.houseAt(m) === h);
   const q = L.handsNear().find(o => o.spot === s);
-  check('the thing says to hold E', !!q && /\(hold E\)/.test(q.label), q && q.label);
+  check('the thing says to hold F', !!q && /\(hold F\)/.test(q.label), q && q.label);
   const had = JSON.stringify([t.bag, t.carry]);
   F.tend = true;
   L.handsDo('spot');

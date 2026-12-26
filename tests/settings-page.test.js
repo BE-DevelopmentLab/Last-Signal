@@ -163,6 +163,19 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('a full browser is told, and the old save stays', full[0] === false && /not being saved/.test(full[1]) && full[2]);
 
   // ---- Settings ----
+  const kept = await ev(() =>
+    [
+      { keys: { 'foot:e': 'f', 'foot:f': 'e', 'foot:z': 'arrowdown' } }, // kept before F became the key for everything
+      { as: 2, keys: { 'foot:f': 'e' } },
+    ].map(o => {
+      readSettings(o);
+      const k = ['foot:f', 'foot:x', 'foot:z'].map(i => boundTo(bindOf(i))).join(' ');
+      readSettings({});
+      return k;
+    }),
+  );
+  check('F uses things and X breaks away, for those with kept keys too', kept[0] === 'f x arrowdown' && kept[1] === 'e x z', kept.join());
+  check('Q and E are free on foot', await ev(() => !BINDS.some(b => b.at !== 'map' && /^[qe]$/.test(b.k))));
   await ev(() => (toast(''), setSpeed(3)));
   await p.click('#bMore');
   await p.click('#bSet');
@@ -178,7 +191,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('two keys trade places in both places', await ev(() => ['both:v', 'map:g', 'foot:g'].map(i => boundTo(bindOf(i))).join() === 'g,v,v'));
   await press('foot:f', 'Escape');
   check('Esc leaves a key as it was', await ev(() => UI.title && boundTo(bindOf('foot:f')) === 'f'));
-  await press('foot:e', 'f');
+  await press('foot:x', 'f');
   await press('foot:z', 'ArrowDown');
   await press('foot:shift', 'q');
   const twice = await ev(() =>
@@ -188,7 +201,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }),
   );
   check('no key does two things', twice);
-  await p.locator('[data-key="foot:e"]').scrollIntoViewIfNeeded();
+  await p.locator('[data-key="foot:x"]').scrollIntoViewIfNeeded();
   await shot('set5-keys');
   await ev(() => {
     const s = document.querySelector('[data-slide=mouse]');
@@ -225,14 +238,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     openPanel(true);
     fieldHud();
     return [
-      keyWords('Break away (F). Press Z. Throw a grenade (I), press E. I-26, AR-15 <b title="F">x</b>', 'foot'),
+      keyWords('Break away (X). Press Z. Throw a grenade (I), press F. I-26, AR-15 <b title="F">x</b>', 'foot'),
       document.getElementById('ford').textContent,
       helpText(),
     ];
   });
-  check('texts name the new keys', words[0] === 'Break away (E). Press Down arrow. Throw a grenade (I), press F. I-26, AR-15 <b title="F">x</b>', words[0]);
-  check('and so do the buttons', /Break away \(E\)/.test(words[1]));
-  check('and how to play', /and press F\. It works/.test(words[2]) && /press G to go with them/.test(words[2]) && /Down arrow sneaks/.test(words[2]));
+  check('texts name the new keys', words[0] === 'Break away (F). Press Down arrow. Throw a grenade (I), press X. I-26, AR-15 <b title="F">x</b>', words[0]);
+  check('and so do the buttons', /Break away \(F\)/.test(words[1]));
+  check('and how to play', /and press X\. It works/.test(words[2]) && /press G to go with them/.test(words[2]) && /Down arrow sneaks/.test(words[2]));
   await ev(() => openPanel(false));
   await p.keyboard.down('ArrowDown');
   await p.keyboard.up('ArrowDown');
@@ -248,7 +261,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await open();
   check('settings are kept', await ev(() => boundTo(bindOf('both:v')) === 'g' && SET.mouse === 2));
   await ev(() => {
-    localStorage.setItem(SET_AT, JSON.stringify({ keys: { 'foot:e': 'g', 'foot:z': 'enter' }, mouse: 'x', text: 40 }));
+    localStorage.setItem(SET_AT, JSON.stringify({ keys: { 'foot:g': 't', 'foot:z': 'enter' }, mouse: 'x', text: 40 }));
     readSettings(JSON.parse(localStorage.getItem(SET_AT)));
   });
   check('a damaged entry falls back to normal', await ev(() => !Object.keys(SET.keys).length && SET.mouse === 1 && SET.text === 1));
@@ -377,7 +390,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   const fire = await ev(() => F.trigger);
   await pad();
   check('LT aims and RT shoots, and both let go', aimUp && fire && (await ev(() => !V.ads && V.let)));
-  check('texts name the buttons', (await ev(() => keyWords('Search (E). W A S D', 'foot'))) === 'Search (X button). Left stick');
+  check('texts name the buttons', (await ev(() => keyWords('Search (F). W A S D', 'foot'))) === 'Search (X button). Left stick');
   await tap(8);
   check('the View button opens the orders with a pointer', (await ev(() => V.panel)) && (await p.isHidden('#padcur')) === false);
   await shot('set10-pad-foot');

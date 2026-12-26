@@ -239,7 +239,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       [200, 300],
       [204, 300],
     ]);
-    fieldKey('e');
+    fieldKey('f');
     steps(170);
     window.b0 = { x: F.bodies[0].x, y: F.bodies[0].y };
     fieldKey('y');

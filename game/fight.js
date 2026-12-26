@@ -94,6 +94,7 @@ function fEnter(t) {
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
+    gaze: null, // where the view is and which way it points: field.js. Without a screen there is none
     face: 0, // the way the group is walking: people keep their places behind this, not behind where you look
     go: { x: 0, y: 0 }, // your own pace, which builds up and dies away over a step or so
   });
@@ -140,7 +141,7 @@ function syncMen() {
         y: t.y + s.y,
         h: 0,
         v: 0,
-        hp: p.wound ? 60 : 100,
+        hp: p.wound ? (p.eased ? HEAL.eased : 60) : 100,
         ar: p.armor || 0,
         lv: p.lv || LOOT.vestLv,
         bleed: 0,
@@ -721,7 +722,10 @@ function noise(who, w) {
 function hitMan(m) {
   const p = P(m.id);
   if (m.fatal) return manDies(m);
-  if ((m.hp < 60 || m.bleed) && !p.wound) p.wound = 2880;
+  if (m.hp < 60 || m.bleed) {
+    if (!p.wound) p.wound = 2880;
+    if (p.eased) p.treated = p.eased = false; // hurt again: the medicine is undone
+  }
   if (m.hp <= 0 && !m.down) {
     offOver(m);
     m.down = FIELD.downTime;
@@ -1221,6 +1225,12 @@ function fStep(dt) {
       // nobody needs to be told to run from a grenade
       m.low = false;
       walk(m, m.x - bang.x || 1, m.y - bang.y, FIELD.ours * 1.5, dt);
+      continue;
+    }
+    if (F.deed && F.deed.pat === m) {
+      // being treated: they keep still for it
+      m.v = 0;
+      m.low = true;
       continue;
     }
     const back = flee && !m.carry && F.men.length > 2 && (F.s + k * 2.2) % 4.4 < 1.5 && dist(m, L) < 75; // they take turns to stop and shoot

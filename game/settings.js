@@ -9,6 +9,9 @@ const SET_AT = 'last-signal-settings',
     [1.35, 'Largest'],
   ];
 const SET = { ...SET_NEW };
+// 2: on foot, F uses things and X breaks away, and Q and E do nothing: they are kept for leaning (Brad, Dec 26, 2026)
+const KEYS_AS = 2,
+  KEYS_MOVED = ['foot:e', 'foot:f', 'foot:x', 'foot:q', 'foot:tab'];
 
 // Every key a player may change: [normal key, what it does]. A new key in field.js or ui.js needs a line here. The same letter may do one thing on foot and another on the map
 const KEYS = [
@@ -23,7 +26,7 @@ const KEYS = [
       ['shift', 'Run'],
       ['z', 'Sneak'],
       [' ', 'Climb over, or pause'],
-      ['x', 'Other shoulder'],
+      ['tab', 'Other shoulder'],
       ['alt', 'Hold to look round: the view turns, the body and the aim stay'],
       ['b', 'Binoculars'],
       ['l', 'Light'],
@@ -33,7 +36,7 @@ const KEYS = [
     name: 'On foot: hands and weapons',
     at: 'foot',
     list: [
-      ['e', 'Use what is closest'],
+      ['f', 'Function: use what you look at'],
       ['r', 'Reload'],
       ['n', 'Other weapon'],
       ['j', 'Semi or full auto'],
@@ -51,9 +54,9 @@ const KEYS = [
     name: 'On foot: orders',
     at: 'foot',
     list: [
-      ['tab', 'Open the orders, free the mouse'],
-      ['q', 'Fire with me'],
-      ['f', 'Break away'],
+      ['`', 'Open the orders, free the mouse'],
+      [';', 'Fire with me'],
+      ['x', 'Break away'],
       ['c', 'Stealth, Patrol, Attack, Ambush'],
       ['h', 'Hold here or follow'],
     ],
@@ -91,7 +94,7 @@ const KEYS = [
 const BINDS = KEYS.flatMap(s => s.list.map(([k, name]) => ({ id: s.at + ':' + k, at: s.at, k, name }))),
   // these always do the same thing
   FIXED =
-    /^(escape|enter|[0-9]|`|\+|-|=|f[0-9]+|control|alt|altgraph|meta|capslock|numlock|scrolllock|contextmenu|dead|process|unidentified|compose|printscreen|pause)$/,
+    /^(escape|enter|[0-9]|\+|-|=|f[0-9]+|control|alt|altgraph|meta|capslock|numlock|scrolllock|contextmenu|dead|process|unidentified|compose|printscreen|pause)$/,
   bindOf = id => BINDS.find(b => b.id === id),
   boundTo = b => SET.keys[b.id] || b.k;
 // For each place: from the key pressed to the normal one, and from the normal one to the key to press
@@ -140,7 +143,7 @@ const KEY_WORDS = {
   keyLabel = k => KEY_WORDS[k] || (k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1)),
   keyName = (k, at = keyPlace() || 'foot') => padName(k, at) || keyLabel(KEYMAP[at].to.get(k) || k);
 const KEY_TEXT =
-  /<[^>]*>|\bW A S D\b|\bA (?=and D\b)|\((?:A|I)\)|\b[Pp]ress I\b|\bI(?= throws)|(?<![\w'’.&#/-])[B-HJ-Z](?![\w'’/-]|\.\w)|\b(?:Space|Tab|Shift)\b/g;
+  /<[^>]*>|\bW A S D\b|\bA (?=and D\b)|\((?:A|I|;)\)|`|\b[Pp]ress I\b|\bI(?= throws)|(?<![\w'’.&#/-])[B-HJ-Z](?![\w'’/-]|\.\w)|\b(?:Space|Tab|Shift)\b/g;
 function keyWords(s, at = keyPlace() || 'foot') {
   if (typeof s !== 'string' || (!KEYMAP[at].changed && !PAD.on)) return s;
   const one = w => esc(keyName(w === 'Space' ? ' ' : w.toLowerCase(), at));
@@ -177,7 +180,7 @@ function applySettings() {
 function keepSettings() {
   applySettings();
   try {
-    localStorage.setItem(SET_AT, JSON.stringify(SET));
+    localStorage.setItem(SET_AT, JSON.stringify({ ...SET, as: KEYS_AS }));
   } catch (e) {
     /* storage may be off: they last until the page is closed */
   }
@@ -193,9 +196,12 @@ function readSettings(o) {
   SET.flip = !!o.flip;
   SET.stickFlip = !!o.stickFlip;
   SET.text = TEXT_SIZES.some(t => t[0] === o.text) ? o.text : 1;
+  const was = { ...o.keys };
+  // kept before those actions got other keys: they start from the new ones
+  if (o.as !== KEYS_AS) for (const id of KEYS_MOVED) delete was[id];
   for (const b of BINDS) {
-    const k = o.keys && o.keys[b.id];
-    if (typeof k === 'string' && k && k === k.toLowerCase() && !FIXED.test(k)) SET.keys[b.id] = k;
+    const k = was[b.id];
+    if (typeof k === 'string' && k && k !== b.k && k === k.toLowerCase() && !FIXED.test(k)) SET.keys[b.id] = k;
   }
   // two actions on one key, for example after an update brought a new one: back to the normal keys
   for (const at of ['foot', 'map']) {

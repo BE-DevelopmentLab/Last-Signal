@@ -91,21 +91,21 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await run(0.2);
   await shot('1-beside');
   check(
-    'the button says to hold E',
-    await ev(() => /Search the body \(hold E\)/.test($('facts').textContent)),
+    'the button says to hold F',
+    await ev(() => /Search the body \(hold F\)/.test($('facts').textContent)),
     await ev(() => $('facts').textContent.slice(0, 200)),
   );
   // ---- The hold ----
-  await p.keyboard.down('e');
+  await p.keyboard.down('f');
   await run(1.2);
-  check('the bar fills while E is held', await ev(() => F.look === body && body.look > 0.2 && !$('fbar').hidden && !UI.kit));
+  check('the bar fills while F is held', await ev(() => F.look === body && body.look > 0.2 && !$('fbar').hidden && !UI.kit));
   await shot('2-holding');
-  await p.keyboard.up('e');
+  await p.keyboard.up('f');
   await run(0.3);
   check('letting go starts over', await ev(() => !F.look && body.look === 0 && !UI.kit));
-  await p.keyboard.down('e');
+  await p.keyboard.down('f');
   await run(3.4);
-  await p.keyboard.up('e');
+  await p.keyboard.up('f');
   await run(0.1);
   check(
     'held to the end, the body is laid out beside your own squares',
@@ -193,10 +193,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => UI.kit && !$('kit').hidden && !document.querySelector('#kit .kcase, #kit [data-body]')),
   );
   await p.keyboard.press('k');
-  check('the body can be gone through again', await ev(() => /again \(hold E\)/.test($('facts').textContent)));
-  await p.keyboard.down('e');
+  check('the body can be gone through again', await ev(() => /again \(hold F\)/.test($('facts').textContent)));
+  await p.keyboard.down('f');
   await run(0.8);
-  await p.keyboard.up('e');
+  await p.keyboard.up('f');
   await run(0.1);
   check(
     'and opens quickly, with the bags as they were left',
@@ -247,8 +247,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await run(0.3);
   check(
-    'inside, the button says to hold E',
-    await ev(() => houseAt(lead()) === shop && /Search the \w+ \(hold E\)/.test($('facts').textContent)),
+    'inside, the button says to hold F',
+    await ev(() => houseAt(lead()) === shop && /Search the \w+ \(hold F\)/.test($('facts').textContent)),
     await ev(() => $('facts').textContent.slice(0, 120)),
   );
   // one thing after another, until one of them holds something
@@ -261,14 +261,14 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       window.spot = s;
     }, i);
     await run(0.2);
-    await p.keyboard.down('e');
+    await p.keyboard.down('f');
     await run(1);
     if (i === 0) {
-      check('the bar fills while E is held', await ev(() => !!F.deed && !!F.deed.spot && F.deed.at > 0.1 && !$('fbar').hidden && !UI.kit));
+      check('the bar fills while F is held', await ev(() => !!F.deed && !!F.deed.spot && F.deed.at > 0.1 && !$('fbar').hidden && !UI.kit));
       await shot('8-shelf-holding');
     }
     await run(2.2);
-    await p.keyboard.up('e');
+    await p.keyboard.up('f');
     await run(0.1);
     found = await ev(() => !!F.loot);
   }
@@ -304,7 +304,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   if (first.n > 1)
     check(
       'what was left can be gone through again',
-      await ev(() => /Go through the \w+ again \(hold E\)/.test($('facts').textContent)),
+      await ev(() => /Go through the \w+ again \(hold F\)/.test($('facts').textContent)),
       await ev(() => $('facts').textContent.slice(0, 120)),
     );
   // ---- Everyone searches: nothing is taken, and it is all laid out at the end ----

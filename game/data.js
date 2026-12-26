@@ -1269,6 +1269,22 @@ const HANDS = {
   told: [60, 180], // minutes before soldiers come looking, once a prisoner has been found
   noWheels: 0.2, // share of their help that has to walk, for each army truck put out of action
 };
+// Medicine used on foot (heal.js)
+const HEAL = {
+  secs: 4, // to use it, standing still
+  medic: 0.5, // the same for a medic
+  hp: 50, // health it gives back, of 100
+  below: 95, // nobody needs it above this
+  reach: 14, // how close a teammate has to be
+  eased: 90, // health a treated wound leaves someone with, the next time they are led on foot (60 without medicine)
+};
+// On foot, F acts on what the view points at (gazeKey in hands.js)
+const GAZE = {
+  off: 0.28, // how far beside a thing you may look and still mean it, in radians
+  down: 0.5, // looking over the top of something low counts only this much
+  foe: 1.1, // the same as off for a soldier within arm's reach
+  past: 26, // how far beyond the person you lead it reaches
+};
 const CHARGE = {
   set: 6, // to place one
   wire: 450, // how far off it can still be set off

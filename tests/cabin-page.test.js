@@ -143,11 +143,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       Object.assign(F.t, q);
       fieldTick(1 / 60);
     });
-    await p.keyboard.press('e');
+    await p.keyboard.press('f');
     await ev(() => {
       for (let i = 0; i < 30; i++) fieldTick(1 / 30);
     });
-    check('E at the hatch leads out into the woods', await ev(() => dist(lead(), CABIN_EXIT) < 25 && !houseAt(lead())));
+    check('F at the hatch leads out into the woods', await ev(() => dist(lead(), CABIN_EXIT) < 25 && !houseAt(lead())));
     await shot('way-out');
 
     // from above, as built

@@ -216,7 +216,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('knife-ready');
   const k = await ev(() => {
     quick(true);
-    fieldKey('e');
+    fieldKey('f');
     const L = lead(),
       at = (m, b) => m.fig.bones[b].getWorldPosition(new THREE.Vector3()),
       o = {};

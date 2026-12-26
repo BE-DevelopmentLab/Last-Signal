@@ -517,7 +517,7 @@ function atHome() {
     },
     {
       text: 'Take the ruck from the bench',
-      keys: 'E',
+      keys: 'F',
       why: 'Everything you carry takes up squares. Your pockets have eight. A ruck has eighty-one, nine by nine, and weighs six pounds itself.',
       to: pt(1.9, 1.1),
       near: 7,
@@ -529,7 +529,7 @@ function atHome() {
     },
     {
       text: 'Open the gun cabinet',
-      keys: 'E',
+      keys: 'F',
       why: 'Compare them before you choose. A second weapon can come along, if you accept its weight.',
       to: pt(3.7, 0.9),
       near: 7,
@@ -597,7 +597,7 @@ function atHome() {
     },
     {
       text: 'Get in the truck',
-      keys: 'E',
+      keys: 'F',
       to: pt(7.2, 0.6),
       near: 13,
       use: () => {
@@ -906,7 +906,7 @@ function introStep(dt) {
     say(first(HERO.id), q.no);
   }
   if (q.done) ok = q.done();
-  else if (q.use) ok = false; // E does it
+  else if (q.use) ok = false; // F does it
   ok = ok && also;
   IN.held = ok ? IN.held + dt : 0;
   if (ok && IN.held >= (q.hold || 0) && IN.s > 0.4) nextStep();
@@ -973,7 +973,7 @@ function introMarks(c) {
   c.closePath();
   c.fill();
   c.stroke();
-  halo(c, q.label && d < q.near + 2 ? keyName('e', 'foot') + ': ' + q.label : Math.round(d / LIFE) + ' m', x, y - 20, '#ffc7a6', 13);
+  halo(c, q.label && d < q.near + 2 ? keyName('f', 'foot') + ': ' + q.label : Math.round(d / LIFE) + ' m', x, y - 20, '#ffc7a6', 13);
 }
 
 // ---- The deer ----
@@ -1302,13 +1302,13 @@ function introKey(k) {
     }
     return true;
   }
-  if (STAGE && k === 'e') {
+  if (STAGE && k === 'f') {
     const q = IN && IN.steps[IN.i];
     if (q && q.use && nearTo([q.to.x, q.to.y], q.near + 2)) q.use();
     return true;
   }
   if (UI.room) return !['a', 'd', 'w', 's', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k);
-  return !['w', 'a', 's', 'd', 'shift', 'z', 'b', 'x', 'r', '+', '-', '=', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', ',', '.'].includes(k);
+  return !['w', 'a', 's', 'd', 'shift', 'z', 'b', 'tab', 'r', '+', '-', '=', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown', ',', '.'].includes(k);
 }
 
 // ---- The first lessons on the map, in the real game ----
