@@ -119,6 +119,7 @@ function initLook() {
       aoR: { value: 3 },
       aoOn: { value: 1 },
       haze: { value: new THREE.Vector2(1e5, 2e5) },
+      white: { value: 0 }, // how much snow lies: on it the faint stripes that corner shade leaves on flat ground would show
     }),
     LIN = 'uniform vec2 nf; float lin(float z) { return nf.x * nf.y / (nf.y - z * (nf.y - nf.x)); }\n';
   const pass = f => {
@@ -135,9 +136,9 @@ function initLook() {
     `uniform sampler2D d; uniform vec2 tn, px; uniform float aoR; varying vec2 v; vec3 pos(vec2 u) { float z = lin(texture2D(d, u).x); return vec3((u * 2. - 1.) * tn * z, -z); } void main() { vec3 p = pos(v); if (-p.z > nf.y * .9) { gl_FragColor = vec4(1.); return; } vec3 n = normalize(cross(dFdx(p), dFdy(p))); float r = aoR / (-p.z * tn.y) * .5, a0 = mod(mod(floor(gl_FragCoord.x), 4.) * 5. + mod(floor(gl_FragCoord.y), 4.) * 7. + floor(mod(gl_FragCoord.y, 4.) * .5) * 2., 16.) * .3927, s = 0.; for (int i = 0; i < 9; i++) { float k = (float(i) + .5) / 9., a = a0 + float(i) * 2.4; vec2 o = vec2(cos(a) * tn.y / tn.x, sin(a)) * r * sqrt(k); vec3 q = pos(v + o) - p; float l = length(q); s += max(0., dot(q / (l + .001), n) - .12) * smoothstep(aoR * 2., aoR * .4, l); } gl_FragColor = vec4(vec3(clamp(1. - s / 9. * 2.1, 0., 1.)), 1.); }`,
   );
   RL.outPass =
-    pass(`uniform sampler2D t, d, ao; uniform vec2 px; uniform vec2 haze; uniform float day, aoOn; varying vec2 v; float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
+    pass(`uniform sampler2D t, d, ao; uniform vec2 px; uniform vec2 haze; uniform float day, aoOn, white; varying vec2 v; float lum(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
     vec3 clean(vec2 u) { vec3 c = texture2D(t, u).rgb; float m = lum(c), a = lum(texture2D(t, u + px * vec2(-1., -1.)).rgb), b = lum(texture2D(t, u + px * vec2(1., -1.)).rgb), e = lum(texture2D(t, u + px * vec2(-1., 1.)).rgb), f = lum(texture2D(t, u + px).rgb), lo = min(m, min(min(a, b), min(e, f))), hi = max(m, max(max(a, b), max(e, f))); if (hi - lo < .05) return c; vec2 g = vec2(-((a + b) - (e + f)), (a + e) - (b + f)); g = clamp(g / (min(abs(g.x), abs(g.y)) + .02), -5., 5.) * px; vec3 q = .5 * (texture2D(t, u + g * -.166).rgb + texture2D(t, u + g * .166).rgb), w = q * .5 + .25 * (texture2D(t, u - g * .5).rgb + texture2D(t, u + g * .5).rgb); float l = lum(w); return l < lo || l > hi ? q : w; }
-    void main() { float z = lin(texture2D(d, v).x), o = 0.; if (aoOn > 0.) { for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) o += texture2D(ao, v + (vec2(float(i), float(j)) - 1.5) * px * 2.).x; o = mix(o / 16., 1., smoothstep(haze.x, haze.y, z)); } else o = 1.; vec3 c = clean(v);
+    void main() { float z = lin(texture2D(d, v).x), o = 0.; if (aoOn > 0.) { for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) o += texture2D(ao, v + (vec2(float(i), float(j)) - 1.5) * px * 2.).x; o = mix(o / 16., 1., smoothstep(haze.x, haze.y, z)); } else o = 1.; o = min(1., o + .14 * white); vec3 c = clean(v);
     c *= mix(1., o, .85) * mix(vec3(.94, .97, 1.05), vec3(1.), o); c = max(c, 0.) * mix(1.12, 1.24, day); c = (c * (2.2 * c + .1)) / (c * (1.9 * c + .62) + .13); float l = lum(c); c = mix(vec3(l), c, .92); c += (1. - l) * (1. - l) * vec3(.004, .009, .016); c *= mix(vec3(.94, .98, 1.08), vec3(1.03, 1., .95), smoothstep(.1, .7, l) * day); vec2 q = v - .5; c *= 1. - dot(q, q) * .42; gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9, 78.2))) * 43758.) - .5) * .012, 1.); }`);
 }
 // Trees use a simpler shape for their shadows than for themselves

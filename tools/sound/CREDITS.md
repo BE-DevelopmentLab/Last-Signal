@@ -32,6 +32,7 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 | [Body fall](https://freesound.org/s/417994/) | DylanTheFish | fall |
 | [AR15 rifle shot](https://freesound.org/s/427596/) | michorvath | gun_m4 |
 | [G35-17 Rifle Cracks (USC sound library)](https://freesound.org/s/438582/) | craigsmith | gun_svd |
+| [footsteps in fresh snow](https://freesound.org/s/453168/) | florianreichelt | snow |
 | [Male Voice US-English](https://freesound.org/s/469039/) | neilraouf | man |
 | [R17-35 Steam or Compressed Air (USC sound library)](https://freesound.org/s/479292/) | craigsmith | fizz |
 | [R01-27 Great Horned Owl Hoot (USC sound library)](https://freesound.org/s/479588/) | craigsmith | owl |

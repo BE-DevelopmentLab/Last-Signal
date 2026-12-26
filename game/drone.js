@@ -31,6 +31,7 @@ function seenAbove(t, m) {
     still = m ? m.v < 1 : !!t.still;
   r *= flat ? DRONE.flat * lerp(1, 0.6, brushAt(at.x, at.y)) : still ? DRONE.still : TRAVEL[t.gait || 'careful'].seen;
   if (t.smoked > G.t) r *= AMBUSH.chase.seen;
+  r *= m ? hideBy(P(m.id), still, dressed(t), m) : hideOf(t, flat || still);
   if (dressed(t)) r *= DRONE.uniform;
   else if (looksPlain(t)) r *= FOLK.plain;
   return r;
