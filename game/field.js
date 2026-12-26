@@ -122,7 +122,7 @@ function leaveField(why) {
   drawLeft(true);
 }
 const working = t => !t.drive.x && !t.drive.y && !!(t.tasks.length || t.hide > G.t),
-  inSight = () => F.foes.some(f => f.seen && !f.dead);
+  inSight = () => F.foes.some(f => f.seen && !f.dead) || !!droneNow(lead()); // a drone slows the clock like soldiers do
 const fieldRate = () => {
   const t = UI.field,
     u = Math.min(1, UI.speed);
@@ -811,21 +811,23 @@ function fieldHud() {
         ? `<b class="k-bad">${seen.length ? `Contact. ${seen.length} in sight.` : 'They know you are here. Stay out of sight.'}</b>`
         : squads().some(isWary)
           ? '<b class="k-warn">They stopped, and are coming to look. Slip away or lie still in thick brush.</b>'
-          : note > 0.05
-            ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
-            : seen.length
-              ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
-              : t.hide > G.t
-                ? 'Lying low'
-                : F.ride
-                  ? `At the wheel, ${Math.round(Math.abs(F.ride.v || 0) * 0.72)} km/h, ${Math.max(0, F.ride.fuel / 1000).toFixed(1)} km of fuel`
-                  : F.deed
-                    ? esc(F.deed.label)
-                    : k
-                      ? TASK[k.kind]
-                      : wetAt(t.x, t.y)
-                        ? 'Wading'
-                        : 'Nobody in sight';
+          : droneNow(L) && !seen.length
+            ? droneWords(droneNow(L))
+            : note > 0.05
+              ? '<b class="k-warn">Someone has noticed something. Get out of sight.</b>'
+              : seen.length
+                ? `<b class="k-warn">${troops(seen.length)}, ${Math.round(nr / 5) * 5} m away. They have not seen you.</b>`
+                : t.hide > G.t
+                  ? 'Lying low'
+                  : F.ride
+                    ? `At the wheel, ${Math.round(Math.abs(F.ride.v || 0) * 0.72)} km/h, ${Math.max(0, F.ride.fuel / 1000).toFixed(1)} km of fuel`
+                    : F.deed
+                      ? esc(F.deed.label)
+                      : k
+                        ? TASK[k.kind]
+                        : wetAt(t.x, t.y)
+                          ? 'Wading'
+                          : 'Nobody in sight';
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
@@ -1299,6 +1301,7 @@ function drawField() {
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   drapesEnd(dt);
   drawAmbush(dt);
+  drawDrone(dt);
   fxStep(dt);
   litterStep();
   drawArrows();
@@ -1627,6 +1630,7 @@ function fieldMarks(c, t, L, nt, whole) {
   }
   handMarks(c, L, at);
   ambushMarks(c, L, at);
+  droneMarks(c, L, at);
   neighborMarks(c, L, at);
   compassStrip(c);
   // how much is left in the gun, beside the one who fires, for a moment after each shot

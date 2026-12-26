@@ -391,6 +391,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     const all = [...F.men, ...F.foes];
     for (const m of all) gunHands(m);
     engines(dt);
+    droneHum();
     const near_ = F.smokes.filter(s => F.s - s.t < AMBUSH.smoke.lasts - AMBUSH.smoke.fades).map(s => fade(dist(s, EAR), SOUND.fizz.reach));
     hold('fizz', 'fizz', SOUND.fizz.vol * Math.max(0, ...near_), { secs: 0.4 });
     const pull = F.drag && F.men.find(m => m.id === F.drag.who);
@@ -507,6 +508,22 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     });
   }
 
+  // Four small rotors. They work harder on the way than when it hangs still
+  function droneHum() {
+    const d = F.range ? null : G.drone;
+    if (!d) return hold('drone', 'drone', 0, { near: true });
+    const e = earAt(d),
+      up_ = Math.hypot(e.d, DRONE.high * 0.5),
+      far = SOUND.drone.reach * quieter();
+    hold('drone', 'drone', SOUND.drone.vol * fade(up_, far) * (houseAt(EAR.m) ? 0.4 : 1), {
+      near: true,
+      secs: 0.25,
+      pan: e.pan,
+      cut: houseAt(EAR.m) ? 700 : Math.max(900, 15000 * (1 - Math.min(1, up_ / far)) ** 1.5),
+      rate: ['go', 'home'].includes(d.mode) ? 1.12 : 0.97 + 0.03 * Math.sin(F.s * 1.7),
+    });
+  }
+
   // ---- The valley itself: wind, leaves, water, insects, birds ----
   let airWait = 0;
   function hearAir(dt, now) {
@@ -566,7 +583,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     const now = performance.now();
     if (DESK.todo.length) buffer(...DESK.todo.shift());
     if (UI.field && !UI.room && !UI.title) hearField(UI.speed ? dt : 0);
-    else for (const k of ['engine0', 'engine1', 'engine2', 'genset']) if (DESK.loops[k]) hold(k, 'engine', 0);
+    else for (const k of ['engine0', 'engine1', 'engine2', 'genset', 'drone']) if (DESK.loops[k]) hold(k, 'engine', 0);
     hearAir(dt, now);
   }
   // Somebody on a television in the room, through a wall of a loudspeaker: gives back how many seconds the words last

@@ -57,6 +57,7 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 | [Crow](https://freesound.org/s/537988/) | Ambientsoundapp | crow |
 | [distant rumble of thunder](https://freesound.org/s/570334/) | freemanwalking | thunder |
 | [50 cal shot](https://freesound.org/s/668071/) | ajhartman42295 | gun_dshk, gun_m2 |
+| [Dji Mavic Mini 2 hover above ground UP-DOWN XY mic placement Zoom H5](https://freesound.org/s/683298/) | Sadiquecat | drone |
 | [object falling on grass](https://freesound.org/s/711443/) | F3ather | fall |
 | [Muffled talking (female)](https://freesound.org/s/724979/) | UnrealQW | woman |
 | [9mm Pistol Gunshots](https://freesound.org/s/731942/) | DledeSOUND | gun_pistol |

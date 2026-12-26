@@ -876,6 +876,22 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(p, '#6fd08c', '', 5);
     if (q) label(`${sentence(rideName(p))}${p.dead ? ', wrecked' : ''}, ${Math.max(1, Math.round(p.fuel / 1000))} km of fuel`, q.x, q.y + 19, ink, 12);
   }
+  if (!revealed()) {
+    const d = G.known.drone,
+      j = G.known.jam;
+    if (d && G.t - d.t < 90) {
+      const q = mark(d, '#e0392b', '', 5);
+      if (q) label('Drone, ' + ago(d.t), q.x, q.y + 18, flat ? '#a01f14' : '#ffb3a8', 12);
+    }
+    if (j && j.kind === 'area') {
+      const ring = [];
+      for (let i = 0; i <= 36; i++)
+        ring.push({ x: clamp(j.x + Math.cos((i / 36) * 6.2832) * j.r, 0, W), y: clamp(j.y + Math.sin((i / 36) * 6.2832) * j.r, 0, W) });
+      line(ring, flat ? '#9a5200' : '#ffcf96', 2, [2, 5]);
+      const q = pr(j.x, clamp(j.y - j.r, 0, W), 10);
+      if (q.ok) label('Radio jammed here, ' + ago(j.t), q.x, q.y, flat ? '#9a5200' : '#ffcf96', 12);
+    }
+  }
   for (const p of told.plans) {
     if (G.t - p.t > 420) continue;
     const q = mark(p, COL.plan, 'dia', 6);

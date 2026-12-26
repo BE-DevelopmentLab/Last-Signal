@@ -81,6 +81,7 @@ SOURCES = {
     570334: (6339769, 'freemanwalking', 'distant rumble of thunder'),
     479292: (2524442, 'craigsmith', 'R17-35 Steam or Compressed Air (USC sound library)'),
     367175: (4966293, 'DiscoverSound', 'generator small 01'),
+    683298: (5287430, 'Sadiquecat', 'Dji Mavic Mini 2 hover above ground UP-DOWN XY mic placement Zoom H5'),
 }
 OLD = 'highpass=f=90,afftdn=nr=14:nf=-45,lowpass=f=9000'  # for the old optical recordings, which hiss
 SNIPER_TAIL = (182790, 0.62, 1.3)  # the roll after a full-power rifle, for bursts that were cut off short
@@ -149,6 +150,7 @@ CUTS = {
     'thunder': dict(level=-9, cuts=[(195522, 0.3, 11.0), (570334, 0.3, 10.0)], af='highpass=f=35', soft=True),
     'engine': dict(level=-16, loop=(128160, 8.0)),
     'genset': dict(level=-14, loop=(367175, 4.0)),
+    'drone': dict(level=-15, loop=(683298, 9.0), af='highpass=f=140,highpass=f=140'),
 }
 
 

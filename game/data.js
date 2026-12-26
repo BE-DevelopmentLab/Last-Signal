@@ -221,6 +221,7 @@ const SOUND = {
   work: { vol: 0.5, reach: 420 }, // splitting wood, mending a fence
   engine: { vol: 0.5, reach: 1100, idle: 0.35 },
   genset: { vol: 0.28, reach: 520 },
+  drone: { vol: 0.5, reach: 900 },
   // all round you
   wind: 0.11,
   rustle: 0.075,
@@ -454,6 +455,69 @@ const ENEMY = {
   sweepAfter: [120, 300],
   sweep: [240, 400],
   sweepTrust: 15,
+};
+// The enemy as alert rises: the officer who learns when you call, then the jamming of your radio, then a small drone. The rules are in drone.js and jam.js.
+// None of the numbers are from Brad. Times in minutes, distances in map metres (5 to the metre you see on foot)
+const DRONE = {
+  from: 40, // alert from which they fly it
+  stock: 2, // how many they have
+  again: 2880, // before one that was lost is replaced
+  every: [120, 300], // between two flights
+  air: 45, // what its battery lasts
+  reach: 4500, // how far from its listening post it goes
+  speed: 330, // on its way
+  slow: 130, // looking round, or staying over somebody
+  high: 150, // above the ground
+  rain: 0.12, // it stays down in more rain or snow, fog and wind than this
+  fog: 0.3,
+  wind: 0.7,
+  see: 390, // how far to the side it makes out somebody who walks in the open
+  trees: [0.12, 0.5], // how wooded a place is when the first leaves close overhead, and when nothing shows
+  trunk: 15, // on foot, a tree this close hides most of you
+  leaf: 0.35, // what is left of the distance under one tree
+  still: 0.55, // the same for somebody who stands, and who lies flat
+  flat: 0.35,
+  uniform: 0.3, // in their uniforms your people look like soldiers
+  truck: 1.3,
+  sure: 1.2, // how fast it becomes sure of you, a minute, right overhead
+  forget: 0.5,
+  lose: 4, // out of its sight for this long, it goes back to searching
+  round: 420, // how wide it searches about a place
+  heard: 780, // how far off people hear it
+  duck: 300, // how far your people run for trees by themselves
+  up: 3, // alert, when it finds you
+  lost: 6, // and when you shoot it down
+  heat: 12,
+  send: { reach: 4500, after: [1, 4], every: 3, r: 130 }, // the patrol it calls, and how often it tells them where you are now
+  shot: { near: 260, chance: 0.06, ammo: 6, size: 1.5, search: [4, 12] }, // people told to fight shoot at it: the chance a minute. size: how close a round must pass, on foot
+  wreck: { lasts: 1440, parts: 2, batt: 1, secs: 4 },
+};
+const JAM = {
+  from: 30, // alert
+  first: [60, 240], // after they get there
+  every: [480, 1080], // quiet between two
+  lasts: [240, 480],
+  used: 30, // seconds of talk on a channel they have found before it is worth drowning
+  channel: 30, // how much stronger your signal has to be on that channel, in dB. A clear line of sight has 10 to 25 to spare
+  area: [6, 20], // the same on every channel, at the edge of the place and in the middle
+  r: 1900,
+  recent: 1440, // how old a trace of you may be
+  move: 60, // how long people cut off by it wait before they turn to the next key on their list
+  guess: 1500, // how wide your people take it to be
+  fades: 600, // how long you believe in it without hearing it
+};
+const HOURS = {
+  from: 20, // alert
+  keeps: 5760, // how far back anyone looks
+  days: 3, // calls about the same hour on this many different days
+  share: 0.3, // and at least this much of all your calls, or there is no habit to see
+  wide: 30, // minutes either side of the hour
+  gap: 10, // calls closer together than this count as one
+  forget: 2880, // without a call at that hour, he gives it up
+  ears: 5, // how much faster the posts find your channel when they expect you
+  sharp: 0.6, // how far off their bearings are then
+  react: [4, 12], // how soon a patrol goes
+  early: 50, // how long before the hour a patrol is sent to where you were heard last
 };
 // A raid on the camp fought on foot: raid.js. Distances in map metres, times in real seconds unless it says otherwise
 const RAID = {

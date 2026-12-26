@@ -616,6 +616,7 @@ function shoot(who, a, foe, opt = {}) {
     const pat = () => (g.pellets ? (Math.random() + Math.random() - 1) * g.spread : 0),
       h = b + pat(),
       o = bullet(who, h, lift + pat(), g.ammo, opt.z != null ? Math.max(4, opt.far) : far, aim, reach, opt.z != null ? { z: opt.z } : null);
+    if (!foe) roundAtDrone(who, h, o);
     F.shots.push({
       x0: who.x + Math.sin(h) * 4,
       y0: who.y + Math.cos(h) * 4,
@@ -1302,6 +1303,7 @@ function fStep(dt) {
         m.cd *= 0.8 + Math.random() * 0.5;
     }
   foesStep(dt);
+  droneFoot(dt);
   ambushStep(dt);
   if (!F.t || !G.teams.includes(t)) return;
   raidFoot(dt);
