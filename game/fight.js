@@ -107,6 +107,8 @@ function fLeave() {
   const t = F.t;
   if (t) {
     if (!F.range && F.bodies.some(b => b.kit)) kinNote('fight', t.people);
+    bodyShut();
+    F.look = null;
     sumHaul();
     handsLeave();
     hushLeave(t);
@@ -1280,6 +1282,7 @@ function fStep(dt) {
     if (b && goTo(L, b, FIELD.ours * 1.3, dt, 4)) search(L, b, dt);
     if (!F.men.some(m => up(m) && bodyFor(m, L))) stripDone();
   }
+  bodyStep(L, moving, dt);
   burnStep(L, moving, dt);
   arrowsStep();
   handsStep(L, moving, dt);
@@ -1460,11 +1463,13 @@ function stripDone() {
 // Says what the bodies had, and keeps it in the messages. You were there, so no radio is needed
 function sumHaul() {
   if (!F.searched) return;
+  const hand = (F.looked || []).length > 0; // gone through by hand: what is left was left on purpose
+  bodyLeft();
   const w = haulText(F.haul),
     left = haulText(F.left),
     s =
       `Searched ${F.searched > 1 ? F.searched + ' bodies' : 'a body'}. ` +
-      (w ? `Took ${w}.` : left ? 'Our packs are full, so we took nothing.' : 'Nothing worth taking.') +
+      (w ? `Took ${w}.` : hand ? 'Took nothing.' : left ? 'Our packs are full, so we took nothing.' : 'Nothing worth taking.') +
       (left ? ` Left behind: ${left}.` : '');
   Object.assign(F, { haul: {}, left: {}, searched: 0 });
   tell(s);

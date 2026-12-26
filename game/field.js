@@ -419,7 +419,8 @@ function fieldKey(k, e) {
   } else if (k === 'e') {
     if (e && e.repeat) return false;
     const q = F.men.some(m => m.down) ? null : firstHand();
-    if (q) fieldAct(q.do === 'loot' ? 'loot' : 'do:' + q.do);
+    if (q && q.do === 'loot') bodyStart(false);
+    else if (q) fieldAct('do:' + q.do);
     return false;
   } else if (k === 'n') otherWeapon();
   else if (k === 'j') {
@@ -577,8 +578,8 @@ function firstHand() {
   if (F.drag) return handsNear()[0];
   const q = handsNear()[0],
     L = lead(),
-    b = !F.ride && !F.hot() && lootNear().sort((x, y) => dist(x, L) - dist(y, L))[0];
-  return b && (F.strip || !q || dist(b, L) < q.d + 2) ? { do: 'loot', x: b.x, y: b.y } : q;
+    b = !F.hot() && bodyNear();
+  return b && (F.look || !q || dist(b, L) < q.d + 2) ? { do: 'loot', x: b.x, y: b.y } : q;
 }
 // The buttons for doors, drawers, cars and charges
 function handActs(t) {
@@ -612,14 +613,14 @@ function fieldActs(t) {
     town = pl && G.towns.find(o => o.id === pl.id),
     post = G.posts.find(p => dist(p, t) < 480 && t.seen[p.id]);
   const tr = truckNear(),
-    bodies = F.ride ? 0 : lootNear().length;
+    body = bodyNear();
   if (raidOn() && !G.raid.burned && (F.pack || canPack()))
     a.push(['pack', F.pack ? 'Stop packing (P)' : G.raid.set ? 'Pack stores (P)' : 'Pack the military radio (P)']);
   a.push(...handActs(t));
   if (F.ride) return [...a, ['drive', 'Drive it home']];
   if (tr) a.push(['drive', F.hot() ? 'Drive off' : 'Drive it home']);
   if (F.hot()) return a;
-  if (bodies) a.push(['loot', F.strip ? 'Leave the bodies' : `Search ${bodies > 1 ? bodies + ' bodies' : 'the body'} (E)`]);
+  if (body) a.push(['loot', F.look ? 'Going through the body' : body.seen ? 'Go through the body again (hold E)' : 'Search the body (hold E)']);
   if (tr && Object.values(tr.cargo).some(v => v > 0)) a.push(['cargo', 'Unload the truck']);
   if ((t.bag.uni || 0) >= t.people.length) a.push(['uni', dressed(t) ? 'Take off the uniforms' : 'Put on their uniforms']);
   if (working(t)) return [['stop', 'Stop']];
@@ -700,8 +701,7 @@ function fieldAct(o) {
     return;
   }
   if (o === 'loot') {
-    F.strip = !F.strip;
-    if (!F.strip) stripDone();
+    F.look ? (F.look = null) : bodyStart(true); // a click or a finger cannot be held like a key
   } else if (o === 'cargo') {
     const tr = truckNear(),
       h = haulText(loadTruck(t, tr)),
@@ -893,7 +893,15 @@ function fieldHud() {
       if ($(id).innerHTML !== h[i]) $(id).innerHTML = h[i];
     });
   }
-  const b = F.strip ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0)) : F.deed ? F.deed.at : F.pack ? Math.max(0.01, G.raid.work) : F.burn;
+  const b = F.look
+    ? Math.max(0.01, F.look.look)
+    : F.strip
+      ? Math.max(0, ...F.bodies.filter(b => !b.empty).map(b => b.look || 0))
+      : F.deed
+        ? F.deed.at
+        : F.pack
+          ? Math.max(0.01, G.raid.work)
+          : F.burn;
   $('fbar').hidden = !(b || (need && k.there));
   $('fbar').firstChild.style.width = b ? b * 100 + '%' : need ? clamp((t.work / need) * 100, 0, 100) + '%' : 0;
   // the odds, from the soldiers your people have seen
@@ -1750,6 +1758,11 @@ function sights(c, L, at) {
       c.lineTo(x1, y1);
       c.stroke();
     };
+  if (F.loot && !UI.kit && UI.field) {
+    // they have seen what is on the body: it is laid out beside their own
+    KIT.who = lead() ? lead().id : KIT.who;
+    openKit(true);
+  }
   ov.style.cursor = busy() ? 'default' : 'none';
   if (!busy() && !V.touch && !V.noLock && !heldMouse() && ov.requestPointerLock && !UI.title && !FILM.on && !PAD.on)
     halo(c, 'Click to look round with the mouse', X, V.H * 0.3, '#ffe48a', 14);
