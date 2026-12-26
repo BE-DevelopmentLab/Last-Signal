@@ -1,7 +1,7 @@
 // Weather, and what it does to people and soldiers, without a screen: node weather.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `({WX,SKY,F,PLACE,W,FAIR,skyAt,skyKind,skyAhead,skyWords,weather,frontsTo,fogAt,clearAir,quieter,slog,weatherStep,coldStep,coldCost,shelterOf,newGame,step,fitGame,order,teamOf,visR,seesFoe,hearRange,spotRange,nerve,dist,hAt,woodAt,wetAt,riverD,BUILT,abed:typeof abed==='function'?abed:null,isNight,fEnter})`,
+  `({WX,SKY,F,PLACE,W,FAIR,skyAt,skyKind,skyAhead,skyWords,weather,frontsTo,fogAt,clearAir,quieter,slog,weatherStep,coldStep,coldCost,shelterOf,newGame,step,fitGame,order,teamOf,visR,snowAt,printsLeft,meltHours,seesFoe,hearRange,spotRange,nerve,dist,hAt,woodAt,wetAt,riverD,BUILT,abed:typeof abed==='function'?abed:null,isNight,fEnter})`,
   true,
 );
 const { WX, SKY, PLACE } = L;
@@ -34,27 +34,47 @@ const spot = (ok, from) => {
   let n = 0,
     jump = 0,
     wrong = 0,
-    dayOne = true;
+    dayOne = true,
+    both = 0,
+    upside = 0;
+  const white = [];
   for (let s = 1; s <= 40; s++) {
-    let was = null;
+    let was = null,
+      days = 0;
     for (let t = 450; t < 1440 * 12; t += 10) {
       const w = L.skyAt(t, s * 7919),
         k = L.skyKind(w);
       T[k] = (T[k] || 0) + 1;
       n++;
-      for (const q of ['rain', 'cloud', 'fog', 'wind', 'wet']) if (!(w[q] >= 0 && w[q] <= 1)) wrong++;
-      if (was) jump = Math.max(jump, Math.abs(w.rain - was.rain), Math.abs(w.fog - was.fog), Math.abs(w.temp - was.temp) / 40);
-      if (t < 1080 && (w.rain > 0.02 || w.fog)) dayOne = false;
+      for (const q of ['rain', 'snow', 'lie', 'crest', 'cloud', 'fog', 'wind', 'wet']) if (!(w[q] >= 0 && w[q] <= 1)) wrong++;
+      if (was)
+        jump = Math.max(
+          jump,
+          Math.abs(w.rain - was.rain),
+          Math.abs(w.fog - was.fog),
+          Math.abs(w.snow - was.snow),
+          Math.abs(w.lie - was.lie),
+          Math.abs(w.temp - was.temp) / 40,
+        );
+      if (t < 1080 && (w.rain > 0.02 || w.snow > 0.02 || w.fog)) dayOne = false;
+      if (w.rain > 0.05 && w.snow > 0.05) both++;
+      if (w.lie > w.crest + 1e-9) upside++;
+      if (w.lie > 0.25) days += 10 / 1440;
       was = w;
     }
+    white.push(days);
     S.push(L.frontsTo(s * 7919, 1440 * 12).filter(q => q.from < 1440 * 12).length);
   }
   const share = k => (T[k] || 0) / n,
-    rain = share('rain') + share('heavy rain');
+    rain = share('rain') + share('heavy rain'),
+    snow = share('snow') + share('heavy snow');
   check('every part of the weather stays from 0 to 1', !wrong);
   check('nothing changes from one moment to the next', jump < 0.35, jump.toFixed(2));
   check('the first day is dry and without fog', dayOne);
-  check('it rains some of the time', rain > 0.06 && rain < 0.22, (rain * 100).toFixed(0) + '%');
+  check('it rains some of the time', rain > 0.03 && rain < 0.15, (rain * 100).toFixed(0) + '%');
+  check('and snows some of the time', snow > 0.03 && snow < 0.15 && !both, (snow * 100).toFixed(0) + '%');
+  check('snow lies for days in some games, and for none in others', white.some(n => n > 3) && white.some(n => n < 1), white.map(n => n.toFixed(0)).join());
+  check('it stays longest on the crests, and is gone in the end', !upside);
   check('there is fog some mornings', share('fog') > 0.03 && share('fog') < 0.15, (share('fog') * 100).toFixed(0) + '%');
   check('several rains in twelve days', Math.min(...S) >= 2 && Math.max(...S) <= 9, `${Math.min(...S)} to ${Math.max(...S)}`);
   const a = JSON.stringify(L.skyAt(5000, 77));
@@ -85,7 +105,7 @@ const spot = (ok, from) => {
     m = { id: 'brad', x: low.x, y: low.y, v: 15.5 },
     look = () => {
       WX.key = '';
-      return { see: L.visR(p, t), hear: L.hearRange({}, m), nose: L.hearRange({ dog: 1 }, { ...m, v: 0 }), slog: L.slog() };
+      return { see: L.visR(p, t), hear: L.hearRange({}, m), nose: L.hearRange({ dog: 1 }, { ...m, v: 0 }), slog: L.slog(low) };
     },
     clear = look();
   WX.force = 'storm';
@@ -100,6 +120,43 @@ const spot = (ok, from) => {
   check('but they hear as well as ever', fog.hear === clear.hear);
   check('the ridges stand out of it', L.fogAt(low) === 1 && L.fogAt(high) === 0 && L.clearAir(high) === 1);
   check('nobody on a ridge sees down into it', L.clearAir(high, low) < 0.4 && L.clearAir(low, high) === L.clearAir(high, low));
+}
+{
+  // snow
+  const G = fresh(5, 'clear'),
+    t = L.teamOf('BRAD'),
+    low = spot(q => L.hAt(q.x, q.y) < 780 && L.woodAt(q.x, q.y) < 0.2, PLACE.FLAGPOND),
+    high = spot(q => L.hAt(q.x, q.y) > 1200, PLACE.LOOKOUT);
+  Object.assign(t, low);
+  G.t = 12 * 60;
+  const p = { x: low.x + 100, y: low.y, mode: 'route' },
+    m = { id: 'brad', x: low.x, y: low.y, v: 15.5 },
+    look = k => {
+      WX.force = k;
+      WX.key = '';
+      return { see: L.visR(p, t), hear: L.hearRange({}, m), slog: L.slog(low), print: L.printsLeft(low) };
+    },
+    clear = look('clear'),
+    after = look('white'),
+    snow = look('snow');
+  check('falling snow hides and muffles', snow.see < clear.see * 0.8 && snow.hear < clear.hear * 0.75, `${snow.see.toFixed(0)} m, ${snow.hear.toFixed(0)}`);
+  check('once it stops people see as far as ever', after.see === clear.see);
+  check('deep snow is slow going', after.slog < 0.88 && after.slog > 0.75, after.slog.toFixed(2));
+  check('and every step shows', after.print > clear.print * 1.6, after.print.toFixed(2));
+  Object.assign(SKY.force.white, { lie: 0.2 });
+  look('white');
+  check('there is more of it up high', L.snowAt(high) > L.snowAt(low) * 2);
+  Object.assign(SKY.force.white, { lie: 0.9 });
+  const trail = k => {
+    look(k);
+    G.tracks = [{ id: 'BRAD', x: 1, y: 1, t: G.t, s: 1, cut: 0 }];
+    for (let i = 0; i < 12; i++) L.weatherStep(5);
+    return G.tracks.length ? G.tracks[0].s : 0;
+  };
+  check('snow that falls covers a trail, snow that lies keeps it', trail('snow') < 0.45 && trail('white') === 1, trail('snow').toFixed(2) + ' after an hour');
+  check('it melts by day more than by night', L.meltHours(1440 + 600, 1440 + 960) > 1.7 * L.meltHours(1440 + 1200, 1440 + 1560));
+  look('white');
+  check('the clock says that it lies', /snow on the ground/.test(L.skyWords()), L.skyWords());
 }
 {
   // tracks
@@ -169,11 +226,11 @@ const spot = (ok, from) => {
     if (G.over) break;
     if (L.weather().rain > 0.1) rained++;
     if (i % 480 === 0) {
-      const soon = /Rain is coming within a couple of hours/.test(L.skyAhead());
+      const soon = /(Rain|Snow) is coming within a couple of hours/.test(L.skyAhead());
       if (soon) {
         asked++;
         for (let m = 0; m < 150; m += 10)
-          if (L.skyAt(G.t + m).rain > 0.08) {
+          if (Math.max(L.skyAt(G.t + m).rain, L.skyAt(G.t + m).snow) > 0.08) {
             right++;
             break;
           }
@@ -183,7 +240,7 @@ const spot = (ok, from) => {
   said = G.log.filter(l => /begun to rain|raining hard/.test(l.text)).length;
   check('rain comes in a real game, and is told', rained > 60 && said > 0 && said < 20, `${said} times`);
   check('what the sky promises comes true', right === asked, `${right} of ${asked}`);
-  check('the clock can say it', /^-?\d+°F, [a-z ]+$/.test(L.skyWords()), L.skyWords());
+  check('the clock can say it', /^-?\d+°F, [a-z, ]+$/.test(L.skyWords()), L.skyWords());
   const s = JSON.parse(JSON.stringify(G));
   for (const p of s.people) delete p.cold;
   for (const t of s.teams) delete t.soak;
