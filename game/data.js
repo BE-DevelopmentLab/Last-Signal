@@ -1039,6 +1039,8 @@ const FIELD = {
   distMax: 26,
   distIn: 14, // and no further back than this indoors, or it would end up out in the yard
   // the head stays under the cross and to one side of it, so that nothing hides what lies ahead. low: how much more above the eyes when crouching
+  wallIn: 0.45, // metres: how far off the outer walls the view stays while they are inside
+  easeIn: [18, 45], // inside: how quickly the spot over the shoulder moves over, and how fast the view comes closer, in map units a second
   nearIn: 5.5, // how close the ceiling may push it
   over: { up: 2.2, side: 2.8, low: 0.8 },
   gunUp: { dist: 9.5, up: 2, side: 3.1 },
