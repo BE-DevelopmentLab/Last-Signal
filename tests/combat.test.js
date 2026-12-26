@@ -171,12 +171,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => bodyStart(true)); // as the button does. The key takes whatever is closest, and their truck may be
   await run(2);
   await shot('5-searching');
-    console.log(
-      'hold',
-      await ev(() =>
-        JSON.stringify([!!F.look, F.tend, F.hot(), F.look && F.look.look, F.deed && F.deed.do, firstHand(), UI.field.tasks.length, lead().v, F.go, !!F.drag]),
-      ),
-    );
   await run(1.4);
   await ev(() => __ls.draw());
   check(
@@ -261,23 +255,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await p.click('.kslot[data-slot=gun]');
     await p.click('.kopen [data-k=ak]');
   }
-    console.log(
-      'uni',
-      await ev(() =>
-        JSON.stringify([
-          UI.kit,
-          !!UI.field,
-          atCamp(kitTeam()),
-          kitTeam().away,
-          G.camp.gear.uni,
-          kitTeam().bag.uni,
-          kitTeam().people.length,
-          dressed(kitTeam()),
-          !!F.loot,
-          document.querySelector('#kit .kside').textContent.slice(0, 300),
-        ]),
-      ),
-    );
   await p.click('[data-uni]');
   check('uniforms can be worn', await ev(() => dressed(G.teams[0])));
   // a listening post

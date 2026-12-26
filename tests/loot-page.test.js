@@ -145,20 +145,6 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
         a.y + a.height / 2 + ((b.y + b.height * fy - a.y - a.height / 2) * i) / 6,
       );
     if (from.includes('nade')) await p.screenshot({ path: `${out}/5-dragging.jpg`, type: 'jpeg', quality: 88 });
-      console.log(
-        from,
-        await ev(() =>
-          JSON.stringify([
-            KIT.drag && KIT.drag.on,
-            KIT.drag && KIT.drag.to,
-            KIT.drag &&
-              document
-                .elementsFromPoint(KIT.drag.x, KIT.drag.y)
-                .slice(0, 4)
-                .map(e => e.tagName + '.' + e.className),
-          ]),
-        ),
-      );
     await p.mouse.up();
   };
   const n0 = await ev(() => kitTeam().bag.nade || 0);
