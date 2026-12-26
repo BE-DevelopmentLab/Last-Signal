@@ -41,7 +41,7 @@ module.exports = (files, extra = '', weather = false) =>
         .flatMap(f => WITH[f] || [f])
         .map(f => fs.readFileSync(g + f, 'utf8'))
         .join('\n') +
-      (weather || !files.includes('sim.js') ? '' : "\n;WX.force='fair';S.living=false") +
+      (weather || !files.includes('sim.js') ? '' : "\n;WX.force='fair';S.living=false;S.choose=false") +
       '\n;return ' +
       extra +
       '})()',
