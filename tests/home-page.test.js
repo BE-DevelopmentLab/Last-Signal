@@ -258,10 +258,10 @@ const ok = (n, v, x = '') => {
   await ev(() => run(0.3));
   await shot('storeroom');
   await ev(() => come());
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   ok('the ruck goes on', await ev(() => packOf(P('rachel')) === 'ruck' && step_() === 'Open the gun cabinet'));
   await ev(() => come());
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   await ev(() => run(0.3));
   ok('the stores open', await ev(() => !$('kit').hidden && step_() === 'Choose a weapon' && $('coach').querySelector('[data-in=ok]').disabled));
   ok('with how each gun shoots', await ev(() => document.querySelectorAll('.kshoot tr').length === 5 && document.querySelector('.kshoot').open));
@@ -303,9 +303,9 @@ const ok = (n, v, x = '') => {
   await ev(() => run(0.3));
   await shot('garage');
   await ev(() => come());
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   ok('at the wheel', await ev(() => !!F.ride && F.ride.kind === 'f150' && step_() === 'Drive out of the garage'));
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   ok('and you stay there', await ev(() => !!F.ride));
   await ev(() => run(3));
   await shot('truck');

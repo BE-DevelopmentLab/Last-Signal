@@ -146,8 +146,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await run(0.3);
   await shot('tied-up');
-  check('the button says so', /Cut Emily .* loose \(E\)/.test(await p.textContent('#facts')));
-  await p.keyboard.press('e');
+  check('the button says so', /Cut Emily .* loose \(F\)/.test(await p.textContent('#facts')));
+  await p.keyboard.press('f');
   await run(5);
   check('loose, and in the group', await ev(() => P('emily').st === 'ok' && F.men.length === 2));
   await shot('loose');

@@ -1,5 +1,5 @@
 // Going through a body by hand. Rules only: nothing here touches the screen.
-// Whoever you lead kneels by a body while E is held (F.tend), and after FIELD.strip seconds knows what is there: F.loot is that body.
+// Whoever you lead kneels by a body while F is held (F.tend), and after FIELD.strip seconds knows what is there: F.loot is that body.
 // What the body has is b.kit, as it always was. Where each thing lies (pockets, pouches, pack) is worked out from that, like layout() does for your own people.
 // Nothing changes hands by itself: bodyTake moves one thing into someone's squares, bodyWear puts it on, bodyLeave lays one of yours down.
 // The automatic player still sends everyone through the bodies at once (F.strip, search in fight.js).
@@ -14,10 +14,16 @@ const bodyAs = k => (k === 'rad' ? (G.camp.scanner || G.teams.some(q => q.bag.sc
       .filter(k => b.kit[k] > 0 && (k === 'rad' || GEAR[k] || HAULS.includes(k)))
       .sort(),
   bodyReach = (L, b) => dist(L, b) < HANDS.body.reach,
-  // the closest body with anything left on it
+  bodyKey = b => gazeAt({ do: 'loot', x: b.x, y: b.y }),
+  // the body you look at with anything left on it, or the closest
   bodyNear = () => {
     const L = lead();
-    return (L && !F.ride && F.bodies.filter(b => b.foe && !b.empty && bodyReach(L, b)).sort((a, b) => dist(a, L) - dist(b, L))[0]) || null;
+    return (
+      (L &&
+        !F.ride &&
+        F.bodies.filter(b => b.foe && !b.empty && bodyReach(L, b)).sort((a, b) => (bodyKey(a) ?? 9) - (bodyKey(b) ?? 9) || dist(a, L) - dist(b, L))[0]) ||
+      null
+    );
   };
 // ---- Things in a building ----
 const SPOT_AS = { ham: 'found', frs: 'foundf' },
@@ -116,7 +122,7 @@ function bodyLayout(b, p) {
   worn.rows.length = worn.h;
   return { grids, put };
 }
-// E held by a body. tap: a button or a finger started it, and it goes on by itself
+// F held by a body. tap: a button or a finger started it, and it goes on by itself
 function bodyStart(tap) {
   const b = bodyNear();
   if (!b || F.hot() || F.men.some(m => m.down)) return false;

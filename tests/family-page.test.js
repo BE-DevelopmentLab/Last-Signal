@@ -223,8 +223,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     Object.assign(lead(), { x: m.x + 5, y: m.y });
     fieldHud();
   });
-  check('on foot, E sits down with them', /Sit down with Emily and Brad/.test(await p.textContent('#facts')), (await p.textContent('#facts')).slice(0, 80));
-  await p.keyboard.press('e');
+  check('on foot, F sits down with them', /Sit down with Emily and Brad/.test(await p.textContent('#facts')), (await p.textContent('#facts')).slice(0, 80));
+  await p.keyboard.press('f');
   check('the scene plays by the fire', (await film()).on);
   await shot('fire');
   await p.keyboard.press('Escape');

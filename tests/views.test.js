@@ -119,7 +119,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     turnView((q.x - V.W / 2) / FIELD.turn / pxPerRad(), (q.y - V.H / 2) / FIELD.turn / pxPerRad());
     V.ads = true;
   });
-  await p.keyboard.press('q');
+  await p.keyboard.press(';');
   await ev(() => {
     F.trigger = true;
   });
@@ -188,7 +188,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => JSON.stringify([G.patrols[0].fight, F.foes.length, F.foes.filter(f => f.seen).length, Math.round(dist(G.patrols[0], lead()))])),
   );
   await shot('8-far');
-  await p.keyboard.press('x');
+  await p.keyboard.press('Tab');
   await ev(() => {
     const t = UI.field;
     t.x = PLACE.RICECREEK.x + 20;

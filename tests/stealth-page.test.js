@@ -104,7 +104,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => pickTeams(['AMANDA']));
   await p.keyboard.press('v');
   await stand(false);
-  await p.keyboard.press('Tab');
+  await p.keyboard.press('`');
   await p.click('[data-rule=attack]');
   await run(0.5);
   await foot('s1-open');

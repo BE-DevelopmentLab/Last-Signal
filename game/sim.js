@@ -3602,7 +3602,7 @@ function campStep(dt) {
         p.wound -= dt * (p.treated ? 1.5 : 0.6) * (atCamp(t) ? (campHas('medic') ? 2 : 1) * healRate() : 1) * (tradesOf(t, 'nurse') ? FOLK.nurse : 1);
         if (p.wound <= 0) {
           p.wound = 0;
-          p.treated = false;
+          p.treated = p.eased = false;
           log('good', `${p.name} is fit again.`);
         }
       }

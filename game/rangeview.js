@@ -183,7 +183,7 @@ function rangeOpen() {
   rangeStart();
   hudKey = '';
   toast(
-    '<b>Firing range.</b> Hold the right mouse button to aim, left to shoot. [ and ] change the weapon, U fits a suppressor, R reloads. Tab opens the list of weapons, V leaves.',
+    '<b>Firing range.</b> Hold the right mouse button to aim, left to shoot. [ and ] change the weapon, U fits a suppressor, R reloads. ` opens the list of weapons, V leaves.',
     9000,
   );
   drawWatch(true);
@@ -309,7 +309,7 @@ function rangeHud() {
     p = P(L.id),
     n = chargesOn(L).length,
     h = [
-      `<span><b>${esc(gunName(p))}</b> ${L.rel > 0 ? 'reloading' : `<span class="mono">${L.mag}</span> loaded`}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="dim small">[ ] weapon, U suppressor${GUNS[p.weapon].sights ? ', O sight' : ''}${GUNS[p.weapon].select ? ', J semi or auto' : ''}, Y armor, R reload</span><button data-a="panel" class="small">${V.panel ? 'Back to shooting' : 'Weapons and settings'} (Tab)</button>`,
+      `<span><b>${esc(gunName(p))}</b> ${L.rel > 0 ? 'reloading' : `<span class="mono">${L.mag}</span> loaded`}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="dim small">[ ] weapon, U suppressor${GUNS[p.weapon].sights ? ', O sight' : ''}${GUNS[p.weapon].select ? ', J semi or auto' : ''}, Y armor, R reload</span><button data-a="panel" class="small">${V.panel ? 'Back to shooting' : 'Weapons and settings'} (\`)</button>`,
       '',
       `<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="do:charge">Place a charge (G)</button><button data-a="toss:nade">Throw a grenade (I)</button>${F.range.night ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">Light (L)</button>` : ''}${n ? '<button data-a="blow">Set off the charge (T)</button>' : ''}<button data-a="map" style="margin-left:auto">Leave the range (V)</button>`,
       '',
