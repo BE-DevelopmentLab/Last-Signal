@@ -547,4 +547,4 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Your own people stand still while they wait: the recorded shifting and looking about is now only for others (`GAIT.calm`), and the head turns a little (`GAIT.nod`).
 - The mouse speed is as it was (Brad: "turn the mouse speed back up to its orignial"). New: however the reports arrive, the mouse turns the view no faster than `FIELD.turnMost`, so a burst after a slow picture cannot spin it.
 - Where a page may not hold the mouse, the pointer at the edge turns the view only for `FIELD.edgeSecs` after the mouse last moved, and only a page inside another page is ever treated that way.
-
+- Inside buildings (Brad, Dec 26: "the only time it gets off is inside of buildings"): the body turned toward the spot the view lands on, and near a wall, seen from over the shoulder, that spot lies up to 14 degrees to one side. Not aiming, they now face the way the view points (`F.heading`); aiming and shooting still go to the spot.
