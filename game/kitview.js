@@ -16,6 +16,8 @@ const KIT_NAME = {
     nade: ['hand grenade', 'hand grenades', 'Thrown on foot with I, or put on the end of a tripwire'],
     smoke: ['smoke grenade', 'smoke grenades', 'Thrown on foot with O, to get away behind'],
     trip: ['tripwire', 'tripwires', 'Put up on foot with U. Needs a hand grenade or a charge on its end'],
+    hatchet: ['hatchet', 'hatchets', 'Hand to hand with M, on a soldier who has seen you. Quick'],
+    fellaxe: ['axe', 'axes', 'Hand to hand with M. Reaches further and lands more surely than the hatchet, and is slow'],
     ...Object.fromEntries(Object.keys(WEARS).map(k => [k, [WEARS[k].name, WEARS[k].many, WEARS[k].does]])),
     soft: ['soft vest', 'soft vests', 'What the police wear: stops handguns and buckshot, no rifle. Light, without pouches'],
     vest: ['plate vest', 'plate vests', 'Not worn, only carried'],
@@ -52,6 +54,8 @@ const KIT_NAME = {
     coat: 'M9 3h6l5 4-1 13H5L4 7zM12 5v15',
     rope: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15l3 5',
     axe: 'M6 21L16 6M13 4l7 5-3 4-6-5z',
+    hatchet: 'M6 21L16 6M13 4l7 5-3 4-6-5z',
+    fellaxe: 'M4 22L17 4M14 2l7 5-3 5-7-5z',
     maps: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
     crank: 'M4 9h14v10H4zM18 14h3v-3M7 9l8-5M7 13h5M7 16h5',
     laptop: 'M5 5h14v10H5zM2 19h20l-2-4H4z',
@@ -245,7 +249,7 @@ function kitWorn(t, p, sure) {
   );
 }
 const does_ = k => esc(WEARS[k].does);
-const KIT_BANGS = ['charge', 'nade', 'smoke', 'trip'];
+const KIT_BANGS = ['charge', 'nade', 'smoke', 'trip', 'hatchet', 'fellaxe'];
 // Charges, grenades and wires are packed one click at a time. When no more can go in, the next click puts them all back
 const moreBangs = (t, k) => G.camp.gear[k] > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR[k].load);
 function kitBang(t, k) {

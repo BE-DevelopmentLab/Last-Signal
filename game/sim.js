@@ -3667,7 +3667,7 @@ function pack(t, item, on) {
       G.camp.reps++;
     }
   }
-  if (['charge', 'nade', 'smoke', 'trip'].includes(item) || WEARS[item]) {
+  if (['charge', 'nade', 'smoke', 'trip', 'hatchet', 'fellaxe'].includes(item) || WEARS[item]) {
     if (on && G.camp.gear[item] > 0) {
       G.camp.gear[item]--;
       t.bag[item] = (t.bag[item] || 0) + 1;

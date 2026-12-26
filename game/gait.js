@@ -168,6 +168,7 @@ function restPose(g) {
     g.bones.rifle.quaternion.copy(g.hold.q);
   }
   if (g.knife) g.knife.visible = false;
+  if (g.blades) for (const k in g.blades) g.blades[k].visible = false;
 }
 
 // ---- The state of a person ----

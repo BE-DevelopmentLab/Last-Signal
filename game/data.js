@@ -152,6 +152,11 @@ const QUIET = {
   // less when you are wounded, and again with a bad arm. breaks: how far through they tear loose when it fails. blow: what that costs you. stun: seconds
   // you cannot shoot after it. shove: how far you are thrown back. noise: how close other soldiers hear the struggle. fall: as for the knife, once
   // they are down. gap: how close you stand
+  // from the front, with a hatchet or an axe, on a soldier who has seen you: it kills. reach: how close. secs: the whole swing. lands: how far through
+  // it the blade arrives, or is caught. odds: the chance for an ordinary person. gap: how close you stand. The rest is as for bare hands, in tackle
+  hatchet: { reach: 10, secs: 1, lands: 0.55, odds: 0.6, gap: 3.6, noise: 45, fall: 30 },
+  fellaxe: { reach: 13, secs: 1.5, lands: 0.6, odds: 0.72, gap: 5, noise: 45, fall: 30 },
+  blades: { hatchet: 1, fellaxe: 1 }, // by the woodpile at the beginning
   tackle: {
     reach: 10,
     secs: 1.7,
@@ -1170,6 +1175,8 @@ const GEAR = {
   nade: { name: 'hand grenade', many: 'hand grenades', load: 0.5 }, // this and the next two: see AMBUSH
   smoke: { name: 'smoke grenade', many: 'smoke grenades', load: 0.5 },
   trip: { name: 'tripwire', many: 'tripwires', load: 0.5 },
+  hatchet: { name: 'hatchet', many: 'hatchets', load: 0.5, size: [1, 2] }, // this and the next: hand to hand, see QUIET.hatchet
+  fellaxe: { name: 'axe', many: 'axes', load: 1.5, size: [1, 4] },
 };
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
 const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
@@ -2048,6 +2055,8 @@ const CARRY = {
     nade: 1,
     smoke: 1,
     trip: 1,
+    hatchet: 3,
+    fellaxe: 5,
   },
   easy: 30, // pounds that slow nobody down
   slow: 0.007, // share of their pace lost for each pound above that

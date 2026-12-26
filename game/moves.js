@@ -684,6 +684,118 @@ const TAKE = {
   pinSecs: 1.1,
   reelSecs: 0.8,
 };
+// Striking with a hatchet or an axe (hackStep in quiet.js): back over the right shoulder, a step in, down through where the neck meets the shoulder, and
+// on past. The axe takes both hands. dir is where the handle points from the hand: [left, up, ahead]
+const CHOP = {
+  hatchet: [
+    { t: 0, hip: [0, 8.8, 0], top: [0.1, 0, 0], l: [1.1, 1, 0.8], r: [-1.1, 1, -0.6], hr: [-2.6, 10.5, 2.4], hl: [2, 10.5, 2.6], dir: [0, 0.6, 0.8] },
+    {
+      t: 0.32,
+      hip: [0, 8.9, -0.4],
+      top: [-0.18, -0.45, 0],
+      l: [1.1, 1, 1],
+      r: [-1.3, 1, -1.2],
+      hr: [-3.2, 15.6, -1.4],
+      hl: [2.2, 11.5, 3.4],
+      dir: [0, 0.75, -0.65],
+      head: 0.1,
+    },
+    {
+      t: 0.55,
+      hip: [0, 8.1, 1.8],
+      top: [0.42, 0.4, 0.05],
+      l: [1.1, 1, 3.4],
+      r: [-1.3, 1, -1.4],
+      toe: [0, 0.5],
+      hr: [-0.6, 11, 5.6],
+      hl: [2.6, 9, 1.2],
+      dir: [0.1, 0.25, 0.95],
+      head: -0.2,
+    },
+    {
+      t: 0.75,
+      hip: [0, 7.8, 2.1],
+      top: [0.62, 0.6, 0.08],
+      l: [1.1, 1, 3.5],
+      r: [-1.3, 1, -1.2],
+      toe: [0, 0.5],
+      hr: [1, 6.4, 4.6],
+      hl: [2.8, 8.4, 0.6],
+      dir: [0.3, -0.55, 0.75],
+      head: -0.3,
+    },
+    { t: 1, hip: [0, 8.7, 1], top: [0.15, 0.1, 0], l: [1.1, 1, 2], r: [-1.2, 1, -0.6], hr: [-2.2, 8.6, 2.6], hl: [2.2, 9.5, 2], dir: [0, 0.3, 0.95] },
+  ],
+  fellaxe: [
+    { t: 0, hip: [0, 8.8, 0], top: [0.1, 0, 0], l: [1.1, 1, 0.8], r: [-1.1, 1, -0.6], hr: [-1.6, 9.5, 2.8], hl: [0.6, 11.5, 3.6], dir: [0.35, 0.7, 0.6] },
+    {
+      t: 0.38,
+      hip: [0, 8.9, -0.6],
+      top: [-0.22, -0.55, 0],
+      l: [1.1, 1, 1.2],
+      r: [-1.4, 1, -1.6],
+      hr: [-2.6, 13.6, -0.6],
+      hl: [-1.4, 15.4, -1.6],
+      dir: [0.2, 0.6, -0.78],
+      head: 0.15,
+    },
+    {
+      t: 0.6,
+      hip: [0, 8, 2],
+      top: [0.5, 0.35, 0.05],
+      l: [1.1, 1, 3.8],
+      r: [-1.4, 1, -1.6],
+      toe: [0, 0.5],
+      hr: [-0.8, 9.4, 4.2],
+      hl: [-0.2, 11, 5.6],
+      dir: [0.15, 0.4, 0.9],
+      head: -0.2,
+    },
+    {
+      t: 0.8,
+      hip: [0, 7.4, 2.4],
+      top: [0.75, 0.5, 0.08],
+      l: [1.1, 1, 3.9],
+      r: [-1.4, 1, -1.4],
+      toe: [0, 0.6],
+      hr: [0.2, 5.6, 3.6],
+      hl: [1, 4.6, 5],
+      dir: [0.2, -0.5, 0.85],
+      head: -0.3,
+    },
+    { t: 1, hip: [0, 8.6, 1.2], top: [0.2, 0.1, 0], l: [1.1, 1, 2.2], r: [-1.2, 1, -0.6], hr: [-1.4, 8, 2.6], hl: [0.4, 9.6, 3.6], dir: [0.3, 0.6, 0.7] },
+  ],
+  // the handle, from below the hand to the head, and the head: [long, deep], and how far up the handle the other hand is
+  make: { hatchet: [-0.7, 3.1, 1, 1.5, 0], fellaxe: [-1.4, 7, 1.25, 2.1, 2.6] },
+};
+function giveBlade(g, kind, show) {
+  g.blades = g.blades || {};
+  for (const k in g.blades) if (k !== kind) g.blades[k].visible = false;
+  if (!g.blades[kind]) {
+    if (!show) return null;
+    const o = (g.blades[kind] = new THREE.Group()),
+      [z0, z1, long, deep] = CHOP.make[kind],
+      put = (geo, m, y, z) => {
+        const q = new THREE.Mesh(geo, m);
+        q.position.set(0, y, z);
+        q.castShadow = true;
+        o.add(q);
+      };
+    put(B3(0.26, 0.36, z1 - z0), rmat('axehaft', { color: '#a5814f', roughness: 0.85 }), 0, (z0 + z1) / 2);
+    put(B3(0.3, deep * 0.45, long), rmat('axehead', { color: '#5c6164', roughness: 0.5, metalness: 0.6 }), -deep * 0.12, z1 - long * 0.6);
+    put(B3(0.1, deep * 0.6, long * 1.15), rmat('axeedge', { color: '#a9afb2', roughness: 0.3, metalness: 0.75 }), -deep * 0.62, z1 - long * 0.6);
+    g.top.add(o);
+  }
+  g.blades[kind].visible = show;
+  return g.blades[kind];
+}
+function holdBlade(g, o, dir) {
+  g.top.updateMatrixWorld(true);
+  gripOn(g, 'r', dir, 1);
+  g.top.updateMatrixWorld(true);
+  palmAt(g, 'r', o.position);
+  o.quaternion.setFromUnitVectors(OUTZ, MV[0].fromArray(dir).normalize());
+}
 function giveKnife(g, show) {
   if (!g.knife) {
     if (!show) return;
@@ -720,6 +832,7 @@ function holdKnife(g, dir) {
 function actOf(m) {
   if (m.over) return { name: 'over', t: m.over.t, p: m.over };
   const D = F.deed;
+  if (D && D.do === 'hack' && D.who === m.id) return { name: 'hack', t: D.at, blade: D.blade, D };
   // taken down from the front: quiet.js
   if (m.tk && m.tk.by == null) return { name: 'thrown', t: m.tk.at, kind: m.tk.kind };
   if (m.tk && D && D.do === 'tackle' && D.who === m.id) return { name: 'tackle', t: D.at, kind: D.kind };
@@ -760,7 +873,7 @@ function moveStep(g, m, dt, w) {
     A.act = now.name;
     A.last = now;
   }
-  const inTime = { over: 14, held: 9, knife: 9, lay: 9, tackle: 12, thrown: 12 }[A.act] || 9,
+  const inTime = { over: 14, held: 9, knife: 9, lay: 9, tackle: 12, thrown: 12, hack: 14 }[A.act] || 9,
     want = now ? 1 : 0;
   A.k = dt ? clamp(A.k + (want - A.k) * (1 - Math.exp(-dt * (want ? inTime : 8))), 0, 1) : want;
   const q = now || A.last;
@@ -784,7 +897,35 @@ function moveStep(g, m, dt, w) {
     strikePose(g, P, A.k, g.hold ? (g.hold.short ? C.short : C.run) : null, g.hold ? 'r' : '');
   } else if (q.name === 'held') strikePose(g, poseAt(KNIFE.foe, q.t), A.k, C.front);
   else if (q.name === 'thrown') strikePose(g, poseAt(TAKE[q.kind].foe, q.t), A.k, C.front);
-  else if (q.name === 'tackle') strikePose(g, poseAt(TAKE[q.kind].me, q.t), A.k, C.sling);
+  else if (q.name === 'hack') {
+    const L = CHOP[q.blade],
+      P = poseAt(L, q.t);
+    let i = 0;
+    while (i < L.length - 2 && q.t > L[i + 1].t) i++;
+    const u = sstep(L[i].t, L[i + 1].t, clamp(q.t, L[i].t, L[i + 1].t)),
+      dir = L[i].dir.map((v, j) => lerp(v, L[i + 1].dir[j], u)),
+      two = CHOP.make[q.blade][4];
+    if (!two) delete P.hl;
+    strikePose(g, P, A.k, C.sling, two ? 'l' : '');
+    const o = giveBlade(g, q.blade, A.k > 0.25);
+    if (o && o.visible) {
+      holdBlade(g, o, dir);
+      if (two) {
+        // the other hand further up the handle
+        g.updateMatrixWorld(true);
+        const up = MV[1].set(0, 0, two).applyQuaternion(o.quaternion).add(o.position);
+        reachFor(g, 'l', up, 1);
+      }
+      if (q.D.hit && !q.D.bled && typeof strikeFx === 'function') {
+        // where the edge is when it lands
+        q.D.bled = true;
+        g.updateMatrixWorld(true);
+        const at = o.localToWorld(new THREE.Vector3(0, -1, CHOP.make[q.blade][1] - 0.6)),
+          way = new THREE.Vector3(0, -0.5, 1).applyQuaternion(g.getWorldQuaternion(MQ[0])).normalize();
+        strikeFx({ p: at, n: way.clone().negate(), mat: 'flesh' }, { gun: 'bow', who: m }, 0, way);
+      }
+    }
+  } else if (q.name === 'tackle') strikePose(g, poseAt(TAKE[q.kind].me, q.t), A.k, C.sling);
   else if (q.name === 'pin') strikePose(g, poseAt(TAKE.pin[q.kind], q.t), A.k, C.sling);
   else if (q.name === 'reel') strikePose(g, poseAt(TAKE.reel, q.t), A.k, g.hold ? (g.hold.short ? C.short : C.low) : null, g.hold ? 'r' : '');
   else {

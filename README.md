@@ -496,3 +496,12 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Rules: `tackleNear`, `tackleOdds`, `tackleStart`, `tackleStep` in `quiet.js`, offered through `handsNear` in `hands.js`. Pictures: `TAKE` in `moves.js`, the fall is `FALL.by.throw` in `dying.js`.
 
 **A steadier walk without a weapon (Dec 25, 2026):** Brad, about the intro: "it looks like he is literally going to fall over". People with free hands were given all of the recorded rocking of the chest, up to 16 degrees forward and 14 to one side in every stride at a jog; with a weapon in the hands it was already cut down. Now 40% of it is kept (`GAIT.rock`, Claude's choice), and the turn of the shoulders with the arms stays whole. `node tests/gait-page.test.js` checks that the chest stays within 9 degrees of upright at a jog.
+
+**The hatchet and the axe (Dec 25, 2026):** Brad: "Add hatchet and axe to hand to hand weapons." How they work is Claude's choice (`QUIET.hatchet`, `QUIET.fellaxe` in `data.js`).
+
+- One of each lies by the woodpile at the beginning (older saves get them too). They are packed on the Kit screen like grenades: the hatchet weighs 3 pounds, the axe 5 and takes three times the room.
+- With one in the pack, M strikes a soldier who has seen you and stands within arm's reach. Where bare hands (E) leave a prisoner, the blade kills. From behind, on someone who has not noticed you, it is still the knife.
+- The hatchet takes one second and works 60% of the time; the axe reaches a little further, works 72% of the time and takes a second and a half. More for Derek and Brad and against a soldier who is busy, less when you are wounded, as with bare hands. The hatchet is used when both are in the pack.
+- A blow that is caught goes like a failed takedown: you are thrown back, lose 18 health, and the patrol knows. Soldiers within 45 hear it either way.
+- The intro's storeroom hatchet (`HOME_GEAR.axe`) is still only something to pack; the new keys are `hatchet` and `fellaxe`, because everything in `HOME_GEAR` is taken out of `GEAR` when the intro ends.
+- Rules: `bladeOf`, `hackNear`, `hackOdds`, `hackStart`, `hackStep` in `quiet.js`. Pictures: `CHOP`, `giveBlade` in `moves.js`, the fall is `FALL.by.chop`.

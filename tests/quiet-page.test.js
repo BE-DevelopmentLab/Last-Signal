@@ -202,6 +202,37 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     delete L.lost;
     F.caught.length = 0;
   });
+  // ---- With a hatchet ----
+  const chop = await ev(() => {
+    squad(2, [
+      [0, 7, Math.PI],
+      [70, 130],
+    ]);
+    const L = lead(),
+      f = F.foes[0];
+    f.h = Math.atan2(L.x - f.x, L.y - f.y);
+    f.cd = 9;
+    F.t.bag.hatchet = 1;
+    const n = F.bodies.length,
+      offer = handsNear().find(o => o.do === 'hack'),
+      rnd = Math.random;
+    Math.random = () => 0;
+    fieldKey('m');
+    Math.random = rnd;
+    const began = !!F.deed && F.deed.do === 'hack';
+    let seen = false;
+    for (let i = 0; i < 50; i++) {
+      F.foes.forEach(o => (o.cd = 9));
+      fStep(1 / 30);
+      __ls.draw();
+      seen = seen || people.some(p => p.g.blades && p.g.blades.hatchet && p.g.blades.hatchet.visible);
+    }
+    F.t.bag.hatchet = 0;
+    return { offer: offer && offer.label, began, seen, dead: f.dead, bodies: F.bodies.length - n, caught: F.caught.length };
+  });
+  await shot('hatchet');
+  check('M strikes a soldier who faces you with the hatchet, and it is in the hand', !!chop.offer && chop.began && chop.seen, JSON.stringify(chop));
+  check('and that soldier is dead, not a prisoner', chop.dead && chop.bodies === 1 && chop.caught === 0, JSON.stringify(chop));
   // ---- The bow ----
   await ev(() => {
     squad(2, [
