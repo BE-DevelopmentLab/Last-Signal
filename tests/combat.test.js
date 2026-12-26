@@ -214,8 +214,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await p.click('[data-kit-open]');
   await shot('9-gear');
-  await p.click('.kslot[data-slot=gun]');
-  await p.click('.kopen [data-k=ak]');
+  // whoever took up an AK in the fight has one, and is rightly not offered another
+  if (await ev(() => P(KIT.who).weapon !== 'ak')) {
+    await p.click('.kslot[data-slot=gun]');
+    await p.click('.kopen [data-k=ak]');
+  }
   await p.click('[data-uni]');
   check('uniforms can be worn', await ev(() => dressed(G.teams[0])));
   // a listening post

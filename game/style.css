@@ -1318,7 +1318,7 @@ select[data-want] {
 }
 .kslot {
   display: grid;
-  grid-template-rows: auto 30px auto;
+  grid-template-rows: auto 40px auto;
   justify-items: center;
   gap: 2px;
   min-width: 0;
@@ -1353,7 +1353,7 @@ select[data-want] {
 }
 .kslot img {
   max-width: 100%;
-  max-height: 30px;
+  max-height: 40px;
 }
 .kslot span {
   max-width: 100%;
@@ -1589,7 +1589,7 @@ button.kthing[data-thing] {
 .ktile {
   position: relative;
   display: grid;
-  grid-template-rows: 60px auto;
+  grid-template-rows: 70px auto;
   justify-items: center;
   align-items: center;
   flex: 1 0 calc(84px * var(--text));
@@ -1619,7 +1619,7 @@ button.kthing[data-thing] {
   border-color: var(--acc);
 }
 .kshape {
-  --sq: 19px;
+  --sq: min(34px, calc(66px / var(--h)), calc(120px / var(--w)));
   display: grid;
   place-items: center;
   width: calc(var(--sq) * var(--w));
@@ -1637,6 +1637,15 @@ button.kthing[data-thing] {
 }
 .kshape img {
   width: 100%;
+  height: 100%;
+}
+/* a picture of the thing needs no coloured square behind it, and only a dark one in a pack */
+#kit .kthing:has(img):not(.on) {
+  background: #212b29;
+}
+#kit .kshape:has(img) {
+  background: none;
+  border-color: transparent;
 }
 .kside h4 {
   margin-top: 10px !important;

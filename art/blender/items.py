@@ -196,7 +196,7 @@ def tops(r, long, z, half, n=2, x=0.0, a=0.0):
         cube(dark(), (x + long * 0.12, s * half * 0.75, z - r * 0.4), (long * 0.33, 0.0008, r * 0.9), (s * 0.35, 0, 0), 0.0004)
 
 
-@item(1, 1, az=-74, el=10, roll=0)
+@item(1, 1, az=-74, el=10, roll=0, light=1.7)
 def mag_pistol():
     m = black()
     with made() as L:
@@ -207,21 +207,21 @@ def mag_pistol():
     group(L.o, (0, 0, 0), (0, 0.6, 0))
 
 
-@item(1, 2, az=-80, el=8)
+@item(1, 2, az=-80, el=8, light=1.7)
 def mag_ar15():
-    m = metal('alu', '#5d5f60', 0.42, 0.45, '#33302b')
+    m = metal('alu', '#7b7e82', 0.42, 0.4, '#33302b')
     curved(m, 0.061, 0.17, 0.0115, 0.32, ribs=(-0.28, 0.02, 0.3), lean=-0.02, plate=0.007)
     tops(0.0048, 0.056, 0.004, 0.0115, 2)
 
 
-@item(1, 2, az=-80, el=8)
+@item(1, 2, az=-80, el=8, light=1.7)
 def mag_ak():
     m = metal('blued', '#3f4245', 0.38, 0.55, '#5a3a22')
     curved(m, 0.066, 0.19, 0.0125, 0.62, ribs=(-0.3, 0.02, 0.33), lean=0.05, plate=0.006)
     tops(0.0056, 0.055, 0.004, 0.0125, 2)
 
 
-@item(1, 2, az=-80, el=8)
+@item(1, 2, az=-80, el=8, light=1.7)
 def mag_m110():
     m = black()
     curved(m, 0.078, 0.145, 0.0125, 0.03, ribs=(-0.3, 0.32), plate=0.012)
@@ -230,7 +230,7 @@ def mag_m110():
     tops(0.006, 0.07, 0.005, 0.0125, 2)
 
 
-@item(1, 2, az=-80, el=8)
+@item(1, 2, az=-80, el=8, light=1.7)
 def mag_svd():
     m = metal('blued', '#45484a', 0.38, 0.5, '#5a3a22')
     curved(m, 0.078, 0.12, 0.012, 0.2, plate=0.005)
@@ -240,7 +240,7 @@ def mag_svd():
     tops(0.0061, 0.075, 0.005, 0.012, 2)
 
 
-@item(2, 2, az=-76, el=12)
+@item(2, 2, az=-76, el=12, light=1.7)
 def mag_rpk():
     m = metal('blued', '#3d4043', 0.36, 0.5, '#5a3a22')
     o = lathe(m, [(0, -0.03), (0.052, -0.03), (0.062, -0.027), (0.0635, -0.023), (0.0635, 0.023), (0.062, 0.027), (0.052, 0.03), (0, 0.03)], 72)
@@ -779,19 +779,35 @@ def rope():
     twist(fine(w, 0.0035), r)
 
 
-@item(1, 3, az=-90, el=0, roll=8)
-def axe():
+def chopper(long, k, head, lace=True):
+    """An axe standing on its handle. long: the handle. k: how big the head is."""
     w = timber('ash', '#b98d55', '#8a5f33')
-    P = [(-0.0135, 0.02), (-0.012, 0.36), (0.012, 0.36), (0.0145, 0.2), (0.0175, 0.09), (0.0235, 0.03), (0.026, 0.0), (0.012, -0.008), (-0.006, 0.0)]
+    P = [(-0.0135, 0.02), (-0.012, long), (0.012, long), (0.0145, long * 0.55), (0.0175, long * 0.25), (0.0235, 0.03), (0.026, 0.0), (0.012, -0.008), (-0.006, 0.0)]
     outline(w, P, 0.0095, bevel=0.0055, seg=4)
-    h = paint('head', '#a3291c', '#30100b', 0.5, 0.7, '#8c8d8d', 0.1)
     s = metal('edge', '#c3c5c6', 0.2, 0.25)
-    outline(h, [(0.026, 0.312), (0.028, 0.36), (-0.02, 0.362), (-0.05, 0.372), (-0.05, 0.292), (-0.028, 0.3), (-0.012, 0.31)], 0.0115, bevel=0.003, seg=3)
-    outline(s, [(-0.046, 0.3725), (-0.074, 0.386), (-0.0795, 0.335), (-0.076, 0.274), (-0.046, 0.2905)], 0.0055, bevel=0.005, seg=3)
-    cube(s, (0.028, 0, 0.336), (0.004, 0.012, 0.0235), bevel=0.002)
-    cube(w, (0, 0, 0.364), (0.011, 0.007, 0.004), bevel=0.002)
-    tube(ink(), (0.012, -0.01, 0.018), (0.012, 0.01, 0.018), 0.0035, 14)
-    line(paint('lace', '#5a3a20', rough=0.9), [(0.012, -0.012, 0.018), (0.03, -0.016, 0.0), (0.03, -0.012, -0.03), (0.012, -0.01, -0.035), (0.004, -0.011, -0.01), (0.012, -0.012, 0.018)], 0.0022)
+    z = long - 0.024 * k
+    outline(head, [(0.026 * k, z - 0.024 * k), (0.028 * k, z + 0.024 * k), (-0.02, z + 0.026 * k), (-0.05 * k, z + 0.036 * k), (-0.05 * k, z - 0.044 * k), (-0.028, z - 0.036 * k), (-0.012, z - 0.026 * k)], 0.0115 * k, bevel=0.003, seg=3)
+    outline(s, [(-0.046 * k, z + 0.0365 * k), (-0.074 * k, z + 0.05 * k), (-0.0795 * k, z - 0.001), (-0.076 * k, z - 0.062 * k), (-0.046 * k, z - 0.0455 * k)], 0.0055 * k, bevel=0.005 * k, seg=3)
+    cube(s, (0.028 * k, 0, z), (0.004, 0.012 * k, 0.0235 * k), bevel=0.002)
+    cube(w, (0, 0, long + 0.004), (0.011, 0.007, 0.004), bevel=0.002)
+    if lace:
+        tube(ink(), (0.012, -0.01, 0.018), (0.012, 0.01, 0.018), 0.0035, 14)
+        line(paint('lace', '#5a3a20', rough=0.9), [(0.012, -0.012, 0.018), (0.03, -0.016, 0.0), (0.03, -0.012, -0.03), (0.012, -0.01, -0.035), (0.004, -0.011, -0.01), (0.012, -0.012, 0.018)], 0.0022)
+
+
+@item(1, 3, az=-90, el=0, roll=8)
+def axe():  # the one in the storeroom at home
+    chopper(0.36, 1.0, paint('head', '#a3291c', '#30100b', 0.5, 0.7, '#8c8d8d', 0.1))
+
+
+@item(1, 2, az=-90, el=0, roll=14)
+def hatchet():
+    chopper(0.3, 1.0, metal('head', '#5a5c5e', 0.4, 0.6, '#4b3322'))
+
+
+@item(1, 4, az=-90, el=0, roll=5)
+def fellaxe():
+    chopper(0.78, 1.45, metal('head', '#4f5153', 0.42, 0.65, '#4b3322'), lace=False)
 
 
 @item(1, 2, az=-90, el=8)
@@ -900,6 +916,7 @@ def gun(name):
         d = json.load(open(os.path.join(OUT, 'gun_' + name + '.json')))
         P = np.array(d['P'], F).reshape(-1, 3)
         C, K = np.array(d['C'], F).reshape(-1, 3), np.array(d['K'], F).reshape(-1, 2)[:, 0].round().astype(int)
+        C = np.where(C <= 0.04045, C / 12.92, ((C + 0.055) / 1.055) ** 2.4).astype(F)  # written there as they look, not as light
         # there: z along the barrel, y up. Here the muzzle points left
         V = np.stack([-P[:, 2], -P[:, 0], P[:, 1]], 1)
         T = np.arange(len(V)).reshape(-1, 3)
@@ -924,15 +941,15 @@ def gun(name):
             col = m.node('ShaderNodeAttribute', attribute_name='Col').outputs[0]
             n, fine = m.noise(38, 6, 0.65), m.noise(500, 3)
             if k == 0:  # blued or parkerized steel
-                c = m.mix(m.mul(m.ramp(n, 0.45, 0.75), 0.3), m.mix(0.1, col, '#a6adb5'), '#17120f')
+                c = m.mix(m.mul(m.ramp(n, 0.45, 0.75), 0.3), m.mix(0.22, col, '#a6adb5'), '#17120f')
                 c = m.mix(m.mul(m.ramp(m.noise(140, 4, 0.7, (0.3, 3, 3)), 0.62, 0.8), 0.35), c, '#9d9fa0')
                 mat = m.done(c, m.ramp(n, 0.3, 0.7, 0.32, 0.5), 0.85, fine, 0.08, 0.0004)
             elif k == 1:
-                c = m.mix(m.mul(m.ramp(n, 0.6, 0.85), 0.2), col, '#77797a')
+                c = m.mix(m.mul(m.ramp(n, 0.6, 0.85), 0.2), m.mix(0.12, col, '#9aa0a4'), '#77797a')
                 mat = m.done(c, m.ramp(n, 0.3, 0.7, 0.5, 0.68), 0, fine, 0.3, 0.0005)
             elif k == 2:
                 g = m.noise(26, 8, 0.62, (0.7, 8, 8), 0.6)
-                c = m.mix(m.ramp(g, 0.3, 0.7), m.mix(0.12, col, '#c97a3c'), m.mix(0.6, col, '#1c0f07'))
+                c = m.mix(m.ramp(g, 0.3, 0.7), m.mix(0.35, col, '#c97a3c'), m.mix(0.5, col, '#1c0f07'))
                 mat = m.done(c, m.ramp(g, 0.3, 0.7, 0.24, 0.4), 0, g, 0.12, 0.0006)
             elif k == 3:
                 mat = m.done(m.mix(m.mul(m.ramp(n, 0.45, 0.75), 0.4), col, '#3a2c1c'), 0.25, 1.0, fine, 0.06, 0.0004)
@@ -947,7 +964,7 @@ def gun(name):
 
 GUNS = {'ak': (6, 2), 'm4': (6, 2), 'rpk': (7, 2), 'pkm': (8, 3), 'm249': (7, 3), 'm110': (7, 2), 'svd': (8, 2), 'ar15': (6, 2), 'rifle': (6, 2), 'shotgun': (6, 2), 'lever': (6, 2), 'pistol': (2, 1)}
 for k, (w, h) in GUNS.items():
-    ITEMS[k] = (w, h, dict(az=-90, el=6, margin=0.03, light=1.1), gun(k))
+    ITEMS[k] = (w, h, dict(az=-90, el=6, margin=0.03, light=1.5), gun(k))
 
 
 @item(6, 2, az=-90, el=4)

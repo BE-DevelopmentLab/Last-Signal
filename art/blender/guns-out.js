@@ -5,7 +5,15 @@ const fs = require('fs'),
   vm = require('vm'),
   out = process.argv[2],
   THREE = require(path.join(__dirname, '../../node_modules/three'));
-const box = { THREE, FXZ: new THREE.Vector3(0, 0, 1), FXY: new THREE.Vector3(0, 1, 0), lit: m => m, clamp: (v, a, b) => (v < a ? a : v > b ? b : v), lerp: (a, b, t) => a + (b - a) * t, console };
+const box = {
+  THREE,
+  FXZ: new THREE.Vector3(0, 0, 1),
+  FXY: new THREE.Vector3(0, 1, 0),
+  lit: m => m,
+  clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+  lerp: (a, b, t) => a + (b - a) * t,
+  console,
+};
 vm.createContext(box);
 vm.runInContext(
   fs.readFileSync(path.join(__dirname, '../../game/guns.js'), 'utf8') + '\nthis.go = { GUN_MAKE, GUN_SIGHT, SIGHT_AT, SIGHT_MAKE, GunShape };',
