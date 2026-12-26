@@ -1,7 +1,7 @@
 // Going through a body by hand, without a screen: the hold, the bags, and one thing at a time into your own squares. node loot.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,P,F,FIELD,HANDS,CARRY,WEARS,GEAR,fEnter,fStep,fLeave,lead,ensureFoes,killFoe,layout,sizeOf,ROADS,woodAt,riverD,bodyNear,bodyStart,bodyLayout,bodyBags,bodyKeys,bodyTake,bodyWear,bodyLeave,bodyShut,sumHaul,get G(){return G}}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,P,F,FIELD,HANDS,CARRY,WEARS,GEAR,fEnter,fStep,fLeave,lead,ensureFoes,killFoe,layout,sizeOf,ROADS,woodAt,riverD,bodyNear,bodyStart,bodyLayout,bodyBags,bodyKeys,bodyTake,bodyWear,bodyLeave,bodyShut,sumHaul,S,HOUSES,openHouse,syncHouses,houseAt,handsNear,handsDo,spotsLeft,houseSpots,houseKit,houseLeft,ownerOf,sumRoom,PLACE,get G(){return G}}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -145,6 +145,97 @@ const count = (o, k) => o.put.filter(q => q.k === k).length;
   F.strip = true;
   run(L.FIELD.strip + 3);
   check('everyone through the bodies at once, as before', b.empty && !F.strip && t.carry.ammo > 0, [b.empty, F.strip, t.carry.ammo, b.look].join());
+}
+// ---- A desk or a shelf: what a search finds waits in it ----
+{
+  scene({});
+  F.bodies = [];
+  L.S.choose = true;
+  const h = L.HOUSES.find(o => o.b.kind === 'store'),
+    m = F.men[0],
+    p = P(m.id);
+  G.stock.STORE = { food: 9, batt: 3, ammo: 2 };
+  L.openHouse(h);
+  L.syncHouses();
+  const s = h.spots[0],
+    at = 's' + s.k;
+  Object.assign(m, { x: s.stand.x, y: s.stand.y });
+  Object.assign(t, { x: m.x, y: m.y });
+  run(0.1);
+  check('inside the store', L.houseAt(m) === h);
+  const q = L.handsNear().find(o => o.spot === s);
+  check('the thing says to hold E', !!q && /\(hold E\)/.test(q.label), q && q.label);
+  const had = JSON.stringify([t.bag, t.carry]);
+  F.tend = true;
+  L.handsDo('spot');
+  run(1);
+  F.tend = false;
+  run(0.2);
+  check('letting go of E stops the search', !F.deed && !F.loot && L.spotsLeft(h).includes(s));
+  // searched until something is found, so that chance does not decide the test
+  let n = 0;
+  F.tend = true;
+  for (const o of h.spots) {
+    Object.assign(m, { x: o.stand.x, y: o.stand.y });
+    run(0.1);
+    if (!L.handsNear().some(i => i.spot === o)) continue;
+    L.handsDo('spot');
+    if (F.deed) F.deed.spot = o;
+    run(4);
+    n++;
+    if (F.loot) break;
+  }
+  check('held to the end, what it holds is laid out', !!F.loot && F.loot.house === h, `after ${n}`);
+  check('and nothing was taken by itself', JSON.stringify([t.bag, t.carry]) === had && Object.values(G.stock.STORE).reduce((a, b) => a + b) === 14);
+  const o = L.bodyLayout(F.loot, p),
+    one = o.put[0];
+  check(
+    'the thing that was searched is one bag, standing open',
+    o.grids.length === 1 && F.loot.open[o.grids[0].at] === true && o.put.length > 0,
+    o.grids.map(g => g.name).join(),
+  );
+  const stock0 = G.stock.STORE[one.k],
+    c0 = t.carry[one.as] || 0;
+  check('one thing is taken', L.bodyTake(t, p, F.loot, one.k, null, one.at) === null && (t.carry[one.as] || 0) === c0 + 1);
+  check('and the place has one less', G.stock.STORE[one.k] === stock0 - 1);
+  const rest = L.houseLeft(h);
+  // the others can go on searching, and what is left stays where it is
+  const m0 = { x: m.x, y: m.y };
+  m.x += 400;
+  m.y += 400;
+  said = [];
+  run(0.3);
+  check('leaving the building shuts it', !F.loot);
+  check(
+    'the report says what was taken and what was left',
+    /Searched .*Took 1 .*/.test(t.obs.map(e => e.text).join(' ')) && (!Object.keys(rest).length || /Left there: /.test(t.obs.map(e => e.text).join(' '))),
+    t.obs.map(e => e.text).pop(),
+  );
+  Object.assign(m, m0);
+  run(0.1);
+  if (Object.keys(rest).length) {
+    const again = L.handsNear().find(i => i.spot && /again/.test(i.label));
+    check(
+      'what was left can be gone through again',
+      !!again,
+      L.handsNear()
+        .map(i => i.label)
+        .join('; '),
+    );
+    L.handsDo('spot');
+    run(L.HANDS.body.again + 0.3);
+    check('and opens quickly', !!F.loot && JSON.stringify(L.houseLeft(h)) === JSON.stringify(rest));
+    // the place is emptied by others meanwhile
+    for (const k in G.stock.STORE) G.stock.STORE[k] = 0;
+    check('a place that was emptied meanwhile has nothing in its drawers', !L.houseSpots(h).length && !L.bodyLayout(F.loot, p).put.length);
+  }
+  // one of yours laid down
+  G.stock.STORE = { food: 0, batt: 0, ammo: 0 };
+  t.bag.nade = 1;
+  const mine = L.layout(t).on[p.id].put.find(i => i.k === 'nade');
+  if (!F.loot) F.loot = h.loot;
+  check('one of yours can be left in it', L.bodyLeave(t, p, F.loot, mine) === null && !t.bag.nade && L.houseLeft(h).nade === 1);
+  L.S.choose = false;
 }
 console.log(bad ? `${bad} FAILED` : 'all ok');
 process.exit(bad ? 1 : 0);

@@ -447,7 +447,10 @@ function fieldKey(k, e) {
     if (e && e.repeat) return false;
     const q = F.men.some(m => m.down) ? null : firstHand();
     if (q && q.do === 'loot') bodyStart(false);
-    else if (q) fieldAct('do:' + q.do);
+    else if (q) {
+      fieldAct('do:' + q.do);
+      if (F.deed) F.deed.tap = false;
+    }
     return false;
   } else if (k === 'n') otherWeapon();
   else if (k === 'j') {
@@ -732,6 +735,7 @@ function fieldAct(o) {
         t.work = 0;
       }
       handsDo(o.slice(3));
+      if (F.deed) F.deed.tap = true; // a click or a finger cannot be held like a key
     }
     if (w) toast(esc(w), 5000);
     fieldHud();
