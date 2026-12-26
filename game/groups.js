@@ -430,7 +430,8 @@ function chooseLeader(town, i, o = {}) {
 // ---------- A group on its own ----------
 function groupFree(g, t) {
   t.people = t.people.filter(i => !g.people.includes(i));
-  const k = g.had;
+  // the radio they came with, or a spare of the team's if they had none
+  const k = g.had || (t.bag.ham > 0 ? 'ham' : t.bag.frs > 0 ? 'frs' : null);
   if (k && t.bag[k] > 0) {
     t.bag[k]--;
     g.radio = k;
@@ -618,7 +619,7 @@ function groupSeen(g, by) {
   const at = locName(g);
   alertUp(ENEMY.up.seen);
   heat(g, 18);
-  const lost = groupLosses(g, GROUPS.caught * (1.6 - g.skill) * 4);
+  const lost = groupLosses(g, (GROUPS.caught * (1.6 - g.skill)) / 0.25 / (1 + GROUPS.taken / (1 - GROUPS.taken)));
   truth(`The ${g.name} was seen by ${by} near ${at}, and scattered.`);
   dispatch(g, 300, 'search', rr(6, 20));
   if (!groupCheck(g)) return true;
@@ -720,6 +721,7 @@ const GROUP_DO = {
       });
     } else if (lp) {
       burnPost(null, lp);
+      truth(`The ${g.name} raided ${name} and burned its generator.`);
       gnote(g, {
         kind: 'fact',
         tone: 'good',

@@ -1,7 +1,7 @@
 // Plays whole games without a screen. Three players: careful, chatty (lazy code, high power) and idle.
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,setKit,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
+  `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,setKit,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,townOf,liveGroups,groupOrder,groupReach,raiseBar,dbg:()=>G}})()`,
   !process.env.FAIR,
 );
 const { order, PLACE, atCamp, teamOf } = L;
@@ -157,6 +157,38 @@ const bots = {
     }
     G.maxg = Math.max(G.maxg || 0, ...G.teams.map(t => t.people.length));
   },
+  // Emily wins a town over and raises a group there. It watches, raids a post it knows of and waits for trucks, by itself
+  militia(G, m) {
+    bots.careful(G, m);
+    const N = teamOf('EMILY'),
+      o = L.townOf('RICECREEK');
+    if (N && L.isIdle(N) && !m.emily && !L.isNight()) {
+      m.emily = 1;
+      N.policy = 'silent';
+      // a walkie-talkie to leave with them
+      if (G.camp.radios.frs > 0) {
+        G.camp.radios.frs--;
+        N.bag.frs++;
+      }
+      order(N, [
+        { kind: 'meet', ...xy('RICECREEK') },
+        { kind: 'station', ...xy('RICECREEK') },
+      ]);
+    }
+    const n = G.teams.find(t => t.people.includes('emily'));
+    if (n && n.station && !m.rec && !L.raiseBar(o)) {
+      m.rec = 1;
+      order(n, [{ kind: 'raise', ...xy('RICECREEK') }, { kind: 'return' }], { byRunner: 1 });
+    }
+    const g = L.liveGroups().find(q => q.told);
+    if (g && L.groupReach(g) !== 'led' && G.t > (m.gt || 0) && !g.rep.note.match(/Watch|Raid|Lying|Going/)) {
+      m.gt = G.t + 360;
+      m.gi = (m.gi || 0) + 1;
+      const lp = G.known.posts[0],
+        job = m.gi % 3 === 0 && lp ? ['raid', lp] : m.gi % 3 === 1 ? ['convoy', PLACE.CONVOY] : ['watch', PLACE[['STORE', 'GARAGE', 'FLAGPOND'][m.gi % 3]]];
+      L.groupOrder(g, job[0], job[1]);
+    }
+  },
   moderate(G, m) {
     m.talk = 1;
     bots.careful(G, m);
@@ -166,6 +198,7 @@ const bots = {
 const xy = i => ({ x: PLACE[i].x, y: PLACE[i].y });
 // high ground between the two towns, for the repeater
 const HIGH = PLACE.GAPHILL;
+const GR = { games: 0, raised: 0, reports: 0, raids: 0, beaten: 0, trucks: 0, missed: 0, seen: 0, dead: 0, taken: 0, ended: 0 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
   const T = { win: 0, open: 0, camp: 0, people: 0 };
@@ -232,6 +265,20 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
       G.log.forEach(l => console.log(L.day(l.t), L.clock(l.t), l.kind, l.text));
       G.truth.forEach(l => console.log('TRUTH', L.day(l.t), L.clock(l.t), l.text));
     }
+    if (b === 'militia') {
+      const n = re => G.truth.filter(l => re.test(l.text)).length;
+      GR.games++;
+      GR.raised += G.groups.length;
+      GR.reports += G.reports.filter(q => /^G/.test(q.team)).length;
+      GR.raids += n(/raided .* and (put|burned)/);
+      GR.beaten += n(/beaten off/);
+      GR.trucks += n(/ stopped a truck/);
+      GR.missed += n(/failed to stop/);
+      GR.seen += n(/scattered/);
+      GR.dead += n(/ of the .* was killed/);
+      GR.taken += n(/ of the .* was taken/);
+      GR.ended += G.groups.filter(q => q.over).length;
+    }
     if (!JSON.parse(JSON.stringify(G))) throw 1;
   }
   const a = v => (v / runs).toFixed(1);
@@ -260,3 +307,4 @@ for (const b of process.argv[4] ? [process.argv[4]] : Object.keys(bots)) {
     a(ms),
   );
 }
+if (GR.games) console.log('groups', JSON.stringify(GR));

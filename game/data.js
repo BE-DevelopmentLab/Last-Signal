@@ -2733,7 +2733,7 @@ const GROUPS = {
   caught: 0.14, // chance for each of them when soldiers see the group and it scatters
   taken: 0.4, // how many of those are taken alive
   watch: { mins: 240, off: 0.5 }, // off: how often a poor leader's count of soldiers is wrong, at skill 0
-  raid: { base: 0.2, skill: 0.35, watched: 0.2, each: 0.03, guard: 0.03, risk: [0.3, 0.85], haul: { food: [3, 7], ammo: [2, 5], meds: [0, 2], batt: [0, 2] } },
+  raid: { base: 0.2, skill: 0.35, watched: 0.2, each: 0.03, guard: 0.03, risk: [0.15, 0.6], haul: { food: [3, 7], ammo: [2, 5], meds: [0, 2], batt: [0, 2] } },
   // big: a road with army trucks all day (I-26). small: any other road. come: chance an hour that something worth stopping comes by
   convoy: {
     wait: 480,
@@ -2741,7 +2741,7 @@ const GROUPS = {
     big: { come: 0.45, guards: [4, 8] },
     small: { come: 0.1, guards: [2, 4] },
     haul: { food: [6, 12], ammo: [3, 6], meds: [1, 3], batt: [1, 3] },
-    risk: [0.4, 0.8],
+    risk: [0.3, 0.7],
   },
   foot: 3, // how many more than FIELD.maxPeople can be on foot when one of the six leads a group
   // What the neighbors say. [when it is so, when it is not]. The first two are about how good a leader someone is, the rest about what they are like

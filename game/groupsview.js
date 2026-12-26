@@ -197,7 +197,8 @@ function groupOrders(p, town, ts) {
       its.push([
         'raise',
         wait ? 'Ask again who could lead a group' : 'Raise a group here',
-        no || `An hour and a half of talk. They put forward two or three leaders, and you choose. Up to ${GROUPS.most} people, at ${GROUPS.cost} trust each`,
+        no ||
+          `An hour and a half of talk. They put forward two or three leaders, and you choose. Up to ${GROUPS.most} people, at ${GROUPS.cost} trust each. ${t && (t.bag.ham > 0 || t.bag.frs > 0) ? 'The spare radio they carry stays with the group' : 'Bring a spare radio for them: without one, only a runner reaches them away from home'}`,
       ]);
   }
   for (const g of knownGroups()) {
@@ -209,7 +210,11 @@ function groupOrders(p, town, ts) {
     ]);
   }
   if (t && ledGroups(t).length)
-    its.push(['gleave', `Send the ${ledGroups(t)[0].name} home`, 'They are on their own again, and take your orders by radio or runner']);
+    its.push([
+      'gleave',
+      `Send the ${ledGroups(t)[0].name} home`,
+      'They are on their own again, and take your orders by radio or runner. A spare radio stays with them if they have none',
+    ]);
   if (roadKind(p) && !town) its.push(['convoy', 'Stop a convoy here', 'Up to eight hours by the road. More guns make it surer. Whoever follows them joins in']);
   return its;
 }
