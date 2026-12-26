@@ -14,7 +14,6 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `raid.js` | A raid on the camp, fought on foot |
 | `cabin.js`, `cabinview.js` | The family's cabin: what it gives, building on to it, defending, leaving and losing it; how it and its yard look |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
-| `family.js`, `familyview.js` | Family moments: talks by the fire, arguments, grief, who begs to go on a rescue; how they are shown |
 | `living.js`, `livingview.js` | The living valley: deer, dogs, hunting, families and looters on the road, children; how they look and move |
 | `groups.js`, `groupsview.js` | Resistance groups: raising one in a town, choosing its leader, orders by radio or runner, what it does by itself, live or last known on the map |
 | `climb.js`, `moves.js` | Getting over walls, fences and car hoods; how climbing, the knife and a lowered weapon look |
@@ -44,7 +43,6 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - `node tests/solver.test.js tools/last_signal_code_breaker_data.py` repeats the results table in the design document
 - `node tests/world.test.js` prints who can hear whom
 - `node tests/goals.test.js` checks each objective by itself, and an old save
-- `node tests/family.test.js` checks each kind of family moment, and an old save; `node tests/family-page.test.js shots` plays them in the real page
 - `node tests/groups.test.js` checks resistance groups; `node tests/groups-page.test.js shots` shows them in the real page, and that a recruit cannot be played on foot. `node tests/sim.test.js 30 '' militia` plays whole games with a group
 - `node tests/living.test.js` checks deer, dogs, hunting and meetings on the road; `node tests/living-page.test.js shots` shows them in the real page
 - `sh tests/bots.sh 16` plays whole games with four kinds of player
@@ -147,17 +145,6 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The stores start with one tripwire and one smoke grenade. The wrecked convoy has two hand grenades and two smoke. The workshop makes tripwires and smoke for 2 parts each, not hand grenades: those come from soldiers.
 - Games saved before this get the same things when they are loaded.
 - Test: `node tests/ambush.test.js`, and `node tests/ambush-page.test.js shots` in the real page.
-
-**Family moments (Dec 26, 2026):** the six talk by the fire, argue over risky orders and mourn, and a husband or wife begs to go on the rescue. Those four are Brad's (Dec 25). The words, choices and numbers are Claude's and not confirmed. Rules are in `game/family.js`, the scenes in `game/familyview.js`, numbers and words in `KIN` in `data.js`.
-
-- *Talks by the fire.* Between 19:00 and 23:00 two of them may sit up by the cabin's stove, or by the fire in a camp. A button on the left says who, and on foot F sits down with them. Time stops. There are 18 talks, each heard once in a game. Many follow what happened: a raid, the cabin lost, a fight, a rescue, hunger. One evening in one or two, and it passes if you do not come. Your answer moves how they feel, and sometimes costs food.
-- *Arguments.* Send someone from home who is hurt or worn out, alone after dark toward soldiers seen lately, or on a dangerous job, and their husband, wife, brother or sister objects at the door. The person goes as ordered, both go, or you call it off. At most once a day. If you were warned and it goes wrong, the one who warned you remembers. Coming home whole is a relief to both.
-- *Begging to go.* Once camp knows that someone was captured, their husband or wife comes to you. Say yes, no or not yet. After a yes they are picked for the order, and you have to keep your word once you know where the prisoner is. With them along a rescue goes a little better (8%), and costs more if it fails. If you refuse and the prisoner is lost, it is hard to live with.
-- *Grief.* When camp hears that one of the six is dead or lost, the husband or wife, or a brother or sister, sits alone. Stop work and put a marker behind the cabin, give them two days at home, or keep everyone working. The marker stays on the map. Mourners do not cheer up by themselves for three to five days.
-- *Nobody leaves or turns on the family over this.* It only changes how they feel, which already changes how they work, walk and fight.
-- *On screen.* The scenes use the story's scene player, in a copy of the game, so nothing they show changes the real one. Space goes on, Escape goes to the question, and 1 to 3 answer.
-- *Balance.* The careful automatic player, always giving the first answer, won 27 of 100 games with family moments and 17 of 100 without. Part of that can be chance, but good answers do help.
-- *Old saves* open, and the moments begin from there.
 
 **Named enemies and side missions (Dec 26, 2026):** three people on the other side can be known by name: the commanding officer of the Korean forces, a soldier who robs homes as he likes, and a corrupt UN peacekeeper. The more you hear, the better idea you have. That is Brad's (Dec 24). The names, clues, missions and numbers are Claude's choice and not confirmed. Rules are in `game/named.js`, the page in `game/namedview.js`, numbers in `NAMED` in `data.js`.
 

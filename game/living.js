@@ -610,7 +610,6 @@ function bandFight(t, b, first_, why) {
     truth(`${name} was lost in a fight with looters near ${where}.`);
     return '';
   }
-  kinNote('fight', t.people);
   const got = won && bandLoot(t, b),
     text = `${why} ${won ? `They are finished.${got ? ` Took ${got}.` : ''}` : 'We drove them off, and lost sight of them.'}${far > 1000 ? ' The shooting will have been heard.' : ''}`;
   observe(t, { kind: 'fact', tone: won ? 'good' : 'warn', find: 1, x: t.x, y: t.y, say: 'FOUGHT LOOTERS AT', text });

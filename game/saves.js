@@ -18,7 +18,7 @@ function whyNoSave() {
 function saveSlot(n) {
   if (whyNoSave()) return false;
   try {
-    localStorage.setItem(slotKey(n), JSON.stringify({ ...((!SETUI.from && KINV.real) || nowPlaying()), savedAt: Date.now() }));
+    localStorage.setItem(slotKey(n), JSON.stringify({ ...nowPlaying(), savedAt: Date.now() }));
     return true;
   } catch (e) {
     return false;

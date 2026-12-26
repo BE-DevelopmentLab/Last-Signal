@@ -914,10 +914,7 @@ function handsAll() {
   for (const c of F.tied) if (dist(c, L) < 12) add('free', `Cut ${P(c.id).name} loose`, c, 0, RESCUE.cut, () => cutLoose(c));
   for (const c of F.caught || []) if (!c.done && dist(c, L) < 12) add('frisk', 'Search the prisoner', c, dist(c, L), HANDS.frisk, () => friskSoldier(L, c));
   for (const m of peopleNear(L)) {
-    const d = dist(m, L),
-      now = m.id && S.onKin && G.kin && G.kin.now;
-    if (now && now.ids.includes(m.id) && d < DAILY.reach && kinHolds(now))
-      add('kin', `Sit down with ${now.ids.map(first).join(' and ')}`, m, d - 1, 0, S.onKin);
+    const d = dist(m, L);
     if (d < DAILY.reach) add('talk', `Talk to ${m.name}, ${doingNow(m)}`, m, d, 0, () => startTalk(m));
   }
   for (const m of folkNear(L)) if (dist(m, L) < 9) add('folk', 'Search this neighbor', m, dist(m, L) + 3, HANDS.frisk, () => frisked(L, m));
