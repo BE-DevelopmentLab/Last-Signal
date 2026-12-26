@@ -520,7 +520,7 @@ function moveBody(g, m, dt, w) {
     if (go > 0 && !work) {
       const tw = GQ[7].set(0, spine.y, 0, spine.w).normalize(),
         rock = GQ[8].copy(spine).multiply(GQ[9].copy(tw).invert());
-      spine.copy(GQ[9].identity().slerp(rock, lerp(1, GAIT.rock, go))).multiply(tw);
+      spine.copy(GQ[9].identity().slerp(rock, lerp(1, OFF.has('rock') ? 1 : GAIT.rock, go))).multiply(tw);
     }
     top.multiply(spine);
   } else top.multiply(GQ[7].identity().slerp(spine, 0.3 * (1 - (w.steady || 0) * 0.8)));
