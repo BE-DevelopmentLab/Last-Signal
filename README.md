@@ -225,7 +225,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - On the map, people told to avoid contact run for the trees and lie still by themselves. The drone does not find the cabin.
 - It can be shot down, which is hard and loud, and they come to look. The wreck gives 2 parts and a battery.
 - Games saved before this open as they are; the new things start from where they stand.
-- Automatic players hardly meet it, because they rarely raise the alert above 45: a careful one won 32 of 200 games with it and 36 of 200 without, which is no more than chance. Wiping out one patrol on foot gives about 45, so a player who fights will meet all three.
+- Automatic players hardly meet it, because they rarely raise the alert above 45: a careful one won 22 of 200 games with it and 22 of 200 without. Wiping out one patrol on foot gives about 45, so a player who fights will meet all three.
 - Test: `node tests/smarter.test.js`, and `node tests/smarter-page.test.js shots` in the real page.
 
 **Raids you can fight (Dec 23, 2026):** when raiders are about 500 m from the camp, the clock stops and asks: go on foot, or let them fight without you, which is the single comparison of strength from before. Numbers are in `RAID` in `data.js`, and everything here is Claude's choice.
