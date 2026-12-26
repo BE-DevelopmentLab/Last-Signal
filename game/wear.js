@@ -17,19 +17,20 @@ const wornIn = (p, slot) => (p && p.worn && WEARS[p.worn[slot]] ? p.worn[slot] :
   seesDark = p => wornList(p).some(k => WEARS[k].night),
   // what is left of a group's sight at night
   nightEyes = (t, dark) => (alive(t).some(seesDark) ? lerp(dark, 1, 0.6) : dark);
-// How far off someone is seen in what they wear, as a share. uni: they have a uniform over it
-function hideBy(p, still, uni) {
+// How far off someone is seen in what they wear, as a share. uni: they have a uniform over it.
+// at: where they are, for dead leaves hide nobody in the snow
+function hideBy(p, still, uni, at) {
   const own = WEARS[wornIn(p, 'suit')];
   let r = 1;
   for (const k of wornList(p)) {
     const w = WEARS[k];
     if (w.hide && !(uni && w.slot !== 'head') && !(w.slot === 'over' && own && own.leaves)) r *= w.hide[still ? 0 : 1];
   }
-  return r;
+  return r < 1 && at ? lerp(r, 1, clamp(snowAt(at), 0, 1)) : r;
 }
 // A whole group on the map: halfway between the average and whoever stands out most
 function hideOf(t, still) {
-  const L = alive(t).map(p => hideBy(p, still, dressed(t)));
+  const L = alive(t).map(p => hideBy(p, still, dressed(t), t));
   return L.length ? (L.reduce((s, v) => s + v, 0) / L.length + Math.max(...L)) / 2 : 1;
 }
 // How they look in it, for realPerson. plain: at home among friends, where nobody sits in a hood and a helmet

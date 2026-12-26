@@ -223,7 +223,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - All six begin in their own clothes. Seven kinds of clothes, a leaf hood, two kinds of helmet, night vision goggles, an aid pouch and a duty belt can go on any of them, and on volunteers. One of each: clothes, hood, head, eyes, belt.
 - Two ghillie suits (orchard, sawmill) and three leaf hoods (convoy, Miller's farm, the store) wait in the valley. The recon suit, patrol, medic's, mechanic's, map reader's and radio operator's gear lie where they did. The fire tower has night vision goggles, the clinic and the fire station an aid pouch.
 - Soldiers may have helmets, their marksmen leaf hoods, leaders and marksmen night vision, medics aid pouches. Peacekeepers have blue helmets and more night vision. Police have duty belts, soft vests (level II, light, no pouches) and riot helmets.
-- Everything does something: leaves hide (a ghillie suit best), pouches and belts give spaces, and the rest helps with wounds, sabotage, seeing far, the radio's reach or the dark. A helmet stops one pistol round, or buckshot, and no rifle round.
+- Everything does something: leaves hide (a ghillie suit best, and none of them in snow), pouches and belts give spaces, and the rest helps with wounds, sabotage, seeing far, the radio's reach or the dark. A helmet stops one pistol round, or buckshot, and no rifle round.
 - It is put on from the Kit screen: out of the stores at camp, or out of the packs on foot. Someone who dies leaves it to the others, if they have room.
 - In games saved before this, everyone keeps what they had found and wear.
 - Test: `node tests/wear.test.js`, and the end of `node tests/kit-page.test.js shots`.

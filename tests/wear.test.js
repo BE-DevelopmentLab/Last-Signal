@@ -1,7 +1,7 @@
 // Gear that anyone can wear: where it is, who carries it, what it does, and games saved before it was shared. node wear.test.js
 const L = require('./load.js')(
   ['data.js', 'english.js', 'world.js', 'solver.js', 'ballistics.js', 'sim.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,P,PLACE,unload,fitWear,fitKit,wearIt,wornIn,wornBest,hideBy,hideOf,exposure,wearHints,wornLook,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,P,PLACE,unload,fitWear,fitKit,wearIt,wornIn,wornBest,hideBy,hideOf,exposure,wearHints,wornLook,setSnow:n=>Object.assign(weather(),{lie:n,crest:n}),
   newKit,takeKit,giveVest,roomOn,wornPounds,loadOf,capOf,handy,leaveWorn,strike,flown,drop,hasRoom,poundsOf,WEARS,WEAR_AT,WEAR_SLOTS,GEAR,LOOT,CARRY,TROOPS,get F(){return F}}})()`,
 );
 let bad = 0;
@@ -70,6 +70,10 @@ const copy = o => JSON.parse(JSON.stringify(o));
   );
   check('a hood adds nothing to a ghillie suit', more[0] === ghillie[0]);
   check('a blue helmet is easier to see', blue[0] > 1);
+  see('ghillie');
+  L.setSnow(1);
+  check('dead leaves hide nobody in deep snow', L.hideBy(derek, true, false, T) > 0.95, `${L.hideBy(derek, true, false, T)}`);
+  L.setSnow(0);
   see();
   const e0 = L.exposure(T);
   see('ghillie');

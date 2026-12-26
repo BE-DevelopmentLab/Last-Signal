@@ -1062,7 +1062,7 @@ function spotRange(p, m, f) {
   if (isNight()) r *= F.lamp ? 1.25 : 0.42;
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
   if (knows(P(m.id), 'scout')) r *= 0.8;
-  r *= hideBy(P(m.id), m.v < 3, dressed(t));
+  r *= hideBy(P(m.id), m.v < 3, dressed(t), m);
   r *= 1 + Math.max(0, F.men.length - 2) * 0.05;
   if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, m.flash ?? 190);
   if (f && f.role === 'marksman') r *= SQUAD.eyes;
