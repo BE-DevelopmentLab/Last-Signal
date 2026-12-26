@@ -847,6 +847,7 @@ function fieldHud() {
   $('fhud').classList.toggle('open', V.panel || !!F.talk);
   document.body.classList.toggle('orders', V.panel);
   document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
+  document.body.classList.toggle('goggles', isNight() && !!lead() && seesDark(P(lead().id)));
   h.forEach((q, i) => (h[i] = homeWords(q)));
   const j = h.join('|');
   if (j !== hudKey) {
