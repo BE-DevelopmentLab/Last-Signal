@@ -365,7 +365,7 @@ function drawNeighbors(dt) {
         p = P(i);
       putPerson(p.skill, p.weapon, { x: q.x + s.x, y: q.y + s.y, h: headTo(q, G.camp), v: 0, low: q.hide > G.t }, 0, {
         vest: p.armor > 0,
-        ruck: p.ruck,
+        ruck: !!packOf(p),
         sight: sightOf(p),
         ...wornLook(p),
       });

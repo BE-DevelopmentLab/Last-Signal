@@ -91,12 +91,11 @@ const radioTent = () => (atCabin() ? cabinSpot(CABIN.radio) : { x: G.camp.x + RA
   // what is taken first
   PACK = ['meds', 'batt', 'charge', 'nade', 'smoke', 'trip', 'rep', 'scanner', 'ammo', 'food', 'parts', 'decoy'];
 function packNext(t) {
-  const c = G.camp,
-    free = capOf(t) - loadOf(t);
+  const c = G.camp;
   for (const k of PACK) {
     const one =
       { charge: c.gear.charge, nade: c.gear.nade, smoke: c.gear.smoke, trip: c.gear.trip, rep: c.reps, scanner: c.scanner ? 1 : 0, decoy: c.decoys }[k] ?? c[k];
-    if (Math.floor(one) >= 1 && (['rep', 'decoy'].includes(k) ? CARRY.space.rep : spaceOf(k)) <= free) return k;
+    if (Math.floor(one) >= 1 && hasRoom(t, k)) return k;
   }
   return null;
 }

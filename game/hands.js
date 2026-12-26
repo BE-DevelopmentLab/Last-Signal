@@ -259,7 +259,7 @@ function takeSome(t, from, haul) {
     ['ham', 'found'],
     ['frs', 'foundf'],
   ])
-    if (from[k] > 0) {
+    if (from[k] > 0 && hasRoom(t, bag, from[k])) {
       t.bag[bag] = (t.bag[bag] || 0) + from[k];
       got(k, from[k]);
       from[k] = 0;
@@ -827,15 +827,18 @@ function handsNear() {
     if (ok && !(q.tr && withCrew(q.tr)))
       add(
         'ride',
-        flat ? `Get the ${S.name} running${fixer(L.id) ? '' : ' (1 battery)'}` : `Drive the ${S.name}`,
+        flat ? `Get the ${S.name} running${fixer(L.id) ? '' : F.t.bag.carbatt > 0 ? ' (with the car battery)' : ' (1 battery)'}` : `Drive the ${S.name}`,
         at,
         d,
         hot && !flat ? 0 : flat ? HANDS.start * (fixer(L.id) ? HANDS.mechanic : handy(L.id)) : q.car ? 3 : 0,
         () => {
           const no =
-            cannotRide(q) || (flat && !fixer(L.id) && F.t.carry.batt < 1 ? `Its battery is dead. Bring one, or Jake, and the ${S.name} may run.` : null);
+            cannotRide(q) ||
+            (flat && !fixer(L.id) && F.t.carry.batt < 1 && !(F.t.bag.carbatt > 0)
+              ? `Its battery is dead. Bring one, or Jake, and the ${S.name} may run.`
+              : null);
           if (no) return void tell(no);
-          if (flat && !fixer(L.id)) F.t.carry.batt--;
+          if (flat && !fixer(L.id)) F.t.bag.carbatt > 0 ? F.t.bag.carbatt-- : F.t.carry.batt--;
           getIn(q.tr || takeCar(q.car));
         },
       );

@@ -93,6 +93,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       return seen.size > 20;
     }),
   );
+  // a slot, and what goes in it
+  const put = async (slot, k) => {
+    await p.click(`.kslot[data-slot="${slot}"]`);
+    await p.click(`.kopen [data-put="${slot}"][data-k="${k}"]`);
+  };
+  const thing = (k, n = 0) => p.locator(`.kthing[data-thing="${k}"]`).nth(n);
   const holds = () => ev(() => ({ ...P(KIT.who).pack }));
   await p.waitForTimeout(1);
   let was = await holds();
@@ -100,7 +106,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-more="batt"]');
   let now = await holds();
   check('clicking the stores packs one', now.ammo === was.ammo + 1 && now.batt === was.batt + 1, JSON.stringify([was, now]));
-  await p.click('[data-less="batt"]');
+  await thing('batt').click();
+  await p.click('.kpick [data-less="batt"]');
   check('clicking it on the person puts it back', (await holds()).batt === was.batt);
   await pick('RACHEL');
   check('a pistol is packed in magazines of 15', /15 to a magazine/.test(await text()));
@@ -114,24 +121,81 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await pick('BRAD');
   const room = () => ev(() => roomOn(P(KIT.who))),
     before = await room();
-  await p.click('[data-ruck="0"]');
-  check('leaving the ruck at camp takes its space away', (await room()) < before && (await ev(() => G.camp.rucks)) > 0);
+  await put('back', '');
+  check('leaving the ruck at camp takes its space away', (await room()) < before && (await ev(() => G.camp.gear.ruck)) > 0);
   await shot('kit-no-ruck');
-  await p.click('[data-ruck="1"]');
+  await put('back', 'ruck');
   check('and it can be taken again', (await room()) === before);
   await ev(() => (G.camp.gear.vest = 1));
   await look();
-  await p.selectOption('[data-vest]', 'vest');
-  check('armor adds pouches', (await room()) === before + (await ev(() => CARRY.vest)));
+  await put('vest', 'vest');
+  check('armor adds pouches', (await room()) === before + 6);
   await ev(() => {
     const q = P('brad');
-    for (let i = 0; i < 9; i++) packOne(teamOf('BRAD'), q, 'ammo', 1);
+    for (let i = 0; i < 25; i++) packOne(teamOf('BRAD'), q, 'ammo', 1);
   });
   await look();
   check('a heavy load slows them down', /% slower/.test(await text()), (await text()).match(/\d+ pounds[^]*?(slower|pace)/)?.[0].replace(/\n/g, ' '));
   await shot('kit-loaded');
 
-  // explosive charges: one more with each click, and all back when no more can go in
+  // dragging: into the squares under the mouse, turned with R, back to the stores, and onto a slot
+  const cell = (grid, x, y) =>
+      p.evaluate(
+        ([g, x, y]) => {
+          const e = document.querySelector(`.kgrid[data-grid="${g}"]`);
+          e.scrollIntoView({ block: 'center' });
+          const b = e.getBoundingClientRect(),
+            s = b.width / +e.style.getPropertyValue('--w');
+          return [b.left + (x + 0.5) * s, b.top + (y + 0.5) * s];
+        },
+        [grid, x, y],
+      ),
+    middle = async l => {
+      await l.scrollIntoViewIfNeeded();
+      const b = await l.boundingBox();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    },
+    drag = async (from, to, key) => {
+      await p.mouse.move(...from);
+      await p.mouse.down();
+      await p.mouse.move(from[0] + 12, from[1] + 5);
+      await p.mouse.move(...to, { steps: 4 });
+      if (key) await p.keyboard.press(key);
+    },
+    lies = k => ev(new Function(`return layout(kitTeam()).on[KIT.who].put.filter(q => q.k === '${k}').map(q => [q.at, q.x, q.y, q.r])`));
+  await pick('RACHEL');
+  const goal = await cell('pack', 2, 4);
+  await drag(await middle(p.locator('.ktile[data-more="batt"]')), goal);
+  await shot('kit-dragging');
+  await p.mouse.up();
+  check('a battery from the stores lands in the squares under the mouse', String(await lies('batt')) === 'pack,2,4,0', JSON.stringify(await lies('batt')));
+  await drag(await middle(thing('batt')), await cell('pack', 0, 5));
+  await p.mouse.up();
+  check('and moves', String(await lies('batt')) === 'pack,0,5,0', JSON.stringify(await lies('batt')));
+  await drag(await middle(p.locator('.ktile[data-more="meds"]')), await cell('pack', 2, 4), 'r');
+  await p.mouse.up();
+  check('R turns what is dragged', (await lies('meds'))[0][3] === 1, JSON.stringify(await lies('meds')));
+  await thing('meds').click();
+  await p.click('[data-turn]');
+  check('and the button turns it back', (await lies('meds'))[0][3] === 0, JSON.stringify(await lies('meds')));
+  const both = await lies('meds');
+  await drag(await middle(thing('meds')), await cell('pack', 0, 5));
+  await p.mouse.up();
+  check(
+    'nothing is laid on top of something else',
+    JSON.stringify(await lies('meds')) !== undefined && (await lies('batt')).length === 1 && (await ev(() => !layout(kitTeam()).out)),
+    JSON.stringify([both, await lies('meds')]),
+  );
+  await drag(await middle(thing('batt')), await middle(p.locator('.kside h4').first()));
+  await p.mouse.up();
+  check('dragged back to the stores', (await lies('batt')).length === 0 && (await holds()).batt === 0);
+  await ev(() => ((G.camp.gear.ruck = 1), drawKit(true)));
+  await drag(await middle(p.locator('.ktile[data-from="ruck"]')), await middle(p.locator('.kslot[data-slot="back"]')));
+  await p.mouse.up();
+  check('a ruck dragged onto the pack slot is worn', await ev(() => packOf(P('rachel')) === 'ruck' && G.camp.gear.backpack === 1));
+  await shot('kit-ruck');
+
+  // explosive charges: one more with each click, and back one by one
   await pick('EMILY');
   await ev(() => (G.camp.gear.charge = 2));
   await look();
@@ -139,10 +203,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await p.click('[data-gear="charge"]');
   await p.click('[data-gear="charge"]');
   check('each click packs one more charge', String(await bangs()) === '2,0', String(await bangs()));
-  check('they show in the ruck', /Explosive charges/i.test(await ev(() => document.querySelector('.kman').innerText)));
+  check('they show in the pack', (await thing('charge').count()) === 1 && (await thing('charge', 1).count()) === 1);
   await shot('kit-charges');
-  await p.click('[data-gear="charge"]');
-  check('and the next puts them back', String(await bangs()) === '0,2', String(await bangs()));
+  for (let i = 0; i < 2; i++) {
+    await thing('charge').click();
+    await p.click('.kpick [data-back="charge"]');
+  }
+  check('and each goes back', String(await bangs()) === '0,2', String(await bangs()));
   await ev(() => (G.camp.gear.charge = 0));
   await pick('BRAD');
 
@@ -211,7 +278,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('Jake starts in his own clothes', (await looks()) === 'jake', await looks());
   await p.keyboard.press('k');
   await ev(() => ((KIT.who = 'jake'), drawKit(true)));
-  check('nothing to put on before it is found, only where to look', !(await p.$('[data-wear]')) && /still to be found/i.test(await p.textContent('#kit')));
+  check(
+    'nothing to put on before it is found, only where to look',
+    (await p.$$('.kslot[data-slot=suit]:disabled')).length === 1 && /still to be found/i.test(await p.textContent('#kit')),
+  );
   await shot('kit-jake');
   await ev(() => {
     for (const k in WEARS) UI.field.bag[k] = 1;
@@ -219,22 +289,22 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     drawKit(true);
   });
   await shot('kit-choices');
-  await p.selectOption('[data-wear="suit"]', 'recon');
+  await put('suit', 'recon');
   check('Jake can wear what used to be Derek’s', (await looks()) === 'scout', await looks());
-  await p.selectOption('[data-wear="over"]', 'leafhood');
-  await p.selectOption('[data-wear="head"]', 'helmet');
-  await p.selectOption('[data-wear="eyes"]', 'nvg');
-  await p.selectOption('[data-wear="belt"]', 'dutybelt');
+  await put('over', 'leafhood');
+  await put('head', 'helmet');
+  await put('eyes', 'nvg');
+  await put('belt', 'dutybelt');
   check('with a leaf hood over it', (await looks()) === 'scout in leaves', await looks());
   check('and it is out of the stores', await ev(() => ['recon', 'leafhood', 'helmet', 'nvg', 'dutybelt'].every(k => !G.camp.gear[k])));
   await shot('kit-jake-dressed');
-  await p.selectOption('[data-wear="suit"]', 'ghillie');
+  await put('suit', 'ghillie');
   await shot('kit-ghillie');
-  await p.selectOption('[data-wear="over"]', '');
-  await p.selectOption('[data-wear="suit"]', 'patrol');
+  await put('over', '');
+  await put('suit', 'patrol');
   check('he can change into another', (await looks()) === 'bradwar' && (await ev(() => G.camp.gear.recon === 1 && G.camp.gear.leafhood === 1)));
   await shot('kit-patrol');
-  await p.selectOption('[data-wear="suit"]', '');
+  await put('suit', '');
   check('and back into his own clothes', (await looks()) === 'jake');
   await p.keyboard.press('Escape');
   await shot('on-foot-in-gear');

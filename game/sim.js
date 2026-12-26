@@ -1803,13 +1803,12 @@ function tryReport(t, force) {
 }
 const carrying = t => t.carry.food + t.carry.batt + t.carry.parts + t.carry.meds + t.carry.ammo;
 const dressed = t => !!t.uni && (t.bag.uni || 0) >= t.people.length; // everyone is in a captured uniform
-// In spaces, see CARRY in data.js. Gear takes room too, except uniforms being worn
+// In squares, see CARRY in data.js. Gear takes room too, except uniforms being worn. Whether something really fits is hasRoom in kit.js
 const loadOf = t =>
     HAULS.reduce((s, k) => s + t.carry[k] * spaceOf(k), 0) +
-    ((t.bag.rep || 0) + (t.bag.decoy || 0)) * CARRY.space.rep +
-    t.people.reduce((s, i) => s + extraMags(P(i)) * CARRY.space.ammo, 0) +
-    Object.keys(GEAR).reduce((s, k) => s + (t.bag[k] || 0) * GEAR[k].load, 0) -
-    (dressed(t) ? t.people.length : 0),
+    t.people.reduce((s, i) => s + extraMags(P(i)) * spaceOf('mags', P(i)), 0) +
+    Object.keys(t.bag).reduce((s, k) => s + (t.bag[k] || 0) * spaceOf(k), 0) -
+    (dressed(t) ? t.people.length * spaceOf('uni') : 0),
   capOf = t => t.people.reduce((s, i) => s + roomOn(P(i)), 0) + (t.truck ? VEHICLES[truckOf(t)?.kind || 'truck'].load : 0),
   gearWords = (k, n) => `${n} ${n > 1 ? GEAR[k].many : GEAR[k].name}`;
 
@@ -1867,11 +1866,11 @@ function takeKit(t, kit, p, haul = {}) {
   if (w && (bare_ || (p.weapon === 'pistol' && !p.can))) {
     // whoever has a suppressor on theirs keeps it
     arm(p, w, WEAPONS[w].rounds);
-    if (!bare_) t.bag.pistol = (t.bag.pistol || 0) + 1;
+    if (!bare_) hasRoom(t, 'pistol') ? (t.bag.pistol = (t.bag.pistol || 0) + 1) : (kit.pistol = (kit.pistol || 0) + 1);
     kit[w] = 0;
     got(w);
   }
-  if (kit.rad) {
+  if (kit.rad && hasRoom(t, 'scanner')) {
     // the first one stays tuned to their traffic, the next are worth more as radios
     kit.rad = 0;
     if (G.camp.scanner || G.teams.some(q => q.bag.scanner)) t.bag.found = (t.bag.found || 0) + 1;
@@ -1894,6 +1893,7 @@ function takeKit(t, kit, p, haul = {}) {
     'leafhood',
     'aidbag',
     'dutybelt',
+    'ruck',
     'vest',
     'm4',
     'ak',
@@ -1944,10 +1944,12 @@ function giveVest(t, p, k) {
     if (p.armor >= LOOT.vestMin) s[vestOf(p)]++;
     p.armor = 0;
   }
-  if (!k) return;
-  s[k]--;
-  p.armor = LOOT.vest;
-  p.lv = k === 'soft' ? 2 : LOOT.vestLv;
+  if (k) {
+    s[k]--;
+    p.armor = LOOT.vest;
+    p.lv = k === 'soft' ? 2 : LOOT.vestLv;
+  }
+  trimPacks(t); // its pouches may have held something
 }
 function wearUni(t, on) {
   // all of them or none: one person in the wrong coat gives it away
@@ -2020,6 +2022,11 @@ function unload(t) {
   for (const k in c) {
     G.camp[k] += c[k];
     c[k] = 0;
+  }
+  if (t.bag.carbatt) {
+    G.camp.batt += t.bag.carbatt * CARRY.car;
+    got.push(`${gearWords('carbatt', t.bag.carbatt)}, enough to charge ${t.bag.carbatt * CARRY.car} radio batteries`);
+    t.bag.carbatt = 0;
   }
   for (const k in GEAR) {
     const n = (t.bag[k] || 0) - (k === 'uni' && dressed(t) ? t.people.length : 0);
@@ -2465,17 +2472,17 @@ function doTask(t, k, dt) {
         }
         if (n) got.push(gearWords(i, n));
       }
-      if (s.scanner) {
+      if (s.scanner && hasRoom(t, 'scanner')) {
         s.scanner = 0;
         t.bag.scanner = 1;
         got.push('a scanner');
       }
-      if (s.ham) {
+      if (s.ham && hasRoom(t, 'found')) {
         s.ham = 0;
         t.bag.found = (t.bag.found || 0) + 1;
         got.push('a ham handheld');
       }
-      if (s.frs) {
+      if (s.frs && hasRoom(t, 'foundf')) {
         s.frs = 0;
         t.bag.foundf = 1;
         got.push('a walkie-talkie');

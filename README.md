@@ -66,6 +66,15 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 ## Changes
 
+**Packs as grids of squares (Dec 26, 2026):** Brad: "instead of drop down menus ... I want it to be a grid system". From him: a ruck is 9 by 9, a backpack 4 by 6, ammo 1 square, an M4 magazine 2, a radio battery 1, a car battery 4. All other numbers are Claude's.
+
+- Everything has a size, and has to fit where it is put: a machine gun does not go into a backpack, however empty. Things can be dragged, turned (R, or the button) and given to someone else. When something new needs the room, the rest moves over.
+- Packs: ruck 81 squares and 6 pounds, hiking pack 48 (6 by 8), backpack 24, shoulder bag 12 (4 by 3). Brad and Derek begin with a ruck, everyone else with a backpack. Others wait in the convoy, the school, the store, the orchard and the fire station, and some soldiers carry a ruck. Older saves keep a ruck for everyone who had one.
+- Pockets 4 by 2, plate armor three pouches for a rifle magazine each. Patrol gear and a duty belt have pouches of their own. The belt holds what someone usually carries for their gun, as before.
+- A day of food is 2 by 2, medicine 1 by 2, a rifle 6 by 2. A backpack and pockets hold eight days of food, as a ruck and pockets did before, but small things now take far less room, so weight is what limits them.
+- Car batteries are new. They lie at the garage, the quarry and in sheds, weigh 35 pounds, start a car that has stood too long, and charge four radio batteries at camp.
+- The Kit screen has slots for what they hold and wear in place of the lists to choose from. An orange dot means there is something else to choose.
+
 **Save slots, settings and controller (Dec 26, 2026):** Brad approved the feature; the details are Claude's choices.
 
 - Three slots beside the automatic save, under More or on the title page. The automatic save is still erased when its game ends; slots stay until the player replaces them. No saving in a slot while soldiers are shooting, during a raid, in the intro or on the firing range.
@@ -145,7 +154,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **The waterfall scene (Dec 24, 2026):** Brad asked for it as close to a photograph as possible, with Kyiv falling to Russia on the television and a group chat of the whole family. The living room, the hands and the footage are rendered by our own Blender scripts; `game/waterfall.js` lays them over each other and draws the broadcast and the phone live, and the wheel scrolls back through the chat. The channel, the headlines and the chat's words are Claude's.
 
-**The story from the start (Dec 24, 2026):** the six are now Brad, Derek, Jake, Emily, Amanda and Rachel; older saved games carry on under the new names. The intro asks which of them you are, and starts 36 hours before the blackout in Valley Township, Pennsylvania: a message on the phone, packing a ruck in the storeroom (spaces, weight, weapons and how their bullets fly), and driving off in a blue F-150. It goes on three and a half years later with the hunt, the patrol and the voice from the carrier group, and then the game begins. What is packed at home stays in the story: it does not change the game that follows.
+**The story from the start (Dec 24, 2026):** the six are now Brad, Derek, Jake, Emily, Amanda and Rachel; older saved games carry on under the new names. The intro asks which of them you are, and starts 36 hours before the blackout in Valley Township, Pennsylvania: a message on the phone, packing a ruck in the storeroom (squares, weight, weapons and how their bullets fly), and driving off in a blue F-150. It goes on three and a half years later with the hunt, the patrol and the voice from the carrier group, and then the game begins. What is packed at home stays in the story: it does not change the game that follows.
 
 **Version 2 (Dec 22, 2026):** six individuals instead of fixed teams, with weapons, ammunition and kit; groups of any size; a radio tent that must be manned; box select, waypoints, straight-line moves and three ways to travel; towns that accept your people and send volunteers; fights that depend on weapons and noise. Saved games from version 1 do not carry over.
 
@@ -164,7 +173,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - SVD and M110: the 3-18 scope. Hunting rifle: the 2-10. AR-15 and M4: a holographic sight or the 1-6 scope, by chance; a gun keeps its sight when it is put back and taken again. RPK, PKM, M249, DShK and M2: iron sights. The Kit screen names the round, how the gun fires and its sight.
 - The AR-15 fires once for each press. The M4 fires on while the trigger is held, or once for each press: J on foot changes it.
 - Jake carries a lever action rifle in .44 Magnum instead of the shotgun: iron sights, ten in the tube, boxes of 20. The round (240 grains at 1,760 feet a second) goes through a level II vest, any plate stops it, and it falls half a meter by 200 m. No suppressor fits. The rate of fire, loading time and spread are Claude's choice. Its sounds are recordings of a Marlin and another lever action, both CC0. Ammunition in the stores is still one pile that fills whatever gun someone has.
-- Armor pouches have 3 spaces instead of 2, which is how Claude read "three slots".
+- Armor has three pouches instead of two, which is how Claude read "three slots".
 - Test: `node tests/sights.test.js`.
 
 **Steadier view, zoom and scopes (Dec 24, 2026):** Brad reported the view drifting or starting to spin, asked to zoom a little while walking and to change shoulders, and sent short Wildlands recordings and the sheets of three Leupold reticles. The spin had several causes: one refused grab of the mouse (for example before the first click) was taken as final, so the view went on turning whenever the pointer was near the edge; a turning key let go while Shift was down stayed down; some mice report a false jump now and then; and sideways recoil never came back. The sway of the sights is also about half of what it was. The wheel moves the view from 6.5 to 26 m behind the person (14 indoors, where the view is also wider), and X changes shoulder. Indoors the ceiling stops the view: looking down brings it closer instead of up through the roof, also in the garage at home (`lidOver`). The view follows a car a little closer than before, and the wheel moves that too. The head now stays under the cross and to one side, as in the recordings. The reticles in `scopes.js` are drawn in code in mils and sit in the first focal plane, so they grow with the power. Which gun has which is above. While aiming, the wheel changes the power, and pressing it (or turning it past the lowest power) looks over the shoulder instead. Beyond 130 m the name in the scope says how many mils to hold over for the drop.
@@ -245,7 +254,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - All six begin in their own clothes. Seven kinds of clothes, a leaf hood, two kinds of helmet, night vision goggles, an aid pouch and a duty belt can go on any of them, and on volunteers. One of each: clothes, hood, head, eyes, belt.
 - Two ghillie suits (orchard, sawmill) and three leaf hoods (convoy, Miller's farm, the store) wait in the valley. The recon suit, patrol, medic's, mechanic's, map reader's and radio operator's gear lie where they did. The fire tower has night vision goggles, the clinic and the fire station an aid pouch.
 - Soldiers may have helmets, their marksmen leaf hoods, leaders and marksmen night vision, medics aid pouches. Peacekeepers have blue helmets and more night vision. Police have duty belts, soft vests (level II, light, no pouches) and riot helmets.
-- Everything does something: leaves hide (a ghillie suit best, and none of them in snow), pouches and belts give spaces, and the rest helps with wounds, sabotage, seeing far, the radio's reach or the dark. A helmet stops one pistol round, or buckshot, and no rifle round.
+- Everything does something: leaves hide (a ghillie suit best, and none of them in snow), pouches and belts give squares, and the rest helps with wounds, sabotage, seeing far, the radio's reach or the dark. A helmet stops one pistol round, or buckshot, and no rifle round.
 - It is put on from the Kit screen: out of the stores at camp, or out of the packs on foot. Someone who dies leaves it to the others, if they have room.
 - In games saved before this, everyone keeps what they had found and wear.
 - Test: `node tests/wear.test.js`, and the end of `node tests/kit-page.test.js shots`.
@@ -292,7 +301,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Clicking a name shows that person's specialty under it.
 - Ammo is counted in what the gun takes: a pistol magazine is 15 rounds, an AR-15 magazine 30, a box of rifle rounds or shells 20. One unit of ammo in the stores becomes one of these for whoever takes it. A box used to fill any gun, so there is now twice as much to find.
 - Kit (K) shows the person, their clothes, weapon, armor, belt, pockets, armor pouches and ruck. Click something in the stores to pack it, or on the person to put it back.
-- Pockets hold 2 spaces, plate armor 3 more and a ruck 6. The ruck can stay at camp. Up to 30 pounds costs nothing; after that each pound slows them by 0.7%, up to 40%. A group shares its load.
+- How much fits is in "Packs as grids of squares". The pack can stay at camp. Up to 30 pounds costs nothing; after that each pound slows them by 0.7%, up to 40%. A group shares its load.
 - Place decoy and Place repeater are on the order bar when someone has one or there is one at camp. Click a spot: one person takes it there. Right-click it later to pick it up, and it keeps what is left in its battery.
 - Tests: `node tests/kit.test.js` checks the rules, `node tests/kit-page.test.js <folder>` plays them in the real page.
 

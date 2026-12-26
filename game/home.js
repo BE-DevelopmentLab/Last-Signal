@@ -410,12 +410,12 @@ function enterHome() {
   openHouse(HOME.h);
   // everything in the storeroom is in the stores, so the Kit screen works here as it does at camp
   const s = homeSpot(2.7, 0);
-  Object.assign(G.camp, { x: s.x, y: s.y, food: 8, batt: 6, meds: 4, ammo: 14, parts: 0, decoys: 0, reps: 0, scanner: false, rucks: 1 });
+  Object.assign(G.camp, { x: s.x, y: s.y, food: 8, batt: 6, meds: 4, ammo: 14, parts: 0, decoys: 0, reps: 0, scanner: false });
   G.camp.radios = { ...G.camp.radios, ham: 1, frs: 2 };
   for (const k in G.camp.gear) G.camp.gear[k] = 0;
-  Object.assign(G.camp.gear, { ar15: 1, rifle: 1, shotgun: 1, pistol: 1, vest: 1 });
-  for (const [k, [name, load, lb]] of Object.entries(HOME_GEAR)) {
-    GEAR[k] = { name: name.toLowerCase(), many: name.toLowerCase(), load };
+  Object.assign(G.camp.gear, { ar15: 1, rifle: 1, shotgun: 1, pistol: 1, vest: 1, ruck: 1 });
+  for (const [k, [name, size, lb]] of Object.entries(HOME_GEAR)) {
+    GEAR[k] = { name: name.toLowerCase(), many: name.toLowerCase(), size };
     CARRY.lb[k] = lb;
     G.camp.gear[k] = 1;
   }
