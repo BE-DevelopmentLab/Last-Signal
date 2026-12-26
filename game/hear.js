@@ -1,15 +1,18 @@
 // What is heard, how loud and from where. It only watches: like watch.js it never changes the game and never calls R().
 // On foot you hear with the ears of whoever leads, so soldiers who cannot be seen may still be heard. How each sound is made is in sounds.js, numbers are in SOUND in data.js.
-const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
+const { soundOut, soundNext, setSound, soundLabel, hear, tvVoice, DESK } = (() => {
   try {
     const v = JSON.parse(localStorage.getItem('last-signal-sound'));
-    if ([1, SOUND.low, 0].includes(v)) UI.sound = v;
+    if (typeof v === 'number' && v >= 0 && v <= 1) UI.sound = v;
   } catch (e) {
     /* storage may be off */
   }
-  const soundLabel = () => ($('bSnd').textContent = UI.sound === 1 ? 'Sound on' : UI.sound ? 'Sound low' : 'Sound off');
-  function soundNext() {
-    UI.sound = UI.sound === 1 ? SOUND.low : UI.sound ? 0 : 1;
+  const soundLabel = () =>
+    ($('bSnd').textContent =
+      UI.sound === 1 ? 'Sound on' : UI.sound === SOUND.low ? 'Sound low' : UI.sound ? `Sound ${Math.round(UI.sound * 100)}%` : 'Sound off');
+  const soundNext = () => setSound(UI.sound === 1 ? SOUND.low : UI.sound ? 0 : 1);
+  function setSound(v) {
+    UI.sound = v;
     soundLabel();
     try {
       localStorage.setItem('last-signal-sound', JSON.stringify(UI.sound));
@@ -595,5 +598,5 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
   document.addEventListener('visibilitychange', () => {
     if (AC && AC.suspend && AC.resume) document.hidden ? AC.suspend() : AC.resume();
   });
-  return { soundOut, soundNext, soundLabel, hear, tvVoice, DESK };
+  return { soundOut, soundNext, setSound, soundLabel, hear, tvVoice, DESK };
 })();
