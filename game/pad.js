@@ -9,18 +9,18 @@ const PADS = {
     foot: {
       0: ['A button', ' ', 'Climb over'],
       1: ['B button', 'z', 'Sneak'],
-      2: ['X button', 'e', 'Use what is closest'],
+      2: ['X button', 'f', 'Use what you look at'],
       3: ['Y button', 'n', 'Other weapon'],
       4: ['LB', 'b', 'Binoculars'],
       5: ['RB', 'r', 'Reload'],
       6: ['LT', '', 'Aim, or brake'],
       7: ['RT', '', 'Shoot, or the gas pedal'],
-      8: ['View button', 'tab', 'Orders and everything else'],
+      8: ['View button', '`', 'Orders and everything else'],
       9: ['Menu button', 'pause', 'Pause'],
       10: ['Left stick pressed', 'shift', 'Run, until you stop'],
-      11: ['Right stick pressed', 'x', 'Other shoulder'],
-      12: ['Up on the cross', 'q', 'Fire with me'],
-      13: ['Down on the cross', 'f', 'Break away'],
+      11: ['Right stick pressed', 'tab', 'Other shoulder'],
+      12: ['Up on the cross', ';', 'Fire with me'],
+      13: ['Down on the cross', 'x', 'Break away'],
       14: ['Left on the cross', 'c', 'Stealth, Patrol, Attack, Ambush'],
       15: ['Right on the cross', 'i', 'Throw a grenade'],
     },
@@ -267,7 +267,7 @@ function padPointer(dt, lx, ly, rx, ry, down, hit, up_) {
     if (!k || !hit(i)) continue;
     if (UI.field && !UI.room) {
       // the orders, the Kit screen or a talk is open on foot
-      if (k === 'escape' || +i === 8) padKey('keydown', UI.kit || F.talk || k === 'escape' ? 'escape' : 'tab');
+      if (k === 'escape' || +i === 8) padKey('keydown', UI.kit || F.talk || k === 'escape' ? 'escape' : '`');
     } else if (k === 'prev' || k === 'next') UI.room || padPerson(k === 'next' ? 1 : -1);
     else if (!UI.room || 'escape r'.includes(k) || k === ' ') +i === 6 || +i === 7 ? padHold(i, k) : padKey('keydown', k);
   }
@@ -297,7 +297,7 @@ function padFoot(dt, lx, ly, rx, ry, down, hit, up_, p) {
       if (!UI.intro) setSpeed(UI.speed ? 0 : UI.last);
     } else if (k === ' ') {
       if (UI.speed && !UI.intro) climbNow(); // it only climbs: the other button pauses
-    } else if (k === 'e') padHold(i, k);
+    } else if (k === 'f') padHold(i, k);
     else padKey('keydown', k);
   }
 }

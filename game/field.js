@@ -54,7 +54,7 @@ function goWith(t) {
   toast(
     PAD.on
       ? 'Left stick to move, press it to run. Right stick to look. LT aims, RT shoots. The View button opens the orders, and the way back to the map.'
-      : `W A S D to move, Shift to run, Z to sneak, Space to climb over what is in front of you. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+      : `W A S D to move, Shift to run, Z to sneak, Space to climb over what is in front of you. Hold the right mouse button to aim, left to shoot. The wheel zooms, Tab changes shoulder, B for binoculars, \` (left of 1) for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
   );
   holdMouse();
@@ -392,7 +392,7 @@ function fieldKeys(dt) {
   F.heading = wrap(Math.PI - way);
   F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
   F.ads = V.ads;
-  F.tend = k('e');
+  F.tend = k('f');
   if ((t.drive.x || t.drive.y) && t.gait !== t.drive.gait) t.gait = t.drive.gait;
 }
 const troops = n => n + (n === 1 ? ' soldier' : ' soldiers');
@@ -423,15 +423,15 @@ function fieldKey(k, e) {
   } else if (k === 'escape' && V.panel) openPanel(false);
   else if (k === 'escape' && V.glass) lookFar(false);
   else if (k === 'v' || k === 'escape') leaveField();
-  else if (k === 'f') runNow();
-  else if (k === 'q') fireTogether();
+  else if (k === 'x') runNow();
+  else if (k === ';') fireTogether();
   else if (k === 'p' && raidOn()) {
     if (!e || !e.repeat) fieldAct('pack');
   } else if (k === 'r') {
     const L = lead();
     for (const m of F.who ? [L] : F.men) if (m && up(m)) reload(m);
   } else if (k === 'b') lookFar();
-  else if (k === 'x') V.glass ? lookFar(false) : (V.side = -V.side);
+  else if (k === 'tab') V.glass ? lookFar(false) : (V.side = -V.side);
   else if (k === 'z') {
     UI.sneak = !UI.sneak;
     fieldHud();
@@ -444,7 +444,7 @@ function fieldKey(k, e) {
   } else if (k === 'l') {
     F.lamp = !F.lamp;
     fieldHud();
-  } else if (k === 'e') {
+  } else if (k === 'f') {
     if (e && e.repeat) return false;
     const q = F.men.some(m => m.down) ? null : firstHand();
     if (q && q.do === 'loot') bodyStart(false);
@@ -464,8 +464,8 @@ function fieldKey(k, e) {
     if (!e || !e.repeat) fieldAct(F.drag ? 'do:drop' : 'do:drag');
   } else if (k === 't') {
     if (!e || !e.repeat) fieldAct('blow');
-  } else if (k === '0' || k === '`') bePerson(null);
-  else if (k === 'tab') openPanel();
+  } else if (k === '0') bePerson(null);
+  else if (k === '`') openPanel();
   else if (k >= '1' && k <= '6') {
     const m = F.men[k - 1];
     if (m) bePerson(m.id);
@@ -513,7 +513,7 @@ function fireTogether() {
   fieldHud();
 }
 addEventListener('keydown', e => {
-  if (UI.field && !UI.room && (e.key === 'Tab' || e.key === 'Alt')) e.preventDefault(); // it opens the orders and must not step through the buttons
+  if (UI.field && !UI.room && (e.key === 'Tab' || e.key === 'Alt')) e.preventDefault(); // Tab changes the shoulder and must not step through the buttons
 });
 // Mouse: it turns the view, right holds the gun up, left shoots. Both can be down at once, and then only pointermove tells.
 // Fingers: left half walks, right half turns the view. The buttons on the screen aim and shoot
@@ -609,13 +609,17 @@ addEventListener('blur', () => {
   F.trigger = V.lb = V.ads = false;
 });
 
-// What E does: the closest thing, with the dead first when a body is closer than anything else
+// What F does: whatever the view points at (Brad, Dec 26, 2026: "so you can chose between the desk, body, and shelf")
 function firstHand() {
-  if (F.drag) return handsNear()[0];
-  const q = handsNear()[0],
+  const q = handFirst(),
     L = lead(),
-    b = !F.hot() && bodyNear();
-  return b && (F.look || !q || dist(b, L) < q.d + 2) ? { do: 'loot', x: b.x, y: b.y } : q;
+    b = !F.drag && !F.hot() && bodyNear();
+  if (!b) return q;
+  const loot = { do: 'loot', label: `${b.seen ? 'Go through the body again' : 'Search the body'} (hold F)`, x: b.x, y: b.y };
+  if (F.look) return loot;
+  if (!F.gaze) return !q || q.self || dist(b, L) < q.d + 2 ? loot : q;
+  const key = bodyKey(b);
+  return key != null && (!q || q.key == null || (!q.foe && key <= q.key)) ? loot : q;
 }
 // The buttons for doors, drawers, cars and charges
 function handActs(t) {
@@ -626,7 +630,7 @@ function handActs(t) {
   for (const q of handsNear()) {
     if (seen.has(q.do)) continue;
     seen.add(q.do);
-    a.push(['do:' + q.do, q.label + (one === q || (one && one.do === q.do) ? ' (E)' : '')]);
+    a.push(['do:' + q.do, q.label + (one && one.do === q.do && !/hold F/.test(q.label) ? ' (F)' : '')]);
   }
   const h = !F.ride && !hot && lead() && houseAt(lead());
   if (h && spotsLeft(h).length)
@@ -656,7 +660,7 @@ function fieldActs(t) {
   if (F.ride) return [...a, ['drive', 'Drive it home']];
   if (tr) a.push(['drive', F.hot() ? 'Drive off' : 'Drive it home']);
   if (F.hot()) return a;
-  if (body) a.push(['loot', F.look ? 'Going through the body' : body.seen ? 'Go through the body again (hold E)' : 'Search the body (hold E)']);
+  if (body) a.push(['loot', F.look ? 'Going through the body' : body.seen ? 'Go through the body again (hold F)' : 'Search the body (hold F)']);
   if (tr && Object.values(tr.cargo).some(v => v > 0)) a.push(['cargo', 'Unload the truck']);
   if ((t.bag.uni || 0) >= t.people.length) a.push(['uni', dressed(t) ? 'Take off the uniforms' : 'Put on their uniforms']);
   if (working(t)) return [['stop', 'Stop']];
@@ -876,7 +880,7 @@ function fieldHud() {
     odds = F.flee ? null : oddsNow(),
     late = F.after ? F.after.at - F.s : Math.max(-1, ...squads().map(p => (p.fight && p.fight.help ? p.fight.help - F.s : -1)));
   const st = down
-    ? `<b class="k-bad">${esc(first(down.id))} is down. Get someone to them: ${Math.ceil(down.down)} s. Hold E when close.</b>`
+    ? `<b class="k-bad">${esc(first(down.id))} is down. Get someone to them: ${Math.ceil(down.down)} s. Hold F when close.</b>`
     : F.flee && F.hot()
       ? '<b class="k-warn">Breaking away. Get out of their sight and keep going.</b>'
       : F.hot()
@@ -906,14 +910,14 @@ function fieldHud() {
     return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${gunName(p)}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
-    `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${/rain|snow/.test(skyKind()) ? cap1(skyKind()) + '. ' : fogAt(L) > 0.3 ? 'Fog. ' : ''}${hiddenText(L)}${coldWord(P(L.id)) ? `. ${coldWord(P(L.id))}` : ''}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') + homeLine(t) : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (Tab)</button>`,
+    `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${/rain|snow/.test(skyKind()) ? cap1(skyKind()) + '. ' : fogAt(L) > 0.3 ? 'Fog. ' : ''}${hiddenText(L)}${coldWord(P(L.id)) ? `. ${coldWord(P(L.id))}` : ''}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') + homeLine(t) : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (\`)</button>`,
     (F.men.length > 1 && (V.panel || !F.who) ? `<button data-who="" class="fman ${F.who ? '' : 'on'}"><b>0 Everyone</b><span>Whole team</span></button>` : '') +
       F.men.map(card).join(''),
     `<span class="grp">${Object.entries(RULES)
       .map(([i, r]) => `<button data-rule="${i}" class="${F.rule === i ? 'on' : ''}" title="${r.text}">${r.name}</button>`)
       .join(
         '',
-      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (F)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (Q)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${(F.who ? [lead()] : F.men).some(m => m && GUNS[P(m.id).weapon].select) ? '<button data-a="mode">Semi or full auto (J)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
+      )}</span><button data-a="run" class="${F.flee ? 'on' : ''}" ${F.hot() ? '' : 'disabled'}>Break away (X)</button>${F.men.length > 1 ? `<button data-a="volley" class="${F.volley > F.s ? 'on' : ''}">Fire with me (;)</button><button data-a="stay" class="${F.stay ? 'on' : ''}">${F.stay ? 'Holding here (H)' : 'Following (H)'}</button>` : ''}<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="kit" class="${UI.kit ? 'on' : ''}">Kit (K)</button>${F.men.some(m => P(m.id).second) ? '<button data-a="swap">Other weapon (N)</button>' : ''}${(F.who ? [lead()] : F.men).some(m => m && GUNS[P(m.id).weapon].select) ? '<button data-a="mode">Semi or full auto (J)</button>' : ''}${isNight() ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">${F.lamp ? 'Light on (L)' : 'Light off (L)'}</button>` : ''}`,
     fieldActs(t)
       .map(x => `<button data-a="${x[0]}">${esc(x[1])}</button>`)
       .join('') + '<button data-a="map" style="margin-left:auto">Back to the map (V)</button>',
@@ -952,7 +956,7 @@ function fieldHud() {
             : 'Finish it, take what they have, and go.'
           : 'Worth an ambush. Fire first.'
         : F.hot()
-          ? 'Break away (F).'
+          ? 'Break away (X).'
           : F.rule !== 'ambush' && oddsNow('ambush') === 'good'
             ? 'Better from an ambush: lie still in cover.'
             : odds === 'even'
@@ -1500,6 +1504,7 @@ function fieldCam(L, rdt) {
   }
   cam3.updateProjectionMatrix();
   cam3.updateMatrixWorld();
+  F.gaze = V.touch ? null : { x: P2.x, y: P2.z, z: P2.y, dx: d.x, dy: d.z, dz: d.y }; // for hands.js, in the units of the map. A finger has the buttons
 }
 // How far behind a point the view can go before crates, porches and the like fill it. Posts and rails are too thin to matter
 const PEEK = { ray: new THREE.Raycaster(), list: [], at: null, s: -9 };

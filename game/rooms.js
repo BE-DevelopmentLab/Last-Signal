@@ -394,7 +394,7 @@ function drawHands(room) {
     o.material.opacity = 0.85 * clamp(2.4 - a, 0, 1);
   });
 }
-// The word over what E would do, and what else can be searched here
+// The word over what F would do, and what else can be searched here
 function handMarks(c, L, at) {
   const D = F.deed,
     q = D || firstHand();
@@ -418,8 +418,8 @@ function handMarks(c, L, at) {
         m = dist(p, L);
       if (o.ok) halo(c, `Charge, ${Math.round(m / LIFE)} m${m < CHARGE.safe ? ', too close' : ''}`, o.x, o.y - 16, m < CHARGE.safe ? '#ff8b7d' : '#ffd27a', 12);
     }
-  if (!q || q.do === 'loot' || q.do === 'out') return;
-  const p = at(q.x, q.y, 11);
+  if (!q || q.do === 'out' || (!D && F.look) || (q.self && V.ads)) return;
+  const p = at(q.x, q.y, (GAZE_SIZE[q.do] || [0, 11])[1]); // over it, and low for what lies on the ground
   if (!p.ok) return;
   if (D) {
     c.lineWidth = 4;
@@ -431,5 +431,8 @@ function handMarks(c, L, at) {
     c.beginPath();
     c.arc(p.x, p.y - 22, 12, -1.57, -1.57 + clamp(D.at, 0, 1) * 6.28);
     c.stroke();
-  } else halo(c, `${keyName('e', 'foot')}: ${q.label}`, p.x, p.y - 34, '#ffe48a', 13.5);
+  } else {
+    const hold = / \(hold F\)/.test(q.label);
+    halo(c, `${hold ? 'Hold ' : ''}${keyName('f', 'foot')}: ${q.label.replace(' (hold F)', '')}`, p.x, p.y - 34, '#ffe48a', 13.5);
+  }
 }

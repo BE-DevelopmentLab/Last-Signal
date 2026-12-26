@@ -273,7 +273,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
           y = cam3.position.z - L.y;
         return Math.sign(x * Math.cos(V.fyaw) + y * Math.sin(V.fyaw));
       };
-    o.side = [side(), (fieldKey('x', {}), side()), (fieldKey('x', {}), side())];
+    o.side = [side(), (fieldKey('tab', {}), side()), (fieldKey('tab', {}), side())];
     return o;
   });
   const near = (a, b, e = 0.02) => Math.abs(a - b) <= Math.abs(b) * e;
@@ -451,8 +451,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     p.evaluate(() => ({ yaw: V.fyaw, pitch: V.fpitch, ads: V.ads, trig: F.trigger, held: document.pointerLockElement === ov, mag: lead().mag }));
   await p.mouse.click(600, 300);
   check('a click takes hold of the mouse', await until(() => document.pointerLockElement === ov));
-  await p.keyboard.press('Tab');
-  check('Tab opens the orders and frees the mouse', await until(() => V.panel && document.pointerLockElement !== ov && $('fhud').classList.contains('open')));
+  await p.keyboard.press('`');
+  check('` opens the orders and frees the mouse', await until(() => V.panel && document.pointerLockElement !== ov && $('fhud').classList.contains('open')));
   // from here like a frame that forbids holding the mouse
   await p.evaluate(() => {
     window.__lock = false;

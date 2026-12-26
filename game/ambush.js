@@ -479,13 +479,15 @@ function smokeAway(t, p) {
 
 // ---- Bodies ----
 const dragNear = L =>
-  F.ride || F.hot() || L.carry || F.range ? [] : F.bodies.filter(b => b.foe && dist(b, L) < AMBUSH.drag.reach).sort((a, b) => dist(a, L) - dist(b, L));
+  F.ride || F.hot() || L.carry || F.range
+    ? []
+    : F.bodies.filter(b => b.foe && dist(b, L) < AMBUSH.drag.reach).sort((a, b) => (bodyKey(a) ?? 9) - (bodyKey(b) ?? 9) || dist(a, L) - dist(b, L));
 function takeHold(L, b) {
   if (!L || !F.bodies.includes(b)) return;
   F.strip = false;
   b.hid = false;
   F.drag = { who: L.id, b };
-  tell('You have hold of the body. Walk backward with it to thick brush or indoors, then press E.');
+  tell('You have hold of the body. Walk backward with it to thick brush or indoors, then press F.');
 }
 function letGo() {
   const D = F.drag;

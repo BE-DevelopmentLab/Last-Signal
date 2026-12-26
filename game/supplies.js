@@ -99,7 +99,8 @@ function supplyStep(t) {
     feed(t);
   }
   for (const p of alive(t))
-    if (p.wound > 0 && !p.treated && !has(t, 'medic') && t.carry.meds > 0) {
+    // on foot it is up to the player: heal.js
+    if (!t.drive && p.wound > 0 && !p.treated && !has(t, 'medic') && t.carry.meds > 0) {
       use(t, 'meds', 1);
       p.treated = true;
       observe(t, { kind: 'fact', text: `Used medicine on ${p.name}.` });

@@ -117,7 +117,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     arrive(S_, m);
     m.until = LIVES.s + 60;
     window.mm = m;
-    V.fyaw = Math.PI - q.h + 0.7;
+    V.fyaw = Math.PI - q.h;
     return { x: q.x - Math.sin(q.h) * 9, y: q.y - Math.cos(q.h) * 9 };
   });
   await put(by.x, by.y);
@@ -132,11 +132,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return { axe: !!g.tools && !!g.tools.axe && g.tools.axe.visible, up: g.bones ? g.limbs.r.a.quaternion.angleTo(g.limbs.r.a0) : 1 };
   });
   check('with an axe in their hands', arms.axe && arms.up > 0.2, JSON.stringify(arms));
-  check('the button offers to talk', /Talk to .*splitting wood \(E\)/.test(await ev(() => $('facts').textContent)));
-  await p.keyboard.press('e');
+  check('the button offers to talk', /Talk to .*splitting wood \(F\)/.test(await ev(() => $('facts').textContent)));
+  await p.keyboard.press('f');
   await run(0.5);
   await shot('2-talking');
-  check('E starts a talk', await ev(() => !!F.talk && F.talk.m === mm && !$('ftalk').hidden));
+  check('F starts a talk', await ev(() => !!F.talk && F.talk.m === mm && !$('ftalk').hidden));
   const t0 = await ev(() => townOf('FLAGPOND').trust);
   await p.keyboard.press('1');
   check('a number key asks', await ev(t => townOf('FLAGPOND').trust === t + 1 && F.who === 'emily', t0), await ev(() => F.talk.text));

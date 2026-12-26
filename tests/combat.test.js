@@ -131,12 +131,12 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await ev(() => document.getElementById('fodds').textContent),
   );
   await shot('1-ambush');
-  await p.keyboard.press('q');
+  await p.keyboard.press(';');
   await run(1.2);
   await shot('2-first-shots');
   check('a fight started', await ev(() => F.hot() || F.bodies.length > 0));
-  await p.keyboard.press('f');
-  check('F breaks away', await ev(() => F.flee || !F.hot()));
+  await p.keyboard.press('x');
+  check('X breaks away', await ev(() => F.flee || !F.hot()));
   const a0 = await ev(() => [lead().x, lead().y]);
   await run(4);
   await shot('3-break-away');

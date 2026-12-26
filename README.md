@@ -67,6 +67,13 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 ## Changes
 
+**F for Function, what you look at, and medicine on foot (Dec 26, 2026):** Brad: "F for Function. so interactions will occur with F. then we will make it that what you are looking at or aimed at is what the F key functions, so you can chose between the desk, body, and shelf", and "we have medicine but no way to use it on ourselves or our teammates". Break away is on X, because Q and E are kept free for leaning out from cover. Older notes below that speak of E for bodies, desks and shelves mean this key.
+
+- F acts on what the middle of the view points at, among what is within reach (`gazeKey`, `handFirst` in `game/hands.js`, numbers in `GAZE`). Of two things in line the nearer one wins, and looking a little beside a thing still counts. The buttons under Orders list everything else in reach.
+- Medicine (`game/heal.js`, numbers in `HEAL`): look at a hurt teammate and hold F, or look at nothing in reach and hold F to use it on yourself. It takes 4 seconds standing still, half that for a medic, gives 50 of 100 health back, stops bleeding, and uses one medicine once it is done. It works under fire. A wound still slows them until it heals, but it heals faster, and they start the next time on foot at 90 instead of 60. Being hit again undoes that. On foot nobody uses medicine by themselves any more. Getting up someone who is down still takes none.
+- Tab changes the shoulder (Brad: "make Tab key switch shoulders"), and ` (left of 1) opens the orders in its place.
+- Claude's choices: all of those numbers; ` for the orders; ; has everyone fire with you, because Q was wanted.
+
 **Bodies gone through by hand (Dec 26, 2026):** Brad: "when you go to loot a body you should have to hold E to look see what can be looted, and the items should pop up like the ruck then you have to open them to see what they have in their cells. then transfer the items". E is held for 3 seconds beside a body (half a second for one already gone through). What they wear and hold, their armor pouches, pockets, belt, aid pouch and ruck then stand shut beside your own squares; each is clicked open, and things are dragged over one at a time, onto a slot to put them on, or onto a name to hand them to someone else. Your own things can be laid down by the body to make room. Nothing is taken by itself any more. Claude's choices: the times, the reach (14), which bag holds what, that the game goes on while you look, and that shooting or walking away shuts it. Searching a prisoner and unloading a truck are as they were.
 
 **Desks and shelves gone through by hand (Dec 26, 2026):** Brad: "you press and hold E while it searches then it should open up to your kit inventory screen, and show what you have and what the desk or book shelf or whatever item you have searched contains, that way you get to choose what you want to grab". E is held while the thing is searched; the Kit screen then shows what it holds beside your own squares, and nothing is taken until it is dragged over. What is left stays in that thing and can be gone through again. "Everyone search" still sends the others round, but they take nothing: when they are done, all they found is laid out, one bag for each thing. Taking from a lived-in home costs trust once for each cupboard taken from, as before. Claude's choices: an empty thing only says so and opens nothing; searches ordered from the map still take what fits.
@@ -105,7 +112,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - **Hunting:** "Hunt deer" takes three and a half hours in the woods and brings 6 to 9 food, with a better chance for a scout, for two or three together, at dusk, and with snow on the ground. A gun is likely to bring a patrol. A bow is silent and less sure. Meat that does not fit in the packs is hung in a tree as a cache. On foot, shoot one and press E to dress it. "Hunt and gather" is now "Trap and gather": the quiet way, as before.
 - **Families on the road** walk from town to town. Give them food, send them to a town that trusts you, or stay out of sight. Those you helped speak well of you where they arrive and may take up with that town. They also tell you about soldiers they passed. Now and then soldiers are following them, or one of them talks.
 - **Looters**, two to four with guns, go from one empty place to the next, take half of what is left there, and any cache on their way. Shoot first, make them drop it, pay them, back away or hide. Towns are thankful when they are gone.
-- When a group in radio contact meets someone, the clock stops and you choose. Out of contact they decide for themselves by their orders. On foot, walk up to a family and press E.
+- When a group in radio contact meets someone, the clock stops and you choose. Out of contact they decide for themselves by their orders. On foot, walk up to a family and press F.
 - **Children** play near their own door by day and walk with families. They are only a picture: no bullet, charge or order can touch them. They run inside when strangers with guns, soldiers or shots come near.
 - The careful automatic player won 20 of 120 games with this and 12 of 60 without it, so the game is as hard as it was.
 
@@ -126,7 +133,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Family moments (Dec 26, 2026):** the six talk by the fire, argue over risky orders and mourn, and a husband or wife begs to go on the rescue. Those four are Brad's (Dec 25). The words, choices and numbers are Claude's and not confirmed. Rules are in `game/family.js`, the scenes in `game/familyview.js`, numbers and words in `KIN` in `data.js`.
 
-- *Talks by the fire.* Between 19:00 and 23:00 two of them may sit up by the cabin's stove, or by the fire in a camp. A button on the left says who, and on foot E sits down with them. Time stops. There are 18 talks, each heard once in a game. Many follow what happened: a raid, the cabin lost, a fight, a rescue, hunger. One evening in one or two, and it passes if you do not come. Your answer moves how they feel, and sometimes costs food.
+- *Talks by the fire.* Between 19:00 and 23:00 two of them may sit up by the cabin's stove, or by the fire in a camp. A button on the left says who, and on foot F sits down with them. Time stops. There are 18 talks, each heard once in a game. Many follow what happened: a raid, the cabin lost, a fight, a rescue, hunger. One evening in one or two, and it passes if you do not come. Your answer moves how they feel, and sometimes costs food.
 - *Arguments.* Send someone from home who is hurt or worn out, alone after dark toward soldiers seen lately, or on a dangerous job, and their husband, wife, brother or sister objects at the door. The person goes as ordered, both go, or you call it off. At most once a day. If you were warned and it goes wrong, the one who warned you remembers. Coming home whole is a relief to both.
 - *Begging to go.* Once camp knows that someone was captured, their husband or wife comes to you. Say yes, no or not yet. After a yes they are picked for the order, and you have to keep your word once you know where the prisoner is. With them along a rescue goes a little better (8%), and costs more if it fails. If you refuse and the prisoner is lost, it is hard to live with.
 - *Grief.* When camp hears that one of the six is dead or lost, the husband or wife, or a brother or sister, sits alone. Stop work and put a marker behind the cabin, give them two days at home, or keep everyone working. The marker stays on the map. Mourners do not cheer up by themselves for three to five days.
@@ -175,7 +182,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Version 3 (Dec 22, 2026):** three views. The commander map is unchanged. Pressing V goes on foot with up to six people (`field.js` draws it, `fight.js` holds the rules in real seconds); R sits in a first-person radio tent (`tent.js`) whose radio, map, codebook, logbook and boards open the working panels. Numbers to tune are `FIELD`, `GUNS` and `RULES` in `data.js`.
 
-- On foot you move the whole team, or be one person and aim and shoot for them. Q has everyone fire with you. Otherwise they follow their orders: Stealth (fire only once seen), Attack (fire at anyone in range) or Ambush (hold until the enemy is close or you fire).
+- On foot you move the whole team, or be one person and aim and shoot for them. ; has everyone fire with you. Otherwise they follow their orders: Stealth (fire only once seen), Attack (fire at anyone in range) or Ambush (hold until the enemy is close or you fire).
 - The view scrolls out, tilts, and slides up to 420 m from the person you control, for scouting. It shows only soldiers your people can really see.
 - At zero health a person is down for 40 seconds and can be patched up. After that they die. If everyone is down, each is captured or killed. The captured can be rescued, see below.
 - You can join a team at camp or in radio contact, not one that is out of reach.
@@ -201,12 +208,12 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 - Soldiers wear plates, shoot better, keep their distance and take cover. Lying still on Ambush and firing first catches them off guard for a few seconds, longer when more of you are shooting (`shockGuns`).
 - The panel shows good, even or bad odds, from the soldiers your people have seen, not from what is really there.
-- F breaks away: people run, take turns to shoot back, and carry anyone who is down. Soldiers do not chase far, because they fear a second ambush.
+- X breaks away: people run, take turns to shoot back, and carry anyone who is down. Soldiers do not chase far, because they fear a second ambush.
 - The soldier marked "radio" calls for help 9 to 14 seconds into a fight, unless that soldier falls first. More arrive 35 to 55 seconds later, often in a truck. Survivors who pull back also return with help.
 - Who the soldiers are (Brad's list, in `ROLES`, `TROOPS` and `FOE_GUNS`). Coalition: riflemen, a squad leader and a medic with AKs, a radio operator, and in each patrol either a PKM, an RPK or an SVD marksman. UN: M4s, with an M249 or an M110 marksman. Police: pistols and shotguns. The patrol with a truck also has a .50 on a tripod, a DShK or for the UN an M2, set up beside the truck.
 - Machine guns spoil your people's aim when rounds pass close. When the squad leader falls, the squad hesitates and gives up sooner. The medic dresses wounds, and saves those who would bleed out. A marksman sees further and keeps a distance. Words over their heads say who is who within 260 m.
 - `p.roles` holds who is still alive in a patrol, so a dead machine gunner stays dead until the patrol is replaced or reinforced.
-- E searches the dead: the weapon each one carried, plate vests, uniforms, a radio, medicine, food and ammunition. A machine gun is never picked up to use automatically: hand it out at camp. The .50s are too heavy to take. Vests and rifles go on at once for whoever needs them; the rest goes to camp and is handed out there. The first enemy radio works as a scanner, later ones as ham handhelds.
+- F searches the dead: the weapon each one carried, plate vests, uniforms, a radio, medicine, food and ammunition. A machine gun is never picked up to use automatically: hand it out at camp. The .50s are too heavy to take. Vests and rifles go on at once for whoever needs them; the rest goes to camp and is handed out there. The first enemy radio works as a scanner, later ones as ham handhelds.
 - When everyone wears a captured uniform, soldiers pick the team out at about half the distance until it fires.
 - One patrol keeps a truck on the road beside it. A captured truck carries 40 more loads, is five times as fast on roads, is easy to spot, and has 30 km of fuel. It stays where the road ends.
 - Listening post guards are people you can shoot. With them gone, or by sneaking in, stand at the generator to burn it. New guards come after a day.
@@ -267,7 +274,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Quiet kills, suppressors and the bow (Dec 24, 2026):** Brad asked for all three. The rules are in `quiet.js`, the numbers in `QUIET` in `data.js`, and the numbers and details are Claude's choice.
 
-- Knife: on foot, come up behind a soldier who has not noticed you and press E. It takes 1.9 seconds, or 1.2 for the scout and the soldier. The label warns when a soldier you can see would notice.
+- Knife: on foot, come up behind a soldier who has not noticed you and press F. It takes 1.9 seconds, or 1.2 for the scout and the soldier. The label warns when a soldier you can see would notice.
 - A soldier killed by a knife, an arrow or a suppressed shot starts no fight unless another soldier hears the fall or has that one in view.
 - The others miss a dead soldier after 18 to 35 seconds and two come to look. A body is found from 60 m by day, 24 m at night, and much less in thick brush. Then they are watchful for a minute and other patrols are sent.
 - Suppressors fit the AR-15, M4, AK, hunting rifle, M110, Dragunov (one kind) and the pistol (another). They are quieter, not silent: soldiers within 90 m know a rifle shot for what it is (30 m for a pistol) and those within 210 m (90 m) come to look. Unsuppressed, everyone near is alarmed.
@@ -303,7 +310,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The DShK and the M2 come on trucks in the game and nobody can carry them. Here one person fires them, with about half the spread soldiers get.
 - A soldier and a paper target at 25, 50, 100, 200, 300, 400 and 500 m. At 60 m more soldiers stand behind a wood wall, a small and a big tree, a brick wall, and the doors and engine of a car. Whoever falls gets up after 3 seconds.
 - The card in the corner shows where the last round landed. The panel gives its speed and force, what the armor did, and how close together the holes are.
-- `[` and `]` change the weapon, U the suppressor, O the sight of an AR-15 or M4, J semi or full auto, Y the armor on the targets. Tab opens the panel, V leaves.
+- `[` and `]` change the weapon, U the suppressor, O the sight of an AR-15 or M4, J semi or full auto, Y the armor on the targets. ` opens the panel, V leaves.
 - The game you were playing waits meanwhile, and is not saved over.
 - Tests: `node tests/range.test.js`, `node tests/range-page.test.js <folder>`.
 
@@ -464,7 +471,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Each of the 29 people in the four towns has a name, a face and a home. By day they split wood, hang washing, work the garden, sweep, mend fences, fetch water from the creek, wait in the ration line, read the notices, stand at the graves, sit down, and go indoors now and then. They find their way round buildings, trees and water.
 - They walk over to each other and talk. Close by you can read what they say. Sometimes it is about soldiers, and then it goes in your group's report.
 - Everyone starts for home before dark, because of the curfew. Shots and explosions send them running indoors. With soldiers close by nobody talks.
-- E talks to someone. You can ask how they are, about soldiers, what the town needs and who can be trusted, give them a day's food, or search them. What they answer depends on the town's trust in you. Word about soldiers is roughly right, not exact.
+- F talks to someone. You can ask how they are, about soldiers, what the town needs and who can be trusted, give them a day's food, or search them. What they answer depends on the town's trust in you. Word about soldiers is roughly right, not exact.
 - The one who informs on you says there are no soldiers, asks how many of you there are, and may send word afterward. Neighbors who listen to you may name them, and are not always right.
 - Whoever is at camp and not with you sits by the fire, cooks, cleans a weapon, splits wood, keeps watch or mans the radio, and has a word for you.
 - Not in yet: people you meet between towns, children and animals.
@@ -475,7 +482,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Soldiers walk a prisoner to the nearest listening post that still works, or to the truck stop. The list of people shows how many hours are left once someone at camp knows about the capture.
 - Where they are held comes out in several ways: watching the place, papers and prisoners on foot, decoded enemy traffic, or seeing them on foot. Failing that, two to six hours after they are locked up, a friendly town calls, or the enemy says it on an open channel to draw you in. That needs a working camp radio.
 - To get them out, pick people, press Rescue and click the place. They wait in cover until dark, then go in. Watching the place first, a soldier, a scout and more people help; guards hurt. If it fails, a patrol nearby hunts them, or someone may be wounded.
-- Or go on foot, get past the guards and press E to cut them loose. Burning a post also frees whoever is held there.
+- Or go on foot, get past the guards and press F to cut them loose. Burning a post also frees whoever is held there.
 - A rescued person is wounded and has an empty weapon.
 - Within a day a prisoner is made to talk about the keys, as before, and may be used to call you or may get away. They hold out about the camp until the 48 hours are up. Before, a patrol went to search near the camp as soon as they talked.
 - "Last camp" is read as the camp as that person knew it: where it was when they were taken, or where it was moving to. Move it in time and the force finds an empty site, though it may follow your tracks.
@@ -526,7 +533,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 **Taking a soldier down from the front (Dec 25, 2026):** the sixth change Brad approved from the same clips. It is a risk, not a new easy way. The numbers are Claude's choice (`QUIET.tackle` in `data.js`).
 
-- A soldier who has seen you and stands within arm's reach can be taken down by hand (E, "Take the … down by hand", with the chance in words). The knife is still for those who have not noticed you. Not against a gun on a tripod, not while carrying or climbing.
+- A soldier who has seen you and stands within arm's reach can be taken down by hand (F, "Take the … down by hand", with the chance in words). The knife is still for those who have not noticed you. Not against a gun on a tripod, not while carrying or climbing.
 - It is a leg trip or a throw over the hip, picked by chance, and takes 1.7 seconds in which neither of you can shoot.
 - The chance is 50%, 20 more for Derek and Brad, 20 more when the soldier is reloading, shaken, pinned down or looking away, 20 less when you are wounded; never below 15% or above 90%.
 - When it works the soldier is unhurt and lies there as a prisoner, like one who gave up. When it fails you are thrown back, lose 18 health, cannot shoot for 1.6 seconds, and the patrol knows where you are.
@@ -538,7 +545,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 **The hatchet and the axe (Dec 25, 2026):** Brad: "Add hatchet and axe to hand to hand weapons." How they work is Claude's choice (`QUIET.hatchet`, `QUIET.fellaxe` in `data.js`).
 
 - One of each lies by the woodpile at the beginning (older saves get them too). They are packed on the Kit screen like grenades: the hatchet weighs 3 pounds, the axe 5 and takes three times the room.
-- With one in the pack, M strikes a soldier who has seen you and stands within arm's reach. Where bare hands (E) leave a prisoner, the blade kills. From behind, on someone who has not noticed you, it is still the knife.
+- With one in the pack, M strikes a soldier who has seen you and stands within arm's reach. Where bare hands (F) leave a prisoner, the blade kills. From behind, on someone who has not noticed you, it is still the knife.
 - The hatchet takes one second and works 60% of the time; the axe reaches a little further, works 72% of the time and takes a second and a half. More for Derek and Brad and against a soldier who is busy, less when you are wounded, as with bare hands. The hatchet is used when both are in the pack.
 - A blow that is caught goes like a failed takedown: you are thrown back, lose 18 health, and the patrol knows. Soldiers within 45 hear it either way.
 - The intro's storeroom hatchet (`HOME_GEAR.axe`) is still only something to pack; the new keys are `hatchet` and `fellaxe`, because everything in `HOME_GEAR` is taken out of `GEAR` when the intro ends.
@@ -566,7 +573,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - W A S D set the way they go, seen from where the body faces. Shift runs, Z sneaks.
 - The mouse turns the body, the weapon and the point of aim together (`F.follow`, `F.heading`). The speed is in Settings (Mouse, on foot) and unchanged.
 - Holding Alt, the mouse turns only the view. Body, aim and the way they walk stay, and the view comes back when Alt is let go (`V.look`).
-- The view is over the shoulder; X changes the shoulder.
+- The view is over the shoulder; Tab changes the shoulder.
 - Walls bring the view closer: outdoors what is behind it, indoors the walls of the building (`clearTo`, `inRoom`, `thingsBehind`). It never goes through a roof.
 - The wheel sets how far back the view is, between `FIELD.distMin` and `FIELD.distMax`, the same indoors and out. Coming closer starts from where the walls have put the view, so it answers at once indoors.
 - With no hand on the mouse or the keys, nothing moves. Taken out for that: the sights drifting with the gun up, the view turning with the pointer at the edge of the screen, the wider picture when running and indoors. What a shot does to the view (recoil) stays, because it answers a click.

@@ -431,7 +431,7 @@ function talkPanel() {
 function talkKey(k) {
   if (!F.talk) return false;
   const q = k === 'escape' ? ['bye'] : k >= '1' && k <= '9' ? talkChoices()[k - 1] : null;
-  if (!q) return (k >= '1' && k <= '9') || k === 'e';
+  if (!q) return (k >= '1' && k <= '9') || k === 'f';
   talkSay(q[0]);
   return true;
 }

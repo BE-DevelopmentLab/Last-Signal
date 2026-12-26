@@ -534,7 +534,7 @@ function getIn(tr) {
   F.deed = null;
   for (const m of F.men) Object.assign(m, { x: tr.x, y: tr.y, v: 0, low: false, carry: null });
   tell(
-    `In the ${rideName(tr)}. W and S for the pedals, A and D to steer, E to get out. About ${Math.max(1, Math.round(tr.fuel / 1000))} km of fuel. Engines are heard from far off.`,
+    `In the ${rideName(tr)}. W and S for the pedals, A and D to steer, F to get out. About ${Math.max(1, Math.round(tr.fuel / 1000))} km of fuel. Engines are heard from far off.`,
   );
   return null;
 }
@@ -774,14 +774,54 @@ function explode(c, w) {
 }
 
 // ---- What is within reach ----
-// Everything whoever leads could do from where they stand, nearest first: { do, label, x, y, d, need (seconds), go }. E does the first one
+// How well the view points at something, less is better: under 1 when it is right on it (the nearer of two wins), over 1 when it is beside it, null when
+// it is somewhere else. box, or r and h: how wide and high it is
+const gazeKey = (q, off = GAZE.off) => {
+  const z = F.gaze,
+    L = lead();
+  if (!z || !L) return null;
+  const in_ = houseAt(q),
+    base = in_ && in_.floor != null ? in_.floor : hAt(q.x, q.y),
+    from = Math.max(1, Math.hypot(z.x - L.x, z.y - L.y) - 2), // nothing between the view and the one you lead
+    to = from + GAZE.past;
+  let best = Infinity;
+  for (let s = from; s < to; s += 0.5) {
+    const p = { x: z.x + z.dx * s, y: z.y + z.dy * s },
+      up_ = z.z + z.dz * s - base,
+      side = q.box ? boxD(q.box, p) : Math.max(0, dist(p, q) - q.r),
+      over = Math.max(0, up_ - q.h, -up_);
+    if (side + over < 0.05) return s / 1000;
+    best = Math.min(best, Math.hypot(side, over * GAZE.down) / s);
+  }
+  return best < off ? 1 + best : null;
+};
+// How large each thing is that has no box of its own: [half its width, height]. Everything else is a person
+const GAZE_SIZE = { door: [3.5, 11], loot: [4, 3], drag: [4, 3], dress: [4, 4], dog: [2.5, 6], lift: [2, 2], wreck: [3, 3], tunnel: [4, 3] },
+  gazeAt = q => {
+    const [r, h] = GAZE_SIZE[q.do] || [2.5, 11];
+    return gazeKey({ x: q.x, y: q.y, r, h, ...q.size }, q.foe ? GAZE.foe : GAZE.off);
+  };
+// Everything whoever leads could do from where they stand: { do, label, x, y, d, need (seconds), go }. What the view points at comes first and has
+// a key (gazeKey); after that, and without a screen, the nearest
 function handsNear() {
+  const A = handsAll();
+  for (const q of A) q.key = q.self ? null : gazeAt(q);
+  return A.sort((a, b) => !!a.self - !!b.self || (a.key ?? 9) - (b.key ?? 9) || a.d - b.d);
+}
+// The one that F does. With a screen it is what you look at, or medicine for yourself when you look at nothing
+function handFirst() {
+  const A = handsNear(),
+    q = A[0];
+  if (!q || !F.gaze || q.key != null || ['out', 'drop'].includes(q.do)) return q;
+  return A.find(o => o.self);
+}
+function handsAll() {
   const L = lead(),
     A = [];
   if (!L || !F.t) return A;
   if (F.talk) return A;
   const hot = F.hot(),
-    add = (what, label, at, d, need, go) => A.push({ do: what, label, x: at.x, y: at.y, d, need, go });
+    add = (what, label, at, d, need, go, more) => A.push({ do: what, label, x: at.x, y: at.y, d, need, go, ...more });
   if (F.ride) {
     add('out', `Get out of the ${rideName(F.ride)}`, F.ride, 0, 0, getOut);
     return A;
@@ -808,6 +848,7 @@ function handsNear() {
       add('hack', hackWords(L, f) + ' (M)', f, -1, QUIET[bladeOf(F.t)].secs, () => {});
       A[A.length - 1].foe = f;
     }
+  healHands(L, add);
   const h = houseAt(L);
   cabinHands(L, h, hot, add);
   wildHands(L, hot, add);
@@ -818,13 +859,14 @@ function handsNear() {
       if (d < HANDS.reach * 0.8 && !within2(h, inPlan(h.b, L), inPlan(h.b, s.stand)))
         (add(
           'spot',
-          `${again ? 'Go through' : 'Search'} the ${THINGS[s.kind].name}${again ? ' again' : ''}${S.choose ? ' (hold E)' : ''}${ownerOf(h) === 'lived' ? ". This is someone's home" : ''}`,
+          `${again ? 'Go through' : 'Search'} the ${THINGS[s.kind].name}${again ? ' again' : ''}${S.choose ? ' (hold F)' : ''}${ownerOf(h) === 'lived' ? ". This is someone's home" : ''}`,
           s,
           d,
           again ? HANDS.body.again : HANDS.look,
           () => {},
         ),
-          (A[A.length - 1].spot = s));
+          (A[A.length - 1].spot = s),
+          (A[A.length - 1].size = { box: s.box, h: THINGS[s.kind].size[2] * LIFE }));
     }
   if (!h)
     for (const o of HOUSES) {
@@ -845,7 +887,8 @@ function handsNear() {
       ok = q.tr ? !q.tr.dead : runs_(q.car),
       at = q.tr || q.car,
       flat = q.car && q.car.state === '', // it has stood too long
-      d = q.d + 1;
+      d = q.d + 1,
+      size = { box: q.tr ? trBox(q.tr) : q.car.wall, h: 11 };
     if (ok && !(q.tr && withCrew(q.tr)))
       add(
         'ride',
@@ -863,10 +906,11 @@ function handsNear() {
           if (flat && !fixer(L.id)) F.t.bag.carbatt > 0 ? F.t.bag.carbatt-- : F.t.carry.batt--;
           getIn(q.tr || takeCar(q.car));
         },
+        { size },
       );
-    if (ok && !hot && q.kind === 'truck') add('sabotage', 'Cut its wires and fuel line', at, d + 1, HANDS.sab * handy(L.id), () => sabotage(q));
+    if (ok && !hot && q.kind === 'truck') add('sabotage', 'Cut its wires and fuel line', at, d + 1, HANDS.sab * handy(L.id), () => sabotage(q), { size });
   }
-  if (hot) return A.sort((a, b) => a.d - b.d);
+  if (hot) return A;
   for (const c of F.tied) if (dist(c, L) < 12) add('free', `Cut ${P(c.id).name} loose`, c, 0, RESCUE.cut, () => cutLoose(c));
   for (const c of F.caught || []) if (!c.done && dist(c, L) < 12) add('frisk', 'Search the prisoner', c, dist(c, L), HANDS.frisk, () => friskSoldier(L, c));
   for (const m of peopleNear(L)) {
@@ -896,7 +940,7 @@ function handsNear() {
           tell('You have the charge back.');
         },
       );
-  return A.sort((a, b) => a.d - b.d);
+  return A;
 }
 // Starts one of them. Anything that takes time goes on as long as they stand still
 function handsDo(what) {
@@ -918,7 +962,7 @@ function handsDo(what) {
   if (what === 'tackle') return tackleStart(L, q.foe);
   if (what === 'hack') return hackStart(L, q.foe);
   if (!q.need) return q.go();
-  F.deed = { ...q, at: 0, who: L.id };
+  F.deed = { ...q, label: q.doing || q.label, at: 0, who: L.id };
 }
 function handsStep(L, moving, dt) {
   const h = !F.ride && houseAt(L);
@@ -933,6 +977,7 @@ function handsStep(L, moving, dt) {
   const D = F.deed;
   if (!D) return;
   if (D.do === 'hack') return hackStep(L, D, dt);
+  if (D.pat) return healStep(L, D, moving, dt); // in a fight too
   if (D.do === 'tackle') return tackleStep(L, D, dt); // once you have hold of them there is no stepping away
   if (moving || F.hot() || F.ride || D.who !== L.id || dist(L, D) > 40) {
     F.deed = null;
@@ -942,7 +987,7 @@ function handsStep(L, moving, dt) {
   L.low = !['door', 'folk', 'frisk'].includes(D.do) && D.do !== 'spot';
   if (D.spot) {
     if (S.choose && !(F.tend || D.tap)) {
-      // E was let go
+      // the key was let go
       D.spot.look = 0;
       F.deed = null;
       return;

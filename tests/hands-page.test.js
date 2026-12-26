@@ -116,11 +116,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     await run(1.5);
   };
   await door('farmB', 'lived');
-  check('the button names the door', /Open the house \(E\)/.test(await ev(() => $('facts').textContent)), await ev(() => $('facts').textContent));
+  check('the button names the door', /Open the house \(F\)/.test(await ev(() => $('facts').textContent)), await ev(() => $('facts').textContent));
   await shot('1-at-the-door');
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   await run(1);
-  check('E opens it', await ev(() => OPEN.includes(hh)));
+  check('F opens it', await ev(() => OPEN.includes(hh)));
   await goIn(1.6);
   await shot('2-inside');
   // turning all the way round in a room, the view stays inside the walls and never jumps (Brad, Dec 26: "it still gets a little weird inside of buildings")
@@ -211,9 +211,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('W drives it', far > 40, far.toFixed(0));
   await p.keyboard.up('w');
   await run(6);
-  await p.keyboard.press('e');
-  check('E gets out', await ev(() => !F.ride && F.men.every(m => !inWall(m.x, m.y, 0.5))));
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
+  check('F gets out', await ev(() => !F.ride && F.men.every(m => !inWall(m.x, m.y, 0.5))));
+  await p.keyboard.press('f');
   await run(4);
   await ev(() => leaveField());
   check('the map keeps them in the car', await ev(() => !UI.field && !!G.teams[0].truck));
@@ -259,9 +259,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     fieldHud();
   });
   await shot('10-prisoner');
-  await p.keyboard.press('e');
+  await p.keyboard.press('f');
   await run(4);
-  check('E searches a prisoner', await ev(() => F.caught[0].done));
+  check('F searches a prisoner', await ev(() => F.caught[0].done));
   // the same page, a new game
   await ev(() => {
     if (UI.field) leaveField();

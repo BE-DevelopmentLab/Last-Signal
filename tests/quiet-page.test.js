@@ -127,11 +127,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   );
   await shot('knife-ready');
   await ev(() => {
-    fieldKey('e');
+    fieldKey('f');
     for (let i = 0; i < 20; i++) fStep(1 / 30);
   });
   await shot('knife');
-  check('E takes hold of the soldier', await ev(() => !!F.deed && F.deed.do === 'knife'));
+  check('F takes hold of the soldier', await ev(() => !!F.deed && F.deed.do === 'knife'));
   await ev(() => {
     for (let i = 0; i < 40; i++) fStep(1 / 30);
   });
