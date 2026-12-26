@@ -214,8 +214,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   await p.click('[data-kit-open]');
   await shot('9-gear');
-  const gun = await p.$('[data-gun="amanda"]');
-  if (gun) await gun.selectOption('ak').catch(() => {});
+  await p.click('.kslot[data-slot=gun]');
+  await p.click('.kopen [data-k=ak]');
   await p.click('[data-uni]');
   check('uniforms can be worn', await ev(() => dressed(G.teams[0])));
   // a listening post

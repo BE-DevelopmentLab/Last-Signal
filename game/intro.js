@@ -399,7 +399,8 @@ function beHero(id) {
   G.teams = G.teams.filter(t => t.people.includes(id));
   const t = G.teams[0],
     p = P(id);
-  Object.assign(p, { weapon: 'none', ammo: 0, ruck: false, armor: 0 });
+  Object.assign(p, { weapon: 'none', ammo: 0, armor: 0 });
+  p.worn.back = null;
   p.pack = { food: 0, batt: 0, meds: 0, ammo: 0 };
   t.radio = null;
   for (const k in t.bag) t.bag[k] = 0;
@@ -512,11 +513,11 @@ function atHome() {
     {
       text: 'Take the ruck from the bench',
       keys: 'E',
-      why: 'Everything you carry takes up spaces. Your pockets hold two. A ruck holds six more, and weighs five pounds itself.',
+      why: 'Everything you carry takes up squares. Your pockets have eight. A ruck has eighty-one, nine by nine, and weighs six pounds itself.',
       to: pt(1.9, 1.1),
       near: 7,
       use: () => {
-        wearRuck(t, p, true);
+        wearIt(t, p, 'back', 'ruck');
         nextStep();
       },
       label: 'Take the ruck',
@@ -553,7 +554,7 @@ function atHome() {
     },
     {
       text: 'Pack for the road',
-      why: 'At least two days of food, one medicine, and spare ammunition. Click things in the stores to pack them, and click them on your side to put them back. Small things go in your pockets, where you reach them quickly. The rest goes in the ruck.',
+      why: 'At least two days of food, one medicine, and spare ammunition. Click things in the stores to pack them, or drag them to the squares you want them in. Click one on your side to turn it or put it back. Small things go in your pockets, where you reach them quickly. The rest goes in the ruck.',
       keep: true,
       list: () => [
         [p.pack.food >= 2, 'Two days of food'],

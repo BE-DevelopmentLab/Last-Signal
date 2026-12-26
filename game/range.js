@@ -19,7 +19,7 @@ function rangeEnter() {
   Object.assign(t, { x, y, people: [p.id], tasks: [], path: [], radio: null });
   t.bag.charge = t.bag.nade = RANGE.charges;
   p.second = null;
-  p.ruck = 0;
+  p.worn.back = null;
   HGT.fill(h);
   for (const a of [WOOD, ROAD, WET]) a.fill(0);
   bareGround();

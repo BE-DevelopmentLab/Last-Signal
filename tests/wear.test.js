@@ -17,7 +17,7 @@ const copy = o => JSON.parse(JSON.stringify(o));
     brad = L.P('brad');
   check(
     'everyone starts in their own clothes',
-    G.people.every(p => !Object.keys(p.worn).length),
+    G.people.every(p => Object.keys(p.worn).join() === 'back'),
   );
   check('two ghillie suits and three leaf hoods wait in the valley', out('ghillie') === 2 && out('leafhood') === 3, `${out('ghillie')}, ${out('leafhood')}`);
   check(
@@ -82,9 +82,9 @@ const copy = o => JSON.parse(JSON.stringify(o));
   const room = L.roomOn(derek),
     lb = L.wornPounds(derek);
   L.wearIt(T, derek, 'belt', 'dutybelt');
-  check('a duty belt gives a space and weighs something', L.roomOn(derek) === room + 1 && L.wornPounds(derek) === lb + 2);
+  check('a duty belt gives four squares and weighs something', L.roomOn(derek) === room + 4 && L.wornPounds(derek) === lb + 2);
   L.wearIt(T, derek, 'suit', 'patrol');
-  check('patrol gear gives two more', L.roomOn(derek) === room + 3);
+  check('patrol gear gives eight more', L.roomOn(derek) === room + 12);
   const slow = L.handy('emily');
   L.P('emily').worn.suit = 'mechgear';
   check('mechanic’s gear is quicker on anyone', L.handy('emily') < slow);
@@ -99,7 +99,7 @@ const copy = o => JSON.parse(JSON.stringify(o));
   // police vests
   c.soft = c.vest = 1;
   L.giveVest(t, brad, 'soft');
-  check('a soft vest is level II and has no pouches', brad.lv === 2 && L.roomOn(brad) === L.CARRY.pockets + L.CARRY.ruck);
+  check('a soft vest is level II and has no pouches', brad.lv === 2 && L.roomOn(brad) === 8 + 81);
   L.giveVest(t, brad, 'vest');
   check('and is handed back for plates', brad.lv === 4 && c.soft === 1 && c.vest === 0);
 

@@ -1302,7 +1302,7 @@ function drawField() {
       m.tilt = lerp(m.tilt || 0, m === L && F.sights && F.s - (m.shotT ?? -9) > 0.8 ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
-      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p), ...wornLook(p) });
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: !!packOf(p), can: !!p.can, sight: sightOf(p), ...wornLook(p) });
     }
   drawGuests(t, dt);
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });

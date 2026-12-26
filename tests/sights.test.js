@@ -56,7 +56,7 @@ L.fLeave();
 const jake = P('jake');
 check('Jake has the lever action and a box of .44 for it', jake.weapon === 'lever' && jake.ammo === 20 && L.AMMO[GUNS.lever.ammo].name === '.44 Magnum');
 check('nothing screws onto it', !L.canFor('lever'));
-check('armor has three spaces', L.CARRY.vest === 3);
+check('armor has three pouches, each for one magazine', String(L.CARRY.vest) === '3,2' && String(L.CARRY.mag) === '1,2');
 
 // a held trigger
 L.rangeEnter();

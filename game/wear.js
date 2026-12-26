@@ -1,6 +1,6 @@
-// What people wear beside armor, a ruck and a uniform: found, taken from the dead, and given to whoever the player likes. Rules only, no screen.
+// What people wear beside armor and a uniform: found, taken from the dead, and given to whoever the player likes. Rules only, no screen.
 // What there is, what each does and where it is are WEARS, WEAR_AT and LOOT.worn in data.js. Each is also ordinary GEAR, so packs, stores and bodies hold it like the rest.
-// p.worn[slot] is what someone has on: suit, over, head, eyes, belt
+// p.worn[slot] is what someone has on: suit, over, head, eyes, belt, back (their pack)
 const wornIn = (p, slot) => (p && p.worn && WEARS[p.worn[slot]] ? p.worn[slot] : null),
   wornList = p =>
     Object.keys(WEAR_SLOTS)
@@ -79,14 +79,14 @@ function wearIt(t, p, slot, k) {
   }
   p.worn[slot] = k || null;
   if (was) s[was] = (s[was] || 0) + 1;
-  if (s === t.bag && loadOf(t) > capOf(t) + 0.01 && was) {
+  if (s === t.bag && was && layout(t).out) {
     // nowhere to put what came off, or what its pouches held
     s[was]--;
     if (k) s[k]++;
     p.worn[slot] = was;
     return 'There is no room in the packs for that.';
   }
-  if (s !== t.bag) for (const q of ['food', 'batt', 'meds']) while (packSpace(p) > roomOn(p) && p.pack[q] > 0) p.pack[q]--;
+  if (s !== t.bag) trimPacks(t);
   return null;
 }
 // Someone died: the others take what they can use, for there is not much of it. Returns what they took
@@ -113,6 +113,8 @@ const wearHints = () => Object.keys(WEARS).filter(k => WEARS[k].hint && !(G.know
 // Before Dec 26, 2026 each of the six had one set that only they could wear: g.suits said where it was, and p.suit that it was on
 const SUIT_WAS = { derek: 'recon', brad: 'patrol', emily: 'medgear', jake: 'mechgear', amanda: 'mapgear', rachel: 'radiogear' };
 function fitWear(g) {
+  if (!g.packs) for (const id in PACK_AT) if (g.stock[id]) for (const k in PACK_AT[id]) g.stock[id][k] = (g.stock[id][k] || 0) + PACK_AT[id][k];
+  g.packs = 1;
   if (g.wear) return;
   const old = g.wear === undefined,
     put = (id, k, n = 1) => {

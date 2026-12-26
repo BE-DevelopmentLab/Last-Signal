@@ -1,7 +1,7 @@
 // Magazines, pockets, rucks, weight and pace, and picking the decoy up again, without a screen: node kit.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,P,packOne,wearRuck,unload,fitKit,burden,layout,stowed,roomOn,capOf,loadOf,giveWeapon,giveVest,pack,setKit,PLACE,carrierOf,atCamp,gunPer,magsOf,CARRY,WEAPONS}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,group,split,teamOf,P,packOne,wearIt,unload,fitKit,burden,layout,roomOn,capOf,loadOf,giveWeapon,giveVest,pack,setKit,PLACE,carrierOf,atCamp,gunPer,magsOf,CARRY,WEAPONS}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -37,24 +37,21 @@ L.giveWeapon(t, brad, 'ak');
 check('a new gun does not make or lose ammo', total() === sum, `${total()} of ${sum}`);
 L.giveWeapon(t, brad, 'ar15');
 
-check('a ruck, pockets and no armor', L.roomOn(brad) === CARRY.ruck + CARRY.pockets);
+check('a ruck of 9 by 9 squares, pockets and no armor', L.roomOn(brad) === 81 + 8);
 const cap = L.capOf(t);
-L.wearRuck(t, brad, false);
-check('without a ruck only the pockets are left', L.capOf(t) === CARRY.pockets && G.camp.rucks === 1);
-check('what no longer fits stays at camp', L.layout(t).on.brad.room >= 0);
-L.wearRuck(t, brad, true);
-check('and the ruck can be put on again', L.capOf(t) === cap && G.camp.rucks === 0);
-check('nobody takes a second ruck', L.wearRuck(t, brad, true) === null && G.camp.rucks === 0);
+L.wearIt(t, brad, 'back', null);
+check('without a ruck only the pockets are left', L.capOf(t) === 8 && G.camp.gear.ruck === 1);
+check('what no longer fits stays at camp', !L.layout(t).out);
+L.wearIt(t, brad, 'back', 'ruck');
+check('and the ruck can be put on again', L.capOf(t) === cap && G.camp.gear.ruck === 0);
 G.camp.gear.vest = 1;
 L.giveVest(t, brad, true);
-check('armor has pouches', L.roomOn(brad) === CARRY.ruck + CARRY.pockets + CARRY.vest);
+check('armor has pouches', L.roomOn(brad) === 81 + 8 + 6);
 
 const light = L.burden(t);
-for (let i = 0; i < 30; i++) L.packOne(t, brad, i % 2 ? 'ammo' : 'food', 1);
+for (let i = 0; i < 60; i++) L.packOne(t, brad, i % 2 ? 'ammo' : 'food', 1);
 check('a full load slows them down', L.burden(t) < light && L.burden(t) >= 1 - CARRY.most, `${light.toFixed(2)} to ${L.burden(t).toFixed(2)}`);
-check('and never more than fits', L.layout(t).on.brad.room >= 0);
-const s = L.stowed(brad, L.layout(t).on.brad.has);
-check('everything has a place', ![...s.pockets, ...s.vest, ...s.ruck].some(q => q.over), JSON.stringify(s));
+check('and never more than fits', !L.layout(t).out);
 
 // the decoy: out, used, and back
 const derek = L.teamOf('DEREK');
