@@ -33,8 +33,9 @@ function raidSpot() {
   return b;
 }
 function goWith(t) {
-  if (t.people.length > FIELD.maxPeople) {
-    toast(`Groups of up to ${FIELD.maxPeople} can be led on foot. Split this one first.`);
+  const most = FIELD.maxPeople + (ledGroups(t).length ? GROUPS.foot : 0); // one of the six with a whole group behind them
+  if (t.people.length > most) {
+    toast(`Groups of up to ${most} can be led on foot. Split this one first.`);
     return;
   }
   if (!FIELD.anyTime && !F.range && !atCamp(t) && !teamPath(t)) {
@@ -411,6 +412,10 @@ const bePerson = id => {
     toast(`${esc(first(id))} is down.`);
     return;
   }
+  if (m && !six(m)) {
+    toast(`Only the six can be played. ${esc(first(id))} follows, and does what the team is told.`);
+    return;
+  }
   F.who = id;
   fieldHud();
 };
@@ -467,7 +472,7 @@ function fieldKey(k, e) {
   } else if (k === '0') bePerson(null);
   else if (k === '`') openPanel();
   else if (k >= '1' && k <= '6') {
-    const m = F.men[k - 1];
+    const m = F.men.filter(six)[k - 1];
     if (m) bePerson(m.id);
   } else if (k === 'm') {
     // on the map this is the flat map: on foot, the hatchet or the axe
@@ -907,7 +912,7 @@ function fieldHud() {
   const card = (m, i) => {
     const p = P(m.id),
       g = GUNS[p.weapon];
-    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''}"><b>${i + 1} ${esc(first(m.id))}</b><span>${gunName(p)}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
+    return `<button data-who="${m.id}" class="fman ${F.who === m.id ? 'on' : ''} ${m.down ? 'down' : ''} ${six(m) ? '' : 'vol'}" ${six(m) ? '' : 'title="A follower. Only the six can be played"'}><b>${six(m) ? F.men.filter(six).indexOf(m) + 1 + ' ' : ''}${esc(first(m.id))}</b><span>${gunName(p)}${modeOf(p) ? ', ' + modeOf(p) : ''}</span><span class="mono">${m.held ? 'carried' : m.down ? 'down' : m.carry ? 'carrying' : m.bleed ? 'bleeding' : m.rel > 0 ? 'reloading' : `${m.mag} / ${Math.max(0, p.ammo - m.mag)}`}${m.ar > 0 ? ', vest' : ''}</span><i style="width:${Math.max(0, m.hp)}%;background:${m.hp < 60 ? 'var(--bad)' : 'var(--good)'}"></i></button>`;
   };
   const h = [
     `<span>${st}</span>${F.hot() || !L ? '' : `<span class="dim small" id="fseen">${/rain|snow/.test(skyKind()) ? cap1(skyKind()) + '. ' : fogAt(L) > 0.3 ? 'Fog. ' : ''}${hiddenText(L)}${coldWord(P(L.id)) ? `. ${coldWord(P(L.id))}` : ''}</span>`}<span class="dim small">${t.radio ? (t.radio === 'frs' ? 'Walkie-talkie' : 'Ham handheld') + homeLine(t) : 'No radio'}${loadOf(t) ? `, carrying ${loadOf(t)} of ${capOf(t)}` : ''}${dressed(t) ? ', in uniform' : ''}</span><button data-a="panel" class="small">${V.panel ? 'Close orders' : 'Orders'} (\`)</button>`,

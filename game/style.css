@@ -638,7 +638,8 @@ td {
   vertical-align: top;
 }
 #raid,
-#meet {
+#meet,
+#grpcard {
   position: fixed;
   left: 50%;
   top: 50%;
@@ -652,26 +653,33 @@ td {
   padding: 18px 20px;
 }
 #raid[hidden],
-#meet[hidden] {
+#meet[hidden],
+#grpcard[hidden] {
   display: none;
 }
 #raid h2,
-#meet h2 {
+#meet h2,
+#grpcard h2 {
   margin: 0 0 8px;
 }
 #raid button,
-#meet button {
+#meet button,
+#grpcard button {
   display: block;
   width: 100%;
   text-align: left;
   margin-top: 8px;
   padding: 10px 12px;
 }
+#grpcard {
+  border-left-color: #6fd08c;
+}
 #meet:not(.bad) {
   border-left-color: #d8c79a;
 }
 #raid button small,
-#meet button small {
+#meet button small,
+#grpcard button small {
   display: block;
   opacity: 0.8;
 }
@@ -910,6 +918,10 @@ td {
   display: flex;
   gap: 5px;
   margin-top: 7px;
+}
+#fhud .fman.vol {
+  cursor: default;
+  opacity: 0.85;
 }
 #fhud .fman {
   position: relative;

@@ -210,6 +210,7 @@ const sels = () => UI.sel.map(teamOf).filter(Boolean),
     if (ids.length > 1) ids = ids.filter(i => !atRadio(teamOf(i))); // whoever is at the radio stays there
     UI.sel = add ? (ids.length === 1 && UI.sel.includes(ids[0]) ? UI.sel.filter(i => i !== ids[0]) : [...new Set([...UI.sel, ...ids])]) : ids;
     UI.camp = false;
+    UI.grp = UI.gaim = null;
     UI.wp = [];
     UI.aim = null;
     UI.queue = false;
@@ -250,7 +251,7 @@ function drawLeft(force) {
   let h = `<div id="who"><button class="team ${UI.camp ? 'sel' : ''}" data-camp><b>${atCabin() ? 'Cabin' : 'Camp'}</b><span class="st">${c.move ? 'moving' : c.batt <= 0 ? '<span class="k-bad">no power</span>' : c.cond <= 0 ? '<span class="k-bad">radio dead</span>' : manned() ? esc(first(c.operator)) + ' on the radio' : '<span class="k-warn">radio unmanned</span>'}</span></button>`;
   for (const t of G.teams)
     h += `<button class="team ${S_.includes(t) ? 'sel' : ''}" data-team="${esc(t.id)}" title="${esc(names(t) + (isIdle(t) ? '' : '. ' + planText(t)))}"><b><i style="background:${SHIRT[leads(t)[0].skill]}"></i>${esc(nameOf(t))}</b><span class="st">${nowDoing(t)}</span>${S_.includes(t) ? specialties(t) : ''}</button>`;
-  h += '</div>';
+  h += '</div>' + groupList();
   for (const [id, k] of Object.entries(G.known.taken))
     h += `<p class="small k-bad">${esc(P(id).name)}: captured, ${hoursLeft(k)} h left. ${k.at ? `Held at ${esc(siteName(siteOf(k.at.id)))}` : 'We do not know where'}</p>`;
   for (const p of G.people)
@@ -258,7 +259,7 @@ function drawLeft(force) {
       h += `<p class="small k-bad">${esc(p.name)}: ${G.log.some(l => l.text.includes(p.name + ' is dead')) ? 'dead' : 'lost'}</p>`;
   h += kinButton();
   if (UI.camp) h += campPanel();
-  else if (!S_.length) h += '<p class="small dim">Click a person, or drag a box around several.</p>';
+  else if (!S_.length && !UI.grp) h += '<p class="small dim">Click a person, or drag a box around several.</p>';
   drawKit();
   h = homeWords(h);
   if (h !== leftKey) {
@@ -267,7 +268,7 @@ function drawLeft(force) {
     $('left').innerHTML = h;
     $('left').scrollTop = y;
   }
-  const o = keyWords(homeWords(orderBar(S_)), 'map');
+  const o = keyWords(homeWords(orderBar(S_) || groupBar()), 'map');
   if (o !== barKey) {
     barKey = o;
     $('orders').innerHTML = o;
@@ -494,6 +495,7 @@ const panelClick = e => {
     S_ = sels(),
     t = S_[0];
   let w = null;
+  if (groupClick(d, e)) return;
   if (d.aim) {
     UI.aim = UI.aim === d.aim ? null : d.aim;
     UI.kit = false; // it would cover the place to click
@@ -769,6 +771,7 @@ function command(sx, sy, e) {
   const p = groundAt(sx, sy);
   if (!p) return;
   const ts = sels();
+  if (!ts.length && !UI.camp && groupCommand(sx, sy)) return;
   if (!ts.length && !UI.camp) {
     toast('Pick someone first: click them, or drag a box.');
     return;
@@ -854,6 +857,7 @@ function choices(p) {
         ...townOrders(town, t),
       );
     }
+    its.push(...groupOrders(p, town && town.known ? town : null, ts));
     if (near && !post && G.stock[near.id])
       its.push(['scavenge', 'Search it', G.known.places[near.id] ? `Last seen: ${G.known.places[near.id]}` : 'About an hour and a quarter']);
     if (mate) its.push(['resupply', `Take supplies to ${mate.id}`, 'Hands over all but a day of food each, and brings their news home']);
@@ -970,6 +974,7 @@ function give(o, { p, ts, near, truck, placed, mate, cache, at }, queue) {
       back = UI.back && !['move', 'relay', 'station', 'overwatch'].includes(o),
       to =
         jobAt(o) ||
+        groupSpot(o) ||
         (o === 'truck'
           ? truck
           : o === 'takeup'
@@ -1138,6 +1143,7 @@ ov.addEventListener('pointerup', e => {
     return;
   }
   if (d.b === 1) return;
+  if (groupAim(e.clientX, e.clientY)) return;
   if (UI.aim) {
     aimAt(e.clientX, e.clientY);
     return;
@@ -1155,6 +1161,7 @@ ov.addEventListener('pointerup', e => {
     }
   }
   if (hit) pickTeams([hit.id], e.shiftKey);
+  else if (groupPick(e.clientX, e.clientY)) return;
   else if (watchPick(e.clientX, e.clientY)) return;
   else if (d.touch && (UI.sel.length || UI.camp)) command(e.clientX, e.clientY, { touch: true });
   else {
@@ -1215,7 +1222,8 @@ addEventListener('keydown', e => {
     $('menu').hidden = true;
     if (UI.named) return openNamed(false);
     if (UI.kit && !UI.aim) openKit(false);
-    else if (UI.wp.length || UI.aim) {
+    else if (UI.wp.length || UI.aim || UI.gaim) {
+      UI.gaim = null;
       dropPath();
       drawLeft(true);
     } else {
@@ -2151,6 +2159,7 @@ function frame(now) {
   }
   raidCard();
   meetCard();
+  groupCard();
   if (G.over && !UI.ended) {
     UI.ended = true;
     if (UI.field) leaveField(G.over.text);

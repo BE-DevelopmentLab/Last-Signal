@@ -234,7 +234,13 @@ Object.assign(GOAL_TASK, {
     else if (g.radio) t.bag[g.radio] = (t.bag[g.radio] || 0) + 1;
     Object.assign(g, { had: g.radio, radio: null, task: null, path: [], led: leads(t)[0].id });
     t.people.push(...members(g).map(p => p.id));
-    return gsay(t, 'good', `${first(g.led)} has taken command of the ${g.name}: ${g.people.length} people.`, 'WITH THE GROUP AT', groupSeenBy(g, { led: g.led }));
+    return gsay(
+      t,
+      'good',
+      `${first(g.led)} has taken command of the ${g.name}: ${g.people.length} people.`,
+      'WITH THE GROUP AT',
+      groupSeenBy(g, { led: g.led }),
+    );
   },
   gleave(t, k) {
     const L = ledGroups(t);
@@ -278,7 +284,8 @@ Object.assign(GOAL_TASK, {
         rest[i] = (haul[i] || 0) - v;
       }
       convoyCost(t, n);
-      if (loadWords(rest)) sawCache(t, addCache(t, rest), { tone: 'good', say: 'CACHE AT', text: `What we could not carry is hidden here: ${loadWords(rest)}.` });
+      if (loadWords(rest))
+        sawCache(t, addCache(t, rest), { tone: 'good', say: 'CACHE AT', text: `What we could not carry is hidden here: ${loadWords(rest)}.` });
       say_(t, 'good', `Stopped a truck with ${n} guards near ${locName(t)}. In it: ${loadWords(haul)}.`, null, 'STOPPED A TRUCK AT');
     } else say_(t, 'bad', `A truck came with ${n} guards, and they drove through us.`);
     thenHome(t, k);
@@ -289,7 +296,8 @@ Object.assign(GOAL_TASK, {
 // ---------- What camp knows of a group ----------
 // What someone who can see a group can tell camp
 const groupSeenBy = (g, x = {}) => ({ k: 'at', id: g.id, x: g.x, y: g.y, n: g.people.length, note: groupDoing(g), key: g.key, ...x }),
-  groupDoing = g => (g.over ? 'Gone' : g.task ? GROUP_JOBS[g.task.kind][0] + (g.task.kind === 'home' ? '' : ' ' + locName(g.task)) : groupAtHome(g) ? 'At home' : 'Waiting');
+  groupDoing = g =>
+    g.over ? 'Gone' : g.task ? GROUP_JOBS[g.task.kind][0] + (g.task.kind === 'home' ? '' : ' ' + locName(g.task)) : groupAtHome(g) ? 'At home' : 'Waiting';
 // Part of a report that reached camp
 function groupHeard(o, t, when) {
   const K = G.known.offers;
@@ -514,7 +522,7 @@ function groupsStep(dt) {
     for (const g of liveGroups()) {
       groupStep(g, dt);
       // while camp hears them, it knows where they are
-      if (g.net && !g.over && !ledBy(g)) groupNow(g);
+      if (g.net && !g.over && !ledBy(g) && g.key === G.key && groupNode(g)) groupNow(g);
     }
   });
 }
@@ -647,7 +655,18 @@ const GROUP_DO = {
     }
     const held = wrong ? [] : heldAt(siteNear(k));
     if (held.length) text += ` They are holding ${namesOf(held)} here.`;
-    const rep = { id: G.nextId++, t: G.t, x: k.x, y: k.y, name: lp ? 'Listening post' : pl ? pl.name : locName(k), rel, grade: rel + 3, team: g.id, text, ...facts };
+    const rep = {
+      id: G.nextId++,
+      t: G.t,
+      x: k.x,
+      y: k.y,
+      name: lp ? 'Listening post' : pl ? pl.name : locName(k),
+      rel,
+      grade: rel + 3,
+      team: g.id,
+      text,
+      ...facts,
+    };
     rep.grade = gradeOf(rep);
     // it does not count toward the objectives: those are for your own people
     gnote(g, {
@@ -681,7 +700,8 @@ const GROUP_DO = {
     const n = T.guards,
       ps = members(g),
       watched = G.reports.some(r => dist(r, T) < 500) || g.obs.some(o => o.report && dist(o.report, T) < 500),
-      win = n < 1 || R() < clamp(C.base + C.skill * g.skill + (watched ? C.watched : 0) + Math.min(0.2, (ps.length - 2) * C.each) - (n - 5) * C.guard, 0.05, 0.9);
+      win =
+        n < 1 || R() < clamp(C.base + C.skill * g.skill + (watched ? C.watched : 0) + Math.min(0.2, (ps.length - 2) * C.each) - (n - 5) * C.guard, 0.05, 0.9);
     heat(T, 45);
     bheat(T, 45);
     alertUp(ENEMY.up.seen);

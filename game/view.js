@@ -452,6 +452,7 @@ function sync3D() {
       e.age < 12 ? 1 : clamp(1 - e.age / 600, 0.35, 0.8),
     );
   }
+  if (!revealed()) groupFigures();
   const told = revealed() ? { enemy: {}, law: {}, posts: G.posts } : G.known; // the demo shows what is true in place of what was reported
   if (revealed()) watchFigures();
   for (const id in told.enemy) {
@@ -799,6 +800,7 @@ function drawMarks(c, pr, sel, paper) {
   if (!revealed()) {
     namedMarks({ mark, label, flat, ink });
     bandMarks({ mark, label, flat });
+    groupMarks({ mark, label, flat });
   }
   for (const [id, k] of Object.entries(G.known.taken)) {
     const q = k.at && mark(k.at, '#ffd27a', 'dia', 7);

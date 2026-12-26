@@ -91,7 +91,11 @@ const raised = (seed, o = {}) => {
   t.tasks = [{ ...PLACE.RICECREEK, kind: 'raise', how: 'hidden', there: true }];
   run(G, 200, () => G.known.offers.RICECREEK);
   const k = G.known.offers.RICECREEK;
-  check('the town waits for you to choose', !!k && k.ask && !L.liveGroups().length && k.list.every(c => c.says.length === 2 && c.skill === undefined), JSON.stringify(k && k.list[0]));
+  check(
+    'the town waits for you to choose',
+    !!k && k.ask && !L.liveGroups().length && k.list.every(c => c.says.length === 2 && c.skill === undefined),
+    JSON.stringify(k && k.list[0]),
+  );
   const r = L.chooseLeader('RICECREEK', 1);
   run(G, 120, () => L.liveGroups().length);
   const g = L.liveGroups()[0];
@@ -120,12 +124,20 @@ const raised = (seed, o = {}) => {
   at(G, 9);
   L.groupOrder(g, 'watch', PLACE.STORE);
   run(G, 40);
-  check('in contact, camp knows where they are now', G.t - g.rep.t <= 6 && Math.hypot(g.rep.x - g.x, g.rep.y - g.y) < 400 && L.groupReach(g) === 'net', L.groupReach(g));
+  check(
+    'in contact, camp knows where they are now',
+    G.t - g.rep.t <= 6 && Math.hypot(g.rep.x - g.x, g.rep.y - g.y) < 400 && L.groupReach(g) === 'net',
+    L.groupReach(g),
+  );
   g.charge = 0;
   g.radio = null;
   const was = { ...g.rep };
   run(G, 90);
-  check('radio off: only where they were last heard', g.rep.t === was.t && g.rep.x === was.x && L.groupReach(g) === 'out', L.groupReach(g) + ' ' + (G.t - g.rep.t));
+  check(
+    'radio off: only where they were last heard',
+    g.rep.t === was.t && g.rep.x === was.x && L.groupReach(g) === 'out',
+    L.groupReach(g) + ' ' + (G.t - g.rep.t),
+  );
   const r = L.groupOrder(g, 'home', null);
   check('then an order goes by runner', r.ok && r.by === 'runner', r.why);
 }
@@ -203,7 +215,10 @@ const raised = (seed, o = {}) => {
     if (g.obs.some(e => e.kind === 'cache')) haul++;
   }
   check('lying in wait by a road ends, with a truck stopped or not', done > 0, `${haul} of ${done} stopped, ${g.people.length} left`);
-  check('what they take is hidden for you outside their town', haul === 0 || G.caches.some(q => Math.hypot(q.x - PLACE.RICECREEK.x, q.y - PLACE.RICECREEK.y) < 900));
+  check(
+    'what they take is hidden for you outside their town',
+    haul === 0 || G.caches.some(q => Math.hypot(q.x - PLACE.RICECREEK.x, q.y - PLACE.RICECREEK.y) < 900),
+  );
 }
 {
   // soldiers who see a group
@@ -233,7 +248,11 @@ const raised = (seed, o = {}) => {
   check('the group goes where they go', Math.hypot(g.x - t.x, g.y - t.y) < 5 && L.groupReach(g) === 'led', L.groupReach(g));
   t.tasks = [{ kind: 'gleave', x: t.x, y: t.y, there: true }];
   run(G, 10, () => !L.ledBy(g));
-  check('sent home, it is on its own again with its radio', !L.ledBy(g) && t.people.length === 1 && g.radio === 'ham' && g.people.length === n, `${t.people.length} ${g.radio}`);
+  check(
+    'sent home, it is on its own again with its radio',
+    !L.ledBy(g) && t.people.length === 1 && g.radio === 'ham' && g.people.length === n,
+    `${t.people.length} ${g.radio}`,
+  );
   run(G, 300, () => !g.task);
   check('and walks home', Math.hypot(g.x - PLACE.RICECREEK.x, g.y - PLACE.RICECREEK.y) < 220);
 }
@@ -245,7 +264,10 @@ const raised = (seed, o = {}) => {
   Object.assign(t, { x: PLACE.STORE.x, y: PLACE.STORE.y });
   L.drop(t, L.P('emily'), 'gone');
   L.endGroup(t);
-  check('if the one who leads them is lost, the group is not: it goes home', !g.over && !L.ledBy(g) && g.people.length >= 3 && g.task && g.task.kind === 'home' && members(g) > 2);
+  check(
+    'if the one who leads them is lost, the group is not: it goes home',
+    !g.over && !L.ledBy(g) && g.people.length >= 3 && g.task && g.task.kind === 'home' && members(g) > 2,
+  );
   function members(q) {
     return q.people.filter(i => L.P(i).st === 'ok').length;
   }

@@ -218,6 +218,7 @@ function watchMarks({ c, pr, mark, label, line, flat, ink, paper }) {
   }
   namedTrue({ c, pr, mark, label, line, flat });
   livingTrue({ mark, label, line, flat });
+  groupsTrue({ mark, label, line, flat });
   if (!G.goal.cell) {
     const q = mark(G.cell, '#6fd08c', '', 5);
     if (q && close) label('The resistance meets here', q.x, q.y + 19, ink, 12);
