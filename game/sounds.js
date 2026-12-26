@@ -529,6 +529,17 @@ const { SOUNDS, soundOf } = (() => {
         );
       },
     },
+    fizz: {
+      // smoke pouring out of a can
+      n: 1,
+      loop: true,
+      make: (rate, r) =>
+        seamless(
+          shaped(sift(hiss(rate, 5, r), rate, 'band', 3100, 0.8), rate, t => 0.8 + 0.12 * Math.sin(t * 23) + 0.08 * Math.sin(t * 61 + 1)),
+          rate,
+          0.6,
+        ),
+    },
     creek: {
       n: 1,
       loop: true,

@@ -36,6 +36,9 @@ const F = {
   tied: [], // your own people, held where you are: captive.js
   booms: [],
   arrows: [], // lying about, whole enough to use again: quiet.js
+  nades: [], // in the air or on the ground, and the clouds of smoke: ambush.js
+  smokes: [],
+  drag: null, // the body someone is pulling along
   range: null, // the firing range of the demo: range.js
   say: null, // set by field.js: shows a line to the player
   hot: () => !!F.t && squads().some(p => p.fight),
@@ -83,6 +86,10 @@ function fEnter(t) {
     talk: null, // with whom, see neighbors.js
     booms: [],
     arrows: [],
+    nades: [],
+    smokes: [],
+    drag: null,
+    trap: null,
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
@@ -274,6 +281,7 @@ function wallHit(x, y, dx, dy, range, only, see) {
 }
 const clearLine = (a, b) => {
   const d = dist(a, b);
+  if (F.smokes.length && smokeBetween(a, b)) return false;
   return d < 1 || (wallHit(a.x, a.y, (b.x - a.x) / d, (b.y - a.y) / d, d, null, true) >= d - 0.1 && (d < 45 || canSee(a, b, 4)));
 };
 // Your people have an id, soldiers do not
@@ -772,12 +780,13 @@ function killFoe(f, bled, hush) {
     role: f.role,
     vest: !f.folk,
     foe: true,
-    kit: newKit(f.role, p && p.army, f.ar, f.lv, f.gun),
+    kit: { ...newKit(f.role, p && p.army, f.ar, f.lv, f.gun), nade: f.nade || 0 },
     look: 0,
     was: f, // how they stood, for dying.js
     t0: F.s,
   });
   if (!p) return;
+  if (F.trap && !p.fight) return blownUp(p, f);
   if (hush && !p.fight) return hushed(p, f, hush.fall, F.bodies[F.bodies.length - 1]);
   if (bled && !p.fight) {
     // died of it after the shooting stopped
@@ -906,7 +915,7 @@ const soldier = (p, role) => {
   // a heavy gunner whose truck is not here has only a rifle
   const heavy = role === 'heavy' && !G.trucks.some(q => q.owner === p.id && dist(q, p) < 130),
     gun = roleGun(heavy ? 'rifle' : role, p.army);
-  return { role, gun, mag: FOE_GUNS[gun].mag, ar: 100, lv: TROOPS[p.army || 'coalition'].lv };
+  return { role, gun, mag: FOE_GUNS[gun].mag, ar: 100, lv: TROOPS[p.army || 'coalition'].lv, nade: nadesOf(p, role) };
 };
 function ensureFoes(p) {
   const here = F.foes.filter(f => f.p === p.id && !f.dead),
@@ -1114,7 +1123,8 @@ function fStep(dt) {
   const gs = { fast: 1.5, careful: 1, hidden: 0.55 },
     flee = F.flee && hot,
     heavy = burden(t),
-    spd = m => heavy * FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1);
+    spd = m =>
+      heavy * FIELD.ours * gs[v.gait] * (P(m.id).wound ? 0.7 : 1) * (m.carry ? FIELD.carry : 1) * (F.drag && F.drag.who === m.id ? AMBUSH.drag.pace : 1);
   carryStep(flee);
   L.low = (!F.ride && v.gait === 'hidden' && !flee) || (!moving && F.rule !== 'attack' && (F.rule === 'ambush' || t.hide > G.t));
   const x0 = L.x,
@@ -1129,6 +1139,7 @@ function fStep(dt) {
   // sights: there is a pointer or a thumb to aim with
   for (const m of F.men) m.eyes = null;
   if (F.sights && !flee && (v.gait !== 'fast' || fired)) L.eyes = L.ah ?? null;
+  if (F.drag) L.eyes = headTo(L, F.drag.b); // walking backward, with both hands on it
   if (F.ride) rideStep(dt);
   else if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
   else if (flee) {
@@ -1167,6 +1178,13 @@ function fStep(dt) {
   for (const m of F.men) {
     if (m === L || m.down || F.ride) continue;
     k++;
+    const bang = nadeBy(m);
+    if (bang) {
+      // nobody needs to be told to run from a grenade
+      m.low = false;
+      walk(m, m.x - bang.x || 1, m.y - bang.y, FIELD.ours * 1.5, dt);
+      continue;
+    }
     const back = flee && !m.carry && F.men.length > 2 && (F.s + k * 2.2) % 4.4 < 1.5 && dist(m, L) < 75; // they take turns to stop and shoot
     m.cover = back;
     m.low = back || (v.gait === 'hidden' && !hot) || (F.rule === 'ambush' && !moving);
@@ -1284,6 +1302,8 @@ function fStep(dt) {
         m.cd *= 0.8 + Math.random() * 0.5;
     }
   foesStep(dt);
+  ambushStep(dt);
+  if (!F.t || !G.teams.includes(t)) return;
   raidFoot(dt);
   F.shots = F.shots.filter(s => F.s - s.t < 0.5);
   if (F.bodies.length > 40) F.bodies.shift();
@@ -1616,6 +1636,7 @@ function foesStep(dt) {
         f.moveT = F.s + 0.8 + Math.random() * 1.6;
       }
       if (f.role === 'medic' && medicStep(f, L, dt)) continue;
+      if (f.nade) foeThrows(f, p, m, L);
       const d2 = m ? dist(f, m) : 1e9;
       f.low = !!m && f.v < 1;
       const pinned = f.sup > F.s;

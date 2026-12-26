@@ -817,6 +817,10 @@ function drawMarks(c, pr, sel, paper) {
     const q = mark(r, '#d9b45a', 'dia', 6);
     if (q) label('Cache: ' + loadWords(r.has), q.x, q.y + 20, ink, 12);
   }
+  for (const r of G.known.traps || []) {
+    const q = mark(r, '#e08a4a', 'dia', 5);
+    if (q) label(r.how === 'wire' ? 'Tripwire' : r.goes > G.t ? `Charge, goes off about ${clock(r.goes)}` : 'Charge on a timer', q.x, q.y + 19, ink, 12);
+  }
   for (const r of G.known.gear) {
     const q = mark(r, '#c9c2ae', 'dia', 6);
     if (q) label('Weapons and gear of ' + r.who.map(first).join(', '), q.x, q.y + 20, ink, 12);

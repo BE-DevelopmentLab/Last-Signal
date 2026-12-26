@@ -80,6 +80,7 @@ SOURCES = {
     234317: (3840537, 'nick121087', 'Rain Ambience'),
     195522: (1272172, 'sarson', 'Distant Thunder'),
     570334: (6339769, 'freemanwalking', 'distant rumble of thunder'),
+    479292: (2524442, 'craigsmith', 'R17-35 Steam or Compressed Air (USC sound library)'),
     367175: (4966293, 'DiscoverSound', 'generator small 01'),
 }
 OLD = 'highpass=f=90,afftdn=nr=14:nf=-45,lowpass=f=9000'  # for the old optical recordings, which hiss
@@ -146,6 +147,7 @@ CUTS = {
     'crickets': dict(level=-17, loop=(530299, 20.0), af='highpass=f=1800'),
     'fire': dict(level=-20, loop=(414767, 26.0), af='highpass=f=60'),
     'rain': dict(level=-16, loop=(234317, 8.0), af='highpass=f=120'),
+    'fizz': dict(level=-16, loop=(479292, 0.6), af='highpass=f=500'),
     'thunder': dict(level=-9, cuts=[(195522, 0.3, 11.0), (570334, 0.3, 10.0)], af='highpass=f=35', soft=True),
     'engine': dict(level=-16, loop=(128160, 8.0)),
     'genset': dict(level=-14, loop=(367175, 4.0)),

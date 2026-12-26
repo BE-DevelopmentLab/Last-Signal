@@ -138,6 +138,8 @@ function whisper(who, h, s) {
   // whoever is close has been judged already
   if (G.patrols.some(p => !p.fight && dist(p, who) > FIELD.meet && dist(p, who) < h.far * quieter())) dispatch(F.t, 300, 'search', 6);
 }
+// Whose body a missing soldier's is. Not kept on the patrol itself, which is saved: a body holds its whole figure, and that cannot be saved
+const gapBody = new WeakMap();
 // A soldier has died and there was no fight. b: the body
 function hushed(p, f, fall, b) {
   const t = F.t,
@@ -158,7 +160,10 @@ function hushed(p, f, fall, b) {
     p.lp.mourned = true;
     lawHurt(p.lp, 1, t);
   }
-  if (p.n > 0 && !p.gap) p.gap = { x: f.x, y: f.y, at: F.s + lerp(...QUIET.missed, Math.random()) };
+  if (p.n > 0 && !p.gap) {
+    p.gap = { x: f.x, y: f.y, at: F.s + lerp(...QUIET.missed, Math.random()) };
+    gapBody.set(p.gap, b);
+  }
   if (who) {
     const q = squadOf(who);
     tell('Another soldier noticed. They know you are here.');
@@ -167,7 +172,10 @@ function hushed(p, f, fall, b) {
     tell(p.n > 0 ? 'Down and disarmed, and nobody noticed. Search them. The others will miss that one before long.' : 'Down and disarmed. Search them.');
   else tell(p.n > 0 ? 'Down, and nobody noticed. They will miss that one before long.' : 'Down, and nobody is left to miss them.');
   if (p.n > 0) return;
-  // the last of them
+  lastGone(p, t);
+}
+// The last of a squad has died and there was no fight
+function lastGone(p, t) {
   if (p.raid) raidQuit(p);
   if (p.lp) {
     if (!p.law && !p.lp.who) {
@@ -180,16 +188,18 @@ function hushed(p, f, fall, b) {
 // Every squad that has not noticed anything: a missing face, and bodies lying about
 function hushStep(p, L) {
   if (p.gap && F.s > p.gap.at) {
+    const hid = hidden(gapBody.get(p.gap)); // with nothing to find, they are less sure of what happened
     notice(p, p.gap);
     p.gap = null;
-    alertUp(ENEMY.up.kill);
-    tell('They have noticed that someone is missing, and are going to look.');
+    alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
+    tell(`They have noticed that someone is missing, and are going to look.${hid ? ' There is no body where they fell.' : ''}`);
   }
   if (F.s < (p.seekT || 0)) return;
   p.seekT = F.s + 0.4;
   for (const b of F.bodies) {
     if (!b.quiet || b.found) continue;
-    const far = (isNight() ? QUIET.body.night : QUIET.body.day) * clearAir(b) * lerp(1, QUIET.body.brush, brushAt(b.x, b.y)),
+    const far =
+        (isNight() ? QUIET.body.night : QUIET.body.day) * clearAir(b) * lerp(1, QUIET.body.brush, brushAt(b.x, b.y)) * (hidden(b) ? AMBUSH.drag.hid : 1),
       f = L.find(o => !o.dead && dist(o, b) < far && Math.abs(wrap(headTo(o, b) - o.h)) < QUIET.looks.wide && clearLine(o, b));
     if (!f) continue;
     b.found = true;
@@ -207,8 +217,9 @@ function hushStep(p, L) {
 function hushLeave(t) {
   for (const p of G.patrols.concat(F.guards)) {
     if (p.gap && !p.fight && p.n > 0) {
-      alertUp(ENEMY.up.kill);
-      dispatch(p.gap, 300, 'search', rr(...QUIET.later));
+      const hid = hidden(gapBody.get(p.gap));
+      alertUp(ENEMY.up.kill * (hid ? 0.5 : 1));
+      if (!hid) dispatch(p.gap, 300, 'search', rr(...QUIET.later));
     }
     for (const k of ['gap', 'lure', 'keen', 'seekT']) delete p[k];
   }

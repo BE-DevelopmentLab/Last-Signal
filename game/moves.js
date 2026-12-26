@@ -735,6 +735,8 @@ function actOf(m) {
     // the soldier. After the last moment dying.js takes over from this pose
     if (m.hp <= 0 || (D && D.foe && D.foe.grab === m.grab)) return { name: 'held', t: m.grab.at };
   } else if (m.grab && D && D.foe && D.who === m.id) return { name: 'knife', t: D.at };
+  if (m.thr != null && !m.down && F.s - m.thr >= 0 && F.s - m.thr < THROW.secs) return { name: 'throw', t: (F.s - m.thr) / THROW.secs };
+  if (F.drag && F.drag.who === m.id) return { name: 'haul', t: 0 };
   if (m.laid && !m.down) {
     const t = (F.s - m.laid.t) / QUIET.knife.lay;
     if (t < 1 && t >= 0 && (m.v || 0) < 1 && F.s - (m.shotT ?? -9) > 1 && !F.hot()) return { name: 'lay', t, f: m.laid.f };
@@ -762,6 +764,13 @@ function moveStep(g, m, dt, w) {
     want = now ? 1 : 0;
   A.k = dt ? clamp(A.k + (want - A.k) * (1 - Math.exp(-dt * (want ? inTime : 8))), 0, 1) : want;
   const q = now || A.last;
+  if (q && (q.name === 'throw' || q.name === 'haul')) {
+    // the legs go on walking: ambushview.js
+    giveKnife(g, false);
+    if (!now && (A.k < 0.02 || q.name === 'throw')) return void (A.act = A.last = null);
+    bonesOf(g);
+    return q.name === 'throw' ? throwPose(g, q.t) : haulPose(g, m, A.k);
+  }
   giveKnife(g, false);
   if (!q || A.k < 0.02) {
     if (!now) A.act = A.last = null;

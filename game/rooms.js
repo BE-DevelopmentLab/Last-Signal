@@ -348,7 +348,11 @@ function drawHands(room) {
   chargePool.forEach((g, i) => {
     const c = G.charges[i];
     g.visible = !!c;
-    if (c) g.position.set(c.x, hAt(c.x, c.y) + floorAt(c), c.y);
+    if (!c) return;
+    // on a wire it hangs at one end of it. A grenade there is drawn with the wire: ambushview.js
+    if (c.load === 'nade') g.visible = false;
+    const at = c.how === 'wire' ? wireEnds(c)[0] : c;
+    g.position.set(at.x, hAt(at.x, at.y) + floorAt(at), at.y);
   });
   F.booms = F.booms.filter(b => F.s - b.t < 2.4);
   if (!blastG) {
@@ -371,15 +375,16 @@ function drawHands(room) {
   }
   const b = F.booms[F.booms.length - 1],
     a = b ? F.s - b.t : 9,
-    out = 1 - Math.exp(-a * 5);
+    out = 1 - Math.exp(-a * 5),
+    big = b && b.small ? 0.42 : 1;
   blastG.forEach((o, k) => {
     o.visible = a < (k ? 2.4 : 0.12);
     if (!o.visible) return;
-    const r = k ? (5 + out * 9 + a * 3) * (0.6 + ((k * 5) % 7) / 12) : 24;
+    const r = (k ? (5 + out * 9 + a * 3) * (0.6 + ((k * 5) % 7) / 12) : 24) * big;
     o.position.set(
-      b.x + Math.cos(o.a) * o.far * out * 24,
-      hAt(b.x, b.y) + 3 + (k ? a * 11 * (1.2 - o.far) + ((k * 3) % 5) * 2.5 * out : 0),
-      b.y + Math.sin(o.a) * o.far * out * 24,
+      b.x + Math.cos(o.a) * o.far * out * 24 * big,
+      hAt(b.x, b.y) + 3 * big + (k ? a * 11 * (1.2 - o.far) + ((k * 3) % 5) * 2.5 * out : 0) * big,
+      b.y + Math.sin(o.a) * o.far * out * 24 * big,
     );
     o.scale.setScalar(r);
     if (!k) return;
@@ -408,7 +413,7 @@ function handMarks(c, L, at) {
       halo(c, 'gave up', o.x, o.y - 14, '#a5dd9a', 12);
     }
   for (const p of G.charges)
-    if (dist(p, L) < CHARGE.wire) {
+    if (!p.how && dist(p, L) < CHARGE.wire) {
       const o = at(p.x, p.y, 2),
         m = dist(p, L);
       if (o.ok) halo(c, `Charge, ${Math.round(m / LIFE)} m${m < CHARGE.safe ? ', too close' : ''}`, o.x, o.y - 16, m < CHARGE.safe ? '#ff8b7d' : '#ffd27a', 12);

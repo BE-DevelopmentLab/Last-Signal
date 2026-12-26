@@ -9,6 +9,7 @@ function fitHands(g) {
   g.frisked = g.frisked || {};
   g.said = g.said || {};
   if (g.stock) fitQuiet(g);
+  if (g.stock) fitAmbush(g);
   if (g.charges) return;
   g.charges = [];
   // the quarry kept some for blasting, and the convoy was carrying some
@@ -635,13 +636,15 @@ function sabotage(q) {
 const wheels = () => Math.max(0.2, 1 - (G.wheels || 0) * HANDS.noWheels);
 
 // ---- Charges ----
-const chargesOn = L => G.charges.filter(c => dist(c, L) < CHARGE.wire);
-function setCharge(L) {
+// Those that wait for your hand. Tripwires and timers go off by themselves: c.how, in ambush.js
+const chargesOn = L => G.charges.filter(c => !c.how && dist(c, L) < CHARGE.wire);
+function setCharge(L, secs) {
   const t = F.t;
   if (!t.bag.charge) return;
   t.bag.charge--;
   const q = vehicleNear(L);
   G.charges.push({ id: G.nextId++, x: L.x + Math.sin(L.h) * 2.5, y: L.y + Math.cos(L.h) * 2.5, tr: q && q.tr ? q.tr.id : null });
+  if (secs) return void startTimer(G.charges[G.charges.length - 1], secs, q);
   tell(
     `The charge is set${q ? ` under the ${VEHICLES[q.kind].name}` : ''}. Get at least ${Math.round(CHARGE.safe / LIFE)} m clear, behind something solid if you can, then press T.`,
   );
@@ -678,6 +681,7 @@ function explode(c, w) {
     tr0 = c.tr && G.trucks.find(q => q.id === c.tr),
     at = tr0 ? { x: tr0.x, y: tr0.y } : c;
   F.booms.push({ x: at.x, y: at.y, t: F.s });
+  if (c.how) F.trap = c; // nobody is there to be blamed for it: killFoe
   // brick and stone hold most of it back
   const force = q => {
     const d = Math.max(0.1, dist(at, q));
@@ -702,13 +706,13 @@ function explode(c, w) {
   }
   for (const m of F.men.slice()) {
     // they are all clear of the worst of it
-    const v = Math.min(15, force(m) * 0.15);
+    const v = c.how ? 0 : Math.min(15, force(m) * 0.15); // and nobody of yours is ever hurt by a trap of their own
     if (v > 4 && !m.down) {
       m.hp = Math.max(20, m.hp - v);
       m.hurtT = F.s;
     }
   }
-  if (!isNight())
+  if (F.t && !isNight())
     for (const p of PLACES)
       if (p.kind === 'town' && dist(p, at) < 500)
         for (const q of outside(p))
@@ -751,7 +755,11 @@ function explode(c, w) {
       }
       G.rooms[h.i].blown = true;
     }
-  for (const p of squads().slice()) if (!p.fight && !p.law && dist(p, at) < CHARGE.hear) p.n > 0 && (dist(p, at) < 420 ? alarm(p, 'noise') : (p.note = 0.6));
+  F.trap = null;
+  if (c.how) {
+    if (F.t) shaken(at, CHARGE.hear);
+  } else
+    for (const p of squads().slice()) if (!p.fight && !p.law && dist(p, at) < CHARGE.hear) p.n > 0 && (dist(p, at) < 420 ? alarm(p, 'noise') : (p.note = 0.6));
   heat(at, 60);
   bheat(at, 40);
   alertUp(ENEMY.up.post / 2);
@@ -770,6 +778,10 @@ function handsNear() {
     add = (what, label, at, d, need, go) => A.push({ do: what, label, x: at.x, y: at.y, d, need, go });
   if (F.ride) {
     add('out', `Get out of the ${rideName(F.ride)}`, F.ride, 0, 0, getOut);
+    return A;
+  }
+  if (F.drag) {
+    add('drop', 'Let go of the body', F.drag.b, 0, 0, letGo);
     return A;
   }
   // first of all, whatever else is close
@@ -841,13 +853,24 @@ function handsNear() {
     if (d < DAILY.reach) add('talk', `Talk to ${m.name}, ${doingNow(m)}`, m, d, 0, () => startTalk(m));
   }
   for (const m of folkNear(L)) if (dist(m, L) < 9) add('folk', 'Search this neighbor', m, dist(m, L) + 3, HANDS.frisk, () => frisked(L, m));
+  for (const b of dragNear(L).slice(0, 1)) {
+    add('drag', 'Drag the body away', b, dist(b, L) + 2, AMBUSH.drag.secs, () => takeHold(lead(), b));
+  }
   for (const c of G.charges)
     if (dist(c, L) < 9)
-      add('lift', 'Take the charge back up', c, dist(c, L) + 4, CHARGE.set * 0.5 * handy(L.id), () => {
-        G.charges = G.charges.filter(o => o !== c);
-        F.t.bag.charge = (F.t.bag.charge || 0) + 1;
-        tell('You have the charge back.');
-      });
+      add(
+        'lift',
+        c.how === 'wire' ? 'Take the tripwire down' : c.how ? 'Stop the timer and take the charge' : 'Take the charge back up',
+        c,
+        dist(c, L) + 4,
+        CHARGE.set * 0.5 * handy(L.id),
+        () => {
+          G.charges = G.charges.filter(o => o !== c);
+          if (c.how) return void tookUp(c);
+          F.t.bag.charge = (F.t.bag.charge || 0) + 1;
+          tell('You have the charge back.');
+        },
+      );
   return A.sort((a, b) => a.d - b.d);
 }
 // Starts one of them. Anything that takes time goes on as long as they stand still
@@ -860,6 +883,7 @@ function handsDo(what) {
     F.deed = { do: 'charge', label: 'Setting the charge', x: L.x, y: L.y, need: CHARGE.set * handy(L.id), at: 0, who: L.id, go: () => setCharge(lead()) };
     return;
   }
+  if (/^(wire|timer)/.test(what)) return void startTrap(L, what);
   if (what === 'ransack') {
     F.ransack = !F.ransack;
     return;
@@ -879,6 +903,7 @@ function handsStep(L, moving, dt) {
     const tr = c.tr && G.trucks.find(q => q.id === c.tr);
     if (tr) Object.assign(c, { x: tr.x, y: tr.y });
   }
+  dragStep(L);
   const D = F.deed;
   if (!D) return;
   if (D.do === 'tackle') return tackleStep(L, D, dt); // once you have hold of them there is no stepping away

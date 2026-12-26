@@ -381,7 +381,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     for (const b of F.booms)
       if (fresh(b)) {
         DESK.spook = performance.now();
-        play('boom', b, { ...SOUND.boom, echo: true, late: true });
+        play('boom', b, { ...(b.small ? SOUND.nade : SOUND.boom), echo: true, late: true });
       }
     for (const s of F.shots)
       if (fresh(s)) {
@@ -392,6 +392,10 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
     const all = [...F.men, ...F.foes];
     for (const m of all) gunHands(m);
     engines(dt);
+    const near_ = F.smokes.filter(s => F.s - s.t < AMBUSH.smoke.lasts - AMBUSH.smoke.fades).map(s => fade(dist(s, EAR), SOUND.fizz.reach));
+    hold('fizz', 'fizz', SOUND.fizz.vol * Math.max(0, ...near_), { secs: 0.4 });
+    const pull = F.drag && F.men.find(m => m.id === F.drag.who);
+    hold('drag', 'rustle', pull && pull.v > 1 ? SOUND.drag.vol : 0, { secs: 0.2 });
     if (!ds) return;
     if (!F.ride) for (const m of F.men) footfall(m, ds, ourStep);
     for (const f of F.foes) if (!f.dead) footfall(f, ds, theirStep);

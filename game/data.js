@@ -221,6 +221,9 @@ const SOUND = {
     m2: 1,
   },
   boom: { vol: 1.1, reach: 6000 },
+  nade: { vol: 0.9, reach: 4200, rate: 1.35 }, // a hand grenade: the same bang, shorter and higher
+  fizz: { vol: 0.4, reach: 260 }, // smoke pouring out
+  drag: { vol: 0.35, reach: 60 },
   whip: { vol: 0.5, near: 14 }, // near: how close a round must pass
   reload: { vol: 0.35, reach: 90 },
   worked: 0.35, // seconds from a shot to the pump or the bolt
@@ -1118,7 +1121,7 @@ const TROOPS = {
 // ambush: how much more a group is worth when it shoots first from hiding. good and even: strength against theirs
 const ODDS = { ambush: 2.2, good: 1.3, even: 0.85, words: { good: 'Good odds', even: 'Even odds', bad: 'Bad odds' } };
 // What a dead soldier may be carrying, as chances. canr, canp: a suppressor on a marksman, and on a squad leader. Their weapon is always there. kit: medicine on a medic. vestMin: the least a vest must have left to be worth taking. vest, vestLv: what one from the camp store is like
-const LOOT = { ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, canr: 0.35, canp: 0.2, vestMin: 30, vest: 70, vestLv: 4 };
+const LOOT = { nade: 0.2, smoke: 0.1, ammo: 0.5, meds: 0.2, kit: 2, food: 0.4, uni: 0.5, canr: 0.35, canp: 0.2, vestMin: 30, vest: 70, vestLv: 4 };
 const GEAR = {
   vest: { name: 'plate vest', many: 'plate vests', load: 2 },
   uni: { name: 'uniform', many: 'uniforms', load: 1 },
@@ -1139,6 +1142,9 @@ const GEAR = {
   canr: { name: 'rifle suppressor', many: 'rifle suppressors', load: 0.5 }, // see QUIET
   canp: { name: 'pistol suppressor', many: 'pistol suppressors', load: 0 },
   charge: { name: 'explosive charge', many: 'explosive charges', load: 2 }, // placed on foot, see CHARGE
+  nade: { name: 'hand grenade', many: 'hand grenades', load: 0.5 }, // this and the next two: see AMBUSH
+  smoke: { name: 'smoke grenade', many: 'smoke grenades', load: 0.5 },
+  trip: { name: 'tripwire', many: 'tripwires', load: 0.5 },
 };
 // A captured truck. load: how much more the group can carry. range: metres of fuel. seen: easier to spot
 const TRUCK = { load: 40, range: 30000, seen: 1.7, stay: 600 }; // stay: minutes before an abandoned one is towed away
@@ -1172,6 +1178,60 @@ const CHARGE = {
   hurt: 95, // and nobody further off is hurt
   wreck: 34, // for vehicles
   hear: 700,
+};
+// Planned ambushes (ambush.js): tripwires, charges on a timer, grenades, smoke, and bodies dragged out of sight. Distances on foot, 5 to the metre. None of
+// the numbers are from Brad
+const AMBUSH = {
+  start: { trip: 1, smoke: 1 }, // in the stores at the beginning
+  stock: { CONVOY: { nade: 2, smoke: 2 } }, // the National Guard wreck
+  // half: from the middle of the wire to each end. set: seconds to put it up. find: the chance that a squad sees it in time, by day and by night, more when
+  // they are looking for you or have a dog, and brush: the share of that left in thick brush. see: how close they are when they do
+  wire: { half: 13, set: 7, see: 26, find: { day: 0.3, night: 0.12, keen: 0.2, dog: 0.15, brush: 0.5, fight: 0.3 } },
+  timers: [30, 120, 600], // seconds on foot
+  rate: 5, // of those seconds go by in a minute on the map, as when you walk
+  // range: how far it is thrown. fly: map metres a second. fuse: seconds after it lands. off: how far it lands from the aim, as a share of the throw.
+  // kill, hurt: as in CHARGE. dmg: in the middle. vest, low: the share of that left through a vest, and lying down. wall: behind a wall, by what it is made of
+  // safe: you do not throw one closer than this to your own. hear: squads this close know of you, far: patrols this close are sent
+  nade: {
+    range: 95,
+    fly: 60,
+    fuse: 1.7,
+    off: 0.05,
+    kill: 22,
+    hurt: 62,
+    dmg: 190,
+    vest: 0.6,
+    low: 0.6,
+    wall: { hard: 0.08, log: 0.12, car: 0.3, other: 0.45 },
+    safe: 40,
+    hear: 330,
+    far: 1500,
+    secs: 1.2,
+  },
+  // r: how far the cloud reaches once it has grown for that many seconds. near: closer than this people still see each other in it. hint: squads this close come to look
+  smoke: { range: 95, r: 36, grow: 3.5, lasts: 45, fades: 8, near: 11, hint: 240 },
+  // soldiers with grenades: how many carry one, how long into a fight they wait, seconds between two from one squad, from how far, and at people who stay put.
+  // dodge: the chance that a soldier runs from one of yours
+  foe: {
+    has: { leader: 0.5, rifle: 0.25 },
+    after: 8,
+    every: [14, 24],
+    range: [34, 92],
+    still: 4,
+    chance: 0.35,
+    off: 0.16,
+    fuse: 3.2,
+    own: 40,
+    dodge: 0.6,
+    warn: 75,
+  },
+  // a squad that lost someone to a trap: how close one of you must be for them to know it, and how long they see more
+  shaken: { near: 110, keen: 60 },
+  // the same traps while you are not there: how close a patrol passes, how many it costs them, how far off it is heard
+  map: { reach: 22, toll: { charge: [2, 4], nade: [1, 2] }, hear: 3500, rest: 80 },
+  // moving a body. pace: your speed. gap: how far behind you it is. cover: how thick the brush must be to hide it, and hid: how far off it is found then, as a share
+  drag: { reach: 9, secs: 0.8, pace: 0.45, gap: 3.6, cover: 0.45, hid: 0.12 },
+  chase: { mins: 7, lose: 0.3, seen: 0.12 }, // smoke thrown by people chased on the map: how long it helps, the chance each minute to get away, and how far they are seen
 };
 // The people you meet on foot in the towns and at camp: neighbors.js. Distances are on foot (5 to the metre), times in real seconds unless it says otherwise
 const DAILY = {
@@ -1644,6 +1704,8 @@ const FINDS = {
     ['food', 20],
     ['batt', 14],
     ['charge', 8],
+    ['nade', 6],
+    ['smoke', 6],
     ['canp', 5],
     ['canr', 4],
   ],
@@ -1810,6 +1872,9 @@ const CARRY = {
     arrows: 0.5,
     canr: 1,
     canp: 0.5,
+    nade: 1,
+    smoke: 1,
+    trip: 1,
   },
   easy: 30, // pounds that slow nobody down
   slow: 0.007, // share of their pace lost for each pound above that
@@ -2017,6 +2082,14 @@ const BUILDS = {
     text: 'Leave it far from camp. For two days it sends noise that sounds like us, and draws patrols to it.',
   },
   charge: { name: 'Explosive charge', parts: 3, batt: 1, text: 'Carry it on foot, place it, get clear and set it off. For trucks, posts and people.' },
+  trip: {
+    name: 'Tripwire',
+    parts: 2,
+    batt: 0,
+    time: 60,
+    text: 'Goes across a path with a hand grenade or a charge on the end. Soldiers set it off, or find it. Your own people know where it is.',
+  },
+  smoke: { name: 'Smoke grenade', parts: 2, batt: 0, time: 90, text: 'Thrown on foot. Nobody sees through the cloud, so it covers people who break away.' },
   arrows: { name: 'Bundle of arrows', parts: 1, batt: 0, time: 60, text: 'Six arrows for a bow. Those that do not break can be picked up again.' },
   canp: { name: 'Pistol suppressor', parts: 2, batt: 0, text: 'Fitted on the Kit screen. Soldiers have to be close to hear the shot.' },
   canr: { name: 'Rifle suppressor', parts: 4, batt: 0, text: 'Fitted on the Kit screen. The shot carries a quarter as far, but it is not silent.' },

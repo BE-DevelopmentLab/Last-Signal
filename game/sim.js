@@ -1756,6 +1756,7 @@ function deliver(t, face, quiet) {
       G.known.reps = G.known.reps.filter(r => r.id !== e.id);
       G.known.reps.push({ id: e.id, x: e.x, y: e.y, t: e.born ?? e.t, decoy: e.decoy });
     } else if (e.kind === 'norep') G.known.reps = G.known.reps.filter(r => r.id !== e.id);
+    else if (e.kind === 'trap' || e.kind === 'notrap') heardTrap(e);
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
     if (e.folk) folkHeard(e.folk, t, e.t);
@@ -1837,6 +1838,7 @@ function newKit(role, army, vest, lv = TROOPS[army || 'coalition'].lv, gun = rol
     meds: role === 'medic' ? LOOT.kit : +(R() < LOOT.meds),
     food: +(R() < LOOT.food),
     uni: +(R() < LOOT.uni),
+    ...(army && army !== 'coalition' ? {} : { nade: +(R() < LOOT.nade), smoke: +(R() < LOOT.smoke) }),
     rad: +(role === 'radio'),
     ...(role === 'marksman' ? { canr: +(R() < LOOT.canr) } : side === 'pistol' ? { canp: +(R() < LOOT.canp) } : {}),
     vest: +(vest >= LOOT.vestMin),
@@ -1868,7 +1870,27 @@ function takeKit(t, kit, p, haul = {}) {
     else t.bag.scanner = 1;
     got('rad');
   }
-  for (const k of ['meds', 'ammo', 'm110', 'svd', 'rpk', 'm249', 'pkm', 'canr', 'canp', 'vest', 'm4', 'ak', 'lever', 'shotgun', 'pistol', 'uni', 'food'])
+  for (const k of [
+    'meds',
+    'ammo',
+    'm110',
+    'svd',
+    'rpk',
+    'm249',
+    'pkm',
+    'canr',
+    'canp',
+    'nade',
+    'smoke',
+    'vest',
+    'm4',
+    'ak',
+    'lever',
+    'shotgun',
+    'pistol',
+    'uni',
+    'food',
+  ])
     while (kit[k] > 0 && hasRoom(t, k)) {
       kit[k]--;
       if (GEAR[k]) t.bag[k] = (t.bag[k] || 0) + 1;
@@ -2722,6 +2744,8 @@ function burnPost(t, lp) {
   if (lp.guards) lp.guards += 2;
   alertUp(ENEMY.up.post);
   reprisal(lp, 'a listening post burned');
+  truth(`${lp.id} was knocked out until day ${day(lp.down)}.`);
+  if (!t) return; // a timer did it, and nobody saw
   observe(t, {
     kind: 'fact',
     tone: 'good',
@@ -2730,7 +2754,6 @@ function burnPost(t, lp) {
     say: 'GENERATOR BURNED AT',
     text: 'The generator is burning. That post is deaf until they replace it, two days at least.',
   });
-  truth(`${lp.id} was knocked out until day ${day(lp.down)}.`);
   G.known.down = G.known.down || {};
   G.known.down[lp.id] = G.t;
   setFree(t, heldAt(lp));
@@ -3612,13 +3635,13 @@ function pack(t, item, on) {
       G.camp.reps++;
     }
   }
-  if (item === 'charge') {
-    if (on && G.camp.gear.charge > 0) {
-      G.camp.gear.charge--;
-      t.bag.charge = (t.bag.charge || 0) + 1;
-    } else if (!on && t.bag.charge) {
-      G.camp.gear.charge += t.bag.charge;
-      t.bag.charge = 0;
+  if (['charge', 'nade', 'smoke', 'trip'].includes(item)) {
+    if (on && G.camp.gear[item] > 0) {
+      G.camp.gear[item]--;
+      t.bag[item] = (t.bag[item] || 0) + 1;
+    } else if (!on && t.bag[item]) {
+      G.camp.gear[item] += t.bag[item];
+      t.bag[item] = 0;
     }
   }
   if (item === 'decoy') {
@@ -3706,6 +3729,7 @@ function step(dt) {
   campStep(dt);
   for (const t of G.teams.slice()) if (G.teams.includes(t)) teamStep(t, dt);
   enemyStep(dt);
+  trapsStep(dt);
   if (G.over) return;
   folkStep(dt, h0);
   contactStep();
