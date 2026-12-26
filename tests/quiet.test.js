@@ -1,7 +1,7 @@
 // Knives, suppressors and bows, without a screen: who notices, who is missed, and what people carry. node quiet.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,P,F,FIELD,QUIET,WEAPONS,AMMO,fEnter,fStep,fLeave,shoot,lead,handsNear,handsDo,tackleOdds,tackleNear,giveSecond,giveWeapon,fitCan,changeWeapon,build,topUp,strike,flown,pathAt,fitGame,shedGear,armUp,noiseOf,takeKit,newKit,woodAt,riverD,brushAt,isWary,ROADS,ensureFoes,clearLine,atCamp}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,P,F,FIELD,QUIET,WEAPONS,AMMO,fEnter,fStep,fLeave,shoot,lead,handsNear,handsDo,tackleOdds,tackleNear,hackOdds,giveSecond,giveWeapon,fitCan,changeWeapon,build,topUp,strike,flown,pathAt,fitGame,shedGear,armUp,noiseOf,takeKit,newKit,woodAt,riverD,brushAt,isWary,ROADS,ensureFoes,clearLine,atCamp}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -289,5 +289,47 @@ const luck = (v, f) => {
   for (const p of g.people) delete p.can;
   L.fitGame(g);
   check('an older game gets the bow too', g.camp.gear.bow === 1 && g.camp.gear.canp === 0 && g.people[0].can === 0);
+}
+// ---- From the front, with a hatchet or an axe ----
+{
+  const { A } = scene('BRAD', 1, [[0, 6, Math.PI]]);
+  check('without a blade in the pack there is nothing to strike with', !L.handsNear().some(o => o.do === 'hack'));
+  check('a new game has a hatchet and an axe at home', G.camp.gear.hatchet === 1 && G.camp.gear.fellaxe === 1);
+  F.t.bag.hatchet = 1;
+  const q = L.handsNear().find(o => o.do === 'hack');
+  check('with a hatchet a soldier who faces you can be struck', !!q && /hatchet/.test(q.label) && L.handsNear().some(o => o.do === 'tackle'), q && q.label);
+  luck(0.01, () => L.handsDo('hack'));
+  run(0.4, A);
+  check('the swing takes a moment', !A[0].dead && !!F.deed);
+  run(0.8, A);
+  check('and it kills: a body, no prisoner', A[0].dead && F.bodies.length === 1 && !F.caught.length && !F.deed);
+  check('nobody else heard', !F.hot());
+}
+{
+  const { A, m } = scene('BRAD', 1, [[0, 6, Math.PI]]);
+  F.t.bag.fellaxe = 1;
+  const hp = m.hp;
+  check('the axe is offered when there is no hatchet', /axe/.test(L.handsNear().find(o => o.do === 'hack').label));
+  luck(0.99, () => L.handsDo('hack'));
+  run(1.2, A);
+  check('a blow that is caught costs you as a failed takedown does', !F.deed && !A[0].dead && m.hp === hp - QUIET.tackle.blow && F.hot(), said.slice(-1)[0]);
+}
+{
+  const { A, m } = scene('RACHEL', 1, [[0, 6, Math.PI]]);
+  F.t.bag.hatchet = 1;
+  const bare = L.tackleOdds(m, A[0]),
+    h = L.hackOdds(m, A[0], 'hatchet'),
+    x = L.hackOdds(m, A[0], 'fellaxe');
+  check('a blade is surer than bare hands, the axe surest and slowest', h > bare && x > h && QUIET.fellaxe.secs > QUIET.hatchet.secs, [bare, h, x].join());
+  A[0].h = 0;
+  check('from behind it is still the knife', !L.handsNear().some(o => o.do === 'hack') || L.handsNear()[0].do === 'knife');
+}
+{
+  const g = JSON.parse(JSON.stringify(L.newGame(5)));
+  delete g.blades;
+  delete g.camp.gear.hatchet;
+  delete g.camp.gear.fellaxe;
+  L.fitGame(g);
+  check('an older game gets a hatchet and an axe', g.camp.gear.hatchet === 1 && g.camp.gear.fellaxe === 1);
 }
 process.exit(bad ? 1 : 0);

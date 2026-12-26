@@ -18,6 +18,7 @@ const FALL = {
     leg: { legs: 0.4, push: 4, tense: 1.1 },
     bled: { legs: 1.5, push: 0, tense: 1.5, clutch: 1.4, fold: 0.7 },
     throw: { legs: 0, push: 0, tense: 0.2 }, // taken down by hand: quiet.js. They are not hurt, and lie where they land
+    chop: { legs: 0.15, push: 6, tense: 0.3, clutch: 0.5 }, // a hatchet or an axe: quiet.js
     knife: { legs: 1.1, push: -3, tense: 0.9, clutch: 0.9 },
     blast: { legs: 0, push: 0, tense: 0.15 },
     car: { legs: 0, push: 0, tense: 0.15 },

@@ -437,8 +437,10 @@ function fieldKey(k, e) {
   else if (k >= '1' && k <= '6') {
     const m = F.men[k - 1];
     if (m) bePerson(m.id);
-  } else if (k === 'm') return true;
-  else return false;
+  } else if (k === 'm') {
+    // on the map this is the flat map: on foot, the hatchet or the axe
+    if (!e || !e.repeat) fieldAct('do:hack');
+  } else return false;
   return true;
 }
 F.say = s => toast(esc(s), Math.max(5000, s.length * 70)); // longer lines stay longer

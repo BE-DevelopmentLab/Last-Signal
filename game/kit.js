@@ -188,7 +188,11 @@ function tryLayout(t, plan, more, byHand) {
     if (plan) for (const k of ['food', 'batt', 'meds']) own[p.id][k] = p.pack[k];
   }
   for (const k in t.carry) left[k] = plan && ['food', 'batt', 'meds'].includes(k) ? Math.max(0, t.carry[k] - L.reduce((s, p) => s + p.pack[k], 0)) : t.carry[k];
-  for (const o of [t.bag, more]) for (const k in o) if (o[k] > 0) left[k] = (left[k] || 0) + o[k];
+  // in one order whichever of the two a thing comes from, so that what is said to fit lies the same way once it is taken
+  for (const k of [...new Set([...Object.keys(t.bag), ...Object.keys(more)])].sort()) {
+    const n = (t.bag[k] > 0 ? t.bag[k] : 0) + (more[k] > 0 ? more[k] : 0);
+    if (n > 0) left[k] = (left[k] || 0) + n;
+  }
   if (dressed(t)) left.uni -= L.length; // they are wearing those
   const put = (p, k, g, q) => {
       const o = on[p.id];
