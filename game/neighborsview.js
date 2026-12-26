@@ -303,7 +303,7 @@ const WORKS = {
     }
   },
   stool(o) {
-    part(o, new THREE.CylinderGeometry(1.15, 1.25, 2, 11), surf('bark', '#c9b79c'), 0, 1, -0.2);
+    part(o, new THREE.CylinderGeometry(1.2, 1.35, 3.8, 11), surf('bark', '#c9b79c'), 0, 1.9, -0.4);
   },
 };
 function standWorks(S_) {

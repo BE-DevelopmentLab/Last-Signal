@@ -23,6 +23,7 @@ const fs = require('fs'),
       'captive.js',
       'quiet.js',
       'named.js',
+      'family.js',
       'range.js',
     ],
   }; // files that need each other
