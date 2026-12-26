@@ -59,6 +59,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 ## Changes
 
+**Named enemies and side missions (Dec 26, 2026):** three people on the other side can be known by name: the commanding officer of the Korean forces, a soldier who robs homes as he likes, and a corrupt UN peacekeeper. The more you hear, the better idea you have. That is Brad's (Dec 24). The names, clues, missions and numbers are Claude's choice and not confirmed. Rules are in `game/named.js`, the page in `game/namedview.js`, numbers in `NAMED` in `data.js`.
+
+- *Learning about them.* It starts with a rumor, then what someone looks like, a name, habits, a place and a time. It comes from people in towns (live there, ask by order, or talk to them on foot), papers and prisoners, enemy traffic you can read, the resistance, the line for UN aid, and your own eyes. Town talk is right 3 times in 4. Two sources that agree, or seeing it yourself, settle a thing. More > People of interest shows what is known, who said it, and what others say. Habits and places differ in every game.
+- *Colonel Ri Tae-gwang* sleeps at the truck stop and is driven out every third day. Steal his papers by night (his codes for as long as he suspects nothing, his posts, his travels), or stop his car. Without him orders take twice as long for two days, then Major Choe Yong-su takes over: towns are searched, and alert falls half as fast.
+- *Corporal Pak Jong-min* walks with one of the patrols and hides what he steals. Find it and give it back (30 trust), kill him quietly (his patrol may search that town), or catch him alone and make him talk: word of two patrols every morning, until his own side finds out.
+- *Captain Adrian Voss* sells UN medicine on the evenings after the aid truck comes. Buy from him, and he may sell you too. With his ledger, show it to everyone (8 trust in every town, more aid, nobody handed over) or make him look away (nobody handed over, and he says where captured people are held).
+- *What towns ask for.* A town with 35 trust or more asks for one thing at a time, and which comes first differs: stop a supply truck, walk a family to Higgins Creek by night, or copy the codebook at the Flag Pond post office.
+- *On foot* all three can be met, fought, taken from behind or taken prisoner. The desk in the truck stop building has the colonel's papers.
+- *Balance.* The automatic players do not take side missions. They win about as often as before: 3 of 60 games against 4 of 60.
+- *Old saves* open, and get the three of them too.
+
 **The family cabin (Dec 25, 2026):** the camp at the start is now a cabin in the woods, because this family was prepared. It came from Emily's family, and "waterfall" meant "get to the cabin". If it is lost, they live in a camp, which should make you want to defend it. All of that is Brad's (Dec 24). The rest is Claude's choice and not confirmed. Rules are in `game/cabin.js`, the picture in `game/cabinview.js`, numbers in `CABIN` in `data.js`.
 
 - *Living there.* A wood stove keeps people warm, wounds heal 30% faster in a bed, the garden and the hens give 1 food a day, and the workshop takes a quarter less time. Smoke, light and the track are noticed from half again as far as a cold camp. A camp has none of this, and 5% of its food spoils each morning.

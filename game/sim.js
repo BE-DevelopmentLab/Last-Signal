@@ -182,6 +182,7 @@ function newGame(seed) {
   fitPace(G);
   fitHands(G);
   fitCaptives(G);
+  fitNamed(G);
   log(
     'info',
     'Dawn, October 25. The six of your family, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -207,6 +208,7 @@ function fitGame(g) {
   if (g.camp) fitCabin(g);
   if (g.camp && g.stock) fitHands(g);
   if (g.holds && g.known) fitCaptives(g);
+  if (g.law && g.towns) fitNamed(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -616,6 +618,7 @@ function dispatch(at, r, mode, delay, reach = 1e9) {
   if (!p) return null;
   // with every post burned, orders have to go by hand
   if (!G.posts.some(q => q.down < G.t)) delay *= ENEMY.deaf;
+  delay *= ordersLate();
   p.order = { x: at.x, y: at.y, r, mode, t: G.t + delay };
   enemyTalk(p.id + ' PATROL ' + ORDER[mode] + inWords(at), at, p.id);
   if (mode === 'sweep') deputyTip(`soldiers will search ${locName(at)} in a few hours.`, at);
@@ -711,6 +714,7 @@ function addIntercept(o, e, src, sec, tx) {
 function reveal(it) {
   const k = G.ekeys[it.k];
   it.out = it.plain;
+  if (G.t - it.t < 4320 && namedRead(it)) return;
   const who = /^CAP-(.*)/.exec(it.pid || '');
   if (who && P(who[1]).cap) knowTaken(P(who[1]), siteOf(P(who[1]).cap.site));
   if (G.t - it.t < 360) {
@@ -900,7 +904,7 @@ const alertUp = v => (G.en.alert = Math.min(100, G.en.alert + v)),
   isBusy = p => ['hunt', 'raid', 'gather', 'report', 'refit'].includes(p.mode) || !!p.hunt;
 function alertStep(dt) {
   const E = G.en;
-  E.alert = Math.max(0, (E.alert || 0) - (dt * ENEMY.calm) / 1440);
+  E.alert = Math.max(0, (E.alert || 0) - (dt * ENEMY.calm * calmUnder()) / 1440);
   for (const p of G.patrols) if (p.dog && G.t > p.dog) p.dog = 0;
   if (E.alert > ENEMY.dogs && !G.patrols.some(p => p.dog)) {
     const p = G.patrols.find(isFree);
@@ -925,6 +929,7 @@ function countLosses(p) {
 }
 // A patrol that is wiped out misses its next call. The others go to see why, and somebody pays for it.
 function patrolLost(p, at) {
+  namedPatrolLost(p);
   actedOn(p);
   alertUp(ENEMY.up.lost);
   p.out = G.t + 1440;
@@ -1751,6 +1756,8 @@ function deliver(t, face, quiet) {
     if (e.goal) goalHeard(e.goal, t, e.t);
     if (e.folk) folkHeard(e.folk, t, e.t);
     if (e.cap) capHeard(e.cap);
+    if (e.named) namedHeard(e.named, t, e.t);
+    if (e.key_ != null) gotKey(e.key_, 'in their own codebook');
     if (e.text && !quiet) {
       log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
       if (e.find && !e.told) G.log[G.log.length - 1].find = 1;
@@ -1994,7 +2001,7 @@ function unload(t) {
     got.push('an FRS handheld');
     t.bag.foundf = 0;
   }
-  got.push(...dropSuits(t));
+  got.push(...dropSuits(t), ...dropNamed(t));
   return got;
 }
 
@@ -2171,7 +2178,7 @@ function teamStep(t, dt) {
   if (!t.path.length && !k.there) {
     let to = k.kind === 'return' ? G.camp : k;
     if (k.kind === 'observe') to = hidePoint(k, t);
-    else if (k.kind === 'rescue' && !k.close) to = hidePoint(k, t);
+    else if (CLOSE_IN.includes(k.kind) && !k.close) to = hidePoint(k, t);
     else if (k.kind === 'overwatch') to = lookPoint(k);
     if (dist(t, to) < 25) k.there = true;
     else t.path = k.straight ? [{ x: to.x, y: to.y }] : findPath(t, to, how, k.picked);
@@ -3632,6 +3639,7 @@ function morning() {
   cabinMorning();
   eatDay();
   folkMorning();
+  namedMorning();
   if (c.hungry > 3) {
     const t = pick(campTeams()),
       p = t && P(pick(t.people));
@@ -3696,6 +3704,7 @@ function step(dt) {
   contactStep();
   callStep();
   captiveStep();
+  namedStep();
   if (G.over) return;
   jobStep();
   G.acc = (G.acc || 0) + dt;

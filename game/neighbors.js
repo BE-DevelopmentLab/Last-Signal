@@ -673,6 +673,7 @@ function talkChoices() {
     ['soldiers', 'Ask about soldiers'],
     ['need', 'Ask what people need'],
     ['who', 'Ask who can be trusted'],
+    ['named', 'Ask about the men in charge'],
   ];
   if (F.t.carry.food > 0) L.push(['food', `Give them a day's food (${F.t.carry.food} carried)`]);
   if (!(G.frisked[m.town] || []).includes(m.k)) L.push(['search', 'Search them']);
@@ -720,6 +721,12 @@ const TOPIC = {
     if (!q) return 'I keep to myself.';
     observe(F.t, { kind: 'fact', tone: 'info', x: m.x, y: m.y, text: `${m.name} in ${PLACE[m.town].name} does not trust ${q.name}. It may be talk.` });
     return `Watch what you say round ${q.name}. ${oneOf(['Never short of flour, and never says why.', 'New boots. Who here has new boots?', 'Always asking who was here, and when.'])}`;
+  },
+  named(m, n, o, w) {
+    if (!w || listener(m)) return 'Soldiers are soldiers. I do not ask their names.';
+    const text = askNamed(F.t, o);
+    if (own(() => offerJob(o, F.t))) return `${text ? text + ' ' : ''}And there is something you could do for us. ${G.named.job.text}`;
+    return text || 'I have told you what I know. Try somebody in the next town.';
   },
   food(m, n, o) {
     F.t.carry.food--;
