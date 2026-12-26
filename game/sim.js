@@ -124,7 +124,7 @@ function newGame(seed) {
   );
   const stripped = pick(['FARM', 'ORCHARD', 'SAWMILL', 'QUARRY']);
   G.stock[stripped] = {};
-  G.suits = Object.fromEntries(Object.keys(SUITS).map(k => [k, SUITS[k].at]));
+  G.wear = 0; // wear.js puts the gear out
   truth(PLACE[stripped].name + ' had already been stripped by looters.');
   for (const p of PEOPLE) addTeam(p.id.toUpperCase(), [p.id]);
   G.posts = [ri(2), 2 + ri(2)].map((i, k) => ({ id: 'LP' + (k + 1), spot: i, x: LP_POS[i].x, y: LP_POS[i].y, down: 0, guards: 5 + ri(4), fuel: 1 + ri(4) }));
@@ -372,6 +372,9 @@ const node = {
     h: t.still && has(t, 'radio operator') ? 4 : 1.6,
     kinds: t.radio === 'ham' ? ['ham', 'frs'] : ['frs'],
     pw: 'hi',
+    // a better antenna on someone's chest works both ways, and for whoever listens
+    weak: t.radio ? -wornBest(t, 'gain', 0) : 0,
+    gain: t.radio ? wornBest(t, 'gain', 0) : 0,
     relay: t.relay,
   }),
   rep: r => ({ id: 'rep' + r.id, x: r.x, y: r.y, h: 5, kinds: ['ham'], pw: 'hi', relay: true }),
@@ -395,7 +398,7 @@ function loss(a, ha, b, hb, mhz) {
   return v;
 }
 function marginOn(a, b, kind) {
-  return pw(kind, a.pw) - (a.weak || 0) - loss(a, a.h, b, b.h, RADIO[kind].mhz) - RADIO[kind].rx + yagiGain(a, b) + yagiGain(b, a);
+  return pw(kind, a.pw) - (a.weak || 0) - loss(a, a.h, b, b.h, RADIO[kind].mhz) - RADIO[kind].rx + (b.gain || 0) + yagiGain(a, b) + yagiGain(b, a);
 }
 function bandFor(a, b) {
   let best = null;
@@ -1837,7 +1840,8 @@ function newKit(role, army, vest, lv = TROOPS[army || 'coalition'].lv, gun = rol
     ammo: 2 * +(R() < LOOT.ammo),
     meds: role === 'medic' ? LOOT.kit : +(R() < LOOT.meds),
     food: +(R() < LOOT.food),
-    uni: +(R() < LOOT.uni),
+    uni: army && army !== 'coalition' ? 0 : +(R() < LOOT.uni),
+    ...wornBy(role, army || 'coalition'), // wear.js
     ...(army && army !== 'coalition' ? {} : { nade: +(R() < LOOT.nade), smoke: +(R() < LOOT.smoke) }),
     rad: +(role === 'radio'),
     ...(role === 'marksman' ? { canr: +(R() < LOOT.canr) } : side === 'pistol' ? { canp: +(R() < LOOT.canp) } : {}),
@@ -1848,11 +1852,12 @@ function newKit(role, army, vest, lv = TROOPS[army || 'coalition'].lv, gun = rol
 // p goes through a kit. What p can use goes on p, the rest is carried as far as there is room, most useful first
 function takeKit(t, kit, p, haul = {}) {
   const got = k => (haul[k] = (haul[k] || 0) + 1);
-  if (kit.vest && !(p.armor > 0)) {
+  if (kit.vest && kit.lv === 2) Object.assign(kit, { soft: 1, vest: 0 });
+  if ((kit.vest || kit.soft) && !(p.armor > 0)) {
     p.armor = kit.left;
     p.lv = kit.lv;
-    kit.vest = 0;
-    got('vest');
+    got(kit.vest ? 'vest' : 'soft');
+    kit.vest = kit.soft = 0;
   }
   const bare_ = p.weapon === 'none',
     w = ['m4', 'ak', 'm110', 'svd', 'rpk', 'lever', 'shotgun', ...(bare_ ? ['pistol'] : [])].find(k => kit[k]); // a machine gun is given to someone on purpose, at camp
@@ -1882,12 +1887,18 @@ function takeKit(t, kit, p, haul = {}) {
     'canp',
     'nade',
     'smoke',
+    'nvg',
+    'leafhood',
+    'aidbag',
+    'dutybelt',
     'vest',
     'm4',
     'ak',
     'lever',
     'shotgun',
     'pistol',
+    'helmet',
+    'soft',
     'uni',
     'food',
   ])
@@ -1920,17 +1931,20 @@ function giveWeapon(t, p, w) {
   arm(p, w);
   topUp(p);
 }
-function giveVest(t, p, on) {
+// k: 'vest' for plates, 'soft' for a police vest, or nothing to take it off
+const vestOf = p => (p.lv === 2 ? 'soft' : 'vest');
+function giveVest(t, p, k) {
   const s = G.camp.gear;
-  if (!atCamp(t)) return;
-  if (on && !(p.armor > 0) && s.vest > 0) {
-    s.vest--;
-    p.armor = LOOT.vest;
-    p.lv = LOOT.vestLv;
-  } else if (!on && p.armor > 0) {
-    if (p.armor >= LOOT.vestMin) s.vest++;
+  if (k === true) k = s.vest > 0 ? 'vest' : 'soft';
+  if (!atCamp(t) || (k && !(s[k] > 0)) || (k && p.armor > 0 && vestOf(p) === k)) return;
+  if (p.armor > 0) {
+    if (p.armor >= LOOT.vestMin) s[vestOf(p)]++;
     p.armor = 0;
   }
+  if (!k) return;
+  s[k]--;
+  p.armor = LOOT.vest;
+  p.lv = k === 'soft' ? 2 : LOOT.vestLv;
 }
 function wearUni(t, on) {
   // all of them or none: one person in the wrong coat gives it away
@@ -2007,7 +2021,8 @@ function unload(t) {
   for (const k in GEAR) {
     const n = (t.bag[k] || 0) - (k === 'uni' && dressed(t) ? t.people.length : 0);
     if (n > 0) {
-      G.camp.gear[k] += n;
+      G.camp.gear[k] = (G.camp.gear[k] || 0) + n;
+      knowWear(k);
       t.bag[k] -= n;
       got.push(gearWords(k, n));
     }
@@ -2027,7 +2042,7 @@ function unload(t) {
     got.push('an FRS handheld');
     t.bag.foundf = 0;
   }
-  got.push(...dropSuits(t), ...dropNamed(t));
+  got.push(...dropNamed(t));
   return got;
 }
 
@@ -2035,7 +2050,13 @@ const seesFoe = (t, p) => {
   const d = dist(t, p);
   return (
     d < 1000 &&
-    d < (has(t, 'scout') ? 1.35 : 1) * lerp(820, 330, woodAt(t.x, t.y)) * (isNight() ? 0.5 : 1) * clearAir(t, p) * (p.mode === 'ambush' ? 0.28 : 1) &&
+    d <
+      (has(t, 'scout') ? 1.35 : 1) *
+        lerp(820, 330, woodAt(t.x, t.y)) *
+        (isNight() ? nightEyes(t, 0.5) : 1) *
+        wornBest(t, 'eyes') *
+        clearAir(t, p) *
+        (p.mode === 'ambush' ? 0.28 : 1) &&
     canSee(t, p)
   );
 };
@@ -2420,6 +2441,12 @@ function doTask(t, k, dt) {
       const s = G.stock[pl.id],
         haul = {},
         got = [];
+      for (const i in WEARS)
+        // first, for nobody else will have it
+        for (; s[i] > 0 && hasRoom(t, i); s[i]--) {
+          t.bag[i] = (t.bag[i] || 0) + 1;
+          got.push(gearWords(i, 1));
+        }
       for (const i of takeOrder(t))
         while (s[i] > 0 && hasRoom(t, i)) {
           s[i]--;
@@ -2450,9 +2477,8 @@ function doTask(t, k, dt) {
         t.bag.foundf = 1;
         got.push('a walkie-talkie');
       }
-      got.push(...takeSuits(t, pl.id));
       const left = Object.values(s).some(v => v > 0),
-        rest = left ? ` Still here: ${loadWords(s) || 'a little'}.` : '';
+        rest = left ? ` Still here: ${foundWords(s) || 'a little'}.` : '';
       observe(t, {
         kind: 'place',
         find: 1,
@@ -2853,7 +2879,10 @@ function drop(t, p, st, stop) {
       cap: [{ id: p.id }],
       text: `${p.name} was captured, and led off to the ${compass(t, s)}. We have ${RESCUE.hours} hours to get them back, before they give away the camp. Assume the enemy will learn our keys sooner.`,
     });
-  } else observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is dead.` });
+  } else {
+    const L = leaveWorn(t, p);
+    observe(t, { kind: 'fact', tone: 'bad', text: `${p.name} is dead.${L.length ? ` We brought away ${L.map(k => gearWords(k, 1)).join(', ')}.` : ''}` });
+  }
 }
 function clash(p, t, ours) {
   const read = p.readKey;
@@ -3635,7 +3664,7 @@ function pack(t, item, on) {
       G.camp.reps++;
     }
   }
-  if (['charge', 'nade', 'smoke', 'trip'].includes(item)) {
+  if (['charge', 'nade', 'smoke', 'trip'].includes(item) || WEARS[item]) {
     if (on && G.camp.gear[item] > 0) {
       G.camp.gear[item]--;
       t.bag[item] = (t.bag[item] || 0) + 1;

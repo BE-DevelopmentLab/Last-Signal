@@ -136,7 +136,7 @@ function kinCast(L, look, s, dt) {
       work = { q: a, k: 1, bend: a.bend * (1 - m.voice * 0.5), turn: a.turn * 0.3, sit: 1 };
       kinStool(c, i, mid);
     }
-    const g = putPerson(p.skill, 'none', m, dt, { ruck: false, vest: false, suit: !!p.suit, veil: false, talk: c.sit ? 0 : m.voice, work });
+    const g = putPerson(p.skill, 'none', m, dt, { ruck: false, vest: false, ...wornLook(p, true), talk: c.sit ? 0 : m.voice, work });
     atWork(g, work, m, dt);
   });
 }

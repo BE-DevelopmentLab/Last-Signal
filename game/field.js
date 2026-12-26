@@ -847,6 +847,7 @@ function fieldHud() {
   $('fhud').classList.toggle('open', V.panel || !!F.talk);
   document.body.classList.toggle('orders', V.panel);
   document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
+  document.body.classList.toggle('goggles', isNight() && !!lead() && seesDark(P(lead().id)));
   h.forEach((q, i) => (h[i] = homeWords(q)));
   const j = h.join('|');
   if (j !== hudKey) {
@@ -1259,6 +1260,7 @@ function drawField() {
       dead: true,
       role: b.role,
       who: b.who,
+      ...b.on,
       ruck: b.who ? false : undefined,
       vest: b.vest && !(b.empty && b.kit && !b.kit.vest),
     });
@@ -1268,11 +1270,11 @@ function drawField() {
       m.tilt = lerp(m.tilt || 0, m === L && F.sights && F.s - (m.shotT ?? -9) > 0.8 ? V.fpitch * 0.75 : 0, 1 - Math.exp(-dt * 12));
       if (!m.down && V.near < 5 && (m === L || (V.sF < 20 && dist(m, L) < 26))) continue; // the view is at their own eyes, or right behind a friend's back
       if (m !== L && !m.down && Math.hypot(m.x - cam3.position.x, m.y - cam3.position.z) < Math.min(9, V.near * 0.7)) continue; // nor may a friend stand in front of it
-      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p), suit: !!p.suit, veil: veilOn(p) });
+      putPerson(p.skill, p.weapon, m, dt, { vest: m.ar > 0, uni: dressed(t), ruck: p.ruck, can: !!p.can, sight: sightOf(p), ...wornLook(p) });
     }
   drawGuests(t, dt);
   for (const c of F.caught) putPerson(TROOPS[c.army || 'coalition'].look, 'none', c, dt, { vest: !c.done, role: c.role });
-  for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false, suit: !!P(c.id).suit, veil: veilOn(P(c.id)) });
+  for (const c of F.tied) if (c.seen || revealed()) putPerson(P(c.id).skill, 'none', c, dt, { ruck: false, ...wornLook(P(c.id)) });
   drawHands(room, dt);
   for (const f of F.foes)
     if (F.range || (!f.dead && (f.seen || revealed() || F.s - (f.seenT ?? -9) < 0.6)))
