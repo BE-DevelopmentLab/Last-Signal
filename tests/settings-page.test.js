@@ -279,6 +279,28 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await ev(() => ((SET.text = 1), keepSettings(), leaveField(' '), toast('')));
 
   // ---- The controller ----
+  // for now the game is played with keyboard and mouse alone: a controller, pushed all the way, does nothing
+  const offNow = await ev(() => {
+    window.__pad = {
+      connected: true,
+      id: 'Test pad (STANDARD GAMEPAD)',
+      index: 0,
+      mapping: 'standard',
+      axes: [1, 1, 1, 1],
+      buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0, value: i === 0 ? 1 : 0 })),
+    };
+    for (let i = 0; i < 5; i++) padStep(1 / 60);
+    const o = { on: PAD.on, stick: !!PAD.stick, words: padFound() };
+    window.__pad = null;
+    padStep(1 / 60);
+    PADSET.on = true; // the rest of this part tries what is switched off
+    return o;
+  });
+  check(
+    'controllers are switched off: one that is connected does nothing, and the settings say so',
+    !offNow.on && !offNow.stick && /switched off/.test(offNow.words),
+    JSON.stringify(offNow),
+  );
   const pad = (axes = [], down = []) =>
       ev(
         ([a, d]) => {

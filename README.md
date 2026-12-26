@@ -561,17 +561,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Inside buildings (Brad, Dec 26: "the only time it gets off is inside of buildings"): the body turned toward the spot the view lands on, and near a wall, seen from over the shoulder, that spot lies up to 14 degrees to one side. Not aiming, they now face the way the view points (`F.heading`); aiming and shooting still go to the spot.
 - In small rooms (Brad, Dec 26: "it still gets a little weird inside of buildings like the ham radio shack"): while turning, the view slipped out through the open door and jumped back in at the next wall, up to 6 map units in one picture. Inside, the view now stays within the outer walls of the building (`inRoom`, `FIELD.wallIn`), the spot over the shoulder slides along a wall, and past a shelf or a doorpost it comes closer quickly instead of at once (`FIELD.easeIn`). Measured in the ham shack, turning all the way round: no jump above 0.8, never outside.
 
-**Switches for trying out (Dec 26, 2026):** Brad: "give me all the reworks we have done in the last 48 hours on camera and movement, we need to go through these and figure out what is wrong". Add `?off=` and one or more names, with commas, to the page address to turn a change off again (`OFF` in `data.js`), as in `game/?off=follow,room`. They are for finding what feels wrong and come out again afterwards.
+**Movement and camera on foot, as rebuilt (Dec 26, 2026):** Brad: "rather than go through and find each bug can we just rebuild the movement and camera aspect of this game?" These are the rules now, and nothing else may move the view or the character:
 
-| Name | Turns off | From |
-|---|---|---|
-| `room` | the view kept inside the walls of a building and eased past shelves | PR 80 |
-| `face` | the body facing the way the view points instead of the spot it lands on | PR 78 |
-| `follow` | the body always facing the view; they run whichever way you steer again | PR 76 |
-| `cap` | the limit on how fast the mouse turns the view | PR 76 |
-| `calm` | your own people standing still | PR 76 |
-| `pad` | game controllers altogether | PR 68 |
-| `rock` | the cut in chest rocking without a weapon | PR 67 |
-| `recoil` | the view lifting and shaking with each shot | PR 58 |
-| `ready` | the stance with the weapon up | PR 58 |
-| `vault` | getting over low things by itself at a run | PR 57 |
+- W A S D set the way they go, seen from where the body faces. Shift runs, Z sneaks.
+- The mouse turns the body, the weapon and the point of aim together (`F.follow`, `F.heading`). The speed is in Settings (Mouse, on foot) and unchanged.
+- Holding Alt, the mouse turns only the view. Body, aim and the way they walk stay, and the view comes back when Alt is let go (`V.look`).
+- The view is over the shoulder; X changes the shoulder.
+- Walls bring the view closer: outdoors what is behind it, indoors the walls of the building (`clearTo`, `inRoom`, `thingsBehind`). It never goes through a roof.
+- The wheel sets how far back the view is, between `FIELD.distMin` and `FIELD.distMax`, the same indoors and out. Coming closer starts from where the walls have put the view, so it answers at once indoors.
+- With no hand on the mouse or the keys, nothing moves. Taken out for that: the sights drifting with the gun up, the view turning with the pointer at the edge of the screen, the wider picture when running and indoors. What a shot does to the view (recoil) stays, because it answers a click.
+- Controllers are switched off (`PADSET.on` in `pad.js`): nothing is read from any device. Touch on a phone is unchanged.
+- The `?off=` switches of PR 82 are gone again.

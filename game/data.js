@@ -1,7 +1,4 @@
 // Every name and starting number in one place, so they can be changed before launch.
-// Switches for trying out: ?off=follow,room in the page address turns a change to the view or to movement off again, to feel which one is wrong
-// (Brad, Dec 26, 2026: "we need to go through these and figure out what is wrong"). Each name is explained in README.md. Nothing is saved
-const OFF = new Set(typeof location === 'undefined' ? [] : ((location.search.match(/[?&]off=([\w,]+)/) || [])[1] || '').split(',').filter(Boolean));
 const FACTION = {
   // the design calls for renameable factions: change them here
   name: 'North Korean',
@@ -1039,9 +1036,8 @@ const FIELD = {
   steep: 0.4, // how much slopes, brush and water slow people on foot. The real valley is a third steeper than the first one, and at 1 soldiers creep into an ambush too slowly for it to work
   // the view from behind: how far back, how high above the eyes and how far to the right, in map metres. aim: the same with the gun up
   dist: 14.5,
-  distMin: 6.5, // the wheel moves it between these, also while walking
+  distMin: 5, // the wheel moves it between these, walking or standing, indoors or out. Walls only bring it closer
   distMax: 26,
-  distIn: 14, // and no further back than this indoors, or it would end up out in the yard
   // the head stays under the cross and to one side of it, so that nothing hides what lies ahead. low: how much more above the eyes when crouching
   wallIn: 0.45, // metres: how far off the outer walls the view stays while they are inside
   easeIn: [18, 45], // inside: how quickly the spot over the shoulder moves over, and how fast the view comes closer, in map units a second
@@ -1053,13 +1049,10 @@ const FIELD = {
   pitch: 0.06, // how far down they look at the start, in radians
   pitchMax: 1.05, // up and down
   turn: 0.0022, // radians for each dot the mouse moves
-  edgeSecs: 1.2, // where the mouse cannot be held: the pointer at the edge turns the view this long after the mouse last moved
   turnMost: [14, 1.1], // the mouse turns the view at most this many radians a second, and this many at once after a rest
   fov: 58,
-  fovIn: 68, // indoors the view is wider, because walls keep it close
   fovAim: [32, 22, 46], // with the gun up and no scope: at first, and the least and most the wheel gives
   glass: [7, 2.4, 16], // and through binoculars
-  sway: 0.0006, // how much the sights drift when standing still, in radians
   held: 0.45, // how wide shots go with the gun up, and fired from the hip
   hip: 1.6,
   meet: 560, // how close soldiers must be to be people you can hit, instead of a patrol on the map

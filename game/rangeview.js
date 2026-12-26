@@ -177,7 +177,6 @@ function rangeOpen() {
   goWith(G.teams[0]);
   V.fyaw = 0;
   V.fpitch = 0.02;
-  V.edge = null;
   F.rule = 'patrol'; // on their feet
   UI.sneak = false;
   F.lamp = true;

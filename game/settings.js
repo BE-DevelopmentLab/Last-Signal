@@ -273,9 +273,13 @@ function drawSettings() {
     ${row('Up and down', pick('flip', SET.flip, yes))}
     <h2>Controller</h2>
     <p class="small dim">${esc(padFound())}</p>
-    ${row('Stick speed', slide('stick', SET.stick, 20, 300, 'Stick speed'))}
-    ${row('Up and down', pick('stickFlip', SET.stickFlip, yes))}
-    <details><summary>What the buttons do</summary>${padTable()}</details>
+    ${
+      PADSET.on
+        ? row('Stick speed', slide('stick', SET.stick, 20, 300, 'Stick speed')) +
+          row('Up and down', pick('stickFlip', SET.stickFlip, yes)) +
+          `<details><summary>What the buttons do</summary>${padTable()}</details>`
+        : ''
+    }
     <h2>Keys</h2>
     <p class="small dim">Click a key, then press the new one. If something else uses it, the two trade places. Esc, Enter, the numbers, + and − cannot be changed.</p>
     ${KEYS.map(

@@ -147,6 +147,30 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return { worst, out };
   });
   check('turning round inside, the view stays inside the walls and does not jump', round.out === 0 && round.worst < 1.2, JSON.stringify(round));
+  // the wheel moves the view in and out indoors too, from where the walls have put it
+  const wheel = await ev(() => {
+    const L = lead(),
+      step = n => {
+        for (let i = 0; i < n; i++) (fieldKeys(1 / 60), fieldTick(1 / 60), fieldCam(L, 1 / 60));
+      },
+      was = V.fD;
+    window.__still = false;
+    V.fD = FIELD.distMax;
+    step(60);
+    const a = V.near;
+    fieldZoom(0.8);
+    step(60);
+    const b = V.near;
+    for (let i = 0; i < 12; i++) fieldZoom(0.8);
+    step(60);
+    const c = V.near;
+    V.fD = was;
+    window.__still = true;
+    V.fx3 = 9e4;
+    step(1);
+    return { a, b, c };
+  });
+  check('indoors one turn of the wheel brings the view closer at once', wheel.b < wheel.a - 0.5 && wheel.c <= wheel.b, JSON.stringify(wheel));
   check('the outside is left out while you are in', await ev(() => hh.shell && !hh.shell.o.visible && ROOM.group.get(hh).visible));
   await ev(() => fieldAct('do:ransack'));
   await run(1.2);

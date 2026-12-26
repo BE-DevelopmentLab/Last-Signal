@@ -284,7 +284,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     r.least.join() === '2,false' && r.past.join() === 'true,false,true' && r.back.join() === 'false,true',
     JSON.stringify(r),
   );
-  check('without the gun up it brings the view closer and further', r.far === 26 && r.near === 6.5, r.far + ', ' + r.near);
+  check('without the gun up it brings the view closer and further', r.far === 26 && r.near === 5, r.far + ', ' + r.near);
   check('X looks over the other shoulder and back', r.side.join() === '1,-1,1', r.side.join());
   r = await p.evaluate(() => {
     const o = {};
@@ -317,14 +317,25 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     o.burst = V.fyaw - was;
     V.fyaw = was;
     V.lookLeft = undefined;
-    // the pointer leaves the picture at its edge
-    V.edge = { x: 0.6, y: 0 };
-    ov.dispatchEvent(new PointerEvent('pointerleave'));
+    // where a page may not hold the mouse: a pointer that lies at the edge of the picture turns nothing, and neither does a gun held up
+    const lock = V.noLock;
+    V.noLock = true;
+    ov.dispatchEvent(new PointerEvent('pointermove', { clientX: 2, clientY: 300, movementX: 0, movementY: 0, bubbles: true }));
+    V.ads = true;
     // what the 30 shots lifted has to be back first: that is recoil settling, not the pointer
     V.rise = V.riseX = 0;
     const y2 = V.fyaw;
-    tick(30);
-    o.left = V.fyaw - y2;
+    tick(40); // the gun comes up, and the view is drawn as it now stands
+    const y3 = V.fyaw,
+      p2 = V.fpitch,
+      c2 = cam3.quaternion.clone(),
+      d2 = cam3.getWorldDirection(new THREE.Vector3()),
+      j2 = [V.jolt, V.joltZ];
+    tick(120);
+    o.left = Math.abs(V.fyaw - y3) + Math.abs(V.fpitch - p2) + cam3.quaternion.angleTo(c2);
+    o.parts = [V.fyaw - y3, V.fpitch - p2, cam3.quaternion.angleTo(c2), cam3.getWorldDirection(new THREE.Vector3()).angleTo(d2), ...j2];
+    V.ads = false;
+    V.noLock = lock;
     return o;
   });
   check('30 shots do not turn the view to the side', Math.abs(r.shots[0]) < 0.004 && r.shots[1] > -0.15, r.shots.map(q => q.toFixed(4)).join());
@@ -334,7 +345,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     r.jump.toFixed(3) + ', ' + r.flick.toFixed(2),
   );
   check('a burst of reports turns the view no further than a quick hand does', r.burst > 0.3 && r.burst <= 1.1 + 0.05, r.burst.toFixed(2));
-  check('a pointer that left the picture does not go on turning it', Math.abs(r.left) < 1e-6, r.left);
+  check('with no hand on mouse or keys the view does not move at all, also with the gun up', Math.abs(r.left) < 1e-6, JSON.stringify(r.parts));
   // the body and the weapon follow the view; with the key held the view turns alone and comes back
   const fl = await p.evaluate(() => {
     const L = lead(),
