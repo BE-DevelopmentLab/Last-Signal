@@ -52,7 +52,9 @@ function goWith(t) {
   $('menu').hidden = true;
   setAfoot(t);
   toast(
-    `W A S D to move, Shift to run, Z to sneak, Space to climb over what is in front of you. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
+    PAD.on
+      ? 'Left stick to move, press it to run. Right stick to look. LT aims, RT shoots. The View button opens the orders, and the way back to the map.'
+      : `W A S D to move, Shift to run, Z to sneak, Space to climb over what is in front of you. Hold the right mouse button to aim, left to shoot. The wheel zooms, X changes shoulder, B for binoculars, Tab for orders. ${t.people.length > 1 ? 'Press 1 to ' + t.people.length + ' to be one person, 0 to move everyone.' : ''} V goes back to the map.`,
     9000,
   );
   holdMouse();
@@ -304,9 +306,13 @@ function fieldKeys(dt) {
   if (!heldMouse() && V.edge && !busy()) turnView(V.edge.x * px, V.edge.y * px * 0.6);
   let f = k('w') - k('s'),
     r = k('d') - k('a');
-  if (stick) {
-    r = stick.x;
-    f = -stick.y;
+  const st = stick || (F.ride ? null : PAD.stick); // a finger, or the left stick of a controller
+  if (st) {
+    r = st.x;
+    f = -st.y;
+  } else if (F.ride && PAD.on) {
+    f = clamp(f + PAD.gas, -1, 1);
+    r = clamp(r + PAD.steer, -1, 1);
   }
   const s = Math.sin(V.fyaw),
     c = Math.cos(V.fyaw); // forward on the ground is (sin, -cos)
@@ -329,7 +335,7 @@ function fieldKeys(dt) {
   t.drive.x = f * s + r * c;
   t.drive.y = -f * c + r * s;
   // nobody runs with the gun up or with binoculars
-  t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (stick && stick.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
+  t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (st && st.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
   // like Ghost Recon Wildlands: they run whichever way you steer while the view turns freely, and face where you look only to aim or shoot
   F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
   F.ads = V.ads;
@@ -496,7 +502,8 @@ function lookBy(x, y) {
   V.moveT = performance.now();
   V.moveD = Math.max(d, was * 0.7);
   if (d > 150 && d > was * 6 + 60) return;
-  turnView(clamp(x, -300, 300), clamp(y, -300, 300));
+  const s = V.ads || V.glass ? SET.aim : SET.mouse;
+  turnView(clamp(x, -300, 300) * s, clamp(y, -300, 300) * s * (SET.flip ? -1 : 1));
 }
 ov.addEventListener('mousedown', e => UI.field && e.button === 1 && e.preventDefault()); // or some browsers start to scroll
 // off the picture, the view must not go on turning
@@ -847,7 +854,7 @@ function fieldHud() {
   $('fhud').classList.toggle('open', V.panel || !!F.talk);
   document.body.classList.toggle('orders', V.panel);
   document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
-  h.forEach((q, i) => (h[i] = homeWords(q)));
+  h.forEach((q, i) => (h[i] = keyWords(homeWords(q), 'foot')));
   const j = h.join('|');
   if (j !== hudKey) {
     hudKey = j;
@@ -875,12 +882,15 @@ function fieldHud() {
             : odds === 'even'
               ? 'Shoot and run, or let them pass.'
               : 'Let them pass.',
-    o2 = homeWords(
-      raidLine(L) +
-        (odds && !(raidOn() && !F.hot())
-          ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>`
-          : '') +
-        (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : ''),
+    o2 = keyWords(
+      homeWords(
+        raidLine(L) +
+          (odds && !(raidOn() && !F.hot())
+            ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>`
+            : '') +
+          (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : ''),
+      ),
+      'foot',
     );
   od.hidden = !o2;
   if (od.innerHTML !== o2) od.innerHTML = o2;
@@ -1712,7 +1722,7 @@ function sights(c, L, at) {
       c.stroke();
     };
   ov.style.cursor = busy() ? 'default' : 'none';
-  if (!busy() && !V.touch && !V.noLock && !heldMouse() && ov.requestPointerLock && !UI.title && !FILM.on)
+  if (!busy() && !V.touch && !V.noLock && !heldMouse() && ov.requestPointerLock && !UI.title && !FILM.on && !PAD.on)
     halo(c, 'Click to look round with the mouse', X, V.H * 0.3, '#ffe48a', 14);
   if (V.edge && (V.edge.x || V.edge.y) && !heldMouse()) {
     // the page may not hold the mouse: a mark shows why the view goes on turning
@@ -1842,7 +1852,7 @@ function sights(c, L, at) {
       r.stopped ? AMBER : '#ff8b7d',
       13,
     );
-  } else if (!L.mag) halo(c, p.ammo ? 'press R to reload' : 'out of ammunition', X, under, '#ff8b7d', 12);
+  } else if (!L.mag) halo(c, p.ammo ? keyWords('press R to reload', 'foot') : 'out of ammunition', X, under, '#ff8b7d', 12);
   else if (block) halo(c, block + ' is in the way', X, under, AMBER, 12);
 }
 function edge(c, p, L, text, col, size) {

@@ -684,6 +684,7 @@ function drawDraft(c) {
   }
 }
 const halo = (c, text, x, y, col, size = 13, dark) => {
+  size *= SET.text;
   c.font = `700 ${size}px Overpass, sans-serif`;
   c.lineWidth = size / 3.6;
   c.strokeStyle = dark ? 'rgba(255,255,255,.85)' : 'rgba(12,18,16,.8)';
@@ -700,9 +701,10 @@ function drawMarks(c, pr, sel, paper) {
     K = paper === 'wall' ? 1.6 : 1;
   const label = (text, x, y, col, size) => {
     size *= K;
-    c.font = `700 ${size}px Overpass, sans-serif`;
+    const s = size * SET.text; // as halo draws it
+    c.font = `700 ${s}px Overpass, sans-serif`;
     const w = c.measureText(text).width / 2 + 3;
-    for (let n = 0; n < 4 && boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < size); n++) y += size;
+    for (let n = 0; n < 4 && boxes.some(b => Math.abs(b[0] - x) < b[2] + w && Math.abs(b[1] - y) < s); n++) y += s;
     boxes.push([x, y, w]);
     halo(c, text, x, y, col, size, flat);
   };

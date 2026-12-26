@@ -28,6 +28,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `fight.js`, `field.js` | On foot: the rules of a firefight, then the controls and camera |
 | `tent.js` | First-person radio tent |
 | `view.js`, `ui.js`, `style.css` | 3D map, flat map, radio room, controls |
+| `settings.js`, `saves.js`, `pad.js` | Keys, mouse speed and text size; the three save slots; the game controller |
 | `look.js` | Surfaces, light, haze, blur and the graphics levels |
 | `land.js`, `textures.js` | Ground, river, woods, grass; every texture, drawn in code |
 | `build.js`, `people.js` | Houses, camp, vehicles, enemy posts; people |
@@ -62,6 +63,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - All six people are always loyal. A volunteer may not be (see "People and towns" below).
 
 ## Changes
+
+**Save slots, settings and controller (Dec 26, 2026):** Brad approved the feature; the details are Claude's choices.
+
+- Three slots beside the automatic save, under More or on the title page. The automatic save is still erased when its game ends; slots stay until the player replaces them. No saving in a slot while soldiers are shooting, during a raid, in the intro or on the firing range.
+- The save from before this is the automatic save, unchanged. The largest games seen take 200 KB, and a browser keeps about 5 MB.
+- Every key can be changed except Esc, Enter, the numbers, + and −. If the new key is taken, the two trade places. Hints and help name the new keys.
+- Mouse speed, a second speed for aiming, upside down, three text sizes, and volume. They hold for all games in that browser.
+- Controller: on foot the sticks walk and look, LT aims, RT shoots. On the map and in menus the left stick moves a pointer. There is no help with aiming.
 
 **Planned ambushes (Dec 26, 2026):** tripwires, charges on a timer, hand grenades, smoke, and dragging bodies out of sight. Brad approved the feature; every number, key and detail below is Claude's choice. The rules are in `ambush.js`, the pictures in `ambushview.js`, the numbers in `AMBUSH` in `data.js`.
 

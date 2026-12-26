@@ -12,6 +12,9 @@
   --bad: #ff8b7d;
   --good: #a5dd9a;
   --warn: #ffd27a;
+  --text: 1; /* how large the text is, from the settings. Every font-size is multiplied by it */
+  --lw: calc(262px * var(--text)); /* the panels at the left and right grow with it */
+  --rw: calc(280px * var(--text));
 }
 * {
   box-sizing: border-box;
@@ -28,7 +31,7 @@ body {
   background: #17201e;
   color: var(--ink);
   font:
-    15px/1.45 Overpass,
+    calc(15px * var(--text))/1.45 Overpass,
     system-ui,
     sans-serif;
 }
@@ -51,10 +54,10 @@ h3 {
   line-height: 1.15;
 }
 h2 {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
 }
 h3 {
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   margin: 14px 0 6px;
 }
 button,
@@ -108,7 +111,7 @@ textarea {
   color: var(--dim);
 }
 .small {
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 .grp {
   display: flex;
@@ -142,7 +145,7 @@ textarea {
 }
 #clock {
   font-weight: 800;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   font-variant-numeric: tabular-nums;
   min-width: 128px;
 }
@@ -150,7 +153,7 @@ textarea {
   margin-right: 9px;
 }
 #stores b {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 #speed {
   margin-left: auto;
@@ -169,7 +172,7 @@ textarea {
   border: 0;
   background: none;
   text-align: left;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   font-weight: 400;
   line-height: 1.25;
 }
@@ -206,11 +209,11 @@ textarea {
 }
 #left {
   left: 12px;
-  width: 262px;
+  width: var(--lw);
 }
 #right {
   right: 12px;
-  width: 280px;
+  width: var(--rw);
   max-height: 64%;
 }
 .team {
@@ -260,7 +263,7 @@ textarea {
 .fold .st,
 h2 .st {
   float: right;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   font-weight: 400;
   color: var(--dim);
 }
@@ -268,7 +271,7 @@ h2 .st {
   float: right;
   min-height: 0;
   padding: 2px 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 #log:not(.all) > button {
   display: -webkit-box;
@@ -286,7 +289,7 @@ h2 .st {
   bottom: 12px;
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100vw - 590px);
+  max-width: calc(100vw - var(--lw) - var(--rw) - 48px);
   background: var(--p);
   border-radius: 10px;
   padding: 9px 12px;
@@ -298,7 +301,7 @@ h2 .st {
 #orders button {
   min-height: 32px;
   padding: 4px 10px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .ohead {
   display: flex;
@@ -307,11 +310,11 @@ h2 .st {
   align-items: baseline;
 }
 .ohead b {
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 .ohead .reach {
   margin-left: auto;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .aim {
   padding: 5px 9px;
@@ -325,7 +328,7 @@ h2 .st {
 }
 .travel > span {
   color: var(--dim);
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 #more {
   position: fixed;
@@ -351,7 +354,7 @@ h2 .st {
 }
 .team .st {
   float: right;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--dim);
 }
 #log > button {
@@ -364,13 +367,13 @@ h2 .st {
   border-radius: 0;
   padding: 7px 2px;
   font-weight: 400;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   min-height: 0;
 }
 #log time,
 .lb time {
   color: var(--dim);
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   margin-right: 6px;
 }
 .k-bad {
@@ -387,7 +390,7 @@ h2 .st {
 }
 #menu {
   position: fixed;
-  width: 262px;
+  width: var(--lw);
   background: #1d2826;
   border: 1px solid var(--acc);
   border-radius: 10px;
@@ -446,7 +449,7 @@ h2 .st {
 #air span {
   display: block;
   font:
-    600 13px 'Overpass Mono',
+    600 calc(13px * var(--text)) 'Overpass Mono',
     monospace;
   overflow-wrap: anywhere;
 }
@@ -514,7 +517,7 @@ h2 .st {
 .lb {
   border-bottom: 1px solid #b9c6d6;
   padding: 6px 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .lb time {
   color: #5a6058;
@@ -564,7 +567,7 @@ h2 .st {
   margin-bottom: 8px;
 }
 #wnote {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   margin-top: 6px;
 }
 .strip {
@@ -576,7 +579,7 @@ h2 .st {
 }
 #rclock {
   font-weight: 800;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 .pad {
   background: #f3f1e4;
@@ -587,7 +590,7 @@ h2 .st {
 }
 .pad .mono {
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
   letter-spacing: 0.06em;
 }
 .pad textarea,
@@ -624,7 +627,7 @@ h2 .st {
 }
 .con h3 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 table {
   border-collapse: collapse;
@@ -680,20 +683,20 @@ td {
   margin-left: min(6vw, 80px);
 }
 .card h1 {
-  font-size: clamp(44px, 8vw, 84px);
+  font-size: calc(clamp(44px, 8vw, 84px) * var(--text));
   line-height: 0.95;
   color: var(--acc);
   margin-bottom: 16px;
 }
 .card p {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   margin: 0 0 12px;
 }
 .card li {
   margin: 6px 0;
 }
 .card .big {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   padding: 12px 22px;
   min-height: 50px;
   margin: 8px 8px 0 0;
@@ -734,7 +737,7 @@ td {
 }
 @media (max-width: 1100px) {
   #orders {
-    left: 286px;
+    left: calc(var(--lw) + 24px);
     right: 12px;
     width: auto;
     max-width: none;
@@ -833,7 +836,7 @@ td {
 .onfoot #right {
   max-height: 24%;
   width: 250px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 .onfoot #goal {
   display: none;
@@ -861,11 +864,11 @@ td {
 #ftalk span {
   margin-left: 8px;
   opacity: 0.7;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 #ftalk p {
   margin: 5px 0 0;
-  font-size: 15.5px;
+  font-size: calc(15.5px * var(--text));
   max-width: 62ch;
 }
 #fhud .row {
@@ -874,20 +877,20 @@ td {
 #fhud button {
   min-height: 30px;
   padding: 4px 9px;
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--text));
 }
 #fstat {
   display: flex;
   justify-content: space-between;
   gap: 18px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 #fodds {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 5px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 #fodds[hidden] {
   display: none;
@@ -907,7 +910,7 @@ td {
   min-width: 84px;
   text-align: left;
   font-weight: 400;
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
   line-height: 1.3;
   padding: 5px 8px 9px;
   overflow: hidden;
@@ -918,7 +921,7 @@ td {
   white-space: nowrap;
 }
 .fman b {
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .fman i {
   position: absolute;
@@ -1161,11 +1164,11 @@ td {
     gap: 12px;
   }
   #top button {
-    font-size: 14px;
+    font-size: calc(14px * var(--text));
     padding: 5px 7px !important;
   }
   #stores {
-    font-size: 13px;
+    font-size: calc(13px * var(--text));
     gap: 8px;
   }
 }
@@ -1187,8 +1190,8 @@ select[data-want] {
 /* The Kit screen: a person, what is on them and what is in the stores */
 #kit {
   position: fixed;
-  left: 286px;
-  right: 304px;
+  left: calc(var(--lw) + 24px);
+  right: calc(var(--rw) + 24px);
   top: 62px;
   max-width: 860px;
   max-height: calc(100% - 86px - var(--bar, 0px));
@@ -1218,11 +1221,11 @@ select[data-want] {
   border-bottom: 1px solid var(--line);
 }
 #kit header b {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 #kit header [data-kit-close] {
   margin-left: auto;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   line-height: 1;
 }
 .kbody {
@@ -1241,16 +1244,16 @@ select[data-want] {
   gap: 8px;
   align-items: center;
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 #kit h4 span {
   font-weight: 400;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 #kit h4 button {
   min-height: 0;
   padding: 2px 8px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 #kit p {
   margin: 4px 0;
@@ -1329,7 +1332,7 @@ select[data-want] {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
   font-weight: 400;
 }
 .kload {
@@ -1383,7 +1386,7 @@ select[data-want] {
 #who .team .spec {
   flex: 0 0 100%;
   margin-top: -5px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   line-height: 1.3;
   color: var(--dim);
 }
@@ -1395,8 +1398,8 @@ select[data-want] {
 /* People of interest and side missions */
 #named {
   position: fixed;
-  left: 286px;
-  right: 304px;
+  left: calc(var(--lw) + 24px);
+  right: calc(var(--rw) + 24px);
   top: 62px;
   max-width: 1080px;
   max-height: calc(100% - 86px - var(--bar, 0px));
@@ -1425,11 +1428,11 @@ select[data-want] {
   border-bottom: 1px solid var(--line);
 }
 #named header b {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
 }
 #named [data-named-close] {
   margin-left: auto;
-  font-size: 20px;
+  font-size: calc(20px * var(--text));
   line-height: 1;
 }
 .nscroll {
@@ -1445,11 +1448,11 @@ select[data-want] {
 .nman h3,
 .nfoot h3 {
   margin: 12px 0 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
 }
 .nman h3 .new {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: calc(12px * var(--text));
   color: var(--good);
 }
 .nman > p {
@@ -1464,7 +1467,7 @@ select[data-want] {
   gap: 8px;
   padding: 5px 0;
   border-top: 1px solid var(--line);
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 .nfact span {
   color: var(--dim);
@@ -1596,11 +1599,11 @@ select[data-want] {
 #filmTitle {
   position: relative;
   text-align: center;
-  font-size: clamp(28px, 4.4vw, 52px);
+  font-size: calc(clamp(28px, 4.4vw, 52px) * var(--text));
   font-weight: 600;
 }
 #filmTitle .last {
-  font-size: clamp(48px, 10vw, 128px);
+  font-size: calc(clamp(48px, 10vw, 128px) * var(--text));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--acc);
@@ -1608,7 +1611,7 @@ select[data-want] {
 #filmSay {
   max-width: 820px;
   margin: 0 auto;
-  font-size: clamp(17px, 1.7vw, 22px);
+  font-size: calc(clamp(17px, 1.7vw, 22px) * var(--text));
   line-height: 1.45;
   min-height: 3em;
 }
@@ -1617,13 +1620,13 @@ select[data-want] {
   color: var(--acc);
 }
 #filmAsk button {
-  font-size: 17px;
+  font-size: calc(17px * var(--text));
   padding: 10px 20px;
   margin: 6px;
 }
 #filmAsk small {
   display: block;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   opacity: 0.75;
 }
 #left .hearth {
@@ -1686,13 +1689,13 @@ body:not(.intro) #film [data-film='all'],
   background: #101816e0;
   border-radius: 10px;
   padding: 12px 18px;
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
   line-height: 1.4;
   text-align: center;
   z-index: 7;
 }
 #say .big {
-  font-size: 16px;
+  font-size: calc(16px * var(--text));
   padding: 10px 18px;
   margin: 10px 4px 0;
 }
@@ -1720,11 +1723,11 @@ body:not(.intro) #film [data-film='all'],
   bottom: 96px;
 }
 #coach > b {
-  font-size: 18px;
+  font-size: calc(18px * var(--text));
 }
 #coach p {
   margin: 6px 0;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--text));
 }
 #coach .row {
   margin-top: 8px;
@@ -1735,7 +1738,7 @@ body:not(.intro) #film [data-film='all'],
 kbd {
   display: inline-block;
   font:
-    600 13px 'Overpass Mono',
+    600 calc(13px * var(--text)) 'Overpass Mono',
     monospace;
   background: var(--p2);
   border: 1px solid var(--line);
@@ -1790,7 +1793,7 @@ kbd {
 }
 #watch .foe .st {
   float: right;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   color: var(--dim);
 }
 #watch .foe small {
@@ -1806,7 +1809,7 @@ kbd {
   border: 0;
   background: none;
   text-align: left;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
   font-weight: 400;
   line-height: 1.3;
 }
@@ -1838,7 +1841,7 @@ p.demo {
   display: none;
 }
 #cast h2 {
-  font-size: clamp(26px, 3.4vw, 42px);
+  font-size: calc(clamp(26px, 3.4vw, 42px) * var(--text));
   margin: 0;
 }
 #cast p {
@@ -1862,7 +1865,7 @@ p.demo {
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
   line-height: 1.35;
   white-space: normal;
   height: auto;
@@ -1878,7 +1881,7 @@ p.demo {
   background: #26332f;
 }
 #castCards b {
-  font-size: 21px;
+  font-size: calc(21px * var(--text));
 }
 #castCards i {
   font-style: normal;
@@ -1897,7 +1900,7 @@ p.demo {
   list-style: none;
   margin: 6px 0;
   padding: 0;
-  font-size: 15px;
+  font-size: calc(15px * var(--text));
 }
 .intro #kit {
   left: auto;
@@ -1909,7 +1912,7 @@ p.demo {
 }
 .kshoot {
   margin: 4px 0 10px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text));
 }
 .kshoot summary {
   cursor: pointer;
@@ -1943,7 +1946,7 @@ p.demo {
   max-width: 420px;
 }
 .kshoot text {
-  font-size: 9px;
+  font-size: calc(9px * var(--text));
   fill: #a9b8b2;
 }
 .intro .kshoot {
@@ -2024,4 +2027,88 @@ p.demo {
 .range #speed,
 .range #bRoom {
   display: none;
+}
+/* Settings and saved games, on the title page (settings.js, saves.js) */
+[data-page] h1 {
+  font-size: calc(clamp(34px, 5vw, 52px) * var(--text));
+}
+[data-page] h2 {
+  margin: 22px 0 6px;
+}
+.card h2 {
+  font-size: calc(18px * var(--text));
+}
+.card p.small {
+  font-size: calc(14px * var(--text));
+}
+.setrow {
+  display: grid;
+  grid-template-columns: calc(150px * var(--text)) minmax(0, 1fr) calc(48px * var(--text));
+  gap: 12px;
+  align-items: center;
+  min-height: 42px;
+}
+.setrow .grp {
+  grid-column: 2/-1;
+  flex-wrap: wrap;
+}
+.setkeys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(250px * var(--text)), 1fr));
+  gap: 4px 24px;
+}
+.setkeys > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.setkeys button {
+  flex: none;
+  min-width: 92px;
+}
+.setkeys button.changed {
+  border-color: var(--acc);
+}
+.card summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.slot {
+  border-top: 1px solid var(--line);
+  padding: 4px 0 10px;
+}
+[data-page] .slot h2 {
+  margin: 8px 0 4px;
+}
+.slotrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.slotrow > div {
+  flex: 1 1 200px;
+}
+.slotrow > div span {
+  display: block;
+}
+.slot p {
+  margin: 6px 0 0;
+}
+/* The pointer a controller moves (pad.js) */
+#padcur {
+  position: fixed;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: radial-gradient(var(--acc) 0 3px, #0000 4px);
+  box-shadow:
+    0 0 0 2px #000a,
+    inset 0 0 0 1px #000a;
+  pointer-events: none;
+  z-index: 20;
 }

@@ -315,7 +315,7 @@ function rangeHud() {
       `<button data-a="far" class="${V.glass ? 'on' : ''}">Binoculars (B)</button><button data-a="do:charge">Place a charge (G)</button><button data-a="toss:nade">Throw a grenade (I)</button>${F.range.night ? `<button data-a="lamp" class="${F.lamp ? 'on' : ''}">Light (L)</button>` : ''}${n ? '<button data-a="blow">Set off the charge (T)</button>' : ''}<button data-a="map" style="margin-left:auto">Leave the range (V)</button>`,
       '',
     ],
-    j = h.join('|');
+    j = h.map(q => keyWords(q, 'foot')).join('|');
   $('fhud').classList.toggle('open', V.panel);
   document.body.classList.toggle('orders', V.panel);
   document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
