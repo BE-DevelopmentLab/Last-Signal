@@ -239,7 +239,11 @@ function init3D(canvas) {
   buildPlaces();
   initLand();
   reachTex = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 80, height: 80 }));
-  overlayMesh = new THREE.Mesh(terrainGeo(16), new THREE.MeshBasicMaterial({ map: reachTex, transparent: true, depthWrite: false }));
+  overlayMesh = new THREE.Mesh(
+    terrainGeo(16),
+    new THREE.MeshBasicMaterial({ map: reachTex, transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0.75 }),
+  );
+  overlayMesh.renderOrder = 9; // over the woods, which would hide it
   overlayMesh.visible = false;
   scene.add(overlayMesh);
   campGrp = new THREE.Group();
@@ -319,7 +323,7 @@ function showPos(t) {
   const c = G.camp,
     k = clamp(V.D / 2600, 1, 2.4),
     age = 0;
-  if (t.people.includes(c.operator)) return { x: c.x + 38 * k, y: c.y + 2 * k, age };
+  if (t.people.includes(c.operator)) return { ...radioSeat(), age };
   const L = G.teams.filter(q => isIdle(q) && !q.people.includes(c.operator)),
     n = L.indexOf(t) / L.length,
     a = atCabin() ? n * 3.3 + 0.2 : n * 6.283 + 0.4, // in the yard, and not on the roof of the house
@@ -439,6 +443,7 @@ function sync3D() {
   campGrp.fire.intensity = isNight() ? 1.6 : 0;
   RL.rocks.visible = !!UI.field;
   for (const t of G.teams) {
+    if (atRadio(t)) continue; // inside, at the radio
     const e = showPos(t);
     figure(
       e.x,
@@ -612,25 +617,6 @@ function groundAt(sx, sy) {
   return null;
 }
 
-function computeReach(src, kind) {
-  // blue: a handheld there can talk with you. Orange: an enemy post there would hear you
-  const n = 80,
-    c = reachTex.image.getContext('2d'),
-    im = c.createImageData(n, n),
-    s = W / n;
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const p = { x: (i + 0.5) * s, y: (j + 0.5) * s, h: 1.6 },
-        k = (j * n + i) * 4,
-        g = yagiGain(src, p),
-        two = RADIO[kind][src.pw] - pathLoss(src, src.h, p, 1.6, RADIO[kind].mhz) - RADIO[kind].rx + g,
-        foe = RADIO[kind][src.pw] - pathLoss(src, src.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + g;
-      const a = two >= 3 ? [70, 170, 255, 120] : foe > 0 ? [255, 120, 30, 95] : [0, 0, 0, 0];
-      im.data.set(a, k);
-    }
-  c.putImageData(im, 0, 0);
-  reachTex.needsUpdate = true;
-}
 function drawOverlay(c, sel) {
   c.clearRect(0, 0, V.W, V.H);
   if (V.flat) {
@@ -642,12 +628,12 @@ function drawOverlay(c, sel) {
     topo = topo || paperMap(1400);
     c.drawImage(topo, o.x, o.y, s, s);
     if (V.reach) {
-      c.imageSmoothingEnabled = false;
       c.drawImage(reachTex.image, o.x, o.y, s, s);
     }
   }
   if (!UI.title) {
     drawMarks(c, proj, sel);
+    reachMarks(c);
     drawDraft(c);
   }
 }
@@ -845,7 +831,7 @@ function drawMarks(c, pr, sel, paper) {
   for (const t of G.teams) {
     const idle = isIdle(t),
       on = sel && sel.includes(t);
-    if (paper === 'wall' && idle) continue;
+    if ((paper === 'wall' && idle) || atRadio(t)) continue;
     const e = showPos(t),
       q = pr(e.x, e.y, 30);
     if (!q.ok) continue;

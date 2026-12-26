@@ -19,15 +19,18 @@
       <div class="grp" id="speed">
         <button data-s="0" title="Pause (Space)">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button>
       </div>
-      <div class="grp"><button id="bRoom" title="R">Radio room</button><button id="bFlat" title="M">Flat map</button><button id="bMore">More</button></div>
+      <div class="grp">
+        <button id="bRoom" title="R">Radio room</button><button id="bFlat" title="M">Flat map</button><button id="bReach" title="C">Radio reach</button
+        ><button id="bMore">More</button>
+      </div>
     </header>
     <div id="more" hidden>
-      <button id="bNews">Objectives and reports</button><button id="bNamed">People of interest</button><button id="bReach" title="C">Radio reach</button
-      ><button id="bGfx">Graphics</button><button id="bSnd">Sound on</button><button id="bSet">Settings</button><button id="bSaves">Save and load</button
-      ><button id="bHelp">Help</button>
+      <button id="bNews">Objectives and reports</button><button id="bNamed">People of interest</button><button id="bGfx">Graphics</button
+      ><button id="bSnd">Sound on</button><button id="bSet">Settings</button><button id="bSaves">Save and load</button><button id="bHelp">Help</button>
     </div>
     <aside id="left"></aside>
     <div id="orders" hidden></div>
+    <section id="reach" aria-label="Radio reach" hidden></section>
     <aside id="right">
       <div id="watch" hidden></div>
       <div id="goal"></div>
@@ -147,6 +150,7 @@
     <script src="ambush.js"></script>
     <script src="drone.js"></script>
     <script src="jam.js"></script>
+    <script src="reach.js"></script>
     <script src="named.js"></script>
     <script src="family.js"></script>
     <script src="living.js"></script>
@@ -168,6 +172,7 @@
     <script src="cloth.js"></script>
     <script src="moves.js"></script>
     <script src="ui.js"></script>
+    <script src="reachview.js"></script>
     <script src="rooms.js"></script>
     <script src="guns.js"></script>
     <script src="dying.js"></script>
