@@ -396,6 +396,7 @@ Object.assign(DRAWN, {
 const cabinShown = () => (UI.field || revealed() ? G.cabin.st : cabinBelieved()),
   cabinBurns = () => G.cabin.st === 'burned' && G.t - G.cabin.t < CABIN.burns[0];
 function cabinView(room) {
+  kinStones();
   if (!YARD.g || !G.cabin) return;
   const st = cabinShown(),
     show = !STAGE,

@@ -1621,6 +1621,20 @@ select[data-want] {
   padding: 10px 20px;
   margin: 6px;
 }
+#filmAsk small {
+  display: block;
+  font-size: 13px;
+  opacity: 0.75;
+}
+#left .hearth {
+  border-left: 4px solid var(--acc);
+  text-align: left;
+  margin: 8px 0;
+}
+#left .hearth small {
+  display: block;
+  opacity: 0.8;
+}
 #film.asking .skips span {
   display: none;
 }
@@ -1635,6 +1649,14 @@ select[data-want] {
   gap: 8px;
   align-items: center;
 }
+.film #left,
+.film #right,
+.film #top,
+.film #orders,
+.film #toast,
+.film #air,
+.film #ftouch,
+body:not(.intro) #film [data-film='all'],
 .film #fhud,
 .film #fmap,
 .film #room,

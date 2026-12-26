@@ -183,6 +183,7 @@ function newGame(seed) {
   fitHands(G);
   fitCaptives(G);
   fitNamed(G);
+  fitKin(G);
   log(
     'info',
     'Dawn, October 25. The six of your family, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -209,6 +210,7 @@ function fitGame(g) {
   if (g.camp && g.stock) fitHands(g);
   if (g.holds && g.known) fitCaptives(g);
   if (g.law && g.towns) fitNamed(g);
+  if (g.law && g.towns) fitKin(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -1397,6 +1399,7 @@ function raidArrives(p) {
     for (const q of G.patrols) if (q.mode === 'raid') end(q, 120);
     E.raid = G.t + rr(...RAID.again) * (atCabin() ? CABIN.again : 1);
     E.camp = { x: G.camp.x, y: G.camp.y };
+    kinNote('raid');
     log('bad', 'A raid on the camp was beaten off. They know where you are and will be back within the day. Move the camp.', G.camp);
     return;
   }
@@ -2844,6 +2847,7 @@ function clash(p, t, ours) {
   const dead = rolesOf(p).splice(p.n - down);
   p.n -= down;
   fameUp(alive(t), down * FOLK.fame.kill);
+  if (down) kinNote('fight', t.people);
   if (down && t.people.length) {
     // time to search the dead only after an ambush
     const h = {};
@@ -3716,6 +3720,7 @@ function step(dt) {
     weatherStep(5);
     paceStep();
     goalStep(5);
+    kinStep();
     for (const t of G.teams) {
       if (t.obs.length) tryReport(t);
     }
