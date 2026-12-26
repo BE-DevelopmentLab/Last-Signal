@@ -369,6 +369,7 @@ const node = {
     camp: true,
     pw: G.camp.power,
     weak: setWeak(),
+    ear: G.camp.set ? RADIO.camp.ear : 0,
     aim: G.camp.ant === 'yagi' ? G.camp.aim : null,
   }),
   team: t => ({
@@ -413,6 +414,7 @@ function marginOn(a, b, kind, freq = a.freq || b.freq) {
     loss(a, a.h, b, b.h, RADIO[kind].mhz) -
     RADIO[kind].rx +
     (b.gain || 0) +
+    (b.ear || 0) +
     yagiGain(a, b) +
     yagiGain(b, a)
   );
@@ -461,16 +463,44 @@ const manned = () => G.camp.operator && campTeams().some(t => t.people.includes(
 const campRadio = () => !!(G.camp.batt > 0 && G.camp.cond > 0 && !G.camp.move && manned());
 const stationed = o => G.teams.filter(t => t.station === o.id && dist(t, PLACE[o.id]) < 250),
   townHas = (o, sk) => stationed(o).some(t => has(t, sk));
-// A way to reach someone: their own radio, or a shout from one of ours standing close to them
-function teamPath(t) {
-  if (!campRadio()) return null;
-  if (t.radio && t.charge > 0) {
-    const p = commPath(node.camp(), node.team(t));
-    if (p) return p;
-  }
-  const q = G.teams.find(u => u !== t && u.radio && u.charge > 0 && dist(u, t) < 160 && !isIdle(u));
-  return q ? commPath(node.camp(), node.team(q)) : null;
+// Close enough to the cabin or the camp to be called to, without a radio
+const inVoice = p => !G.camp.move && dist(p, G.camp) < RADIO.voice;
+// Whoever sits at the radio is inside, and is nobody's to pick until they leave it
+const atRadio = t => t.people.length === 1 && t.people[0] === G.camp.operator && isIdle(t);
+// Sits someone down at the radio. Out of a group they go by themselves
+function manRadio(id) {
+  const t = id && G.teams.find(q => q.people.includes(id));
+  if (t && t.people.length > 1) split(t, [id]);
+  G.camp.operator = id || null;
 }
+// A way to reach someone at a place: by voice near camp, by their own radio, by a shout from one of ours standing close to them, or from
+// someone with a ham handheld to a walkie-talkie. The last one on it is who it is for, so a way of one is somebody within earshot.
+// where: the place of everyone else, for the screen, which knows only what was reported
+function linkTo(t, at = t, where = u => u) {
+  const me = { ...node.team(t), x: at.x, y: at.y };
+  if (inVoice(at)) return [me];
+  if (!campRadio()) return null;
+  const on = t.radio && t.charge > 0,
+    p = on && commPath(node.camp(), me);
+  if (p) return p;
+  const L = G.teams
+    .filter(u => u !== t && u.radio && u.charge > 0 && !isIdle(u))
+    .map(u => {
+      const w = where(u);
+      return { u: { ...node.team(u), x: w.x, y: w.y }, ham: u.radio === 'ham', d: dist(w, at) };
+    })
+    .sort((a, b) => a.d - b.d);
+  for (const q of L) {
+    if (q.d >= 160 && !(on && q.ham && q.d < RADIO.pass && Math.min(marginOn(q.u, me, 'frs'), marginOn(me, q.u, 'frs')) >= 3)) continue;
+    const way = commPath(node.camp(), q.u);
+    // they hear it on their own radio and say it again, by voice or over the walkie-talkies
+    if (way) return q.d < 160 ? way : [...way.slice(0, -1), { ...q.u, kinds: ['frs'], pass: true }, { ...me, kinds: ['frs'] }];
+  }
+  return null;
+}
+const teamPath = t => linkTo(t);
+// The same way back: whoever passes it on uses the ham handheld toward camp
+const wayBack = path => [...path].reverse().map(n => (n.pass ? { ...n, kinds: ['ham'] } : n));
 
 const applyBook = text =>
   text
@@ -487,6 +517,7 @@ const bearingErr = sec => clamp(10 * Math.pow(sec / 5, -0.65), 1.2, 14);
 
 // Puts a message on the air from one or more places and lets the enemy have it.
 function transmit(nodes, text, o = {}) {
+  if (!nodes.length) return { t: G.t, text, sec: 0, n: 0, heard: 0, voice: true }; // called across the yard: nothing goes on the air
   const key = o.key ? keyOf(o.key) : null,
     plain = lettersOnly(applyBook(text));
   let c,
@@ -1547,8 +1578,8 @@ function order(t, task, o = {}) {
       };
     if (path) {
       const tx = transmit(path.slice(0, -1), orderText(t, ks), { key: t.key, method: G.method });
-      t.charge -= 0.5;
-      log('radio', `To ${t.id}: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
+      if (!tx.voice) t.charge -= 0.5;
+      log(tx.voice ? 'info' : 'radio', tx.voice ? `Called to ${t.id}: ${tx.text}.` : `To ${t.id}: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
     } else log('info', `To ${t.id} by phone: ${orderText(t, ks)}.`);
     heard(t, 'Order received');
   }
@@ -1821,8 +1852,7 @@ function tryReport(t, force) {
   if (!path) return;
   const e = t.obs[t.obs.length - 1],
     text = `${t.id} ${e.say || 'REPORT'} ${locWords(e.x ? e : t)}${t.safe ? ' ' + t.safe : ''}`;
-  transmit([...path].reverse().slice(0, -1), text, { key: t.key, method: G.method, morse: canMorse(t) });
-  t.charge -= 0.8;
+  if (!transmit(wayBack(path).slice(0, -1), text, { key: t.key, method: G.method, morse: canMorse(t) }).voice) t.charge -= 0.8;
   deliver(t);
 }
 const carrying = t => t.carry.food + t.carry.batt + t.carry.parts + t.carry.meds + t.carry.ammo;
@@ -3110,11 +3140,11 @@ const ASK = {
   fake: ['Give them a false location', 'OUR CAMP IS AT GRID'],
   no: ['Refuse to say', 'WE WILL NOT SAY WHERE'],
 };
-const canTalk = c => (campRadio() ? commPath(node.camp(), node.contact(c), 0) : null);
+const canTalk = c => (inVoice(node.contact(c)) && (c.met || c.heard) ? [node.contact(c)] : campRadio() ? commPath(node.camp(), node.contact(c), 0) : null);
 function ask(c, q) {
   const path = canTalk(c);
-  if (!campRadio()) return { ok: false, why: manned() ? 'The camp radio has no power.' : 'Nobody is in the radio tent.' };
-  if (!path) return { ok: false, why: 'They cannot hear you. More power, a better antenna or a relay would help.' };
+  if (!path && !campRadio()) return { ok: false, why: manned() ? 'The camp radio has no power.' : 'Nobody is in the radio tent.' };
+  if (!path) return { ok: false, why: 'They cannot hear you. More power, a better antenna or a repeater would help.' };
   if (c.reply) return { ok: false, why: 'Wait for their answer.' };
   const d = CON[c.id],
     pl = PLACE[d.place];

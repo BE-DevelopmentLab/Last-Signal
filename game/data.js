@@ -591,6 +591,7 @@ const CABIN = {
   slit: 0.8, // how wide a window is once it has shutters, in real metres
   digIn: 2, // how many take the trenches when a raid begins, if there are any
   radio: [-5.9, -2], // the desk with the military set
+  stool: 0.79, // how far in front of it its stool stands
   stand: [-1, -0.6], // where the one you lead stands when a raid begins
   // where the others stand, and which way they look, in radians from the front. In front of each window
   posts: [
@@ -1824,10 +1825,13 @@ const RULES = {
   ambush: { name: 'Ambush', gait: 'hidden', text: 'Lie still and hold fire until you shoot or they are close. Then everyone fires at once.' },
 };
 const RADIO = {
+  voice: 120, // this close to the cabin or the camp people hear you without a radio (Brad)
+  pass: 2500, // how far someone with a ham handheld looks for walkie-talkies to pass an order on to
+  weak: 8, // dB in hand below which the screen calls a signal weak
   // MHz, dBm
   frs: { name: 'FRS handheld', mhz: 462.6, hi: 33, lo: 27, rx: -114, drain: 0.8 },
   ham: { name: 'Ham handheld', mhz: 146.5, hi: 37, lo: 27, rx: -119, drain: 1.2 },
-  camp: { name: 'Beat-up military set', top: 43 }, // the 20 W setting works only once it is repaired
+  camp: { name: 'Beat-up military set', top: 43, ear: 6 }, // the 20 W setting works only once it is repaired. ear: how much better it hears then, in dB, or nobody with a handheld could answer from further out
   scanner: { name: 'Scanner', mhz: 153, rx: -119, drain: 0.6 },
 };
 const LP_RX = -125,

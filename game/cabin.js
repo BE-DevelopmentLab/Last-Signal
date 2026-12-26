@@ -29,6 +29,13 @@ function fitCabin(g) {
 }
 
 // ---- What it is called ----
+// Where whoever is on the radio sits: on the stool at the desk in the cabin, or in the radio tent. h: facing the set
+function radioSeat() {
+  if (!atCabin()) return { x: G.camp.x + 26.5, y: G.camp.y - 11, h: Math.PI };
+  const at = cabinSpot([CABIN.radio[0] + CABIN.stool, CABIN.radio[1]]),
+    set = cabinSpot(CABIN.radio);
+  return { ...at, h: Math.atan2(set.x - at.x, set.y - at.y) };
+}
 // Most of the game speaks of a camp and a radio tent. While they live in the cabin, those words mean the cabin and its radio room
 const HOME_WORDS = [
   [/\b(radio )?tent\b/g, 'radio room'],
