@@ -345,6 +345,13 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     V.fyaw += 1.4;
     tick(40);
     o.stand = off();
+    // looking down at their feet, the spot the view lands on is close by and to one side: they still face the way the view points
+    const pitch = V.fpitch;
+    V.fpitch = 0.9;
+    V.fyaw += 0.8;
+    tick(40);
+    o.near = [off(), Math.hypot(F.aim.x - L.x, F.aim.y - L.y)];
+    V.fpitch = pitch;
     keys.add('w');
     keys.add('shift');
     V.fyaw -= 0.9;
@@ -367,6 +374,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return o;
   });
   check('standing and running, the body faces where the view points', fl.stand < 0.08 && fl.run < 0.15, fl.stand.toFixed(2) + ', ' + fl.run.toFixed(2));
+  check('also when what they look at is close by, as inside a building', fl.near[0] < 0.03 && fl.near[1] < 40, fl.near.map(v => v.toFixed(2)).join());
   check(
     'with the key held the view turns alone, body and aim stay, and it comes back when let go',
     fl.held[0] < 0.05 && fl.held[1] < 0.05 && fl.held[2] > 1 && fl.back < 1e-6,

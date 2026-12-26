@@ -388,6 +388,7 @@ function fieldKeys(dt) {
   t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (st && st.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
   // the body and the weapon face where the view points (Brad, Dec 26, 2026), except while the key to look round is held
   F.follow = !V.look && !V.touch;
+  F.heading = wrap(Math.PI - way);
   F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
   F.ads = V.ads;
   F.tend = k('e');

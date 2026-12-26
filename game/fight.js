@@ -1174,7 +1174,7 @@ function fStep(dt) {
   // sights: there is a pointer or a thumb to aim with
   for (const m of F.men) m.eyes = null;
   // follow: on the screen, the body and the weapon always face where the view points, unless a key is held to look round (field.js)
-  if ((F.follow || (F.sights && (v.gait !== 'fast' || fired))) && !flee) L.eyes = L.ah ?? null;
+  if ((F.follow || (F.sights && (v.gait !== 'fast' || fired))) && !flee) L.eyes = (F.follow && !F.sights ? F.heading : null) ?? L.ah ?? null;
   if (F.drag) L.eyes = headTo(L, F.drag.b); // walking backward, with both hands on it
   if (F.ride) rideStep(dt);
   else if (moving) walk(L, F.go.x, F.go.y, spd(L) * pace, dt);
@@ -1206,7 +1206,9 @@ function fStep(dt) {
   if (F.aim.z != null)
     L.ah = headTo(L, F.aim); // by hand: straight at the spot, with no help
   else if (L.ah == null || F.on || dist(L, F.aim) > 3) L.ah = headTo(L, mark); // a pointer on top of them does not spin them round
-  if ((!moving && !flee && (F.aim.z == null || F.sights || F.follow)) || (fired && L.eyes == null)) L.h += wrap(L.ah - L.h) * (1 - Math.exp(-dt * 14));
+  // not aiming, they face the way the view points, not the spot it lands on: near a wall, seen from over the shoulder, that spot lies to one side
+  const facing = F.follow && !F.sights && !fired && F.heading != null ? F.heading : L.ah;
+  if ((!moving && !flee && (F.aim.z == null || F.sights || F.follow)) || (fired && L.eyes == null)) L.h += wrap(facing - L.h) * (1 - Math.exp(-dt * 14));
   // the rest: help the fallen, then keep formation, hold, or take cover
   const seenFoes = F.foes.filter(f => !f.dead && f.seen),
     hurtMen = F.men.filter(m => m.down || m.bleed);
