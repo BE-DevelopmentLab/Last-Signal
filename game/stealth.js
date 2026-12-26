@@ -155,6 +155,7 @@ function exposure(t) {
   if (!t.still) r *= TRAVEL[t.gait || 'careful'].seen;
   if (t.station && t.still) r *= 0.3;
   if (safeHouse(t)) r *= 0.5;
+  if (t.smoked > G.t) r *= AMBUSH.chase.seen;
   if (wetAt(t.x, t.y)) r *= 0.55; // down between the banks
   return r * lerp(1, STEALTH.mapBrush, b);
 }
@@ -265,6 +266,7 @@ function loseChance(p, t) {
     // they stand where they last saw you, and nobody is there
     if (d > STEALTH.near * 5 && dist(p, p.lastK) < 45) c = STEALTH.empty;
   }
+  if (t.smoked > G.t) c = Math.max(c, AMBUSH.chase.lose);
   if (safeHouse(t)) c = Math.max(c, STEALTH.house);
   if (has(t, 'scout')) c *= 1.5;
   if (p.dog && !wetAt(t.x, t.y)) c *= 0.5;
@@ -331,6 +333,13 @@ const CHASE = {
       return o && [{ kind: 'hide', x: PLACE[o.id].x, y: PLACE[o.id].y, how: 'careful', house: true }];
     },
     none: 'No friendly town is within reach.',
+  },
+  smoke: {
+    name: 'Throw smoke and run',
+    tip: 'Uses a smoke grenade. For a few minutes they are hard to see and easier to lose.',
+    say: 'POP SMOKE AND RUN',
+    to: (t, p) => smokeAway(t, p), // ambush.js
+    none: 'They have no smoke grenade with them.',
   },
 };
 function chaseOrder(t, id) {

@@ -548,7 +548,16 @@ function fallOn(S_, m, dt) {
   // someone who is carried takes the whole body along
   const dx = m.x - S_.ax,
     dy = m.y - S_.ay;
-  if (dx || dy) {
+  if (hauled(m)) {
+    // pulled along by the shoulders: ambushview.js
+    S_.ax = m.x;
+    S_.ay = m.y;
+    S_.how = { ...S_.how, legs: 0, tense: 0.01, clutch: 0 };
+    S_.held = null;
+    S_.asleep = false;
+    S_.s = clamp(S_.s, 1, FALL.most - 1);
+    S_.still = 0;
+  } else if (dx || dy) {
     const up_ = hAt(m.x, m.y) - hAt(S_.ax, S_.ay);
     S_.ax = m.x;
     S_.ay = m.y;
@@ -568,6 +577,7 @@ function fallOn(S_, m, dt) {
   S_.left = (S_.left || 0) + Math.min(dt, 0.1);
   while (S_.left >= FALL.step) {
     S_.left -= FALL.step;
+    if (hauled(m)) haulBody(S_, m);
     fallStep(S_);
   }
   let v = 0;
