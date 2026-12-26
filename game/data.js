@@ -529,6 +529,7 @@ const CONVOY = {
   gap: 85, // between them
   board: 40,
   reach: 160, // how close to the road people must lie to spring an ambush by order
+  idle: 90, // metres within which its soldiers notice someone while they rest at the truck stop
   eyes: 0.45, // how far soldiers see from a moving truck, against on foot
   notice: 0.3, // chance, each half minute that somebody is in sight, that they notice
   hurt: 2, // at most this many are lost when an ambush by order fails

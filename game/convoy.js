@@ -184,6 +184,8 @@ function convoyHit(p, at, won) {
     truth(`${p.id} convoy was stopped near ${locName(at)}, and nobody drove on.`);
   } else p.n = Math.max(1, p.n - ri(CONVOY.hurt + 1));
 }
+// Its soldiers are off duty at the truck stop between runs
+const atRest = p => p.convoy && !p.ride && p.mode === 'rest' && dist(p, PLACE[CONVOY.from]) < 400;
 // On the map: whoever lies by the road springs an ambush if it is worth it, and soldiers in trucks see little. True if the team is busy with it
 function convoyMeets(p, t) {
   if (t.drive || p.hunt || t.hunt || t.grace > G.t || atCamp(t)) return false;

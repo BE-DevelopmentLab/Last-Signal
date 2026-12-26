@@ -2224,7 +2224,7 @@ function teamStep(t, dt) {
         if (c.kind === 'patrol' && !c.verdict && dist(c, p) < 700 && G.t - c.t < 300) observe(t, { kind: 'claim', id: c.id, v: 'confirmed' });
       if (t.stance === 'avoid' && !t.hunt && !home && !t.drive) t.hide = Math.max(t.hide, G.t + 25);
       tryReport(t);
-    } else if (sees && t.stance === 'avoid' && !t.hunt && !home && !t.drive && d < 480) t.hide = Math.max(t.hide, G.t + 12);
+    } else if (sees && !atRest(p) && t.stance === 'avoid' && !t.hunt && !home && !t.drive && d < 480) t.hide = Math.max(t.hide, G.t + 12);
     if (p.ride) {
       if (convoyMeets(p, t)) return;
       continue;
@@ -2235,6 +2235,7 @@ function teamStep(t, dt) {
       clash(p, t, true);
       return;
     }
+    if (atRest(p) && d > CONVOY.idle) continue; // at the truck stop its sentries keep the watch, see holdStep in goals.js
     if (d < visR(p, t) && R() < dt * (0.012 + 0.13 * (1 - d / visR(p, t))) && canSee(p, t)) {
       if (t.stance === 'fight' && !t.drive && sees && d < 260 && oddsOf(alive(t), foeStrength(p.n, p.army), true) === 'good') {
         clash(p, t, true);
