@@ -111,6 +111,10 @@ function drawBeast(kind, m, dt, o = {}) {
     stay = mix('down'),
     stride = (2 * Z.leg * Math.sin(Math.max(0.1, mix('reach'))) * 10 * k) / stay; // map units in one round of the legs
   s.ph = (s.ph + (v * dt) / stride) % 1;
+  // for the prints they leave in snow: weatherview.js
+  m.figN = FX.n;
+  m.ph = (m.ph || 0) + ((v * dt) / stride) * 6.283;
+  m.paw = kind === 'deer' ? 0.5 : 0.42;
   // the lie of the land under them
   const e = 3.4 * k,
     slope = Math.atan2(hAt(m.x - Math.sin(m.h) * e, m.y - Math.cos(m.h) * e) - hAt(m.x + Math.sin(m.h) * e, m.y + Math.cos(m.h) * e), 2 * e);
@@ -212,6 +216,9 @@ function drawBeast(kind, m, dt, o = {}) {
   if (air) B.position.y += air * (Math.max(0, Math.sin(s.ph * 12.566 - 1.9)) * Z.hop * 10 - 0.6);
   return g;
 }
+// All who are near you on foot and are neither yours nor soldiers
+const wildAbout = () =>
+  F.wild ? [...[...F.wild.herds.values()].flatMap(h => h.A), ...[...F.wild.dogs.values()].flat(), ...[...F.wild.walkers.values()].flatMap(w => w.A)] : [];
 function beastsEnd() {
   for (const k in herd) for (const g of herd[k]) if (g.n !== FX.n) g.visible = false;
 }

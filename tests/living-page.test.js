@@ -157,7 +157,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       FX.n++;
       drawLiving(dt);
     }
-    window.eye_ = [ahead(54, 0), Math.PI, 46, 9];
+    window.eye_ = [ahead(54, 2), 0.35, 44, 8];
   });
   await shot('deer');
   const feet = await ev(() => {
@@ -201,7 +201,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       drawLiving(1 / 30);
     }
   });
-  await ev(() => (window.eye_ = [ahead(43, 4), Math.PI, 34, 6]));
+  await ev(() => (window.eye_ = [ahead(43, 4), 0.35, 33, 6]));
   await shot('dogs');
   // ---- Deer in the woods, that see you ----
   const wood = await ev(() => {
@@ -388,7 +388,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     return { drawn: w && w.A.length, targets: roadFolk().length };
   });
   check('a family walks the road, and the children are no targets', fam.drawn === 5 && fam.targets === 3, JSON.stringify(fam));
-  await ev(() => (window.eye_ = [b_, b_.h + 2.6, 34, 7]));
+  await ev(() => (window.eye_ = [b_, b_.h + 0.5, 34, 7]));
   await shot('family');
   await ev(() => (window.eye_ = null));
   await ev(() => askOnFoot(b_));

@@ -198,7 +198,8 @@ function huntOdds(t) {
     (H.base + (L.some(p => knows(p, 'scout')) ? H.scout : 0) + Math.min(2, L.length - 1) * H.each + (herdsNear(t, 600).length ? H.herd : 0)) *
       w *
       (isNight() ? H.night : 1) *
-      (1 - H.rain * weather().rain) *
+      (1 - H.rain * Math.max(weather().rain, weather().snow)) *
+      (1 + H.trail * snowAt(t) * (1 - weather().snow)) *
       (quiet.length === L.length && L.every(p => p.weapon === 'bow') ? H.bow : 1),
     0,
     0.95,
@@ -288,7 +289,7 @@ function makeBand(kind) {
 }
 const footNear = b => typeof F !== 'undefined' && F.t && !F.range && lead() && dist(b, lead()) < WILDS.bands.foot;
 function walkBand(b, dt) {
-  let left = WILDS.bands.pace * dt * (isNight() ? 0.8 : 1) * slog();
+  let left = WILDS.bands.pace * dt * (isNight() ? 0.8 : 1) * slog(b);
   while (left > 0 && b.path.length) {
     const q = b.path[0],
       d = dist(b, q);
@@ -1170,7 +1171,7 @@ function kidsOf(S_) {
   });
   return S_.kids;
 }
-const kidsOut = () => hour() > WILDS.kids.out[0] && hour() < WILDS.kids.out[1] && weather().rain < SKY.indoors;
+const kidsOut = () => hour() > WILDS.kids.out[0] && hour() < WILDS.kids.out[1] && Math.max(weather().rain, weather().snow) < SKY.indoors;
 function kidsStep(L, dt, bang) {
   const K = WILDS.kids;
   for (const S_ of setsNear(L)) {

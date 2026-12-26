@@ -2407,7 +2407,8 @@ const WILDS = {
     bow: 0.6, // with a bow the chance is this much of it, but nobody hears
     night: 0.35,
     open: 0.35, // in open country instead of in the woods
-    rain: 0.4,
+    rain: 0.4, // rain, or snow while it falls, takes this much of the chance
+    trail: 0.3, // snow that lies shows where they went
     herd: 0.25, // added when deer really are close by
     food: [6, 9],
     dress: 7, // seconds on foot
