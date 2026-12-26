@@ -2553,3 +2553,12 @@ p.demo {
     max-height: 40vh;
   }
 }
+#orders .gsop {
+  align-items: center;
+  gap: 10px;
+}
+#orders .gsop label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}

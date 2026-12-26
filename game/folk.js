@@ -1134,5 +1134,15 @@ function aidRoute(o, t, at) {
 // Turns 'friends:eyes' into the task it stands for
 function folkOrder(o) {
   const [kind, x] = o.split(':');
-  return kind === 'friends' ? { kind, ask: x } : kind === 'sound' ? { kind, who: x } : kind === 'job' ? { kind: 'j' + x } : { kind };
+  return kind === 'friends'
+    ? { kind, ask: x }
+    : kind === 'sound'
+      ? { kind, who: x }
+      : kind === 'job'
+        ? { kind: 'j' + x }
+        : kind === 'glead'
+          ? { kind, to: x }
+          : kind === 'gfind'
+            ? { kind: 'gdeliver', to: x, task: null }
+            : { kind };
 }

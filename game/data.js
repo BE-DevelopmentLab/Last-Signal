@@ -2411,7 +2411,7 @@ const GROUPS = {
   quiet: { near: 500, mins: 90, code: { careful: 0.8, steady: 0.5, proud: 0.35, hothead: 0.2 } }, // off the air while soldiers are this close; code: how likely a leader changes code when one of theirs is taken alive
   stand: { odds: 1.3, back: 0.75, hit: 0.4, risk: [0.15, 0.6], low: 60 }, // seen by soldiers: odds they want before they stand, losses when they shoot back and break away, minutes they lie low after
   own: {
-    every: [360, 720], // minutes between things a group at home finds to do by itself
+    every: [720, 1440], // minutes between things a group at home finds to do by itself
     raid: 0.5, // how often a group that may fight goes for a place within its limits
     road: 0.35, // or lies in wait by a road
     many: 0.8, // guards for each of them above which good odds are not good, and a careful leader calls a raid off
