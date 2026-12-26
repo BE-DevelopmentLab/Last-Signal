@@ -2112,3 +2112,7 @@ p.demo {
   pointer-events: none;
   z-index: 20;
 }
+/* through night vision goggles: whoever you lead wears them, and it is dark */
+.onfoot.goggles #gl {
+  filter: grayscale(1) brightness(2.4) contrast(1.1) sepia(1) hue-rotate(62deg) saturate(2.2);
+}

@@ -108,7 +108,7 @@ function covered(lv, u, z, low, side) {
   return NIJ[lv].plate ? !side && Math.abs(u) < 0.127 && z > 1.08 && z < 1.4 : Math.abs(u) < 0.17 && z > 0.9 && z < 1.45;
 }
 // One bullet reaching a person. vest: { lv, left } with left from 1 (new) to 0 (beaten), or null. Returns what happened and never changes anything.
-function strike(id, v, u, z, { low = false, side = false, vest = null } = {}) {
+function strike(id, v, u, z, { low = false, side = false, vest = null, helm = false } = {}) {
   const zone = zoneAt(u, z, low, side);
   if (!zone) return null;
   const a = AMMO[id],
@@ -125,6 +125,7 @@ function strike(id, v, u, z, { low = false, side = false, vest = null } = {}) {
       return r;
     }
   }
+  if (helm && zone === 'head' && a.cls <= 2) return Object.assign(r, { stopped: true, helm: true, dmg: Math.sqrt(E) * WOUND.blunt * 1.5 });
   if (W.fatal) {
     r.fatal = true;
     r.dmg = 100;

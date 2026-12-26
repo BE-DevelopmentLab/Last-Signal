@@ -121,7 +121,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('and it can be taken again', (await room()) === before);
   await ev(() => (G.camp.gear.vest = 1));
   await look();
-  await p.click('[data-vest]');
+  await p.selectOption('[data-vest]', 'vest');
   check('armor adds pouches', (await room()) === before + (await ev(() => CARRY.vest)));
   await ev(() => {
     const q = P('brad');
@@ -196,38 +196,48 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('kit-on-foot');
   await p.keyboard.press('Escape');
   check('Escape closes it and stays on foot', await ev(() => $('kit').hidden && !!UI.field));
-  // the recon suit: found, put on at camp like a ruck, and its leaf hood and cape
-  await p.waitForFunction(() => hasModel('scout'), null, { timeout: 60000 });
+  // gear that anyone can wear: found, and put on whoever the player likes
+  await p.waitForFunction(() => hasModel('rachelwar'), null, { timeout: 60000 });
   await ev(() => {
     leaveField();
-    goWith(G.teams.find(t => t.people.includes('derek')));
+    goWith(G.teams.find(t => t.people.includes('jake')));
   });
   const looks = () =>
     ev(() => {
       __ls.draw();
-      const g = people.slice(0, peopleN).find(q => ['scout', 'derek'].includes(q.g.who)).g;
+      const g = lead().fig;
       return g.who + (g.bones.veil && g.bones.veil.visible ? ' in leaves' : '');
     });
-  check('the scout starts in his own clothes', (await looks()) === 'derek');
+  check('Jake starts in his own clothes', (await looks()) === 'jake', await looks());
   await p.keyboard.press('k');
-  await ev(() => ((KIT.who = 'derek'), drawKit(true)));
-  check('nothing to put on before it is found', !(await p.$('[data-suit]')) && /recon suit: not found/i.test(await p.textContent('#kit')));
-  await shot('kit-derek');
+  await ev(() => ((KIT.who = 'jake'), drawKit(true)));
+  check('nothing to put on before it is found, only where to look', !(await p.$('[data-wear]')) && /still to be found/i.test(await p.textContent('#kit')));
+  await shot('kit-jake');
   await ev(() => {
-    const t = UI.field;
-    takeSuits(t, SUITS.derek.at);
-    unload(t);
+    for (const k in WEARS) UI.field.bag[k] = 1;
+    unload(UI.field);
     drawKit(true);
   });
-  await p.click('[data-suit="1"]');
-  check('the Kit screen puts the recon suit on', (await looks()) === 'scout in leaves');
-  await p.click('[data-veil]');
-  check('and takes its leaf hood and cape off', (await looks()) === 'scout');
-  await p.click('[data-veil]');
-  await shot('kit-scout');
-  await p.click('[data-suit="0"]');
-  check('the suit can be left at camp again', (await looks()) === 'derek' && (await ev(() => G.suits.derek === 'camp')));
-  await p.click('[data-suit="1"]');
+  await shot('kit-choices');
+  await p.selectOption('[data-wear="suit"]', 'recon');
+  check('Jake can wear what used to be Derek’s', (await looks()) === 'scout', await looks());
+  await p.selectOption('[data-wear="over"]', 'leafhood');
+  await p.selectOption('[data-wear="head"]', 'helmet');
+  await p.selectOption('[data-wear="eyes"]', 'nvg');
+  await p.selectOption('[data-wear="belt"]', 'dutybelt');
+  check('with a leaf hood over it', (await looks()) === 'scout in leaves', await looks());
+  check('and it is out of the stores', await ev(() => ['recon', 'leafhood', 'helmet', 'nvg', 'dutybelt'].every(k => !G.camp.gear[k])));
+  await shot('kit-jake-dressed');
+  await p.selectOption('[data-wear="suit"]', 'ghillie');
+  await shot('kit-ghillie');
+  await p.selectOption('[data-wear="over"]', '');
+  await p.selectOption('[data-wear="suit"]', 'patrol');
+  check('he can change into another', (await looks()) === 'bradwar' && (await ev(() => G.camp.gear.recon === 1 && G.camp.gear.leafhood === 1)));
+  await shot('kit-patrol');
+  await p.selectOption('[data-wear="suit"]', '');
+  check('and back into his own clothes', (await looks()) === 'jake');
+  await p.keyboard.press('Escape');
+  await shot('on-foot-in-gear');
   await b.close();
   srv.close();
   console.log(errs.length ? 'PROBLEMS\n' + errs.join('\n') : 'all good');

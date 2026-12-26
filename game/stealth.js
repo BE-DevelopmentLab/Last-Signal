@@ -151,6 +151,7 @@ function exposure(t) {
   if (lying) r *= 0.3;
   else if (t.still) r *= 0.5;
   if (has(t, 'scout')) r *= 0.8;
+  r *= hideOf(t, t.still || lying);
   r *= 1 + Math.max(0, t.people.length - 2) * 0.07;
   if (!t.still) r *= TRAVEL[t.gait || 'careful'].seen;
   if (t.station && t.still) r *= 0.3;
@@ -258,7 +259,7 @@ function loseChance(p, t) {
   const night = isNight(),
     d = dist(p, t);
   let c = STEALTH.run[0] + woodAt(t.x, t.y) * STEALTH.run[1] + (night ? 0.02 : 0) + (t.split ? 0.03 : 0) - (G.en.heat[hc(t)] > 45 ? 0.012 : 0);
-  c += SKY.lose.rain * weather().rain + SKY.lose.fog * fogAt(t);
+  c += SKY.lose.rain * weather().rain + SKY.lose.snow * weather().snow + SKY.lose.fog * fogAt(t);
   if (wetAt(t.x, t.y)) c = 0.4;
   if (t.hide > G.t) {
     const b = coverNow(t);
@@ -380,7 +381,8 @@ const eyesOn = (t, q) =>
   clamp(
     (has(t, 'scout') ? 1 : 0.75) *
       (1 - dist(t, q) / STEALTH.farthest) *
-      (isNight() ? 0.55 : 1) *
+      (isNight() ? nightEyes(t, 0.55) : 1) *
+      wornBest(t, 'eyes') *
       clearAir(t, q) *
       (t.still ? 1 : 0.85) *
       (hungry(t) ? 0.85 : 1),

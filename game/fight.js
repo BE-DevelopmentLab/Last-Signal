@@ -550,7 +550,12 @@ function bullet(who, a, up_, id, far, aim, L, free) {
       pass = w => (w.sill ? lerp(gunUp(who) / LIFE, high(al), w.d / al) : high(w.d));
     if (!free && way.some(w => w.top && w.d < al && pass(w) < w.top)) continue;
     const v = way.reduce((s, w) => (w.d < al && !(free ? over(w) : w.top) ? s * w.keep : s), flown(id, al).v),
-      r = strike(id, v, off / size, z, { low: q.low, side: Math.abs(Math.cos(a - q.h)) < 0.5, vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null });
+      r = strike(id, v, off / size, z, {
+        low: q.low,
+        side: Math.abs(Math.cos(a - q.h)) < 0.5,
+        vest: q.ar > 0 ? { lv: q.lv, left: q.ar / 100 } : null,
+        helm: !!helmOf(q),
+      });
     if (r) return { d: al, z: path(al), q, r, path, u: off / size, h: z };
   }
   const by = what === 'The ground' ? { mat: 'dirt' } : stop;
@@ -559,6 +564,7 @@ function bullet(who, a, up_, id, far, aim, L, free) {
 // What a hit does to the person
 function wounded(q, r) {
   if (q.ar > 0) q.ar = r.left * 100;
+  if (r.helm) helmGone(q);
   if (r.zone === 'leg') q.limp = true;
   if (r.zone === 'arm') q.arm = true;
   q.hp = r.fatal ? 0 : WOUND[r.zone].limb && !r.stopped ? Math.min(q.hp, Math.max(WOUND.limbFloor, q.hp - r.dmg)) : q.hp - r.dmg;
@@ -715,13 +721,14 @@ function hitMan(m) {
 }
 function manDies(m) {
   const t = F.t,
-    p = P(m.id);
+    p = P(m.id),
+    on = wornLook(p);
   offOver(m);
   m.dead = true;
   m.down = 1e9; // nobody aims at them or tends them from here on
   drop(t, p, 'gone');
   log('bad', `${p.name} is dead.`, m);
-  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, empty: true, was: m, fall: m.fall, t0: F.s });
+  F.bodies.push({ x: m.x, y: m.y, h: m.h, kind: p.skill, w: p.weapon, on, empty: true, was: m, fall: m.fall, t0: F.s });
   F.men = F.men.filter(q => q !== m);
   if (F.who === m.id) F.who = null;
   if (!t.people.length || !leads(t).length) lostTeam();
@@ -1055,6 +1062,7 @@ function spotRange(p, m, f) {
   if (isNight()) r *= F.lamp ? 1.25 : 0.42;
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
   if (knows(P(m.id), 'scout')) r *= 0.8;
+  r *= hideBy(P(m.id), m.v < 3, dressed(t), m);
   r *= 1 + Math.max(0, F.men.length - 2) * 0.05;
   if (F.s - (m.shotT ?? -9) < 1.5) r = Math.max(r, m.flash ?? 190);
   if (f && f.role === 'marksman') r *= SQUAD.eyes;
@@ -1072,6 +1080,7 @@ const foeLit = f => {
   const p = squadOf(f);
   if ((p && p.mode !== 'ambush' && d < 260) || F.s - (f.shotT ?? -9) < 1) return true;
   if (d < 40) return true;
+  if (standing().some(m => seesDark(P(m.id)) && dist(m, f) < FIELD.nvg && Math.abs(wrap(headTo(m, f) - (m.ah ?? m.h))) < 0.8)) return true;
   return F.lamp && standing().some(m => dist(m, f) < 130 && Math.abs(wrap(headTo(m, f) - (m.ah ?? m.h))) < 0.45);
 };
 
@@ -1378,7 +1387,7 @@ function carryStep(flee) {
   }
 }
 function tend(m, q, dt) {
-  q.patch += dt / (knows(P(m.id), 'medic') ? 1.6 : 3.2);
+  q.patch += (dt * wornBest([P(m.id)], 'aid')) / (knows(P(m.id), 'medic') ? 1.6 : 3.2);
   q.patchT = F.s;
   if (q.down) q.down = Math.max(q.down, 1.5);
   if (q.patch >= 1) {
