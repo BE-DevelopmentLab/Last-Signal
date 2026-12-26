@@ -220,8 +220,22 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - A patrol that finds the camp has to walk to a listening post or the bridge to report. Wipe it out first and the camp stays secret. If the report arrives, raiders gather out of sight and attack together. Someone at camp may spot them gathering. If you moved out late, they follow the camp's tracks.
 - A wiped-out patrol is gone for a day, and the others go looking for it. An attack within 2.6 km of a town can bring a house search there, which costs 15 trust and one possible volunteer.
 - With both listening posts burned, orders to patrols take twice as long.
-- Not in yet: drones and artillery.
+- Not in yet: artillery. The drone is below.
 - Test: `node tests/enemy.test.js` checks each of these without a screen.
+
+**A smarter enemy (Dec 26, 2026):** as their alert level climbs, they add an officer who learns when you call, then radio jamming, then a small drone. Brad asked for the three; the rules, the numbers (`HOURS`, `JAM` and `DRONE` in `data.js`) and the details are Claude's choice.
+
+- The officer (from alert 20) looks for calls near the same hour on 3 different days that make up at least 30% of all your calls. Then the posts find your channel five times faster at that hour, their bearings are closer, a patrol reacts in 4 to 12 minutes, and one goes out 50 minutes early to where you were last heard. He gives up after 2 days without a call then. It is Colonel Ri, or Major Choe after him; with nobody in command, nobody does it.
+- Your people notice the habit too and warn you. The officer's order goes out by radio, so you may decode it.
+- Jamming (from alert 30) lasts 4 to 8 hours and comes from a listening post. It drowns one channel, or weakens all of them round one place. Another frequency beats the first. High ground close to the other radio, a runner or moving away beats the second. Burning the post ends it. People who carry the key list turn to the next key by themselves after an hour. A walkie-talkie is not touched by a jammed channel.
+- The radio room and the map show jamming only once somebody has heard it, as wide as your people guess it to be.
+- The drone (from alert 40) flies for 45 minutes at a time from a listening post, by day and in fair weather: heavy rain, snow, fog and strong wind keep it down. They have two, and a lost one is replaced after 2 days. With both posts burned it does not fly.
+- You hear it before it sees you. Trees and roofs hide you, lying still helps, leaf suits hide you as they do from soldiers, and enemy uniforms help a lot. Once it is sure of you it stays overhead, patrols come, and shaking them off is harder until you lose it.
+- On the map, people told to avoid contact run for the trees and lie still by themselves. The drone does not find the cabin.
+- It can be shot down, which is hard and loud, and they come to look. The wreck gives 2 parts and a battery.
+- Games saved before this open as they are; the new things start from where they stand.
+- Automatic players hardly meet it, because they rarely raise the alert above 45: a careful one won 22 of 200 games with it and 22 of 200 without. Wiping out one patrol on foot gives about 45, so a player who fights will meet all three.
+- Test: `node tests/smarter.test.js`, and `node tests/smarter-page.test.js shots` in the real page.
 
 **Raids you can fight (Dec 23, 2026):** when raiders are about 500 m from the camp, the clock stops and asks: go on foot, or let them fight without you, which is the single comparison of strength from before. Numbers are in `RAID` in `data.js`, and everything here is Claude's choice.
 

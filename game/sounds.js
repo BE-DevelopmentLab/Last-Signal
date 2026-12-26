@@ -529,6 +529,23 @@ const { SOUNDS, soundOf } = (() => {
         );
       },
     },
+    drone: {
+      // four small rotors, never quite in step
+      n: 1,
+      loop: true,
+      make(rate, r) {
+        const a = sift(hiss(rate, 5, r), rate, 'band', 2600, 0.6).map(v => v * 0.18);
+        for (const f of [188, 193, 201, 207]) {
+          let ph = r();
+          for (let i = 0; i < a.length; i++) {
+            const t = i / rate;
+            ph += (f * (1 + 0.012 * Math.sin(t * 5.1 + f) + 0.007 * Math.sin(t * 13 + f * 2))) / rate;
+            for (let k = 1; k < 13; k++) a[i] += (Math.sin(TAU * ph * k) * 0.09) / Math.sqrt(k);
+          }
+        }
+        return seamless(a, rate, 0.6);
+      },
+    },
     fizz: {
       // smoke pouring out of a can
       n: 1,

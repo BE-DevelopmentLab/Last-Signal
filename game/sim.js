@@ -180,6 +180,8 @@ function newGame(seed) {
   fitGoals(G);
   fitFolk(G);
   fitPace(G);
+  fitDrone(G);
+  fitJam(G);
   fitHands(G);
   fitCaptives(G);
   fitNamed(G);
@@ -207,6 +209,8 @@ function fitGame(g) {
   if (g.goal) fitGoals(g, true);
   if (g.goal) fitFolk(g);
   if (g.en) fitPace(g);
+  if (g.en) fitDrone(g);
+  if (g.en) fitJam(g);
   if (g.camp) fitCabin(g);
   if (g.camp && g.stock) fitHands(g);
   if (g.holds && g.known) fitCaptives(g);
@@ -378,6 +382,7 @@ const node = {
     weak: t.radio ? -wornBest(t, 'gain', 0) : 0,
     gain: t.radio ? wornBest(t, 'gain', 0) : 0,
     relay: t.relay,
+    freq: freqOf(t),
   }),
   rep: r => ({ id: 'rep' + r.id, x: r.x, y: r.y, h: 5, kinds: ['ham'], pw: 'hi', relay: true }),
   contact: c => ({ id: c.id, x: c.x, y: c.y, h: 4, kinds: ['ham'], pw: 'hi' }),
@@ -399,14 +404,24 @@ function loss(a, ha, b, hb, mhz) {
   }
   return v;
 }
-function marginOn(a, b, kind) {
-  return pw(kind, a.pw) - (a.weak || 0) - loss(a, a.h, b, b.h, RADIO[kind].mhz) - RADIO[kind].rx + (b.gain || 0) + yagiGain(a, b) + yagiGain(b, a);
+// freq: the channel, where one of the two is on a key's own channel
+function marginOn(a, b, kind, freq = a.freq || b.freq) {
+  return (
+    pw(kind, a.pw) -
+    (a.weak || 0) -
+    jamAt(b, kind, freq) -
+    loss(a, a.h, b, b.h, RADIO[kind].mhz) -
+    RADIO[kind].rx +
+    (b.gain || 0) +
+    yagiGain(a, b) +
+    yagiGain(b, a)
+  );
 }
-function bandFor(a, b) {
+function bandFor(a, b, freq) {
   let best = null;
   for (const k of ['ham', 'frs'])
     if (a.kinds.includes(k) && b.kinds.includes(k)) {
-      const m = marginOn(a, b, k);
+      const m = marginOn(a, b, k, freq);
       if (!best || m > best.m) best = { kind: k, m };
     }
   return best;
@@ -422,14 +437,15 @@ function relays() {
 function commPath(a, b, need = 3) {
   const all = [a, b, ...relays().filter(r => r.id !== a.id && r.id !== b.id)],
     q = [[a]],
+    freq = a.freq || b.freq,
     seen = new Set([a.id]);
   while (q.length) {
     const p = q.shift(),
       u = p[p.length - 1];
     for (const v of all) {
       if (seen.has(v.id)) continue;
-      const f = bandFor(u, v),
-        g = bandFor(v, u);
+      const f = bandFor(u, v, freq),
+        g = bandFor(v, u, freq);
       if (!f || !g || Math.min(f.m, g.m) < need) continue;
       if (v === b) return [...p, v];
       if (v.relay) {
@@ -504,15 +520,16 @@ function transmit(nodes, text, o = {}) {
   const method = o.method || G.method,
     sec = airtime(plain.length, method === 'morse' && !(o.morse ?? canMorse()) ? 'voice' : method, !key),
     open = !key || o.open || key.found, // a channel they already watch
-    heardBy = new Set();
+    heardBy = new Set(),
+    ready = expectNow(); // they are waiting for this call
   shown = N2A(c);
   for (const n of nodes) {
     const kind = o.kind || (n.kinds.includes('ham') ? 'ham' : 'frs'),
       ears = [];
     for (const p of G.posts)
       if (p.down < G.t) {
-        const m = pw(kind, n.pw) - (n.weak || 0) - loss(n, n.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + yagiGain(n, p);
-        if (m > 0 && (open || R() < 1 - Math.exp(-sec / ONAIR.search))) {
+        const m = pw(kind, n.pw) - (n.weak || 0) - loss(n, n.h, p, LP_ANT, RADIO[kind].mhz) - LP_RX + yagiGain(n, p) - jamAt(p, kind, key && key.freq);
+        if (m > 0 && (open || R() < 1 - Math.exp((-sec * (ready ? HOURS.ears : 1)) / ONAIR.search))) {
           ears.push({ p, m });
           heardBy.add(p.id);
         }
@@ -527,6 +544,7 @@ function transmit(nodes, text, o = {}) {
       truth(`The enemy found the channel "${key.name}" was sent on, after ${Math.round(key.sec)} seconds of traffic.`);
     }
   }
+  if (nodes[0].camp) noteCall(heardBy.size > 0);
   G.sent++;
   bheat(nodes[0], Math.min(12, sec / 4));
   G.lastTx = { t: G.t, text, cipher: shown, sec, n: plain.length, heard: heardBy.size, key: key ? key.name : 'none' };
@@ -588,7 +606,8 @@ function enemyHears(n, ears, sec, c, plain, text, pileId, key) {
   enemyLocates(n, ears, sec);
 }
 function enemyLocates(n, ears, sec) {
-  const err = bearingErr(sec);
+  const ready = expectNow(),
+    err = bearingErr(sec) * (ready ? HOURS.sharp : 1);
   heat(n, 3 + sec / 10);
   if (ears.length > 1) {
     const d = (dist(n, ears[0].p) + dist(n, ears[1].p)) / 2,
@@ -604,13 +623,14 @@ function enemyLocates(n, ears, sec) {
     G.en.fixes.push(f);
     G.nfix = (G.nfix || 0) + 1;
     truth(`Two posts fixed a transmission from ${n.id === 'camp' ? 'camp' : /^decoy/.test(n.id) ? 'the decoy' : n.id} to within about ${Math.round(f.r)} m.`);
-    if (!G.en.fixes.some(q => q.acted && G.t - q.acted < 600 && dist(q, f) < 700) && dispatch(f, f.r, 'search', rr(...TUNE.react))) f.acted = G.t;
+    if (!G.en.fixes.some(q => q.acted && G.t - q.acted < 600 && dist(q, f) < 700) && dispatch(f, f.r, 'search', rr(...(ready ? HOURS.react : TUNE.react))))
+      f.acted = G.t;
   } else if (R() < 0.3) {
     const e = ears[0],
       a = ((bearing(e.p, n) + gauss() * err) * Math.PI) / 180,
       d = dist(e.p, n) * rr(0.6, 1.45);
     const g = { x: clamp(e.p.x + Math.sin(a) * d, 150, W - 150), y: clamp(e.p.y - Math.cos(a) * d, 150, W - 150) };
-    dispatch(g, 450, 'search', rr(30, 80));
+    dispatch(g, 450, 'search', ready ? rr(...HOURS.react) : rr(30, 80));
   }
 }
 const ORDER = { ambush: 'WAIT HIDDEN AT ', block: 'CLOSE THE ROAD AT ', sweep: 'SEARCH THE HOUSES AT ', search: 'MOVE AND SEARCH ' };
@@ -721,7 +741,7 @@ function addIntercept(o, e, src, sec, tx) {
 function reveal(it) {
   const k = G.ekeys[it.k];
   it.out = it.plain;
-  if (G.t - it.t < 4320 && namedRead(it)) return;
+  if (G.t - it.t < 4320 && (hoursRead(it) || namedRead(it))) return;
   const who = /^CAP-(.*)/.exec(it.pid || '');
   if (who && P(who[1]).cap) knowTaken(P(who[1]), siteOf(P(who[1]).cap.site));
   if (G.t - it.t < 360) {
@@ -900,6 +920,7 @@ function enemyStep(dt) {
   layTracks();
   alertStep(dt);
   for (const p of G.patrols) patrolStep(p, dt);
+  droneStep(dt);
   raidStep(dt);
 }
 // ---------- How the enemy thinks. The numbers are in ENEMY in data.js ----------
@@ -1630,6 +1651,7 @@ function split(t, ids) {
     out.push(n);
     n.key = t.key;
     n.sched = [...(t.sched || [])];
+    n.ahead = t.ahead;
     n.safe = t.safe;
     n.away = !atCamp(t);
     n.trip = copyTrip(t);
@@ -1761,6 +1783,8 @@ function deliver(t, face, quiet) {
       G.known.reps = G.known.reps.filter(r => r.id !== e.id);
       G.known.reps.push({ id: e.id, x: e.x, y: e.y, t: e.born ?? e.t, decoy: e.decoy });
     } else if (e.kind === 'norep') G.known.reps = G.known.reps.filter(r => r.id !== e.id);
+    else if (e.kind === 'drone') heardDrone(e);
+    else if (e.kind === 'jam') heardJam(e);
     else if (e.kind === 'trap' || e.kind === 'notrap') heardTrap(e);
     else heardSupply(e);
     if (e.goal) goalHeard(e.goal, t, e.t);
@@ -2096,6 +2120,7 @@ function teamStep(t, dt) {
   if (home) {
     t.key = G.key;
     t.sched = [...G.sched];
+    t.ahead = false;
     t.safe = G.safe;
     stopListening(t);
     alive(t).forEach(topUp);
@@ -2119,6 +2144,7 @@ function teamStep(t, dt) {
   }
   supplyStep(t);
   if (isIdle(t)) return;
+  droneAlarm(t);
   // Looking out for patrols
   const night = isNight();
   for (const p of G.patrols) {
@@ -3232,7 +3258,10 @@ function newKey(name, cipher, key, later) {
 }
 // Six in the morning: everyone who has the list moves to the next key on it
 function keyDay() {
-  for (const t of G.teams) if (!atCamp(t) && t.sched && t.sched.length) t.key = t.sched.shift();
+  for (const t of G.teams) {
+    if (!t.ahead && !atCamp(t) && t.sched && t.sched.length) t.key = t.sched.shift();
+    t.ahead = false; // whoever turned to it early because of the jamming is on it already
+  }
   if (!G.sched.length) return;
   G.key = G.sched.shift();
   const k = keyOf(G.key);
@@ -3785,6 +3814,8 @@ function step(dt) {
     G.acc -= 5;
     weatherStep(5);
     paceStep();
+    jamStep();
+    hoursStep();
     goalStep(5);
     kinStep();
     for (const t of G.teams) {

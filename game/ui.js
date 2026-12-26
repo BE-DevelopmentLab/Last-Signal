@@ -375,7 +375,12 @@ let tpm = { t: -99 };
 function teamPathMemo(t) {
   if (tpm.id !== t.id || tpm.op !== G.camp.operator || Math.abs(G.t - tpm.t) > 6) {
     const e = estimate(t);
-    tpm = { id: t.id, op: G.camp.operator, t: G.t, v: !!(campRadio() && t.radio && commPath(node.camp(), { ...node.team(t), x: e.x, y: e.y })) };
+    tpm = {
+      id: t.id,
+      op: G.camp.operator,
+      t: G.t,
+      v: !!(campRadio() && t.radio && asBelieved(() => commPath(node.camp(), { ...node.team(t), x: e.x, y: e.y }))),
+    };
   }
   return tpm.v;
 }
@@ -1377,6 +1382,17 @@ function drawDial() {
       c.fillStyle = s.who === 'us' ? 'rgba(40,90,150,.8)' : s.who === 'enemy' ? 'rgba(190,40,25,.85)' : 'rgba(20,24,16,.9)';
       c.fillRect(fx(s.freq) - 5, y - clamp(s.sec / 6, 2, 9), 10, clamp(s.sec / 3, 4, 18));
     }
+  const jam = on && G.known.jam;
+  if (jam && (jam.kind === 'channel' || jam.home)) {
+    // a roar that never lets up, on one channel or all over the band
+    const [a, b] = jam.kind === 'channel' ? [fx(jam.freq) - 9, fx(jam.freq) + 9] : [fx(144), fx(148)];
+    c.fillStyle = 'rgba(120,28,16,.55)';
+    for (let y = 66; y < 164; y += 4) for (let x = a; x < b; x += 6) if ((x * 7 + y * 13 + Math.floor(G.t * 3)) % 5 < 3) c.fillRect(x, y, 4, 2.5);
+    c.fillStyle = '#6d1509';
+    c.textAlign = 'center';
+    c.font = '700 21px Overpass,sans-serif';
+    c.fillText('Jammed', clamp((a + b) / 2, 70, 570), 60);
+  }
   c.font = '600 21px Overpass,sans-serif';
   c.textAlign = 'right';
   c.fillStyle = '#4d5540';
@@ -1495,7 +1511,7 @@ function drawPane(force) {
     d = UI.draft;
   if (UI.tab === 'code') {
     const T = UI.test[k.id];
-    h = `<h2>${esc(k.name)}</h2><p>${CIPH[k.cipher][0]}${k.cipher === 'pad' ? `, ${G.pads} fresh pages left${k.reused ? '. <b class="k-bad">You are reusing a page.</b>' : ''}` : `, key <b class="mono">${esc(k.key)}</b>`}. In use since ${k.t ? 'day ' + day(k.t) : 'before the war'}. <b>${k.letters}</b> letters sent on it so far; the more there are, the easier it breaks.</p><p>Channel <b class="mono">${k.freq.toFixed(2)}</b>, ${k.sec < 1 ? 'not used yet' : Math.round(k.sec) + ' seconds of talk so far'}. The enemy has to find a channel before they can hear it, and the more you talk the sooner they do.</p>`;
+    h = `${jamWords() ? `<p class="k-bad">${esc(jamWords())}</p>` : ''}${habitWords() ? `<p class="k-warn">${esc(habitWords())}</p>` : ''}<h2>${esc(k.name)}</h2><p>${CIPH[k.cipher][0]}${k.cipher === 'pad' ? `, ${G.pads} fresh pages left${k.reused ? '. <b class="k-bad">You are reusing a page.</b>' : ''}` : `, key <b class="mono">${esc(k.key)}</b>`}. In use since ${k.t ? 'day ' + day(k.t) : 'before the war'}. <b>${k.letters}</b> letters sent on it so far; the more there are, the easier it breaks.</p><p>Channel <b class="mono">${k.freq.toFixed(2)}</b>, ${k.sec < 1 ? 'not used yet' : Math.round(k.sec) + ' seconds of talk so far'}. The enemy has to find a channel before they can hear it, and the more you talk the sooner they do.</p>`;
     const wait = (G.known.waited || []).filter(w => w.key === k.id),
       lost = G.people.filter(p => knownLost(p) && (p.keys || []).includes(k.id));
     if (wait.length)
