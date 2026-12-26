@@ -418,9 +418,9 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     }
     A.forEach((f, i) => Object.assign(f, { ...ahead(48 + i * 6, -12 + i * 12), h: Math.PI, seen: true, spot: true }));
     for (let i = 0; i < 10; i++) __ls.draw();
-    return { n: A.length, asked: meetAsks() };
+    return { n: A.length, armor: A.filter(f => f.ar > 0).length, asked: meetAsks() };
   });
-  check('looters stand on the road as people with guns', loot.n === 3, JSON.stringify(loot));
+  check('looters stand on the road as people with guns and no armor', loot.n === 3 && !loot.armor, JSON.stringify(loot));
   await ev(() => {
     if (!meetAsks()) askOnFoot(l_, true);
   });

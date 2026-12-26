@@ -933,7 +933,7 @@ const soldier = (p, role) => {
   // a heavy gunner whose truck is not here has only a rifle
   const heavy = role === 'heavy' && !G.trucks.some(q => q.owner === p.id && dist(q, p) < 130),
     gun = roleGun(heavy ? 'rifle' : role, p.army);
-  return { role, gun, mag: FOE_GUNS[gun].mag, ar: 100, lv: TROOPS[p.army || 'coalition'].lv, nade: nadesOf(p, role) };
+  return { role, gun, mag: FOE_GUNS[gun].mag, ar: p.band ? 0 : 100, lv: TROOPS[p.army || 'coalition'].lv, nade: nadesOf(p, role) };
 };
 function ensureFoes(p) {
   const here = F.foes.filter(f => f.p === p.id && !f.dead),
