@@ -472,3 +472,5 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - When it works the soldier is unhurt and lies there as a prisoner, like one who gave up. When it fails you are thrown back, lose 18 health, cannot shoot for 1.6 seconds, and the patrol knows where you are.
 - It is not quiet: other soldiers within 45 hear the struggle either way.
 - Rules: `tackleNear`, `tackleOdds`, `tackleStart`, `tackleStep` in `quiet.js`, offered through `handsNear` in `hands.js`. Pictures: `TAKE` in `moves.js`, the fall is `FALL.by.throw` in `dying.js`.
+
+**A steadier walk without a weapon (Dec 25, 2026):** Brad, about the intro: "it looks like he is literally going to fall over". People with free hands were given all of the recorded rocking of the chest, up to 16 degrees forward and 14 to one side in every stride at a jog; with a weapon in the hands it was already cut down. Now 40% of it is kept (`GAIT.rock`, Claude's choice), and the turn of the shoulders with the arms stays whole. `node tests/gait-page.test.js` checks that the chest stays within 9 degrees of upright at a jog.

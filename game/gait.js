@@ -18,6 +18,7 @@ const GAIT = {
   kneel: 4.3,
   stoop: 0.3, // how much further their backs bend when they sneak, in radians. The head stays up
   lean: 0.65, // how much of the true lean for a change of speed is shown
+  rock: 0.4, // how much of the recorded rocking of the chest is kept when they walk or run
   ready: [0.75, 0.13], // with the weapon up: how much lower the hips are, and how far the chest leans over the front foot, in radians
   tuck: 0.12,
   away: 0.3, // seconds out of sight, after which their feet are no longer where they were
@@ -511,6 +512,12 @@ function moveBody(g, m, dt, w) {
   g.top.quaternion.setFromEuler(GE.set(w.pitch, w.turn, 0));
   if (w.free) {
     if (work) spine.slerp(GQ[7].identity(), work.k * 0.6);
+    // the recorded chest rocks more than reads well from behind: the turn of the shoulders stays, the rocking is cut down
+    if (go > 0 && !work) {
+      const tw = GQ[7].set(0, spine.y, 0, spine.w).normalize(),
+        rock = GQ[8].copy(spine).multiply(GQ[9].copy(tw).invert());
+      spine.copy(GQ[9].identity().slerp(rock, lerp(1, GAIT.rock, go))).multiply(tw);
+    }
     top.multiply(spine);
   } else top.multiply(GQ[7].identity().slerp(spine, 0.3 * (1 - (w.steady || 0) * 0.8)));
   if (work) top.multiply(GQ[7].setFromEuler(GE.set(bend * 0.62, (work.turn || 0) * work.k, (work.lean || 0) * work.k)));
