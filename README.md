@@ -228,9 +228,18 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The bow makes almost no noise. Arrows fly slowly and drop: the marks under the cross show 45 to 90 m. Rifle plates stop arrows, soft vests do not. About two arrows in three can be picked up again.
 - The camp starts with one bow and 18 arrows. Another bow is at the farm. The workshop makes both.
 - A bow or a pistol can be carried as a second weapon, chosen on the Kit screen. N changes weapon on foot.
-- All six begin in their own clothes: Derek in a hunting jacket and jeans. Better gear waits for each of them somewhere in the valley (`SUITS` in `game/data.js`): Derek's recon suit is in the wrecked convoy. Whoever searches the place finds it, and once it is at camp it is put on and left there on the Kit screen, like a ruck. The suit's leaf hood and cape can stay off. It is only a look: it stops no bullets and hides nobody. In a game saved before this, all of it waits at camp.
 - Games saved before this get the same things when they are loaded.
 - Test: `node tests/quiet.test.js`, and `node tests/quiet-page.test.js shots` in the real page.
+
+**Gear anyone can wear (Dec 25, 2026):** Brad: found gear belongs to nobody, and the player decides who gets what. Rules in `wear.js`, everything else in `WEARS`, `WEAR_AT` and `LOOT.worn` in `data.js`. What each piece does, where it lies and how often soldiers have it are Claude's choices.
+
+- All six begin in their own clothes. Seven kinds of clothes, a leaf hood, two kinds of helmet, night vision goggles, an aid pouch and a duty belt can go on any of them, and on volunteers. One of each: clothes, hood, head, eyes, belt.
+- Two ghillie suits (orchard, sawmill) and three leaf hoods (convoy, Miller's farm, the store) wait in the valley. The recon suit, patrol, medic's, mechanic's, map reader's and radio operator's gear lie where they did. The fire tower has night vision goggles, the clinic and the fire station an aid pouch.
+- Soldiers may have helmets, their marksmen leaf hoods, leaders and marksmen night vision, medics aid pouches. Peacekeepers have blue helmets and more night vision. Police have duty belts, soft vests (level II, light, no pouches) and riot helmets.
+- Everything does something: leaves hide (a ghillie suit best, and none of them in snow), pouches and belts give spaces, and the rest helps with wounds, sabotage, seeing far, the radio's reach or the dark. A helmet stops one pistol round, or buckshot, and no rifle round.
+- It is put on from the Kit screen: out of the stores at camp, or out of the packs on foot. Someone who dies leaves it to the others, if they have room.
+- In games saved before this, everyone keeps what they had found and wear.
+- Test: `node tests/wear.test.js`, and the end of `node tests/kit-page.test.js shots`.
 
 **Demo with the whole map shown (Dec 23, 2026):** open the game with `?demo` at the end of the address. It is the same game under the same rules, with its own save. Everything is in `game/watch.js`.
 

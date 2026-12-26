@@ -259,7 +259,7 @@ const TALK_WHEN = {
       a = e && e.ids.find(i => i !== 'brad' && atHearth(i));
     return a && [a, [spouseOf(a), ...bloodOf(a)].find(i => i && atHearth(i))];
   },
-  suit: () => !!P('derek').suit,
+  suit: () => ['recon', 'ghillie'].includes(wornIn(P('derek'), 'suit')),
   contact: () => !!G.goal.contact,
   friends: () => !!G.goal.res,
   lesson: () => {

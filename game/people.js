@@ -14,7 +14,7 @@ const WEAR = {
 const RM = {};
 const rmat = (k, o) => RM[k] || (RM[k] = std(o, o.map ? 'obj' : 'flat')),
   wear = c => (c === 'camo' ? rmat('camo', { map: texOf(RL.skins.camo, [2, 2]) }) : rmat('c' + c, { map: texOf(RL.skins.cloth, [2, 2]), color: c }));
-// o.who: one model by name, for people who always look the same. o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform. o.suit: in the gear they found. o.plain: drawn in code
+// o.who: one model by name, for people who always look the same. o.role: what a soldier does, from ROLES in data.js. o.vest: wearing plates. o.uni: in a captured uniform. o.suit, leaves, head, eyes, belt: what they found and wear, from wornLook in wear.js. o.plain: drawn in code
 function realPerson(kind, weapon, o = {}) {
   const who = BLENDER && (o.who || modelWho(kind, weapon));
   if (who && !o.plain) return modelPerson(who, kind, weapon, o);
@@ -449,14 +449,19 @@ function realPerson(kind, weapon, o = {}) {
 }
 // roles that show
 const roleLook = r => (r && !['rifle', 'riot', 'rpk', 'heavy'].includes(r) ? r : '');
+// what they found and wear, and whether its models are here yet
+const gearLook = o => {
+  if (!o.suit && !o.leaves && !o.head && !o.eyes && !o.belt) return '';
+  const q = typeof foundGear === 'function' && BLENDER ? foundGear(o) : {};
+  return `[${o.suit && q.suit ? o.suit : ''},${q.leaves ? 'leaves' : ''},${q.helm || ''},${o.eyes || ''},${o.belt || ''}]`;
+};
 const lookKey = (kind, weapon, o) =>
   kind +
-  (typeof warGear === 'function' && warGear(kind, o) ? '*' : '') +
   weapon +
   (o.vest ? 'V' : '') +
   (o.uni ? 'U' : '') +
   (o.can ? 'S' : '') +
-  (o.veil === false ? 'H' : '') +
+  gearLook(o) +
   (o.ruck == null ? '' : o.ruck ? 'R' : 'B') +
   roleLook(o.role) +
   (o.kid ? 'K' : '') +
