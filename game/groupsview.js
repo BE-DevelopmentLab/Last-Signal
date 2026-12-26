@@ -75,7 +75,7 @@ function groupBar() {
       `<label title="${esc(GROUPS.limits[k][sop[k]][1])}">${name} <select data-gsop="${k}">${Object.entries(GROUPS.limits[k])
         .map(([v, w]) => `<option value="${v}" ${sop[k] === v ? 'selected' : ''} title="${esc(w[1])}">${w[0]}</option>`)
         .join('')}</select></label>`;
-  h += `<div class="row gsop"><b>Standing orders</b>${pick1('fight', 'Fight')}${pick1('far', 'Go')}${pick1('radio', 'Radio')}${pick1('quit', 'Quit')}</div>`;
+  h += `<div class="row gsop"><b>Standing orders</b>${pick1('fight', 'When to fight')}${pick1('far', 'How far they go')}${pick1('radio', 'Radio use')}${pick1('quit', 'When to quit')}</div>`;
   return (
     h +
     `<div class="row">${Object.entries(GROUP_AIMS)
