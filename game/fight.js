@@ -90,6 +90,7 @@ function fEnter(t) {
     smokes: [],
     drag: null,
     trap: null,
+    wild: null, // the animals, and the people on the road: living.js
     after: null,
     wary: {},
     aim: { x: t.x, y: t.y - 30 },
@@ -498,8 +499,14 @@ const gunUp = m => (m.low ? (sillBy(m) ? 5.6 : 4) : 6.9),
   footAt = m => hAt(m.x, m.y) + (typeof floorAt === 'function' ? floorAt(m) : 0);
 // What a well-aimed shot along heading a meets first: a soldier your people can see, a neighbor, or whatever stops it. { d, z, q, what }
 // spot: a point in the air to shoot at, { x, y, z }
-const lineOfFire = (who, a, spot) =>
-  bullet(who, a, 0, gunOf(who).ammo, Math.max(4, dist(who, spot)), 'chest', F.foes.filter(f => f.seen).concat(folkAbout(who)), { z: spot.z, dry: true });
+const lineOfFire = (who, a, spot) => {
+  const o = bullet(who, a, 0, gunOf(who).ammo, Math.max(4, dist(who, spot)), 'chest', F.foes.filter(f => f.seen).concat(folkAbout(who)), {
+      z: spot.z,
+      dry: true,
+    }),
+    e = deerHit(who, a, o);
+  return e ? { ...o, d: e.al, z: o.path(e.al), what: 'A deer' } : o;
+};
 // One bullet, from the muzzle to whoever or whatever it hits. far: how far away the shooter thinks the target is, which sets how high they hold.
 // up: how far off the shot is up or down, in radians. The rules for a hit are in ballistics.js
 // free.z: how high the spot aimed at is, for whoever aims by hand. Then the round goes where the sights point, over low things and into rises, and drops
@@ -615,7 +622,9 @@ function shoot(who, a, foe, opt = {}) {
   for (let k = 0; k < (g.pellets || 1); k++) {
     const pat = () => (g.pellets ? (Math.random() + Math.random() - 1) * g.spread : 0),
       h = b + pat(),
-      o = bullet(who, h, lift + pat(), g.ammo, opt.z != null ? Math.max(4, opt.far) : far, aim, reach, opt.z != null ? { z: opt.z } : null);
+      o = bullet(who, h, lift + pat(), g.ammo, opt.z != null ? Math.max(4, opt.far) : far, aim, reach, opt.z != null ? { z: opt.z } : null),
+      game = foe ? null : deerHit(who, h, o); // living.js
+    if (game) Object.assign(o, { d: game.al, z: o.path ? o.path(game.al) : o.z, what: 'A deer', by: null });
     F.shots.push({
       x0: who.x + Math.sin(h) * 4,
       y0: who.y + Math.cos(h) * 4,
@@ -626,7 +635,7 @@ function shoot(who, a, foe, opt = {}) {
       t: F.s,
       foe: !!foe,
       hit: !!o.q,
-      blood: !!o.q && !o.r.stopped,
+      blood: (!!o.q && !o.r.stopped) || !!game,
       first: !k, // one flash and one empty case for each shot, however many pellets
       gun: foe ? who.gun : p.weapon,
       hush: !!hush,
@@ -645,6 +654,7 @@ function shoot(who, a, foe, opt = {}) {
     if (g.ammo === 'arrow' && o.d < 200 && Math.random() < QUIET.arrow.keep)
       F.arrows.push({ x: who.x + Math.sin(h) * (o.d - 1), y: who.y + Math.cos(h) * (o.d - 1), z: o.q || o.what === 'The ground' ? null : o.z, h });
     if (F.range) rangeRound(who, h, o, p.weapon, !k);
+    if (game && game.d.mood !== 'down') deerDown(game);
     if (!o.q) continue;
     if (!o.q.town) wounded(o.q, o.r);
     if (!hits.has(o.q) || o.r.dmg > hits.get(o.q).dmg) hits.set(o.q, o.r);
@@ -846,7 +856,7 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.town ? 'armed people from ' + PLACE[p.town].name : p.lp?.who ? unitWords(p.lp) : p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.band ? 'looters' : p.town ? 'armed people from ' + PLACE[p.town].name : p.lp?.who ? unitWords(p.lp) : p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
@@ -871,7 +881,7 @@ function endFight(p) {
     L = F.foes.filter(f => f.p === p.id && !f.dead),
     gone = p.lost || 0;
   delete p.lost;
-  if (gone) fameUp(alive(t), gone * (p.law ? FOLK.fame.law : FOLK.fame.kill));
+  if (gone) fameUp(alive(t), gone * (p.band ? FOLK.fame.kill / 2 : p.law ? FOLK.fame.law : FOLK.fame.kill));
   if (gone)
     observe(t, {
       kind: 'fact',
@@ -893,9 +903,10 @@ function endFight(p) {
   if (p.lp) {
     p.lp.guards = p.n;
     if (p.law) lawHurt(p.lp, gone, t);
+    else if (p.band) bandEnds(p);
     else if (gone) p.lp.back = G.t + 1440;
     calm(p, 0);
-    if (!p.n && !p.law && !p.lp.who) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
+    if (!p.n && !p.law && !p.lp.who && !p.band) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
   } else if (p.n < 2) {
     patrolGone(p, t);
   } else if (gone) {
@@ -956,9 +967,21 @@ const sentry = i => {
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
   F.guards = F.guards.filter(p => p.fight || (dist(p, L) < FIELD.meet + 40 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
-  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere), namedHere()))
+  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere), namedHere(), bandsHere()))
     if (lp.guards > 0 && dist(lp, L) < FIELD.meet && !F.guards.some(p => p.lp === lp))
-      F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: lp.army || 'coalition', law: !!lp.army });
+      F.guards.push({
+        id: lp.id,
+        lp,
+        x: lp.x,
+        y: lp.y,
+        n: lp.guards,
+        mode: 'guard',
+        path: [],
+        army: lp.kind === 'looters' ? 'looters' : lp.army || 'coalition',
+        law: !!lp.army,
+        band: lp.kind === 'looters',
+      });
+  for (const p of F.guards) if (p.band && !p.fight) Object.assign(p, { x: p.lp.x, y: p.lp.y }); // they do not stay in one place
 }
 function patrolTruck(p, dt) {
   // the truck keeps to the road beside its patrol
@@ -1251,6 +1274,7 @@ function fStep(dt) {
   arrowsStep();
   handsStep(L, moving, dt);
   neighborsStep(L, dt);
+  wildStep(L, dt);
   overStep(dt);
   // firing: you, then everyone else by their orders
   const mine = { aim: 'chest', far: dist(L, F.aim), z: F.aim.z, spread: (F.ads ? FIELD.held : F.aim.z != null ? FIELD.hip : 1) * (L.low || !moving ? 0.7 : 1) };
@@ -1688,7 +1712,8 @@ function foesStep(dt) {
         // the UN and the deputies do not open fire. They look, and most of them call it in
         p.note = 0;
         if (G.t > (t.lawT || 0) && !p.lp.who) lawSees(p.lp, t);
-      } else if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
+      } else if (p.note >= 1 && p.band) bandSees(p);
+      else if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
     } else {
       const A = F.foes.filter(f => f.p === p.id && !f.dead),
         w = p.fight;

@@ -14,7 +14,7 @@ const trapName = c => (c.how === 'wire' ? 'tripwire' : 'charge on a timer'),
   // both ends of the wire
   wireEnds = c => [1, -1].map(s => ({ x: c.x + Math.cos(c.h) * AMBUSH.wire.half * s, y: c.y - Math.sin(c.h) * AMBUSH.wire.half * s })),
   hidden = b => !!b && !!b.hid,
-  soldiers = p => !p.law && !p.town; // who the wires are for. Peacekeepers, deputies and neighbors step over them
+  soldiers = p => !p.law && !p.town && !p.band; // who the wires are for. Peacekeepers, deputies and neighbors step over them
 
 // ---- Setting one up ----
 // what: 'wire', 'wire:nade', 'wire:charge' or 'timer:30'
@@ -289,7 +289,7 @@ function trapsGone() {
 }
 
 // ---- Throwing ----
-const nadesOf = (p, role) => ((p.army || 'coalition') === 'coalition' && !p.law && !p.town ? +(Math.random() < (AMBUSH.foe.has[role] || 0)) : 0),
+const nadesOf = (p, role) => ((p.army || 'coalition') === 'coalition' && !p.law && !p.town && !p.band ? +(Math.random() < (AMBUSH.foe.has[role] || 0)) : 0),
   canThrow = m => up(m) && !m.over && !m.carry && !F.ride && !(F.deed && F.deed.do === 'tackle') && F.s - (m.thr ?? -9) > AMBUSH.nade.secs;
 // kind: 'nade' or 'smoke'. Returns why not, or null
 function throwIt(m, kind, at) {
@@ -438,7 +438,7 @@ function burst(at, w, o = {}) {
 function foeThrows(f, p, m, L) {
   const A = AMBUSH.foe,
     w = p.fight;
-  if (!w || p.law || p.town || f.rel > 0 || f.sup > F.s || F.s < (w.nadeT ?? (w.nadeT = F.s + A.after)) || !f.last) return;
+  if (!w || p.law || p.town || p.band || f.rel > 0 || f.sup > F.s || F.s < (w.nadeT ?? (w.nadeT = F.s + A.after)) || !f.last) return;
   const at = m || f.last,
     d = dist(f, at);
   if (d < A.range[0] || d > A.range[1]) return;

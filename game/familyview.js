@@ -162,7 +162,7 @@ function kinLamps(s) {
 function kinOpen() {
   const m = G.kin && G.kin.now,
     foot = UI.field;
-  if (!m || FILM.on || UI.intro || !kinHolds(m) || raidAsks() || (foot && (raidOn() || F.hot()))) return false;
+  if (!m || FILM.on || UI.intro || !kinHolds(m) || raidAsks() || meetAsks() || (foot && (raidOn() || F.hot()))) return false;
   const V_ = {};
   for (const k of ['tx', 'ty', 'fx', 'fy', 'fz', 'D', 'yaw', 'pitch']) V_[k] = V[k];
   Object.assign(KINV, {
@@ -267,7 +267,22 @@ function kinClose() {
 function kinPoll() {
   const m = !inKin() && G.kin && G.kin.now;
   if (!m || m.kind === 'talk' || m.kind === 'table' || m === KINV.tried) return;
-  if (FILM.on || UI.intro || UI.title || UI.room || UI.field || UI.kit || UI.named || UI.aim || UI.cast || !$('menu').hidden || raidAsks() || G.over) return;
+  if (
+    FILM.on ||
+    UI.intro ||
+    UI.title ||
+    UI.room ||
+    UI.field ||
+    UI.kit ||
+    UI.named ||
+    UI.aim ||
+    UI.cast ||
+    !$('menu').hidden ||
+    raidAsks() ||
+    meetAsks() ||
+    G.over
+  )
+    return;
   KINV.tried = m;
   kinOpen();
 }

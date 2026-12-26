@@ -459,6 +459,7 @@ const lookKey = (kind, weapon, o) =>
   (o.veil === false ? 'H' : '') +
   (o.ruck == null ? '' : o.ruck ? 'R' : 'B') +
   roleLook(o.role) +
+  (o.kid ? 'K' : '') +
   (o.who || '') +
   (o.sight === undefined ? '' : '+' + o.sight);
 const B3 = (a, b, c) => new THREE.BoxGeometry(a, b, c);

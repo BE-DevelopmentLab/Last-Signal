@@ -850,8 +850,14 @@ function choices(p) {
     if (!town && !post)
       its.push([
         'forage',
-        'Hunt and gather',
-        `Five hours. ${woodAt(p.x, p.y) > 0.5 ? 'Good woods for it' : 'Better in the woods'}${ts.some(q => has(q, 'scout')) ? '' : '. A scout finds far more'}`,
+        'Trap and gather',
+        `Snares, roots and small game, without a sound. Five hours. ${woodAt(p.x, p.y) > 0.5 ? 'Good woods for it' : 'Better in the woods'}${ts.some(q => has(q, 'scout')) ? '' : '. A scout finds far more'}`,
+      ]);
+    if (!town && !post)
+      its.push([
+        'hunt',
+        'Hunt deer',
+        `Three and a half hours, and much more food. A gun is heard a long way off, a bow is not${ts.some(q => has(q, 'scout')) ? '' : '. A scout does better'}`,
       ]);
     if (near && (G.contacts.some(c => CON[c.id].place === near.id) || town))
       its.push(['meet', town ? 'Meet the people here' : 'Meet whoever is here', town ? 'Bring a spare ham handheld if they need one' : 'Face to face']);
@@ -873,7 +879,7 @@ function choices(p) {
   return { p, ts, t, near, post, truck, placed, mate, cache, at, its };
 }
 // Orders for special occasions wait behind "More choices"
-const RARE = ['shed', 'stash', 'forage', 'relay', 'listen', 'rally'];
+const RARE = ['shed', 'stash', 'forage', 'hunt', 'relay', 'listen', 'rally'];
 function openMenu(sx, sy, p, all) {
   const m = $('menu'),
     c = choices(p),
@@ -958,7 +964,7 @@ function give(o, { p, ts, near, truck, placed, mate, cache, at }, queue) {
                 ? G.known.gear.filter(g => dist(g, p) < 200).sort((a, b) => dist(a, p) - dist(b, p))[0]
                 : cache && ['fetch', 'stash'].includes(o)
                   ? cache
-                  : ['forage', 'stash', 'shed', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
+                  : ['forage', 'hunt', 'stash', 'shed', 'move', 'relay', 'repeater', 'decoy', 'listen', 'overwatch'].includes(o) &&
                       (UI.aim === o || !(near && ['peak', 'hide'].includes(near.kind)))
                     ? p
                     : at);
@@ -2082,7 +2088,7 @@ function resize() {
   camT.updateProjectionMatrix();
 }
 function advance(min) {
-  while (min > 0 && !G.over && !raidAsks()) {
+  while (min > 0 && !G.over && !raidAsks() && !meetAsks()) {
     const d = Math.min(0.5, min);
     step(d);
     watchStep();
@@ -2127,11 +2133,12 @@ function frame(now) {
     if (UI.field && !UI.room && !FILM.on) fieldTick(dt);
   } else if (UI.speed && !UI.title && !FILM.on) {
     const n0 = G.logN;
-    if (UI.field && !UI.room && !raidAsks()) fieldTick(dt);
+    if (UI.field && !UI.room && !raidAsks() && !meetAsks()) fieldTick(dt);
     advance(dt * (UI.field ? fieldRate() : UI.speed * TUNE.minPerSec));
     if (UI.speed > 1 && G.logN > n0 && G.log.slice(n0 - G.logN).some(l => l.kind === 'bad')) setSpeed(1);
   }
   raidCard();
+  meetCard();
   if (G.over && !UI.ended) {
     UI.ended = true;
     if (UI.field) leaveField(G.over.text);
