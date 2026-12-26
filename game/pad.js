@@ -1,7 +1,7 @@
 // A game controller (Xbox, PlayStation and others the browser knows). On foot the sticks walk and look and the buttons stand for keys.
 // Everywhere else the left stick moves a pointer that clicks whatever it is on, so every screen works without its own controls.
 const PAD = { on: false, was: [], stick: null, gas: 0, steer: 0, run: false, x: 0, y: 0, down: null, held: new Map(), id: '' };
-const PADSET = { dead: 0.18, look: 900, point: 950, edge: 26, zoom: 1.2, scroll: 900 };
+const PADSET = { stuck: 0.5, wake: 0.35, dead: 0.18, look: 900, point: 950, edge: 26, zoom: 1.2, scroll: 900 };
 // Button number: [name, normal key or what it does, in words]. The numbers are the browser's own order
 const PADS = {
     foot: {
@@ -55,9 +55,11 @@ const padTable = () =>
     )
     .join('') +
   '<p class="small dim">Names are from an Xbox controller; the others have the same buttons in the same places. Typing a message or a key still needs the keyboard.</p>';
-function pads() {
+// Only what the browser knows to be laid out like a game controller. Windows also reports wheels, flight sticks, some headsets and drawing tablets
+// as controllers, and their axes rest anywhere: one of those once walked the character and turned the view by itself
+function pads(all) {
   try {
-    return [...(navigator.getGamepads() || [])].filter(p => p && p.connected);
+    return [...(navigator.getGamepads() || [])].filter(p => p && p.connected && (all || p.mapping === 'standard'));
   } catch (e) {
     PAD.barred = true; // a page inside another page may not be allowed to see it
     return [];
@@ -67,9 +69,11 @@ const padFound = () => {
   const p = pads()[0];
   return p
     ? 'Connected: ' + p.id.replace(/\s*\(.*/, '')
-    : PAD.barred
-      ? 'This page is not allowed to use a controller. The game on its own page is.'
-      : 'None found. Connect one, then press a button on it.';
+    : pads(true).length
+      ? 'Found ' + pads(true)[0].id.replace(/\s*\(.*/, '') + ', which is not a game controller the browser knows. It is left alone.'
+      : PAD.barred
+        ? 'This page is not allowed to use a controller. The game on its own page is.'
+        : 'None found. Connect one, then press a button on it.';
 };
 
 // ---- What it stands for ----
@@ -164,22 +168,35 @@ function padClear() {
 }
 function padOff() {
   if (!PAD.on) return;
+  const p = pads()[0];
+  if (p) PAD.asleep = [0, 1, 2, 3].map(i => p.axes[i] || 0);
   padClear();
   PAD.on = false;
   $('padcur').hidden = true;
 }
 function padStep(dt) {
   const p = pads()[0];
-  if (!p) return void (padOff(), (PAD.was = []));
+  if (!p) return void (padOff(), (PAD.was = []), (PAD.rest = null));
+  const raw = [0, 1, 2, 3].map(i => p.axes[i] || 0);
+  // where its sticks lie when nobody touches them: a worn stick rests a little off the middle, and one that rests far off is not read at all
+  if (PAD.id !== p.id + p.index || !PAD.rest) {
+    PAD.id = p.id + p.index;
+    PAD.rest = raw.slice();
+    PAD.asleep = raw.slice();
+    PAD.was = p.buttons.map(b => b.pressed || b.value > 0.4);
+  }
   const cut = v => (Math.abs(v) < PADSET.dead ? 0 : (v - Math.sign(v) * PADSET.dead) / (1 - PADSET.dead)),
-    [lx, ly, rx, ry] = [0, 1, 2, 3].map(i => cut(p.axes[i] || 0)),
+    [lx, ly, rx, ry] = raw.map((v, i) => (Math.abs(PAD.rest[i]) > PADSET.stuck ? 0 : cut(clamp(v - PAD.rest[i], -1, 1)))),
     down = p.buttons.map(b => b.pressed || b.value > 0.4),
     was = PAD.was,
     hit = i => down[i] && !was[i],
     up_ = i => !down[i] && was[i];
   PAD.was = down;
   if (!PAD.on) {
-    if (!(lx || ly || rx || ry || down.some((d, i) => d && !was[i]))) return;
+    // it takes over only when someone uses it: a button, or a stick pushed away from where it lay when the keyboard or mouse took over.
+    // A stick that merely lies off the middle wakes nothing
+    const moved = (lx || ly || rx || ry) && raw.some((v, i) => Math.abs(v - PAD.asleep[i]) > PADSET.wake);
+    if (!(moved || down.some((d, i) => d && !was[i]))) return;
     PAD.on = true;
     PAD.x = PAD.x || innerWidth / 2;
     PAD.y = PAD.y || innerHeight / 2;
