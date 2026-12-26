@@ -1052,21 +1052,12 @@ function deerStep(dt, q) {
 }
 function drawDeer(dt) {
   const D = DEER;
-  if (!D.at || !UI.intro || FILM.on || D.mood === 'gone') {
-    if (D.g) D.g.visible = false;
-    return;
-  }
-  if (!D.g) FG.add((D.g = realDeer()));
-  const g = D.g,
-    soft = (o, k, to, rate) => (o[k] += (to - o[k]) * (1 - Math.exp(-dt * rate))),
-    fall = D.mood === 'down' ? clamp(D.s / 0.7, 0, 1) ** 2 : 0,
-    run = D.mood === 'run';
-  g.visible = true;
-  g.scale.setScalar(FIELD.scale);
-  g.position.set(D.at.x, hAt(D.at.x, D.at.y) + (run ? Math.abs(Math.sin(D.s * 9)) * 2.2 : fall * 0.9), D.at.y);
-  g.rotation.set(0, D.at.h, fall * 1.45, 'YXZ');
-  soft(g.neck.rotation, 'x', D.mood === 'graze' ? (Math.sin(D.s * 0.6) > -0.3 ? 1.9 : 0.1) : 0, 4);
-  g.legs.forEach((l, i) => (l.rotation.x = run ? Math.sin(D.s * 9 + (i > 1 ? 2 : 0)) * 0.9 : 0));
+  if (!D.at || !UI.intro || FILM.on || D.mood === 'gone') return;
+  // the same deer as those of the valley, once their model has arrived: livingview.js
+  D.m = D.m || { size: 1 };
+  const run = D.mood === 'run',
+    grazes = D.mood === 'graze' && Math.sin(D.s * 0.6) > -0.3;
+  drawBeast('deer', Object.assign(D.m, { x: D.at.x, y: D.at.y, h: D.at.h, v: run ? 42 : 0, mood: D.mood === 'graze' && !grazes ? 'look' : D.mood }), dt);
 }
 
 // ---- The night at the radio ----

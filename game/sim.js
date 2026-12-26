@@ -184,6 +184,7 @@ function newGame(seed) {
   fitCaptives(G);
   fitNamed(G);
   fitKin(G);
+  fitLiving(G);
   log(
     'info',
     'Dawn, October 25. The six of your family, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -211,6 +212,7 @@ function fitGame(g) {
   if (g.holds && g.known) fitCaptives(g);
   if (g.law && g.towns) fitNamed(g);
   if (g.law && g.towns) fitKin(g);
+  if (g.law && g.towns) fitLiving(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -1765,6 +1767,7 @@ function deliver(t, face, quiet) {
     if (e.folk) folkHeard(e.folk, t, e.t);
     if (e.cap) capHeard(e.cap);
     if (e.named) namedHeard(e.named, t, e.t);
+    if (e.band) bandHeard(e.band, e);
     if (e.key_ != null) gotKey(e.key_, 'in their own codebook');
     if (e.text && !quiet) {
       log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
@@ -3699,6 +3702,7 @@ function morning() {
   eatDay();
   folkMorning();
   namedMorning();
+  livingDay();
   if (c.hungry > 3) {
     const t = pick(campTeams()),
       p = t && P(pick(t.people));
@@ -3765,6 +3769,8 @@ function step(dt) {
   callStep();
   captiveStep();
   namedStep();
+  if (G.over) return;
+  livingStep(dt);
   if (G.over) return;
   jobStep();
   G.acc = (G.acc || 0) + dt;

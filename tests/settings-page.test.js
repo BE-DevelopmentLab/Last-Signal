@@ -357,6 +357,11 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('set10-pad-foot');
   await tap(8);
   check('and closes them', await ev(() => !V.panel));
+  await ev(() => (document.getElementById('meet').hidden = false));
+  await pad();
+  check('a question on foot brings the pointer', await p.isVisible('#padcur'));
+  await ev(() => (document.getElementById('meet').hidden = true));
+  await pad();
   await tap(9);
   check('the Menu button pauses', await ev(() => UI.speed === 0));
   await p.keyboard.press('l');

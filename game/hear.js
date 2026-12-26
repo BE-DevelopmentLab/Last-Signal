@@ -392,6 +392,7 @@ const { soundOut, soundNext, setSound, soundLabel, hear, tvVoice, DESK } = (() =
         if (s.gun === 'bow') play('thud', { x: s.x1, y: s.y1 }, SOUND.thud);
       }
     for (const b of F.bodies) if (fresh(b)) play('fall', b, SOUND.fall);
+    for (const b of F.wild ? F.wild.barks : []) if (fresh(b)) play('bark', b, { ...SOUND.bark, echo: true });
     const all = [...F.men, ...F.foes];
     for (const m of all) gunHands(m);
     engines(dt);

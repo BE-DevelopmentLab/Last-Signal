@@ -15,6 +15,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `cabin.js`, `cabinview.js` | The family's cabin: what it gives, building on to it, defending, leaving and losing it; how it and its yard look |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
 | `family.js`, `familyview.js` | Family moments: talks by the fire, arguments, grief, who begs to go on a rescue; how they are shown |
+| `living.js`, `livingview.js` | The living valley: deer, dogs, hunting, families and looters on the road, children; how they look and move |
 | `climb.js`, `moves.js` | Getting over walls, fences and car hoods; how climbing, the knife and a lowered weapon look |
 | `ambush.js`, `ambushview.js` | Tripwires, timers, grenades, smoke and dragging bodies; how they look |
 | `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
@@ -42,6 +43,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - `node tests/world.test.js` prints who can hear whom
 - `node tests/goals.test.js` checks each objective by itself, and an old save
 - `node tests/family.test.js` checks each kind of family moment, and an old save; `node tests/family-page.test.js shots` plays them in the real page
+- `node tests/living.test.js` checks deer, dogs, hunting and meetings on the road; `node tests/living-page.test.js shots` shows them in the real page
 - `sh tests/bots.sh 16` plays whole games with four kinds of player
 - `npm install`, then `node tests/browser.test.js shots` clicks through the real page and saves screenshots.
 
@@ -71,6 +73,17 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Every key can be changed except Esc, Enter, the numbers, + and −. If the new key is taken, the two trade places. Hints and help name the new keys.
 - Mouse speed, a second speed for aiming, upside down, three text sizes, and volume. They hold for all games in that browser.
 - Controller: on foot the sticks walk and look, LT aims, RT shoots. On the map and in menus the left stick moves a pointer. There is no help with aiming.
+
+**The living valley (Dec 26, 2026):** deer, dogs, families and looters on the road, and children. Brad approved the feature; every number and detail below is Claude's choice. The rules are in `living.js`, the pictures in `livingview.js`, the numbers in `WILDS` in `data.js`, and the animals are built by `art/blender/animals.py`.
+
+- **Deer** stand in the woods in groups of one to four, more of them at dusk and dawn. They lift their heads when you come close and run if you come closer: at about 35 m if you run, 21 m if you walk, 10 m if you creep. Stand still while they look, and they go back to grazing. A patrol that sees them go comes to look about where you were. When soldiers startle them, your people see that too, and are warned.
+- **Dogs** live in Flag Pond, Rice Bend, Rice Creek, Higgins Creek and at Miller Farm. They bark at strangers, further off at night, and soldiers who hear it may come. Those of an ally with 50 trust or more know you. Any dog can be given 1 food (E), and then leaves you alone for three days. They bark at soldiers as well, which warns you.
+- **Hunting:** "Hunt deer" takes three and a half hours in the woods and brings 6 to 9 food, with a better chance for a scout, for two or three together, at dusk, and with snow on the ground. A gun is likely to bring a patrol. A bow is silent and less sure. Meat that does not fit in the packs is hung in a tree as a cache. On foot, shoot one and press E to dress it. "Hunt and gather" is now "Trap and gather": the quiet way, as before.
+- **Families on the road** walk from town to town. Give them food, send them to a town that trusts you, or stay out of sight. Those you helped speak well of you where they arrive and may take up with that town. They also tell you about soldiers they passed. Now and then soldiers are following them, or one of them talks.
+- **Looters**, two to four with guns, go from one empty place to the next, take half of what is left there, and any cache on their way. Shoot first, make them drop it, pay them, back away or hide. Towns are thankful when they are gone.
+- When a group in radio contact meets someone, the clock stops and you choose. Out of contact they decide for themselves by their orders. On foot, walk up to a family and press E.
+- **Children** play near their own door by day and walk with families. They are only a picture: no bullet, charge or order can touch them. They run inside when strangers with guns, soldiers or shots come near.
+- The careful automatic player won 20 of 120 games with this and 12 of 60 without it, so the game is as hard as it was.
 
 **Planned ambushes (Dec 26, 2026):** tripwires, charges on a timer, hand grenades, smoke, and dragging bodies out of sight. Brad approved the feature; every number, key and detail below is Claude's choice. The rules are in `ambush.js`, the pictures in `ambushview.js`, the numbers in `AMBUSH` in `data.js`.
 
@@ -290,7 +303,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - With half a day left they say so, if their radio reaches and they are not told to keep silent. Nobody leaves their post over it. Each hungry day slows and weakens them, and after four they count as wounded.
 - "Take supplies to" sends one group to another. It hands over all but a day of food each and brings back their news. If they are not where you thought, it looks for an hour and a half.
 - A cache can be hidden anywhere. People within 150 m live off it. A patrol that passes close may find it, and you learn that only when someone looks.
-- "Hunt and gather" takes five hours. Derek finds about three food, others about one. The same ground gives less for four days.
+- "Trap and gather" takes five hours. Derek finds about three food, others about one. The same ground gives less for four days.
 - People searching a place take first what you ask for and say what is left. Looters halve what is left in a place now and then.
 - At camp: a cold night costs a quarter more food and healing is half as fast. A fire fixes both, but patrols notice the camp from 60% further away. A hidden stove (3 parts) has no such cost. Half meals save food and slow everyone.
 - The military set wears out in about ten days of use, faster on high power. Below 30% it reaches less, at zero it is dead. A service costs one part and an hour.

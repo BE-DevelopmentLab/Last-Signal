@@ -87,7 +87,8 @@ function padLet(i) {
   padKey('keyup', PAD.held.get(i));
   PAD.held.delete(i);
 }
-const padPoints = () => UI.title || UI.cast || FILM.on || UI.room || !UI.field || busy() || !!F.talk || !$('raid').hidden;
+const padPoints = () =>
+  UI.title || UI.cast || FILM.on || UI.room || !UI.field || busy() || !!F.talk || !!document.querySelector('[role=alertdialog]:not([hidden])');
 const padUnder = () => document.elementFromPoint(PAD.x, PAD.y) || document.body;
 function padMouse(type, el, button, buttons, shift) {
   // a made-up pointer cannot be captured, and does not need to be: it goes on to where it was pressed

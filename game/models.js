@@ -571,7 +571,9 @@ function lateModel(name, make, standIn) {
   else lateModels.push({ name, fill });
   return o;
 }
-function loadLate(files = ['models-trees.js', 'models-scout.js', 'models-family.js', 'models-cars.js', 'models-buildings.js', 'models-fleet.js']) {
+function loadLate(
+  files = ['models-trees.js', 'models-scout.js', 'models-family.js', 'models-cars.js', 'models-buildings.js', 'models-animals.js', 'models-fleet.js'],
+) {
   if (!lateModels) return;
   const s = document.createElement('script'),
     rest = files.slice(1),

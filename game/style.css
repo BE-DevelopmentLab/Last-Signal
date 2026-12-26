@@ -637,7 +637,8 @@ td {
   padding: 4px 6px 4px 0;
   vertical-align: top;
 }
-#raid {
+#raid,
+#meet {
   position: fixed;
   left: 50%;
   top: 50%;
@@ -650,20 +651,27 @@ td {
   border-left: 4px solid var(--bad);
   padding: 18px 20px;
 }
-#raid[hidden] {
+#raid[hidden],
+#meet[hidden] {
   display: none;
 }
-#raid h2 {
+#raid h2,
+#meet h2 {
   margin: 0 0 8px;
 }
-#raid button {
+#raid button,
+#meet button {
   display: block;
   width: 100%;
   text-align: left;
   margin-top: 8px;
   padding: 10px 12px;
 }
-#raid button small {
+#meet:not(.bad) {
+  border-left-color: #d8c79a;
+}
+#raid button small,
+#meet button small {
   display: block;
   opacity: 0.8;
 }

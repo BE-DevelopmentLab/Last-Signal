@@ -124,7 +124,7 @@ function bootPrints(foot, w) {
     Object.assign(o, { frustumCulled: false, receiveShadow: true, list: [], put: new THREE.Object3D() });
     FG.add(o);
   }
-  for (const m of [...F.men, ...F.foes, ...F.caught]) {
+  for (const m of [...F.men, ...F.foes, ...F.caught, ...wildAbout()]) {
     if (m.figN !== FX.n || m.down || (m.v || 0) < 1.5) continue;
     // a foot lands each half turn, when the legs are furthest apart
     const n = Math.floor((m.ph || 0) / Math.PI + 0.5),
@@ -132,8 +132,8 @@ function bootPrints(foot, w) {
     SKYV.steps.set(m, n);
     if (was == null || was === n || snowAt(m) < 0.2 || wetAt(m.x, m.y) || onPlanks(m.x, m.y) || (OPEN.length && houseAt(m))) continue;
     const h = m.dir ?? m.h ?? 0,
-      e = (n % 2 ? 1 : -1) * D.side;
-    o.list.push({ x: m.x + Math.cos(h) * e, y: m.y - Math.sin(h) * e, h, t: F.s });
+      e = (n % 2 ? 1 : -1) * D.side * (m.paw || 1);
+    o.list.push({ x: m.x + Math.cos(h) * e, y: m.y - Math.sin(h) * e, h, t: F.s, k: m.paw || 1 });
     if (o.list.length > D.most) o.list.shift();
     o.fresh = true;
   }
@@ -165,7 +165,7 @@ function bootPrints(foot, w) {
     q.quaternion.setFromUnitVectors(FXY, wetV.set(hAt(s.x - 1, s.y) - hAt(s.x + 1, s.y), 2, hAt(s.x, s.y - 1) - hAt(s.x, s.y + 1)).normalize());
     q.rotateY(s.h);
     if (s.drag) q.scale.set(D.drag[1], 1, D.drag[2]);
-    else q.scale.set(D.wide, 1, D.long);
+    else q.scale.set(D.wide * s.k, 1, D.long * s.k);
     q.updateMatrix();
     o.setMatrixAt(i, q.matrix);
   });
