@@ -861,6 +861,7 @@ function handsNear() {
   for (const b of dragNear(L).slice(0, 1)) {
     add('drag', 'Drag the body away', b, dist(b, L) + 2, AMBUSH.drag.secs, () => takeHold(lead(), b));
   }
+  droneHands(L, hot, add);
   for (const c of G.charges)
     if (dist(c, L) < 9)
       add(
