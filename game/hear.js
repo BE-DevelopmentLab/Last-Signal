@@ -349,7 +349,10 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
   }
   // Your own steps are as loud as the rules make them for a soldier: soft when sneaking, loud when running, and louder at night
   const ourStep = m => ({ vol: SOUND.ours.vol * clamp(hearRange({}, m) / SOUND.ours.full, 0.03, 1) ** 0.75, reach: SOUND.ours.reach }),
-    theirStep = (m, v) => ({ vol: SOUND.steps.vol * (m.low ? 0.6 : 1), reach: SOUND.steps.reach * (v > 17 ? SOUND.steps.run : 1) * (isNight() ? 1.25 : 1) });
+    theirStep = (m, v) => ({
+      vol: SOUND.steps.vol * (m.low ? 0.6 : 1),
+      reach: SOUND.steps.reach * (v > 17 ? SOUND.steps.run : 1) * (isNight() ? 1.25 : 1) * quieter(),
+    });
 
   // ---- What happens round whoever leads ----
   const ears = { t: null, s: 0, seen: new WeakSet(), squads: new WeakMap(), guns: new WeakMap(), trucks: new WeakMap(), said: new WeakMap(), call: 6 };
@@ -443,7 +446,7 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
       }
     } else if (wary && !q.wary) play('soldier', who(), { vol: SOUND.talk.vol * 1.5, reach: SOUND.talk.reach * 1.3 });
     else if (q.talk < 0) {
-      if (p.mode !== 'ambush' && !wary) play('soldier', who(), SOUND.talk);
+      if (p.mode !== 'ambush' && !wary) play('soldier', who(), { ...SOUND.talk, reach: SOUND.talk.reach * quieter() });
       q.talk = span_(SOUND.talk.every);
     }
     q.fight = !!p.fight;
@@ -517,17 +520,25 @@ const { soundOut, soundNext, soundLabel, hear, tvVoice, DESK } = (() => {
       hush = now - DESK.spook < SOUND.spooked * 1000,
       h = hour(),
       late = h >= SUN.last ? 1 - clamp((h - 22.5) / 5, 0, 0.55) : 0.45, // the cold quiets them towards morning
-      wood = woodAt(q.x, q.y);
+      wood = woodAt(q.x, q.y),
+      w = weather(),
+      blow = 0.6 + 1.6 * w.wind; // 1 on an ordinary day
     DESK.ambG.gain.setTargetAtTime(UI.title ? 0 : inside ? SOUND.inside : foot ? 1 : SOUND.map, t, 0.4);
     DESK.amb.frequency.setTargetAtTime(inside ? 900 : 16000, t, 0.2);
-    hold('wind', 'wind', story ? 0 : SOUND.wind * gust, { secs: 1 });
-    hold('rustle', 'rustle', SOUND.rustle * gust * gust * (0.25 + wood * 0.75), { secs: 0.8 });
+    hold('wind', 'wind', story ? 0 : SOUND.wind * gust * blow, { secs: 1 });
+    hold('rustle', 'rustle', SOUND.rustle * gust * gust * blow * (0.25 + wood * 0.75), { secs: 0.8 });
     hold('creek', 'creek', SOUND.creek.vol * fade(Math.max(0, riverD(q.x, q.y) - RIVER_W), SOUND.creek.reach), { secs: 0.6 });
-    hold('crickets', 'crickets', isNight() && !hush ? SOUND.crickets * late : 0, { secs: hush ? 0.3 : 3 });
+    hold('crickets', 'crickets', isNight() && !hush ? SOUND.crickets * late * clamp((w.temp - 34) / 10, 0, 1) * (1 - w.rain) : 0, { secs: hush ? 0.3 : 3 });
     const c = G.camp,
       e = foot && isNight() ? earAt(c) : null;
     hold('fire', 'fire', e ? SOUND.fire.vol * fade(e.d, SOUND.fire.reach) : 0, { pan: e ? e.pan : 0 });
-    if (!foot || inside || hush) return;
+    hold('rain', 'rain', SOUND.rain * Math.sqrt(w.rain) * (w.rain > 0.02 ? 1 : 0), { secs: 1.5 });
+    if (SKYV.struck) {
+      const a = Math.random() * TURN;
+      play('thunder', { x: EAR.x + Math.sin(a) * 60, y: EAR.y + Math.cos(a) * 60 }, { vol: SOUND.thunder, reach: 6000, amb: true, wait: SKYV.struck.wait });
+      SKYV.struck = null;
+    }
+    if (!foot || inside || hush || w.rain > 0.15) return; // birds sit still in the rain
     ears.call -= 0.2;
     if (ears.call > 0) return;
     ears.call = span_(SOUND.call.every);

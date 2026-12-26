@@ -92,7 +92,9 @@ function netOf(cols, rows, color, at) {
 }
 // The breeze at a place: it comes and goes, and not everywhere at once
 function breeze(x, y, s, out) {
-  const k = 0.55 + 0.45 * Math.sin(s * 0.7 + x * 0.013) * Math.sin(s * 0.31 + y * 0.017) + 0.3 * Math.sin(s * 2.3 + x * 0.05 + y * 0.03);
+  const k =
+    (0.55 + 0.45 * Math.sin(s * 0.7 + x * 0.013) * Math.sin(s * 0.31 + y * 0.017) + 0.3 * Math.sin(s * 2.3 + x * 0.05 + y * 0.03)) *
+    (0.6 + 1.6 * weather().wind);
   return out.set(DRAPE.wind[0] * k, 0.5 * Math.sin(s * 1.9 + x), DRAPE.wind[1] * k + 1.4 * Math.sin(s * 1.3 + y * 0.04));
 }
 // One moment for one net. solids: [from, to, thickness at each end], in map lengths. k: how far along from the last held row to this one

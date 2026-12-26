@@ -683,12 +683,12 @@ function reload(m, foe) {
 }
 function noise(who, w) {
   // everyone close hears the first shot; patrols further off are sent to look
-  for (const p of squads()) if (!p.fight && dist(p, who) < 330) alarm(p, 'noise');
+  for (const p of squads()) if (!p.fight && dist(p, who) < 330 * quieter()) alarm(p, 'noise');
   if (F.s - F.noiseT < 25) return;
   F.noiseT = F.s;
   heat(F.t, 25);
   bheat(F.t, 20);
-  if (G.patrols.some(p => !p.fight && dist(p, who) < WEAPONS[w].noise)) dispatch(F.t, 300, 'search', 6);
+  if (G.patrols.some(p => !p.fight && dist(p, who) < WEAPONS[w].noise * quieter())) dispatch(F.t, 300, 'search', 6);
 }
 function hitMan(m) {
   const p = P(m.id);
@@ -1039,7 +1039,7 @@ function moreSoldiers(p) {
 function spotRange(p, m, f) {
   const w = woodAt(m.x, m.y),
     t = F.t;
-  let r = lerp(FIELD.see[0], FIELD.see[1], w) * brushHides(m, f);
+  let r = lerp(FIELD.see[0], FIELD.see[1], w) * brushHides(m, f) * clearAir(m, f && f.x != null ? f : m);
   if (isNight()) r *= F.lamp ? 1.25 : 0.42;
   r *= m.v > 3 ? TRAVEL[t.gait || 'careful'].seen : m.low ? 0.5 : 0.75;
   if (knows(P(m.id), 'scout')) r *= 0.8;
@@ -1055,7 +1055,8 @@ function spotRange(p, m, f) {
 }
 const foeLit = f => {
   const d = Math.min(...standing().map(m => dist(m, f)));
-  if (!isNight()) return d < FIELD.meet;
+  if (d > FIELD.meet * clearAir(f)) return false;
+  if (!isNight()) return true;
   const p = squadOf(f);
   if ((p && p.mode !== 'ambush' && d < 260) || F.s - (f.shotT ?? -9) < 1) return true;
   if (d < 40) return true;

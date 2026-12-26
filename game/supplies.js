@@ -202,7 +202,10 @@ function supplyTask(t, k) {
     const f = SUPPLY.forage,
       fresh = G.picked.reduce((m, q) => (dist(q, t) < f.area ? m * (f.left + (1 - f.left) * Math.min(1, (G.t - q.t) / f.back)) : m), 1),
       each = alive(t).reduce((s, p) => s + (p.wound ? 0 : knows(p, 'scout') ? f.scout : f.other), 0),
-      n = Math.min(room('food'), Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * rr(0.7, 1.3)));
+      n = Math.min(
+        room('food'),
+        Math.round(each * fresh * lerp(f.open, 1, woodAt(t.x, t.y)) * (isNight() ? f.night : 1) * (1 - SKY.forage * weather().rain) * rr(0.7, 1.3)),
+      );
     G.picked.push({ x: t.x, y: t.y, t: G.t });
     t.carry.food += n;
     say({
@@ -310,7 +313,7 @@ function campKeep(dt) {
     if (was > 0 && !c.cond) log('bad', 'The military set has died. The workshop can bring it back for one part.', c);
   }
   const h = hour();
-  if (c.solar && !c.move && h >= 9 && h < 17) c.batt += d * 3 * SUPPLY.solar.day * c.sky;
+  if (c.solar && !c.move && h >= 9 && h < 17) c.batt += d * 3 * SUPPLY.solar.day * c.sky * sunLeft();
   for (const p of G.patrols) {
     const g = !p.out && G.gear.find(o => !o.camp && near(p, o, SUPPLY.found.near));
     if (g && R() < dt * SUPPLY.found.rate) {

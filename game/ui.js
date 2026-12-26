@@ -457,7 +457,9 @@ function campPanel() {
     .join(
       '',
     )}</select></div><p class="small dim">Whoever is in the tent has to stay at camp. ${home ? 'An empty room' : 'An empty tent'} saves batteries and gives nothing away.</p>`;
-  const fd = campDays();
+  const fd = campDays(),
+    sky = skyAhead();
+  if (sky) h += `<h3>The sky</h3><p class="small">${sky}</p>`;
   h += `<h3>Food and warmth</h3><p class="small ${fd < 2 ? 'k-warn' : ''}">${fd > 90 ? 'Nobody here to feed.' : `Food for the people here lasts about ${fd < 1 ? 'less than a day' : Math.floor(fd) + (fd < 2 ? ' day' : ' days')}.`}</p><div class="row"><select data-ration aria-label="Meals"><option value="full" ${c.ration === 'full' ? 'selected' : ''}>Full meals</option><option value="half" ${c.ration === 'half' ? 'selected' : ''}>Half meals. Everyone is slower and weaker</option></select></div>${home ? '<p class="small dim">The wood stove keeps people warm, and in real beds wounds heal faster. Its smoke and light can be noticed from further away.</p>' : c.stove ? '<p class="small dim">The hidden stove keeps people warm.</p>' : `<div class="row"><label><input type="checkbox" data-fire ${c.fire ? 'checked' : ''}> Keep a fire at night</label></div><p class="small dim">${c.fire ? 'Patrols can notice the camp from further away.' : 'In the cold people eat a quarter more and heal at half speed.'}</p>`}`;
   h += fold(
     'shop',
@@ -642,7 +644,7 @@ $('log').addEventListener('click', e => {
 });
 function drawTop() {
   const c = G.camp,
-    ch = `Day ${day()}, ${date()} · ${clock()}${isNight() ? ' night' : ''}`;
+    ch = `Day ${day()}, ${date()} · ${clock()}${isNight() ? ' night' : ''} · ${skyWords()}`;
   $('clock').textContent = $('rclock').textContent = ch;
   $('stores').innerHTML =
     `<span><b>${Math.floor(c.food)}</b> food</span><span><b>${Math.floor(c.batt)}</b> batteries</span><span><b>${c.parts}</b> parts</span><span><b>${c.meds}</b> medicine</span><span><b>${c.ammo}</b> ammo</span>`;
@@ -727,7 +729,8 @@ function routeTo(p, straight, near = picking()) {
     pts = [{ x: a.x, y: a.y }, ...(straight ? [p] : findPath(a, p, how, near))];
   let min = w ? w.min : 0;
   for (let i = 1; i < pts.length; i++)
-    min += dist(pts[i - 1], pts[i]) / (TUNE.ours * TRAVEL[how].speed * burden(t) * (isNight() ? 0.75 : 1) * Math.max(0.25, speedAt(pts[i - 1], pts[i])));
+    min +=
+      dist(pts[i - 1], pts[i]) / (TUNE.ours * TRAVEL[how].speed * burden(t) * (isNight() ? 0.75 : 1) * slog() * Math.max(0.25, speedAt(pts[i - 1], pts[i])));
   return {
     x: p.x,
     y: p.y,

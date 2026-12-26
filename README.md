@@ -7,6 +7,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `data.js` | Every name, faction, radio, place, cost and starting number. Change balance here first. |
 | `world.js` | The valley, route finding, line of sight, radio path loss |
 | `sim.js` | All the rules. What is true (`G.teams`, `G.patrols`, `G.posts`, `G.en`) is kept apart from what the player believes (`rep`, `G.known`, `G.claims`, `G.log`) |
+| `weather.js`, `weatherview.js` | Rain, fog, cold nights and the look of the sky ahead, and how they are drawn |
 | `stealth.js` | Brush, hiding, noise, being chased, and what a look or a report is worth. Works together with `sim.js` and `fight.js` |
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
@@ -374,6 +375,16 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The careful automatic player wins 28 of 108 games, the same as before. It never tries a rescue, but moves the camp in time.
 - Not in yet: prisoners being moved or freed on the road, and ropes you can see.
 - Tests: `node tests/captive.test.js` checks the rules, `node tests/captive-page.test.js <folder>` plays them in the real page.
+
+**Weather (Dec 25, 2026):** Brad approved weather as part of the list of next work, without details. All numbers and details are Claude's choice (`SKY` in `data.js`) and not confirmed.
+
+- Rain comes every one to three days and lasts 3 to 11 hours. The first day is dry. Rain halves how far steps and shots are heard, cuts sight by up to 30 percent, washes tracks out, slows everyone and keeps neighbors indoors. Afterwards the ground is soft and prints are plainer.
+- Fog lies in the low ground on some mornings, mostly after rain, and is gone by about eleven. In it everyone sees about a third as far, soldiers included. The ridges stand above it.
+- Nights are cold, colder on the ridges and much worse in wet clothes. People who are cold walk slower and fight worse until they have been by a stove. A building helps. Nobody dies of it.
+- The clock shows the weather, the cabin's panel says what the sky promises, and a cold group reports it.
+- Clouds take most of what a solar panel makes, and heavy rain a third of what a hunt brings in.
+- It is worked out from the game's number and the time, so saves are unchanged. The story and the firing range stay fair. `?weather=storm`, `rain`, `fog`, `cloudy`, `cold` or `clear` in the address holds one kind.
+- The careful automatic player won 17 of 80 games with weather and 8 of 40 without, so the game is about as hard as before.
 
 **Climbing, the knife and how people carry themselves (Dec 24, 2026):** Brad sent two clips of another game and asked for improvements to "the stealth knife takedown and body mechanics and obstacles clearance". Numbers and details are Claude's choice (`OVER` in `data.js`).
 

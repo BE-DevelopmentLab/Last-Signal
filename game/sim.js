@@ -1032,7 +1032,7 @@ function layTracks() {
       if (G.tlast) delete G.tlast[t.id];
       continue;
     }
-    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1));
+    drop(t.id, t, t.people.length, (t.gait === 'hidden' ? 0.4 : t.gait === 'fast' || t.hunt ? 1.4 : 1) * (sweeping(t) ? PACE.sweep.left : 1) * printsLeft());
   }
   if (G.camp.move && G.t > G.camp.move.pack) drop('CAMP', G.camp, 8, 1);
   while (T.length && G.t - T[0].t > ENEMY.fade * 1.7) T.shift();
@@ -1143,7 +1143,7 @@ function raidStep(dt) {
     !E.asm.warned &&
     campPeople().length &&
     dist(E.asm, G.camp) < 1500 &&
-    R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (cabinHas('lookout') ? CABIN.lookout.warn : 1) * (isNight() ? 0.5 : 1)
+    R() < dt * ENEMY.lookout * (campHas('scout') ? 2 : 1) * (cabinHas('lookout') ? CABIN.lookout.warn : 1) * (isNight() ? 0.5 : 1) * clearAir(G.camp, E.asm)
   ) {
     E.asm.warned = true;
     const n = here.reduce((s, p) => s + p.n, 0);
@@ -1236,6 +1236,7 @@ function patrolStep(p, dt) {
   }
   const night = isNight();
   let sp = TUNE.walk * (p.mode === 'hunt' ? 1.04 : p.mode === 'track' ? 0.85 : p.mode === 'route' ? (night && G.en.alert < ENEMY.dogs ? 0.6 : 0.9) : 1.05);
+  sp *= slog();
   if (p.raid && raidOn()) sp *= RAID.rush;
   if (p.mode === 'tosearch' && p.goal.rush) sp *= p.goal.rush;
   if (p.mode === 'hunt') {
@@ -1340,7 +1341,7 @@ function patrolStep(p, dt) {
     !isBusy(p) &&
     !G.en.camp &&
     !G.patrols.some(q => q.mode === 'report') &&
-    near(p, G.camp, TUNE.campSee * campGlow()) &&
+    near(p, G.camp, TUNE.campSee * campGlow() * clearAir(p, G.camp)) &&
     R() < dt * (p.mode === 'search' ? 0.011 : 0.006) * (night ? 0.7 : 1)
   ) {
     const to = [...G.posts.filter(q => q.down < G.t), PLACE.BRIDGE].sort((a, b) => dist(a, p) - dist(b, p))[0];
@@ -2001,7 +2002,9 @@ function unload(t) {
 const seesFoe = (t, p) => {
   const d = dist(t, p);
   return (
-    d < 1000 && d < (has(t, 'scout') ? 1.35 : 1) * lerp(820, 330, woodAt(t.x, t.y)) * (isNight() ? 0.5 : 1) * (p.mode === 'ambush' ? 0.28 : 1) && canSee(t, p)
+    d < 1000 &&
+    d < (has(t, 'scout') ? 1.35 : 1) * lerp(820, 330, woodAt(t.x, t.y)) * (isNight() ? 0.5 : 1) * clearAir(t, p) * (p.mode === 'ambush' ? 0.28 : 1) &&
+    canSee(t, p)
   );
 };
 // The player is on foot with this team. drive holds the direction being pressed; fight.js moves the people
@@ -2157,7 +2160,7 @@ function teamStep(t, dt) {
     if (isWatching(t)) watchOn(t, t.tasks[0], dt);
     return;
   }
-  let sp = (t.truck ? TUNE.walk : TUNE.ours) * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1) * burden(t);
+  let sp = (t.truck ? TUNE.walk : TUNE.ours) * pace(t) * (alive(t).some(p => p.wound) ? 0.6 : 1) * (night ? 0.75 : 1) * burden(t) * slog();
   const k = t.tasks[0];
   if (t.truck && k && k.how === 'hidden') parkTruck(t);
   const how = t.truck ? 'drive' : (k && k.how) || 'careful';
@@ -2824,7 +2827,7 @@ function clash(p, t, ours) {
   if (read) foreknown(t);
   const us = strength(alive(t)) * (ours ? ODDS.ambush : 1),
     foe = foeStrength(p.n, p.army) * (p.mode === 'ambush' ? 1.5 : 1),
-    noise = Math.max(...alive(t).map(noiseOf)),
+    noise = Math.max(...alive(t).map(noiseOf)) * quieter(),
     loud = noise > 1000,
     name = t.id;
   heat(t, loud ? 25 : 10);
@@ -3701,6 +3704,7 @@ function step(dt) {
   G.acc = (G.acc || 0) + dt;
   if (G.acc >= 5) {
     G.acc -= 5;
+    weatherStep(5);
     paceStep();
     goalStep(5);
     for (const t of G.teams) {

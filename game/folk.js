@@ -273,7 +273,7 @@ function sendHome(p) {
 // ---------- How people bear up ----------
 const cheer = (p, v) => (p.mood = clamp((p.mood ?? FOLK.mood.start) + v, 0, 100)),
   moodWord = p => (p.mood >= 65 ? 'Steady' : p.mood >= 40 ? 'Tired' : p.mood >= 20 ? 'Low' : 'At breaking point'),
-  nerve = p => clamp(FOLK.mood.floor + ((p.mood ?? FOLK.mood.start) / 65) * (1 - FOLK.mood.floor), FOLK.mood.floor, 1), // what that does to someone's fighting
+  nerve = p => clamp(FOLK.mood.floor + ((p.mood ?? FOLK.mood.start) / 65) * (1 - FOLK.mood.floor), FOLK.mood.floor, 1) * (1 - coldCost(p)), // what that does to someone's fighting
   spirit = t => (t.people.length ? t.people.reduce((s, i) => s + nerve(P(i)), 0) / t.people.length : 1);
 const cheerAll = v => {
   for (const p of G.people) if (p.st === 'ok') cheer(p, v);

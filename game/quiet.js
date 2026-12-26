@@ -107,7 +107,7 @@ function arrowsStep() {
 // ---- Who notices ----
 // Another soldier who hears this one fall, or has them in view. fall: how close is close enough to hear it
 function witness(f, fall) {
-  const far = (isNight() ? QUIET.looks.night : QUIET.looks.day) * lerp(1, 0.5, woodAt(f.x, f.y));
+  const far = (isNight() ? QUIET.looks.night : QUIET.looks.day) * clearAir(f) * lerp(1, 0.5, woodAt(f.x, f.y));
   return F.foes.find(o => {
     if (o === f || o.dead) return false;
     const d = dist(o, f);
@@ -130,13 +130,13 @@ function whisper(who, h, s) {
     if (p.fight) continue;
     const A = F.foes.filter(f => f.p === p.id && !f.dead),
       d = Math.min(dist(p, who), ...A.map(f => dist(f, who)));
-    if (d < h.sure) alarm(p, 'noise');
-    else if (d < h.hint) notice(p, who);
+    if (d < h.sure * quieter()) alarm(p, 'noise');
+    else if (d < h.hint * quieter()) notice(p, who);
     else if (s && !s.hit && A.some(f => Math.hypot(f.x - s.x1, f.y - s.y1) < QUIET.land)) notice(p, { x: s.x1, y: s.y1 });
     if (!F.t) return;
   }
   // whoever is close has been judged already
-  if (G.patrols.some(p => !p.fight && dist(p, who) > FIELD.meet && dist(p, who) < h.far)) dispatch(F.t, 300, 'search', 6);
+  if (G.patrols.some(p => !p.fight && dist(p, who) > FIELD.meet && dist(p, who) < h.far * quieter())) dispatch(F.t, 300, 'search', 6);
 }
 // A soldier has died and there was no fight. b: the body
 function hushed(p, f, fall, b) {
@@ -189,7 +189,7 @@ function hushStep(p, L) {
   p.seekT = F.s + 0.4;
   for (const b of F.bodies) {
     if (!b.quiet || b.found) continue;
-    const far = (isNight() ? QUIET.body.night : QUIET.body.day) * lerp(1, QUIET.body.brush, brushAt(b.x, b.y)),
+    const far = (isNight() ? QUIET.body.night : QUIET.body.day) * clearAir(b) * lerp(1, QUIET.body.brush, brushAt(b.x, b.y)),
       f = L.find(o => !o.dead && dist(o, b) < far && Math.abs(wrap(headTo(o, b) - o.h)) < QUIET.looks.wide && clearLine(o, b));
     if (!f) continue;
     b.found = true;
