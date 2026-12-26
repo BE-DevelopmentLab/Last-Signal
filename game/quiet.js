@@ -10,6 +10,10 @@ const canFor = w => QUIET.fits[w] || null, // the suppressor that goes on this w
 
 // Fills in what older games lack: a bow in the stores, another at the farm, and a suppressor in the wrecked convoy
 function fitQuiet(g) {
+  if (!g.blades) {
+    g.blades = 1;
+    for (const k in QUIET.blades) g.camp.gear[k] = (g.camp.gear[k] || 0) + QUIET.blades[k];
+  }
   if (g.quiet) return;
   g.quiet = 1;
   for (const k in QUIET.start) g.camp.gear[k] = (g.camp.gear[k] || 0) + QUIET.start[k];
@@ -377,4 +381,96 @@ function tackleStep(L, D, dt) {
   if (!b) return;
   F.caught.push({ x: f.x, y: f.y, h: f.h, v: 0, low: true, down: 1, pinned: true, role: f.role, army: (q && q.army) || 'coalition', kit: b.kit, was: f });
   F.taken = (F.taken || 0) + 1;
+}
+
+// ---- From the front, with a hatchet or an axe ----
+// What bare hands do with a soldier who has seen you, a blade does for good: no prisoner, a body. The hatchet is quick, the axe reaches further and
+// lands more surely, and is slow. Either can be caught, and then it goes as badly as a failed takedown.
+const bladeOf = t => (t && t.bag ? (t.bag.hatchet > 0 ? 'hatchet' : t.bag.fellaxe > 0 ? 'fellaxe' : null) : null),
+  hackNear = L => {
+    const k = bladeOf(F.t);
+    return !k || F.range || L.carry || L.over
+      ? []
+      : F.foes
+          .filter(f => !f.dead && !f.tk && dist(f, L) < QUIET[k].reach && squadOf(f) && !unaware(f, L) && !FOE_GUNS[f.gun].tripod && clearLine(L, f))
+          .sort((a, b) => dist(a, L) - dist(b, L));
+  },
+  // the same reckoning as for bare hands, from what the blade gives
+  hackOdds = (L, f, k = bladeOf(F.t)) => clamp(tackleOdds(L, f) - QUIET.tackle.odds + QUIET[k].odds, QUIET.tackle.least, 0.95),
+  hackWords = (L, f) => {
+    const k = bladeOf(F.t),
+      o = hackOdds(L, f, k);
+    return `Strike the ${ROLES[f.role].name} with the ${GEAR[k].name}: ${o < 0.45 ? 'a poor chance' : o < 0.7 ? 'an even chance' : 'a good chance'}`;
+  };
+function hackStart(L, f) {
+  const k = bladeOf(F.t);
+  if (!k) return;
+  const B = QUIET[k];
+  F.deed = {
+    do: 'hack',
+    label: 'Striking',
+    foe: f,
+    x: f.x,
+    y: f.y,
+    need: B.secs,
+    at: 0,
+    who: L.id,
+    win: Math.random() < hackOdds(L, f, k),
+    blade: k,
+    h: headTo(f, L),
+  };
+  for (const o of F.foes) {
+    const q = squadOf(o);
+    if (o !== f && !o.dead && q && !q.fight && dist(o, f) < B.noise) alarm(q, 'noise');
+  }
+}
+function hackStep(L, D, dt) {
+  const f = D.foe,
+    B = QUIET[D.blade],
+    T = QUIET.tackle;
+  if (L.down || L.hp <= 0 || (f.dead && !D.hit)) return void (F.deed = null);
+  L.cd = Math.max(L.cd, 0.3);
+  L.v = 0;
+  L.low = false;
+  D.at += dt / D.need;
+  if (!D.hit) {
+    // until it lands they are face to face, and the soldier has no time to bring the weapon round
+    const a = D.h,
+      x = f.x + Math.sin(a) * B.gap,
+      y = f.y + Math.cos(a) * B.gap,
+      k = 1 - Math.exp(-dt * 12);
+    f.heldT = F.s + 0.15;
+    f.cd = Math.max(f.cd, 0.3);
+    if (!inWall(x, y, 1.3)) {
+      L.x += (x - L.x) * k;
+      L.y += (y - L.y) * k;
+    }
+    L.h += wrap(a + Math.PI - L.h) * k;
+    L.ah = L.h;
+    if (D.at >= B.lands) {
+      if (!D.win) {
+        // caught on the rifle, and answered
+        F.deed = null;
+        L.lost = { t: F.s, a: wrap(a) };
+        const bx = L.x + Math.sin(a) * T.shove,
+          by = L.y + Math.cos(a) * T.shove;
+        if (!inWall(bx, by, 1.3)) Object.assign(L, { x: bx, y: by });
+        L.cd = Math.max(L.cd, T.stun);
+        L.sup = Math.max(L.sup || 0, F.s + T.stun * 2);
+        L.hp -= T.blow;
+        L.hurtT = F.s;
+        f.cd = Math.max(f.cd, T.stun * 0.5);
+        const q = squadOf(f);
+        if (q) alarm(q, 'seen');
+        tell(`The ${ROLES[f.role].name} caught the ${GEAR[D.blade].name} on the rifle and struck ${P(L.id).name}.`);
+        hitMan(L);
+        return;
+      }
+      D.hit = true;
+      f.hitBy = { zone: 'chop', a: wrap(a + Math.PI), t: F.s };
+      f.chopped = D.blade;
+      killFoe(f, false, B);
+    }
+  }
+  if (D.at >= 1) F.deed = null;
 }

@@ -42,6 +42,7 @@ const KEYS = [
       ['t', 'Set off the charge'],
       ['u', 'Put up a tripwire'],
       ['y', 'Drag a body'],
+      ['m', 'Strike with the hatchet or the axe'],
       ['p', 'Pack the radio in a raid'],
     ],
   },
