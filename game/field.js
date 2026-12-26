@@ -220,6 +220,16 @@ function fieldAim() {
     far = t;
     F.pick = null;
   }
+  // up in the sky there is only the drone to be on, or a round would pass beside it
+  const fly = F.range ? null : G.drone;
+  if (fly) {
+    const t = ((fly.x - o.x) * dx + (fly.y - o.z) * dy) / flat,
+      off = Math.hypot((fly.x - o.x) * dy - (fly.y - o.z) * dx, (yAt(t) - hAt(fly.x, fly.y) - DRONE.high) * flat);
+    if (t > from && t < far && off < DRONE.shot.size + 0.5 * room * t) {
+      far = t;
+      F.pick = null;
+    }
+  }
   F.aim = { x: o.x + d.x * far, y: o.z + d.z * far, z: yAt(far) };
 }
 const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),

@@ -1381,11 +1381,11 @@ function drawDial() {
     // a roar that never lets up, on one channel or all over the band
     const [a, b] = jam.kind === 'channel' ? [fx(jam.freq) - 9, fx(jam.freq) + 9] : [fx(144), fx(148)];
     c.fillStyle = 'rgba(120,28,16,.55)';
-    for (let y = 44; y < 164; y += 4) for (let x = a; x < b; x += 6) if ((x * 7 + y * 13 + Math.floor(G.t * 3)) % 5 < 3) c.fillRect(x, y, 4, 2.5);
+    for (let y = 66; y < 164; y += 4) for (let x = a; x < b; x += 6) if ((x * 7 + y * 13 + Math.floor(G.t * 3)) % 5 < 3) c.fillRect(x, y, 4, 2.5);
     c.fillStyle = '#6d1509';
     c.textAlign = 'center';
     c.font = '700 21px Overpass,sans-serif';
-    c.fillText('Jammed', clamp((a + b) / 2, 70, 570), 42);
+    c.fillText('Jammed', clamp((a + b) / 2, 70, 570), 60);
   }
   c.font = '600 21px Overpass,sans-serif';
   c.textAlign = 'right';
