@@ -51,6 +51,17 @@ function fitGroups(g) {
   g.groups = g.groups || [];
   g.grp = g.grp || { rs: (Math.imul(g.seed | 0, 40503) ^ 0x6b2f51) | 0 };
   g.known.offers = g.known.offers || {};
+  for (const q of g.groups) {
+    // raised before there were standing orders: they called every hour, so they keep doing so
+    if (!q.v) Object.assign(q, { v: 2, sop: { ...GROUPS.sop, ...q.sop, radio: 'sched' } });
+    q.n0 = q.n0 || q.people.length;
+    q.rest = q.rest || 0;
+    q.quiet = q.quiet || 0;
+    q.next = q.next || 0;
+    q.watched = q.watched || {};
+    q.rep.sop = q.rep.sop || { ...q.sop };
+    q.rep.missed = q.rep.missed || 0;
+  }
 }
 
 const grpOf = id => G.groups.find(g => g.id === id),
@@ -150,13 +161,19 @@ function newGroup(o, c, n, t) {
     carry: { food: 0, batt: 0, parts: 0, meds: 0, ammo: 0 },
     skill: c.skill,
     trait: c.trait,
-    sop: { fight: 'odds', far: 'valley', radio: 'matters', quit: 'heavy' },
+    sop: { ...GROUPS.sop },
+    v: 2,
+    n0: n,
+    rest: 0,
+    quiet: 0,
+    next: G.t + between(GROUPS.own.every),
+    watched: {},
     second: null,
     born: G.t,
     lost: 0,
     told: 0,
     net: false,
-    rep: { x: at.x, y: at.y, t: G.t, note: 'At home', n, key: t.key },
+    rep: { x: at.x, y: at.y, t: G.t, note: 'At home', n, key: t.key, sop: { ...GROUPS.sop }, missed: 0 },
   };
   G.groups.push(g);
   o.pool -= n;
@@ -254,14 +271,49 @@ Object.assign(GOAL_TASK, {
   gdeliver(t, k) {
     const g = grpOf(k.to);
     if (g && !g.over && !ledBy(g) && dist(g, t) < 380) {
-      groupTake(g, k.task);
+      groupGiven(g, k.task);
+      const gave = k.give && groupRadio(g, t);
       groupNews(g, t);
-      gsay(t, 'good', `Found the ${g.name} and passed on the order.`, 'ORDER GIVEN AT', groupSeenBy(g));
-      t.tasks.push({ kind: 'return' });
+      gsay(
+        t,
+        'good',
+        gave
+          ? `Found the ${g.name} and left them a ${gave === 'ham' ? 'ham handheld' : 'walkie-talkie'}, today's code and the key list.`
+          : k.give
+            ? `Found the ${g.name}, but we had no better radio to leave them.`
+            : k.task
+              ? `Found the ${g.name} and passed on the order.`
+              : `Found the ${g.name}: ${g.people.length} of them. ${groupDoing(g)}.`,
+        'FOUND THE GROUP AT',
+        groupSeenBy(g),
+      );
+      if (leads(t).length === 0 || !k.stay) t.tasks.push({ kind: 'return' });
       return true;
     }
-    if (t.work < 90) return false;
-    say_(t, 'warn', `Could not find the ${g ? g.name : 'group'}. They are not where we last heard of them.`);
+    const home = g && groupHome(g),
+      inTown = g && dist(t, home) <= 380;
+    // in their town the runner waits for them to come back, most of a day
+    if (t.work < (inTown && !g.over ? GROUPS.wait : 90)) return false;
+    if (g && !k.asked && !inTown) {
+      // not where they were last heard: ask in their town
+      t.tasks.splice(1, 0, { ...k, x: home.x, y: home.y, asked: true, there: false });
+      return true;
+    }
+    if (g && g.over)
+      gsay(
+        t,
+        'bad',
+        `The ${g.name} is no more. In ${home.name} they say ${g.over.why}.`,
+        'BAD NEWS AT',
+        groupSeenBy(g, { x: home.x, y: home.y, n: g.people.length, over: g.over.why }),
+      );
+    else if (g && g.task && g.task.kind !== 'home')
+      say_(
+        t,
+        'warn',
+        `The ${g.name} is not at home, and not where we last heard of it. In ${home.name} they say it left ${ago(g.task.t)} for ${locName(g.task)}, and has not come back.`,
+      );
+    else say_(t, 'warn', `Could not find the ${g ? g.name : 'group'}. Nobody could say where they are.`);
     t.tasks.push({ kind: 'return' });
     return true;
   },
@@ -295,9 +347,15 @@ Object.assign(GOAL_TASK, {
 
 // ---------- What camp knows of a group ----------
 // What someone who can see a group can tell camp
-const groupSeenBy = (g, x = {}) => ({ k: 'at', id: g.id, x: g.x, y: g.y, n: g.people.length, note: groupDoing(g), key: g.key, ...x }),
+const groupSeenBy = (g, x = {}) => ({ k: 'at', id: g.id, x: g.x, y: g.y, n: g.people.length, note: groupDoing(g), key: g.key, sop: { ...g.sop }, ...x }),
   groupDoing = g =>
-    g.over ? 'Gone' : g.task ? GROUP_JOBS[g.task.kind][0] + (g.task.kind === 'home' ? '' : ' ' + locName(g.task)) : groupAtHome(g) ? 'At home' : 'Waiting';
+    g.over
+      ? 'Gone'
+      : g.task
+        ? GROUP_JOBS[g.task.kind][0] + (g.task.kind === 'home' ? '' : ' ' + locName(g.task)) + (g.task.own ? ', on their own account' : '')
+        : groupAtHome(g)
+          ? 'At home'
+          : 'Waiting';
 // Part of a report that reached camp
 function groupHeard(o, t, when) {
   const K = G.known.offers;
@@ -314,17 +372,30 @@ function groupHeard(o, t, when) {
       g.told = when;
     }
     if (g.rep.t > when && o.k !== 'new') return;
-    g.rep = { x: o.x, y: o.y, t: when, note: o.note || 'At home', n: o.n, key: o.key ?? g.rep.key };
+    g.rep = { x: o.x, y: o.y, t: when, note: o.note || 'At home', n: o.n, key: o.key ?? g.rep.key, sop: o.sop || g.rep.sop, chk: g.rep.chk, missed: 0 };
     if ('led' in o) g.rep.led = o.led;
     if (o.over) g.rep.over = o.over;
   }
 }
 // Straight from the group, over the radio
-const groupNow = g => groupHeard(groupSeenBy(g, g.over ? { over: g.over.why } : {}), g, G.t);
+const groupNow = g => groupHeard(groupSeenBy(g, { ...(g.over ? { over: g.over.why } : {}), ...(g.shown ? { n: g.shown } : {}) }), g, G.t);
 // Everything a group has seen goes to one of the six who is with it, and they bring it today's code
 function groupNews(g, t) {
   for (const e of g.obs.splice(0)) observe(t, { ...e, text: e.text && `The ${g.name} told us: ${e.text}` });
-  if (g.key !== t.key) observe(t, { kind: 'fact', text: `Gave the ${g.name} the code we use.` });
+  if (g.code)
+    observe(t, {
+      kind: 'fact',
+      tone: 'warn',
+      text: `The ${g.name} had changed its code, because ${g.code} was taken alive and knew the old one. They had no safe way to tell us. They have ours again.`,
+    });
+  else if (g.key !== t.key) observe(t, { kind: 'fact', text: `Gave the ${g.name} the code we use.` });
+  if (g.shown && g.shown !== g.people.length)
+    observe(t, {
+      kind: 'fact',
+      tone: 'warn',
+      text: `The ${g.name} is ${g.people.length} people now, not ${g.shown}. On the radio ${first(g.leader)} had not said so.`,
+    });
+  Object.assign(g, { code: null, shown: null, quiet: 0 });
   g.key = t.key;
   g.sched = [...(t.sched || [])];
   g.met = G.t;
@@ -358,8 +429,9 @@ function groupNode(g) {
   return home && o.radio ? { ...node.town(o), id: g.id, relay: false, freq: freqOf(g) } : null;
 }
 // A way from camp to them, or null. They must be in range, switched on, and on the code camp uses today
+const groupLink0 = g => g.key === G.key && g.quiet <= G.t && !!groupNode(g);
 function groupLink(g) {
-  if (!campRadio() || g.key !== G.key) return null;
+  if (!campRadio() || g.key !== G.key || g.sop.radio === 'silent' || g.quiet > G.t) return null;
   const n = groupNode(g);
   return n ? commPath(node.camp(), n) : null;
 }
@@ -375,6 +447,15 @@ function groupTell(g, path) {
 }
 
 // ---------- Orders ----------
+// An order reaches them: something to do, or new standing orders
+function groupGiven(g, task) {
+  if (!task) return;
+  if (task.kind === 'sop') g.sop = { ...g.sop, ...task.sop };
+  else {
+    groupTake(g, task);
+    g.rest = 0; // a direct order ends their rest
+  }
+}
 function groupTake(g, task) {
   Object.assign(g, { task: { ...task, t: G.t }, path: [], there: false, work: 0, hide: 0, call: G.t + GROUPS.call });
 }
@@ -382,27 +463,34 @@ const runnerToGroup = g => G.teams.find(r => r.tasks.some(k => k.kind === 'gdeli
 // Tells a group what to do: by radio if that reaches them, or by one of yours standing with them, and otherwise by a runner from camp.
 // how: 'runner' sends one even when the radio would do
 function groupOrder(g, kind, at, o = {}) {
-  if (G.over || g.over) return { ok: false, why: 'That group is no more.' };
+  if (G.over || g.rep.over) return { ok: false, why: 'That group is no more.' };
   const lt = ledBy(g);
   if (lt) return { ok: false, why: `${first(leads(lt)[0].id)} leads them now. Give the order to ${first(leads(lt)[0].id)}.` };
-  at = kind === 'home' ? groupHome(g) : at;
-  const task = { kind, x: at.x, y: at.y },
-    text = `${groupCall(g)} ${GROUP_JOBS[kind][1]}${kind === 'home' ? '' : ' ' + locWords(task)}`,
-    path = o.how === 'runner' ? null : groupLink(g);
+  at = kind === 'home' || !at ? groupHome(g) : at;
+  const find = kind === 'find',
+    task = find ? null : kind === 'sop' ? { kind, sop: { ...o.sop } } : { kind, x: at.x, y: at.y },
+    text = find
+      ? ''
+      : kind === 'sop'
+        ? `${groupCall(g)} ORDERS ${Object.entries(o.sop)
+            .map(([k, v]) => `${k} ${v}`.toUpperCase())
+            .join(' ')}`
+        : `${groupCall(g)} ${GROUP_JOBS[kind][1]}${kind === 'home' ? '' : ' ' + locWords(task)}`,
+    path = o.how === 'runner' || find || g.over ? null : groupLink(g);
   if (path) {
     const tx = transmit(path.slice(0, -1), text, { key: g.key, method: G.method });
     if (g.radio) g.charge = Math.max(0, g.charge - 0.5);
     log('radio', `To the ${g.name}: ${tx.text}. ${tx.sec.toFixed(0)} seconds on the air.`);
-    groupTake(g, task);
+    groupGiven(g, task);
     groupNow(g);
     return { ok: true, by: 'radio' };
   }
   // one of yours who is with them can say it, if camp reaches that one
-  const by = o.how === 'runner' ? null : G.teams.find(t => !isIdle(t) && leads(t).length && dist(t, g) < GROUPS.near && teamPath(t));
+  const by = o.how === 'runner' || find || g.over ? null : G.teams.find(t => !isIdle(t) && leads(t).length && dist(t, g) < GROUPS.near && teamPath(t));
   if (by) {
     const tx = transmit(teamPath(by).slice(0, -1), `${by.id} TELL ${text}`, { key: by.key, method: G.method });
     log('radio', `To ${by.id}, for the ${g.name}: ${tx.text}.`);
-    groupTake(g, task);
+    groupGiven(g, task);
     groupNews(g, by);
     gsay(by, 'info', `Passed your order on to the ${g.name}.`, 'ORDER GIVEN AT', groupSeenBy(g));
     return { ok: true, by: 'voice', who: by.id };
@@ -412,7 +500,7 @@ function groupOrder(g, kind, at, o = {}) {
   if (!r) return { ok: false, why: `No radio contact with the ${g.name}, and nobody at camp is free to run the order.` };
   order(r, [{ kind: 'gdeliver', x: g.rep.x, y: g.rep.y, to: g.id, task, how: 'careful' }]);
   const who = first(r.people[0]);
-  log('info', `${who} left camp on foot with an order for the ${g.name}.`);
+  log('info', find ? `${who} left camp on foot to find out about the ${g.name}.` : `${who} left camp on foot with an order for the ${g.name}.`);
   return { ok: true, by: 'runner', who, say: `${who} is running the order to the ${g.name}.` };
 }
 // Names the leader a town offered. Whoever asked them goes back and gathers the group
@@ -428,6 +516,21 @@ function chooseLeader(town, i, o = {}) {
 }
 
 // ---------- A group on its own ----------
+// A spare radio out of the team's pack for a group that has none, or a ham handheld for one with only a walkie-talkie
+// (theirs comes back with the team). Says which was left, or null
+function radioFor(g, t) {
+  const k = t.bag.ham > 0 ? 'ham' : t.bag.frs > 0 ? 'frs' : null;
+  return k && (!g.radio || (g.radio === 'frs' && k === 'ham')) ? k : null;
+}
+function groupRadio(g, t) {
+  const k = radioFor(g, t);
+  if (!k) return null;
+  t.bag[k]--;
+  if (g.radio) t.bag[g.radio] = (t.bag[g.radio] || 0) + 1;
+  Object.assign(g, { radio: k, charge: Math.max(g.charge || 0, 60), key: t.key, sched: [...(t.sched || [])] });
+  truth(`The ${g.name} was handed a ${k === 'ham' ? 'ham handheld' : 'walkie-talkie'}.`);
+  return k;
+}
 function groupFree(g, t) {
   t.people = t.people.filter(i => !g.people.includes(i));
   // the radio they came with, or a spare of the team's if they had none
@@ -459,6 +562,13 @@ function loseMember(g, p, st) {
   g.lost++;
   trustUp(townOf(g.town), -FOLK.town.lost);
   truth(`${p.name} of the ${g.name} was ${st === 'gone' ? 'killed' : 'taken'} near ${locName(g)}.`);
+  // a proud leader goes on giving the old number on the radio
+  if (g.trait === 'proud' && !g.shown) g.shown = g.people.length + 1;
+  // someone taken alive knows the code. Some leaders change it at once, though nobody can tell you
+  if (st === 'taken' && !g.code && g.key !== null && R() < GROUPS.quiet.code[g.trait]) {
+    Object.assign(g, { code: first(p.id), key: null, sched: [] });
+    truth(`The ${g.name} changed its code, because ${p.name} was taken alive.`);
+  }
 }
 // Each of them, by how badly it went. Returns the words for a report
 function groupLosses(g, risk) {
@@ -523,7 +633,7 @@ function groupsStep(dt) {
     for (const g of liveGroups()) {
       groupStep(g, dt);
       // while camp hears them, it knows where they are
-      if (g.net && !g.over && !ledBy(g) && g.key === G.key && groupNode(g)) groupNow(g);
+      if (g.net && !g.over && !ledBy(g) && g.sop.radio === 'sched' && groupLink0(g)) groupNow(g);
     }
   });
 }
@@ -540,6 +650,7 @@ function groupStep(g, dt) {
   if (!k) {
     g.still = 1;
     if (!home) groupTake(g, { ...groupHome(g), kind: 'home' });
+    else groupOwn(g);
     return;
   }
   if (g.hide > G.t) {
@@ -571,7 +682,10 @@ function groupStep(g, dt) {
           left = 0;
         }
       }
-      if (!g.path.length) g.there = true;
+      if (!g.path.length) {
+        g.there = true;
+        if (k.kind !== 'home') g.say = true; // a word that they are in place, if their orders allow one
+      }
       return;
     }
   }
@@ -580,6 +694,7 @@ function groupStep(g, dt) {
   if (!GROUP_DO[k.kind](g, k, dt) || g.over) return;
   if (k.kind === 'home') g.task = null;
   else groupTake(g, { ...groupHome(g), kind: 'home' });
+  groupQuit(g);
 }
 // They note soldiers they see, and soldiers may see them. Returns true when that ended what they were doing
 function soldiersNear(g, dt) {
@@ -602,29 +717,79 @@ function soldiersNear(g, dt) {
         text: `About ${n} soldiers near ${locName(p)}${DOING[p.mode] || ''}.`,
       });
     }
+    // soldiers this close: no radio until they are gone
+    if (d < GROUPS.quiet.near && g.sop.radio !== 'silent') {
+      if (g.quiet <= G.t) truth(`The ${g.name} went off the air: soldiers were close by near ${locName(g)}.`);
+      g.quiet = G.t + GROUPS.quiet.mins;
+    }
     if (p.mode === 'raid' || p.raid || p.hunt || p.fight) continue;
     const r = visR(p, g) * GROUPS.seen;
-    if (d < r && R() < dt * (0.012 + 0.13 * (1 - d / r)) && canSee(p, g)) return groupSeen(g, `${p.id} patrol`);
+    if (d < r && R() < dt * (0.012 + 0.13 * (1 - d / r)) && canSee(p, g)) return groupSeen(g, `${p.id} patrol`, p);
   }
   if (g.task.close) return false; // going in: the odds of the raid cover it
   for (const h of liveHolds()) {
     const d = dist(h, g),
       r = d < 700 ? visR(h, g) * GROUPS.seen : 0;
-    if (d < r && R() < dt * GOALS.notice * (1.2 - d / r) && canSee(h, g)) return groupSeen(g, `a sentry at ${PLACE[h.at] ? PLACE[h.at].name : h.id}`);
+    if (d < r && R() < dt * GOALS.notice * (1.2 - d / r) && canSee(h, g)) return groupSeen(g, `a sentry at ${PLACE[h.at] ? PLACE[h.at].name : h.id}`, h);
   }
   return false;
 }
-// Seen: they scatter and go home. A good leader loses fewer
-function groupSeen(g, by) {
-  const at = locName(g);
+// Seen. What they do then goes by their orders on fighting, and by who leads them: run, shoot back and break away, or stand.
+// who: the patrol or the guards that saw them
+function groupSeen(g, by, who) {
+  const at = locName(g),
+    n = who ? who.n || who.guards || 4 : 4,
+    lim = fightAs(g),
+    ps = members(g),
+    us = strength(ps) * (0.5 + 0.6 * g.skill),
+    foe = foeStrength(n),
+    stand = lim === 'always' || (lim === 'odds' && us > foe * GROUPS.stand.odds),
+    back = stand || lim === 'attacked',
+    run = (GROUPS.caught * (1.6 - g.skill)) / 0.25 / (1 + GROUPS.taken / (1 - GROUPS.taken));
   alertUp(ENEMY.up.seen);
   heat(g, 18);
-  const lost = groupLosses(g, (GROUPS.caught * (1.6 - g.skill)) / 0.25 / (1 + GROUPS.taken / (1 - GROUPS.taken)));
-  truth(`The ${g.name} was seen by ${by} near ${at}, and scattered.`);
+  let lost,
+    down = 0,
+    text;
+  if (!back) {
+    lost = groupLosses(g, run);
+    truth(`The ${g.name} was seen by ${by} near ${at}, and scattered.`);
+    text = `Soldiers saw us near ${at}. We scattered.`;
+  } else if (!stand) {
+    lost = groupLosses(g, run * GROUPS.stand.back);
+    down = R() < GROUPS.stand.hit ? 1 : 0;
+    truth(`The ${g.name} was seen by ${by} near ${at}, shot back and broke away.`);
+    text = `Soldiers saw us near ${at} and opened fire. We shot back and broke away.${down ? ' One of them went down.' : ''}`;
+  } else {
+    const win = R() < us / (us + foe);
+    lost = groupLosses(g, GROUPS.stand.risk[win ? 0 : 1]);
+    down = win ? Math.max(1, Math.round(n * rr(0.3, 0.6))) : R() < 0.5 ? 1 : 0;
+    truth(`The ${g.name} was seen by ${by} near ${at}, stood and fought, and ${win ? 'drove them off' : 'was beaten'}.`);
+    text = `Soldiers saw us near ${at}. We stood and fought${win ? `, and put ${down} of them down` : ', and it went against us'}.`;
+  }
+  if (down) {
+    down = who && who.guards ? Math.min(down, who.guards) : who ? Math.min(down, Math.max(0, who.n - 2)) : 0;
+    if (who && who.guards) who.guards -= down;
+    else if (who && down) {
+      rolesOf(who).splice(who.n - down);
+      who.n -= down;
+    }
+    if (down) groupBlame(g, down, 'soldiers were shot');
+  }
   dispatch(g, 300, 'search', rr(6, 20));
   if (!groupCheck(g)) return true;
-  gnote(g, { kind: 'fact', tone: 'bad', x: g.x, y: g.y, say: 'SEEN AT', text: `Soldiers saw us near ${at}. We scattered, and are making for home.${lost}` });
-  groupTake(g, { ...groupHome(g), kind: 'home' });
+  const quit = groupQuit(g) || !back,
+    k = g.task;
+  gnote(g, {
+    kind: 'fact',
+    tone: 'bad',
+    x: g.x,
+    y: g.y,
+    say: 'SEEN AT',
+    text: `${text}${quit ? ' We are making for home.' : ' We lie low, and then go on.'}${hides(g, lost)}`,
+  });
+  if (quit || !k || k.kind === 'home') groupTake(g, { ...groupHome(g), kind: 'home' });
+  else g.hide = G.t + GROUPS.stand.low;
   return true;
 }
 // What each order comes to, once they are there. Each returns true when it is finished
@@ -644,6 +809,7 @@ const GROUP_DO = {
       facts = { post: lp.id };
       text = `Listening post. About ${off(lp.guards)} guards.${g.skill >= 0.6 && !wrong ? ` The generator is refuelled around ${String(lp.fuel).padStart(2, '0')}:00.` : ''}`;
       gnote(g, { kind: 'post', id: lp.id, x: lp.x, y: lp.y });
+      g.watched[lp.id] = G.t;
     } else {
       const look = goalLook(k);
       text = look
@@ -654,6 +820,8 @@ const GROUP_DO = {
       const every = g.skill >= 0.6 && roundAt(k);
       if (every) text += ` A patrol stops here on its round, about every ${every} hours.`;
     }
+    const hold = G.holds.find(h => dist(h, k) < 400);
+    if (hold) g.watched[hold.id] = G.t;
     const held = wrong ? [] : heldAt(siteNear(k));
     if (held.length) text += ` They are holding ${namesOf(held)} here.`;
     const rep = {
@@ -678,7 +846,7 @@ const GROUP_DO = {
       y: k.y,
       tone: 'good',
       say: 'WATCHED',
-      text: `Report on ${rep.name}, graded ${rep.grade}. ${text}`,
+      text: `${k.own ? 'On our own account. ' : ''}Report on ${rep.name}, graded ${rep.grade}. ${text}`,
     });
     return true;
   },
@@ -693,21 +861,44 @@ const GROUP_DO = {
       return true;
     }
     if (!k.close) {
-      if (!isNight()) return false;
+      // a hothead may not wait for dark
+      if (k.early === undefined) k.early = g.trait === 'hothead' && !isNight() && R() < GROUPS.own.early;
+      if (!isNight() && !k.early) return false;
+      // a careful one looks again, and may think better of it
+      if (g.trait === 'careful' && T.guards > members(g).length * GROUPS.own.many && R() < GROUPS.own.calloff) {
+        truth(`The ${g.name} called off its raid on ${name}.`);
+        gnote(g, {
+          kind: 'fact',
+          tone: 'warn',
+          x: k.x,
+          y: k.y,
+          say: 'CALLED OFF AT',
+          text: `${first(g.leader)} called off the raid on ${name}: ${T.guards} guards, and too little cover. Nobody was seen.`,
+        });
+        return true;
+      }
       Object.assign(k, { close: true, x: T.x, y: T.y });
       g.there = false;
       return false;
     }
     const n = T.guards,
       ps = members(g),
-      watched = G.reports.some(r => dist(r, T) < 500) || g.obs.some(o => o.report && dist(o.report, T) < 500),
+      watched = !!g.watched[T.id] || G.reports.some(r => dist(r, T) < 500) || g.obs.some(o => o.report && dist(o.report, T) < 500),
       win =
-        n < 1 || R() < clamp(C.base + C.skill * g.skill + (watched ? C.watched : 0) + Math.min(0.2, (ps.length - 2) * C.each) - (n - 5) * C.guard, 0.05, 0.9);
+        n < 1 ||
+        R() <
+          clamp(
+            C.base + C.skill * g.skill + (watched ? C.watched : 0) - (k.early ? C.early : 0) + Math.min(0.2, (ps.length - 2) * C.each) - (n - 5) * C.guard,
+            0.05,
+            0.9,
+          );
     heat(T, 45);
     bheat(T, 45);
     alertUp(ENEMY.up.seen);
-    const lost = n < 1 ? '' : groupLosses(g, C.risk[win ? 0 : 1]);
+    const lost = hides(g, n < 1 ? '' : groupLosses(g, C.risk[win ? 0 : 1])),
+      own = (k.own ? 'On our own account. ' : '') + (k.early ? 'We did not wait for dark. ' : '');
     if (!groupCheck(g)) return true;
+    if (win && n > 0) groupBlame(g, lp ? 1 : 2, 'a post was raided');
     if (!win) {
       dispatch(T, 600, 'search', 12);
       truth(`The ${g.name} raided ${name} and was beaten off.`);
@@ -717,7 +908,10 @@ const GROUP_DO = {
         x: T.x,
         y: T.y,
         say: 'RAID FAILED AT',
-        text: `The raid on ${name} failed${watched ? '' : '. We went in without anyone having watched it first'}.${lost}`,
+        text:
+          g.trait === 'proud'
+            ? `${own}We could not get close to ${name}, and came away.`
+            : `${own}The raid on ${name} failed${watched ? '' : '. We went in without anyone having watched it first'}.${lost}`,
       });
     } else if (lp) {
       burnPost(null, lp);
@@ -729,7 +923,7 @@ const GROUP_DO = {
         y: lp.y,
         say: 'GENERATOR BURNED AT',
         group: { k: 'down', post: lp.id },
-        text: `The generator at ${name} is burning. That post is deaf until they replace it, two days at least.${lost}`,
+        text: `${own}The generator at ${name} is burning. That post is deaf until they replace it, two days at least.${lost}`,
       });
     } else {
       const down = Math.min(n, Math.max(1, Math.round(ps.length * rr(0.3, 0.7))));
@@ -743,7 +937,7 @@ const GROUP_DO = {
         ...groupCache(g, rollHaul(C.haul)),
         tone: 'good',
         say: 'RAIDED',
-        text: `We hit ${name} after dark and put ${down} of them down. What we took is hidden outside ${groupHome(g).name}.${lost}`,
+        text: `${own}We hit ${name} ${k.early ? 'by day' : 'after dark'} and put ${down} of them down. What we took is hidden outside ${groupHome(g).name}.${lost}`,
       });
     }
     return true;
@@ -764,8 +958,9 @@ const GROUP_DO = {
       us = strength(members(g)) * ODDS.ambush * (0.5 + 0.6 * g.skill),
       foe = foeStrength(n),
       win = R() < Math.min(0.9, (us / (us + foe)) * 1.25),
-      lost = groupLosses(g, C.risk[win ? 0 : 1] * (foe / (foe + us)) * 2);
+      lost = hides(g, groupLosses(g, C.risk[win ? 0 : 1] * (foe / (foe + us)) * 2));
     if (!groupCheck(g)) return true;
+    if (win) groupBlame(g, n, 'a truck was stopped');
     truth(`The ${g.name} ${win ? 'stopped' : 'failed to stop'} a truck with ${n} guards near ${locName(k)}.`);
     if (win) {
       const haul = rollHaul(C.haul);
@@ -775,7 +970,7 @@ const GROUP_DO = {
         ...groupCache(g, haul),
         tone: 'good',
         say: 'STOPPED A TRUCK AT',
-        text: `Stopped a truck with ${n} guards near ${locName(k)}. In it: ${loadWords(haul)}. It is hidden outside ${groupHome(g).name}.${lost}`,
+        text: `${k.own ? 'On our own account. ' : ''}Stopped a truck with ${n} guards near ${locName(k)}. In it: ${loadWords(haul)}. It is hidden outside ${groupHome(g).name}.${lost}`,
       });
     } else {
       alertUp(ENEMY.up.seen);
@@ -787,10 +982,14 @@ const GROUP_DO = {
 };
 // ---------- Every five minutes: who can hear whom ----------
 function groupsTick() {
-  if (!G.groups || !liveGroups().length) return;
+  if (!G.groups || !G.groups.some(g => !g.over || (g.told && !g.rep.over))) return;
   grp(() => {
     for (const g of G.groups) {
-      if (g.over && (g.said || !g.told)) continue;
+      if (g.over) {
+        // camp may not know yet, and goes on waiting for their calls
+        if (g.told && !g.rep.over) checkMissed(g, lastCheck());
+        continue;
+      }
       const lt = ledBy(g);
       if (lt) {
         // with one of yours they are where that one is, as far as camp has heard
@@ -804,19 +1003,137 @@ function groupsTick() {
         groupNews(g, t);
         gsay(t, 'info', `With the ${g.name} near ${locName(g)}: ${g.people.length} of them. ${groupDoing(g)}.`, 'WITH THE GROUP AT', groupSeenBy(g));
       }
-      const path = g.over ? null : groupLink(g);
+      const path = g.over ? null : groupLink(g),
+        sched = g.sop.radio === 'sched',
+        due = lastCheck();
       g.net = !!path;
-      if (!path) continue;
-      if (g.obs.length) groupTell(g, path);
-      else if (!groupAtHome(g) && G.t >= (g.call || 0)) {
+      // the hour of a check-in: a word from them, if they can
+      if (path && sched && (g.checked || 0) < due) {
+        g.checked = due;
+        if (!g.obs.length) {
+          transmit(wayBack(path).slice(0, -1), `${groupCall(g)} CHECK ${locWords(g)}`, { key: g.key, method: 'voice' });
+          groupNow(g);
+        }
+      }
+      if (path && g.obs.length) groupTell(g, path);
+      else if (path && g.say && !sched) {
+        // in place: one short call, and then nothing until there is something to tell
+        transmit(wayBack(path).slice(0, -1), `${groupCall(g)} AT ${locWords(g)}`, { key: g.key, method: 'voice' });
+        groupNow(g);
+      } else if (path && sched && !groupAtHome(g) && G.t >= (g.call || 0)) {
         // a few words now and then, so that camp knows where they are. The enemy can hear them too
         g.call = G.t + GROUPS.call;
         transmit(wayBack(path).slice(0, -1), `${groupCall(g)} AT ${locWords(g)}`, { key: g.key, method: 'voice' });
         if (g.radio) g.charge = Math.max(0, g.charge - 0.5);
       }
-      groupNow(g);
+      if (path) g.say = false;
+      if (path && sched) groupNow(g);
+      checkMissed(g, due);
     }
   });
 }
+// The last hour at which groups with set times were to call, in minutes
+function lastCheck() {
+  const d = Math.floor(G.t / 1440) * 1440,
+    L = [...GROUPS.checks.map(h => d - 1440 + h * 60), ...GROUPS.checks.map(h => d + h * 60)];
+  return L.filter(t => t <= G.t).pop();
+}
+// Camp waited for a call that did not come
+function checkMissed(g, due) {
+  const r = g.rep;
+  if (!g.told || g.over || r.over || r.led || !r.sop || r.sop.radio !== 'sched' || G.t < due + GROUPS.grace || (r.chk || g.told) >= due) return;
+  r.chk = due;
+  if (r.t >= due - 5) return;
+  r.missed = (r.missed || 0) + 1;
+  log(
+    'warn',
+    `The ${g.name} missed its ${clock(due)} check-in${r.missed > 1 ? `, the ${['', '', 'second', 'third', 'fourth', 'fifth'][r.missed] || 'next'} in a row` : ''}. Last heard ${ago(r.t)} near ${locName(r)}.${r.missed === 2 ? ' Someone could go and find out.' : ''}`,
+    r,
+  );
+}
 // What camp can tell about reaching a group, from what it last heard: 'net', 'code' (they do not have today's), 'led' or 'out'
-const groupReach = g => (g.rep.led ? 'led' : g.rep.over ? 'over' : g.rep.key !== G.key ? 'code' : G.t - g.rep.t <= GROUPS.net + 1 ? 'net' : 'out');
+// 'silent' (no radio, by your order), 'listen' (they hear you, and call only when it matters)
+const groupReach = g => {
+  const r = g.rep,
+    how = (r.sop || {}).radio;
+  return r.led
+    ? 'led'
+    : r.over
+      ? 'over'
+      : r.key !== G.key
+        ? 'code'
+        : how === 'silent'
+          ? 'silent'
+          : G.t - r.t <= GROUPS.net + 1
+            ? 'net'
+            : how === 'matters'
+              ? 'listen'
+              : 'out';
+};
+
+// ---------- Standing orders, and the one who leads ----------
+// Their four limits are g.sop: fight (never, attacked, odds, always), far (home, town, valley), radio (sched, matters, silent),
+// quit (first, heavy, never). How well a leader keeps to them goes by g.trait, which nobody tells you
+const STEP_UP = { fight: ['never', 'attacked', 'odds', 'always'], far: ['home', 'town', 'valley'], quit: ['first', 'heavy', 'never'] },
+  stepUp = (k, v, by = 1) => STEP_UP[k][clamp(STEP_UP[k].indexOf(v) + by, 0, STEP_UP[k].length - 1)];
+// The fighting limit as this leader reads it today: a hothead goes one further, now and then
+const fightAs = g => (g.trait === 'hothead' && R() < GROUPS.own.stretch ? stepUp('fight', g.sop.fight) : g.sop.fight),
+  farAs = g => (['hothead', 'proud'].includes(g.trait) && R() < GROUPS.own.stretch * 0.6 ? stepUp('far', g.sop.far) : g.sop.far),
+  quitAs = g =>
+    g.trait === 'careful' && g.sop.quit === 'never'
+      ? 'heavy'
+      : ['hothead', 'proud'].includes(g.trait) && g.sop.quit === 'first' && R() < GROUPS.own.stretch
+        ? 'heavy'
+        : g.sop.quit;
+// What a proud leader leaves out of a report
+const hides = (g, lost) => (g.trait === 'proud' ? '' : lost);
+// Soldiers were hurt by people of a town: the enemy is roused, and may come to that town
+function groupBlame(g, down, why) {
+  alertUp(ENEMY.up.kill * down);
+  if (R() < GROUPS.own.blame) reprisal(groupHome(g), why);
+}
+// After losses: is it enough for them? Returns true if they go home to rest
+function groupQuit(g) {
+  const q = quitAs(g),
+    n = g.people.length;
+  if (g.over || G.t < g.rest) return false;
+  const first_ = q === 'first' && n < (g.nwas ?? g.n0),
+    heavy = q !== 'never' && n <= g.n0 * GROUPS.own.heavy;
+  g.nwas = n;
+  if (!first_ && !heavy) return false;
+  g.rest = G.t + GROUPS.own.rest[heavy ? 'heavy' : 'first'];
+  if (heavy) g.n0 = n; // from here they count anew
+  truth(`The ${g.name} had enough for now: ${heavy ? 'heavy losses' : 'someone was lost'}.`);
+  gnote(g, { kind: 'fact', tone: 'warn', text: `That is enough for us for now. We stay at home for ${heavy ? 'two days' : 'a day'}, as agreed.` });
+  return true;
+}
+// At home with nothing to do: what they find to do by themselves, within their limits
+function groupOwn(g) {
+  const O = GROUPS.own;
+  if (G.t < g.next || G.t < g.rest || isNight() || hour() > 15) return;
+  g.next = G.t + between(O.every) * (g.trait === 'steady' ? 1.5 : 1);
+  const home = groupHome(g),
+    reach = GROUPS.reach[farAs(g)],
+    lim = fightAs(g),
+    n = members(g).length,
+    near = q => dist(q, home) < reach,
+    targets = [...G.posts.filter(p => !(p.down > G.t)).map(p => ({ id: p.id, x: p.x, y: p.y, guards: p.guards })), ...liveHolds()].filter(near),
+    bold = g.trait !== 'steady' && (lim === 'always' || lim === 'odds'),
+    // with good odds only: a place they have watched, with fewer guards than they are
+    fair = targets.filter(T => lim === 'always' || (g.watched[T.id] && T.guards <= n * O.many)),
+    roads = Object.values(PLACE).filter(q => near(q) && q !== home && roadKind(q) && !liveHolds().some(h => dist(h, q) < 700));
+  let job = null;
+  if (bold && fair.length && R() < O.raid) job = { kind: 'raid', ...at2(pick(fair)) };
+  else if (bold && roads.length && R() < O.road) job = { kind: 'convoy', ...at2(pick(roads)) };
+  else {
+    // otherwise they watch: first what they have not watched yet
+    const fresh = targets.filter(T => !(G.t - g.watched[T.id] < 2880)),
+      spots = Object.values(PLACE).filter(q => near(q) && q !== home && !G.towns.some(o => PLACE[o.id] === q && o.id === g.town));
+    const T = fresh.length ? pick(fresh) : spots.length ? pick(spots) : null;
+    if (T) job = { kind: 'watch', ...at2(T) };
+  }
+  if (!job) return;
+  truth(`The ${g.name} set out on its own account: ${GROUP_JOBS[job.kind][0].toLowerCase()} ${locName(job)}.`);
+  groupTake(g, { ...job, own: true });
+}
+const at2 = q => ({ x: q.x, y: q.y });

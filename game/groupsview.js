@@ -7,26 +7,41 @@ const knownGroups = () => (G.groups || []).filter(g => g.told),
   pickedGroup = () => knownGroups().find(g => g.id === UI.grp) || null,
   leaderOf = g => (P(g.leader) ? P(g.leader).name : 'nobody'),
   // a word or two for the list
+  missedWords = g => (g.rep.missed ? `missed ${g.rep.missed > 1 ? g.rep.missed + ' check-ins' : 'a check-in'}, ` : ''),
   groupWords = g => {
     const r = groupReach(g);
     return r === 'over'
       ? '<span class="k-bad">gone</span>'
       : r === 'led'
         ? esc(g.rep.note)
-        : esc(g.rep.note) + (r === 'net' ? '' : `, <span class="k-warn">${r === 'code' ? 'old code, ' : ''}heard ${ago(g.rep.t)}</span>`);
+        : esc(g.rep.note) +
+          (r === 'net'
+            ? ''
+            : `, <span class="${g.rep.missed ? 'k-bad' : 'k-warn'}">${missedWords(g)}${r === 'code' ? 'old code, ' : ''}heard ${ago(g.rep.t)}</span>`);
+  },
+  // the next hour at which a group with set times should call
+  nextCheck = () => {
+    const h = hour(),
+      n = GROUPS.checks.find(c => c > h) ?? GROUPS.checks[0];
+    return String(n).padStart(2, '0') + ':00';
   },
   // how an order would reach them, as far as camp can tell
   groupContact = g => {
-    const r = groupReach(g);
+    const r = groupReach(g),
+      last = `Last heard at ${clock(g.rep.t)}, ${ago(g.rep.t)}`;
     return r === 'over'
       ? 'This group is no more.'
       : r === 'led'
         ? `${first(g.rep.led)} leads them. Give the orders to ${first(g.rep.led)}.`
         : r === 'net'
-          ? 'On the radio now, so you see where they are.'
+          ? `On the radio now, so you see where they are. Next check-in ${nextCheck()}.`
           : r === 'code'
-            ? `They do not have today's code. Last heard ${ago(g.rep.t)}. A runner has to take them the order, and the code with it.`
-            : `No contact. Last heard ${ago(g.rep.t)}, and this is where they were then. A runner has to take them the order.`;
+            ? `They do not have today's code. ${last}. A runner has to take them the order, and the code with it.`
+            : r === 'silent'
+              ? `Their radio is off, as you ordered. ${last}. Only a runner reaches them.`
+              : r === 'listen'
+                ? `They listen, and call only when it matters. ${last}, and this is where they were then.`
+                : `${g.rep.missed ? `They have ${missedWords(g).replace(', ', '')}. ` : 'No contact. '}${last}, and this is where they were then. A runner has to take them the order, or someone can go and find out.`;
   };
 // What a group can be told. [button, what to click, tip]
 const GROUP_AIMS = {
@@ -55,15 +70,23 @@ function groupBar() {
   let h = `<div class="ohead"><b>${esc(g.name)}</b><span>${esc(`${g.rep.n} people, led by ${leaderOf(g)}. ${g.rep.note}. ${groupContact(g)}`)}</span></div>`;
   if (r === 'over' || r === 'led') return h;
   if (UI.gaim) h += `<div class="row aim"><b>${GROUP_AIMS[UI.gaim][1]}</b>${b('data-gaim="' + UI.gaim + '"', 'Cancel', 'Esc')}</div>`;
+  const sop = g.rep.sop || GROUPS.sop,
+    pick1 = (k, name) =>
+      `<label title="${esc(GROUPS.limits[k][sop[k]][1])}">${name} <select data-gsop="${k}">${Object.entries(GROUPS.limits[k])
+        .map(([v, w]) => `<option value="${v}" ${sop[k] === v ? 'selected' : ''} title="${esc(w[1])}">${w[0]}</option>`)
+        .join('')}</select></label>`;
+  h += `<div class="row gsop"><b>Standing orders</b>${pick1('fight', 'Fight')}${pick1('far', 'Go')}${pick1('radio', 'Radio')}${pick1('quit', 'Quit')}</div>`;
   return (
     h +
     `<div class="row">${Object.entries(GROUP_AIMS)
       .map(([k, a]) => b(`data-gaim="${k}"`, a[0], a[2], UI.gaim === k))
-      .join(
-        '',
-      )}${b('data-gnow="home"', 'Come home', 'Back to their town, to wait there')}<label title="Slower, but nothing goes on the air"><input type="checkbox" data-gopt="runner" ${
-      UI.grun || r !== 'net' ? 'checked' : ''
-    } ${r !== 'net' ? 'disabled' : ''}> send a runner</label></div><p class="small dim">Or right-click the map. They do it by themselves, and report when they can. Only the six can be led on foot.</p>`
+      .join('')}${b('data-gnow="home"', 'Come home', 'Back to their town, to wait there')}${
+      r === 'net'
+        ? ''
+        : b('data-gnow="find"', 'Find out', 'Someone walks from camp to where they were last heard, and then to their town, and comes back with their news')
+    }<label title="Slower, but nothing goes on the air"><input type="checkbox" data-gopt="runner" ${
+      UI.grun || !['net', 'listen'].includes(r) ? 'checked' : ''
+    } ${!['net', 'listen'].includes(r) ? 'disabled' : ''}> send a runner</label></div><p class="small dim">Or right-click the map. Left alone they find things to do within their standing orders, and report when they can.</p>`
   );
 }
 function pickGroup(id) {
@@ -73,20 +96,22 @@ function pickGroup(id) {
   drawLeft(true);
 }
 // Tells the picked group, and says how the order travels
-function groupGive(kind, at) {
+function groupGive(kind, at, sop) {
   const g = pickedGroup();
   if (!g) return;
-  const r = groupOrder(g, kind, at, { how: UI.grun ? 'runner' : '' });
+  const r = groupOrder(g, kind, at, { how: UI.grun ? 'runner' : '', sop });
   UI.gaim = null;
   toast(
     esc(
       !r.ok
         ? r.why
-        : r.by === 'radio'
-          ? `Told the ${g.name} by radio.`
-          : r.by === 'voice'
-            ? `${r.who} passed the order on to the ${g.name}.`
-            : `${r.who} is running the order to the ${g.name}. It takes as long as the walk.`,
+        : kind === 'find'
+          ? `${r.who} is on the way to find out about the ${g.name}.`
+          : r.by === 'radio'
+            ? `Told the ${g.name} by radio.`
+            : r.by === 'voice'
+              ? `${r.who} passed the order on to the ${g.name}.`
+              : `${r.who} is running the order to the ${g.name}. It takes as long as the walk.`,
     ),
     6000,
   );
@@ -113,7 +138,14 @@ function groupClick(d, e) {
   return true;
 }
 document.addEventListener('change', e => {
-  if (e.target.dataset && e.target.dataset.gopt === 'runner') UI.grun = e.target.checked;
+  const d = e.target.dataset || {};
+  if (d.gopt === 'runner') UI.grun = e.target.checked;
+  if (d.gsop) {
+    const k = d.gsop,
+      v = e.target.value;
+    e.target.blur();
+    groupGive('sop', null, { [k]: v });
+  }
 });
 // What the picked group could do at a spot
 function groupChoices(p) {
@@ -203,6 +235,18 @@ function groupOrders(p, town, ts) {
   }
   for (const g of knownGroups()) {
     if (g.rep.over || g.rep.led || dist(g.rep, p) > 260) continue;
+    if (groupReach(g) !== 'net')
+      its.push([
+        `gfind:${g.id}`,
+        `Find out about the ${g.name}`,
+        'They look where it was last heard, then ask in its town, bring back its news and give it your code',
+      ]);
+    if (t && radioFor(g, t))
+      its.push([
+        `gradio:${g.id}`,
+        `Give the ${g.name} a radio`,
+        `They take the spare ${t.bag.ham > 0 ? 'ham handheld' : 'walkie-talkie'} from their pack to the group, with today's code and the key list, and come home`,
+      ]);
     its.push([
       `glead:${g.id}`,
       `Take command of the ${g.name}`,
@@ -220,7 +264,7 @@ function groupOrders(p, town, ts) {
 }
 // Where such an order is carried out, if it is not where the click was
 const groupSpot = o => {
-  const g = o.startsWith('glead:') && grpOf(o.slice(6));
+  const g = /^g(lead|find|radio):/.test(o) && grpOf(o.slice(o.indexOf(':') + 1));
   return g ? { x: g.rep.x, y: g.rep.y } : null;
 };
 // Marks on the map: where each group is, or was when last heard
@@ -233,7 +277,7 @@ function groupMarks({ mark, label, flat }) {
       q = mark(g.rep, r === 'net' ? '#6fd08c' : '#9aa08a', 'dia', on ? 8 : 6);
     if (q)
       label(
-        r === 'over' ? `${g.name}: gone` : `${g.name}, ${g.rep.n}${r === 'net' ? '' : ', heard ' + ago(g.rep.t)}`,
+        r === 'over' ? `${g.name}: gone` : `${g.name}, ${g.rep.n}${r === 'net' ? '' : `, ${missedWords(g)}last heard ${clock(g.rep.t)}`}`,
         q.x,
         q.y + 20,
         r === 'net' ? (flat ? '#1f6b3a' : '#c9f2d6') : flat ? '#4a4433' : '#d8d6c6',

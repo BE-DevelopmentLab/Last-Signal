@@ -138,6 +138,16 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     bar.slice(0, 90),
   );
   check('which says they are on the radio', /On the radio now/.test(bar));
+  // ---- standing orders ----
+  const sop0 = await ev(() => [...document.querySelectorAll('#orders [data-gsop]')].map(q => q.dataset.gsop + '=' + q.value));
+  check('its four standing orders are there, already set', sop0.join() === 'fight=attacked,far=town,radio=sched,quit=heavy', sop0.join());
+  await p.selectOption('#orders [data-gsop="fight"]', 'odds');
+  check(
+    'changing one tells them by radio',
+    await ev(() => liveGroups()[0].sop.fight === 'odds' && liveGroups()[0].rep.sop.fight === 'odds'),
+    await ev(() => $('toast').innerText),
+  );
+  await shot('3a-standing-orders');
   await p.click('#orders [data-gaim="watch"]');
   s = await over(await ev(() => PLACE.STORE));
   await shot('3-order');
@@ -175,6 +185,50 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     lost.row.replace(/\n/g, ' '),
   );
   check('and says a runner must go', /runner has to take/.test(lost.bar));
+  await ev(() => {
+    go(240, () => liveGroups()[0].rep.missed);
+    __ls.drawLeft(true);
+  });
+  const miss = await ev(() => ({
+    n: liveGroups()[0].rep.missed,
+    row: document.querySelector('[data-grp]').innerText,
+    log: G.log.filter(l => /check-in/.test(l.text)).pop(),
+    find: !!document.querySelector('#orders [data-gnow="find"]'),
+  }));
+  check(
+    'a missed check-in is said, and shown in the list',
+    miss.n === 1 && /missed a check-in/.test(miss.row) && /missed its \d\d:00 check-in/.test(miss.log.text),
+    miss.row.replace(/\n/g, ' '),
+  );
+  check('and someone can be sent to find out', miss.find);
+  const six = await ev(() => {
+    const id = UI.grp;
+    pickTeams(['BRAD']);
+    const its = choices(liveGroups()[0].rep).its.map(i => i[0]);
+    pickGroup(id);
+    return its;
+  });
+  check('one of the six can be sent too', six.some(o => /^gfind:/.test(o)) && six.some(o => /^glead:/.test(o)), six.filter(o => /^g/.test(o)).join());
+  const give = await ev(() => {
+    const id = UI.grp,
+      g = liveGroups()[0],
+      t = teamOf('BRAD'),
+      was = [g.radio, t.bag.frs];
+    pickTeams(['BRAD']);
+    const none = choices(g.rep).its.some(i => /^gradio:/.test(i[0]));
+    g.radio = null;
+    t.bag.frs = 1;
+    const its = choices(g.rep).its.filter(i => /^gradio:/.test(i[0]));
+    g.radio = was[0];
+    t.bag.frs = was[1];
+    pickGroup(id);
+    return { none, its, task: its[0] && folkOrder(its[0][0]) };
+  });
+  check(
+    'a team with a spare radio is offered to give it to a group without one',
+    give.its.length === 1 && /^Give the .* a radio$/.test(give.its[0][1]) && give.task.kind === 'gdeliver' && give.task.give,
+    JSON.stringify(give),
+  );
   await over(await ev(() => liveGroups()[0].rep), 1500);
   await shot('5-last-known');
   s = await over(await ev(() => PLACE.RICECREEK));
