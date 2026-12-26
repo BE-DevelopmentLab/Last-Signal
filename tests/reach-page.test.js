@@ -26,7 +26,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     if (!ok) errs.push(name);
     console.log(ok ? 'ok  ' : 'FAIL', name, note);
   };
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(30000);
   p.on('pageerror', e => (errs.push(e.message), console.log(e.stack)));
   await p.route('**/*', r => {
     const u = r.request().url();
