@@ -115,7 +115,12 @@ function nextLine() {
   const q = FILM.shots[FILM.i],
     l = (q.lines || [])[++FILM.line];
   FILM.lineS = 0;
-  $('filmSay').innerHTML = l ? (l[0] ? `<b>${esc(l[0])}</b> ` : '') + esc(l[1]) : FILM.line > 0 ? $('filmSay').innerHTML : '';
+  // the story itself stands in the middle of the screen, what someone says at the bottom. The last line stays until the next shot
+  if (l || FILM.line === 0) {
+    $('filmTale').textContent = l && !l[0] ? l[1] : '';
+    $('filmSay').innerHTML = l && l[0] ? `<b>${esc(l[0])}</b> ${esc(l[1])}` : '';
+    $('filmMid').classList.toggle('tale', !!(l && !l[0]));
+  }
   if (!l && q.ask) askNow(q);
   return !!l;
 }

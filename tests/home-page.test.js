@@ -166,7 +166,8 @@ const ok = (n, v, x = '') => {
     let last = '';
     for (let s = 0; s < 80 && FILM.on; s += 0.25) {
       run(0.25);
-      if (FILM.on && $('filmSay').textContent !== last && (last = $('filmSay').textContent)) t.push(last);
+      if (FILM.on && ($('filmTale').textContent || $('filmSay').textContent) !== last && (last = $('filmTale').textContent || $('filmSay').textContent))
+        t.push(last);
     }
     return t;
   });
