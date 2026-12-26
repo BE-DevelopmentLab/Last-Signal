@@ -43,6 +43,7 @@ chromium.launch = async o => {
     const p = await page(q);
     await p.addInitScript(() => {
       window.__kin = false; // nor on somebody at camp who wants a word
+      window.__choose = false; // a search inside a building takes what it finds at once, without asking
       window.__living = false; // nor on deer, dogs or whoever is on the road
       window.__sky = 'fair'; // so that no test depends on the weather. ?weather= in the address goes first
       const f = Element.prototype.requestPointerLock;

@@ -447,7 +447,10 @@ function fieldKey(k, e) {
     if (e && e.repeat) return false;
     const q = F.men.some(m => m.down) ? null : firstHand();
     if (q && q.do === 'loot') bodyStart(false);
-    else if (q) fieldAct('do:' + q.do);
+    else if (q) {
+      fieldAct('do:' + q.do);
+      if (F.deed) F.deed.tap = false;
+    }
     return false;
   } else if (k === 'n') otherWeapon();
   else if (k === 'j') {
@@ -732,6 +735,7 @@ function fieldAct(o) {
         t.work = 0;
       }
       handsDo(o.slice(3));
+      if (F.deed) F.deed.tap = true; // a click or a finger cannot be held like a key
     }
     if (w) toast(esc(w), 5000);
     fieldHud();
@@ -1477,17 +1481,23 @@ function fieldCam(L, rdt) {
     H = { x: V.fx3, y: V.sH, z: V.fy3 },
     // from the head first to the side, then back
     lid = eye1 ? Infinity : lidOver(),
-    P1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: Math.min(H.y + V.sU, lid), z: H.z + Math.sin(yaw) * V.sS }),
+    // inside, the view stays in the building they are in: it does not slip out through the door and jump back in at the next wall
+    room = car || eye1 ? null : houseAt({ x: V.fx3, y: V.fy3 }),
+    keep = (a, b, slide) => (room ? inRoom(room, a, b, slide) : b),
+    T1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: Math.min(H.y + V.sU, lid), z: H.z + Math.sin(yaw) * V.sS }),
+    // (and for a moment after stepping out, so that the door is no jump either)
+    P1 = keep(H, inGently(H, T1, !snap && (room ? ((V.roomT = F.s), true) : F.s - (V.roomT ?? -9) < 0.6), rdt), true),
     B = { x: P1.x - d.x * V.sD, y: P1.y - d.y * V.sD, z: P1.z - d.z * V.sD },
-    open = clearTo(P1, B),
+    open = keep(P1, clearTo(P1, B)),
     // under a ceiling, looking down brings it closer, but not into the person's back
     under = d.y < 0 && !car ? Math.max(FIELD.nearIn, (lid - P1.y) / -d.y) : Infinity,
     far = eye1
       ? 0
       : Math.min(under, Math.hypot(open.x - P1.x, open.y - P1.y, open.z - P1.z), STAGE && F.ride ? homeBack(V.sD) : thingsBehind(P1, d, V.sD, yaw));
   // it comes closer at once, and goes back out gently
-  V.back = snap || eye1 || far < V.back ? far : Math.min(far, V.back + rdt * 14);
-  const P2 = { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back };
+  // (inside, past a shelf or a doorpost, it comes closer quickly instead: the outer walls hold it in any case)
+  V.back = snap || eye1 ? far : far < V.back ? (room ? Math.max(far, V.back - rdt * FIELD.easeIn[1]) : far) : Math.min(far, V.back + rdt * 14);
+  const P2 = keep(P1, { x: P1.x - d.x * V.back, y: P1.y - d.y * V.back, z: P1.z - d.z * V.back });
   // looking up or going downhill, it slides along the ground, gently over bumps
   const low = hAt(clamp(P2.x, 0, W), clamp(P2.z, 0, W)),
     lift = eye1 ? 0 : Math.max(0, low + 2.6 - P2.y);
@@ -1549,6 +1559,33 @@ function clearTo(a, b) {
       const t = wallHit(a.x, a.z, (b.x - a.x) / h, (b.z - a.z) / h, h + 1.2, q, true);
       if (t < h + 1.2 && lerp(a.y, b.y, t / h) < hAt(q.x, q.y) + q.h + 1) k = Math.min(k, Math.max(0, t - 1.2) / h);
     }
+  return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) };
+}
+// Inside, the spot over the shoulder moves over quickly where a wall or a shelf pushes it, and does not jump
+function inGently(H, T, on, rdt) {
+  const o = (V.p1 = V.p1 || { x: 0, y: 0, z: 0 }),
+    e = on ? 1 - Math.exp(-rdt * FIELD.easeIn[0]) : 1;
+  for (const c of ['x', 'y', 'z']) o[c] += (T[c] - H[c] - o[c]) * e;
+  return { x: H.x + o.x, y: H.y + o.y, z: H.z + o.z };
+}
+// As far from a toward b as stays inside the outer walls of a building, a little off them
+function inRoom(h, a, b, slide) {
+  const A = inPlan(h.b, { x: a.x, y: a.z }),
+    B = inPlan(h.b, { x: b.x, y: b.z });
+  if (slide) {
+    // the spot over the shoulder slides along the wall instead of falling back on the head
+    const lim = (c, half) => Math.max(0.1, half - FIELD.wallIn, Math.abs(A[c])),
+      q = spotIn(h.b, clamp(B.u, -lim('u', h.w), lim('u', h.w)), clamp(B.v, -lim('v', h.d), lim('v', h.d)));
+    return { x: q.x, y: b.y, z: q.y };
+  }
+  let k = 1;
+  for (const [c, half] of [
+    ['u', h.w],
+    ['v', h.d],
+  ]) {
+    const lim = Math.max(0.1, half - FIELD.wallIn, Math.abs(A[c])); // someone with their back to the wall: no further out than they are
+    if (Math.abs(B[c]) > lim && B[c] !== A[c]) k = Math.min(k, clamp((Math.sign(B[c]) * lim - A[c]) / (B[c] - A[c]), 0, 1));
+  }
   return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k) };
 }
 // How high the view may be: just under the ceiling of the room, or of the garage at home while the truck backs out

@@ -306,9 +306,11 @@ function searchSpot(m, s, dt) {
     here[k] = (1 + (lot(s.h.i, s.k + 90) < 0.35 ? 1 : 0)) * (k === 'ammo' ? 2 : 1); // magazines are small
   }
   const total = Object.values(here).reduce((a, b) => a + b, 0),
-    haul = takeSome(t, stock ? { ...here } : here, {}),
+    // by hand, nothing is taken yet: it waits in the thing until someone chooses (loot.js). At a place with a stock it stays in the stock until then
+    haul = S.choose ? {} : takeSome(t, stock ? { ...here } : here, {}),
     took = Object.values(haul).reduce((a, b) => a + b, 0);
-  if (total && !took) {
+  if (S.choose && total) (room.left = room.left || {})[s.k] = { ...here };
+  if (!S.choose && total && !took) {
     F.ransack = false;
     H.full = true;
     tell('There is something here, but nobody can carry any more.');
@@ -322,6 +324,7 @@ function searchSpot(m, s, dt) {
   H.n++;
   const found = foundWords(haul);
   let say = found ? `Found ${found} in the ${name}.` : `Nothing in the ${name}.`;
+  if (S.choose && total) say = m === lead() ? '' : `${first(m.id)} found something in the ${name}.`;
   if (took && who === 'lived') {
     const o = G.towns.find(q => q.id === s.h.b.at);
     if (o) o.trust = Math.max(0, o.trust - HANDS.home);
@@ -332,10 +335,13 @@ function searchSpot(m, s, dt) {
     room.read = true;
     say = (s.h.b.at === 'TRUCKSTOP' && deskOfRi(t)) || papers(t, `the ${name} in the ${houseName(s.h)}`) || say;
   }
-  tell(say);
+  if (say) tell(say);
+  if (S.choose && total && m === lead()) houseOpen(s.h, s.k);
   if (!spotsLeft(s.h).length) {
     F.ransack = false;
-    sumRoom(s.h.i);
+    // by hand it is written up when they leave, once they have chosen
+    if (!S.choose) sumRoom(s.h.i);
+    else if (!F.loot && houseSpots(s.h).length) houseOpen(s.h);
   }
 }
 // Written up when they leave a building or finish with it
@@ -350,7 +356,8 @@ function sumRoom(i) {
     all = !spotsLeft(h).length,
     stock = own === 'stock' && G.stock[h.b.at],
     empty = stock && !Object.values(stock).some(v => v > 0),
-    got = foundWords(haul);
+    got = foundWords(haul),
+    left = S.choose ? foundWords(houseLeft(h)) : '';
   observe(F.t, {
     ...(stock ? { kind: 'place', id: h.b.at, v: empty ? 'empty' : loadWords(stock) || 'some left' } : { kind: 'fact' }),
     x: h.b.x,
@@ -358,7 +365,8 @@ function sumRoom(i) {
     say: got ? 'LOADED AT' : 'NOTHING AT',
     text:
       `Searched ${all ? '' : 'part of '}${stock && placeOne(h) ? pl.name : `the ${houseName(h)} at ${pl.name}`}. ` +
-      (got ? `Took ${got}.` : 'Nothing worth taking.') +
+      (got ? `Took ${got}.` : left ? 'Took nothing.' : 'Nothing worth taking.') +
+      (left ? ` Left there: ${left}.` : '') +
       (H.stole ? ' People live there, and they will not forget it.' : '') +
       (H.full ? ' There is more than we could carry.' : ''),
   });
@@ -804,10 +812,18 @@ function handsNear() {
   cabinHands(L, h, hot, add);
   wildHands(L, hot, add);
   if (h && !hot)
-    for (const s of spotsLeft(h)) {
-      const d = Math.min(dist(L, s.stand), boxD(s.box, L));
+    for (const s of [...spotsLeft(h), ...(S.choose ? houseSpots(h) : [])]) {
+      const d = Math.min(dist(L, s.stand), boxD(s.box, L)),
+        again = G.rooms[h.i].done.includes(s.k);
       if (d < HANDS.reach * 0.8 && !within2(h, inPlan(h.b, L), inPlan(h.b, s.stand)))
-        (add('spot', `Search the ${THINGS[s.kind].name}${ownerOf(h) === 'lived' ? ". This is someone's home" : ''}`, s, d, HANDS.look, () => {}),
+        (add(
+          'spot',
+          `${again ? 'Go through' : 'Search'} the ${THINGS[s.kind].name}${again ? ' again' : ''}${S.choose ? ' (hold E)' : ''}${ownerOf(h) === 'lived' ? ". This is someone's home" : ''}`,
+          s,
+          d,
+          again ? HANDS.body.again : HANDS.look,
+          () => {},
+        ),
           (A[A.length - 1].spot = s));
     }
   if (!h)
@@ -907,7 +923,7 @@ function handsDo(what) {
 function handsStep(L, moving, dt) {
   const h = !F.ride && houseAt(L);
   for (const i in F.rooms) if (!h || h.i !== +i) sumRoom(i);
-  if (F.ransack && (!h || F.hot() || !spotsLeft(h).length)) F.ransack = false;
+  if (F.ransack && (!h || F.hot() || !spotsLeft(h).length || F.loot)) F.ransack = false;
   if (F.ransack && !moving) ransackStep(L, h, dt);
   for (const c of G.charges) {
     const tr = c.tr && G.trucks.find(q => q.id === c.tr);
@@ -925,6 +941,20 @@ function handsStep(L, moving, dt) {
   if (D.foe) return knifeStep(L, D, dt);
   L.low = !['door', 'folk', 'frisk'].includes(D.do) && D.do !== 'spot';
   if (D.spot) {
+    if (S.choose && !(F.tend || D.tap)) {
+      // E was let go
+      D.spot.look = 0;
+      F.deed = null;
+      return;
+    }
+    if (G.rooms[D.spot.h.i].done.includes(D.spot.k)) {
+      // gone through before: only opened again
+      D.at += dt / HANDS.body.again;
+      if (D.at < 1) return;
+      F.deed = null;
+      houseOpen(D.spot.h, D.spot.k);
+      return;
+    }
     searchSpot(L, D.spot, dt);
     D.at = D.spot.look;
     if (!D.spot.look) F.deed = null;

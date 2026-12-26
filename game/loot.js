@@ -3,6 +3,9 @@
 // What the body has is b.kit, as it always was. Where each thing lies (pockets, pouches, pack) is worked out from that, like layout() does for your own people.
 // Nothing changes hands by itself: bodyTake moves one thing into someone's squares, bodyWear puts it on, bodyLeave lays one of yours down.
 // The automatic player still sends everyone through the bodies at once (F.strip, search in fight.js).
+// A desk, a shelf or a cupboard is gone through the same way (Brad, Dec 26, 2026): what a search finds waits in it, in G.rooms[i].left by the number of the thing,
+// and F.loot is then { house, open }: each thing that was searched and holds something is one bag. S.choose off: searchSpot in hands.js takes it all at once, as it did.
+S.choose = true;
 
 // As it is called once it is yours. The first of their radios stays tuned to their traffic, the next are worth more as radios
 const bodyAs = k => (k === 'rad' ? (G.camp.scanner || G.teams.some(q => q.bag.scanner) ? 'found' : 'scanner') : k),
@@ -16,6 +19,61 @@ const bodyAs = k => (k === 'rad' ? (G.camp.scanner || G.teams.some(q => q.bag.sc
     const L = lead();
     return (L && !F.ride && F.bodies.filter(b => b.foe && !b.empty && bodyReach(L, b)).sort((a, b) => dist(a, L) - dist(b, L))[0]) || null;
   };
+// ---- Things in a building ----
+const SPOT_AS = { ham: 'found', frs: 'foundf' },
+  lootAs = (b, k) => (b.house ? SPOT_AS[k] || k : bodyAs(k)),
+  lootKit = (b, at) => (b.house ? houseKit(b.house, +String(at).slice(1)) : b.kit),
+  houseSpots = h => h.spots.filter(s => Object.values(houseKit(h, s.k)).some(n => n > 0)),
+  lootEmpty = b => (b.house ? !houseSpots(b.house).length : !bodyKeys(b).length);
+// What still lies in one thing. At a place with a stock it is never more than the place has left
+function houseKit(h, sk) {
+  const room = G.rooms[h.i],
+    o = room && room.left && room.left[sk],
+    st = ownerOf(h) === 'stock' && G.stock[h.b.at];
+  if (!o) return {};
+  if (st) for (const k in o) o[k] = Math.min(o[k], Math.max(0, Math.floor(st[k] || 0)));
+  return o;
+}
+function houseLeft(h) {
+  const all = {};
+  for (const s of houseSpots(h)) for (const [k, n] of Object.entries(houseKit(h, s.k))) if (n > 0) all[k] = (all[k] || 0) + n;
+  return all;
+}
+// sk: the thing that was just searched, which stands open
+function houseOpen(h, sk) {
+  const b = (h.loot = h.loot || { house: h, open: {} });
+  if (sk !== undefined) {
+    b.open['s' + sk] = true;
+    b.last = sk;
+  }
+  F.look = null;
+  F.loot = b;
+}
+function houseLayout(b, p) {
+  const grids = [],
+    put = [];
+  for (const s of houseSpots(b.house)) {
+    const at = 's' + s.k,
+      kit = houseKit(b.house, s.k),
+      name = THINGS[s.kind].name,
+      g = newGrid({ at, name: name[0].toUpperCase() + name.slice(1), kind: s.kind, size: [6, 40] });
+    for (const k of Object.keys(kit).sort()) {
+      const as = lootAs(b, k),
+        [w, h] = sizeOf(as, p);
+      for (let n = w ? kit[k] : 0; n > 0; n--) {
+        const q = findIn(g, w, h);
+        if (!q) break;
+        fillAt(g, q.x, q.y, q.w, q.h);
+        put.push({ k, as, at, ...q });
+      }
+    }
+    g.h = Math.max(1, ...put.filter(q => q.at === at).map(q => q.y + q.h));
+    g.size = [g.w, g.h];
+    g.rows.length = g.h;
+    grids.push(g);
+  }
+  return { grids, put };
+}
 // What on them holds things. worn is not a bag: it is what they have on and in their hands, and is as long as it needs to be
 function bodyBags(b) {
   const k = b.kit,
@@ -32,7 +90,8 @@ const BODY_IN = { meds: ['aidbag', 'pockets', 'pack'], food: ['pack', 'pockets']
   BODY_SMALL = ['vest', 'belt', 'pockets', 'pack', 'aidbag'],
   bodyWorn = k => !!(WEAPONS[k] || WEARS[k] || k === 'vest' || k === 'soft' || k === 'uni');
 // grids: each bag with its squares. put: every single thing, { k (in b.kit), as (once it is yours), at, x, y, w, h, r }
-function bodyLayout(b) {
+function bodyLayout(b, p) {
+  if (b.house) return houseLayout(b, p);
   const grids = bodyBags(b).map(g => newGrid({ ...g, size: g.at === 'worn' ? [8, 40] : g.size })),
     put = [],
     who = { weapon: b.w && WEAPONS[b.w] ? b.w : 'ak' };
@@ -66,7 +125,8 @@ function bodyStart(tap) {
   return true;
 }
 function bodyStep(L, moving, dt) {
-  if (F.loot && (!F.bodies.includes(F.loot) || F.hot() || F.ride || L.down || dist(L, F.loot) > HANDS.body.reach * 1.6)) bodyShut();
+  const o = F.loot;
+  if (o && (F.hot() || F.ride || L.down || (o.house ? houseAt(L) !== o.house : !F.bodies.includes(o) || dist(L, o) > HANDS.body.reach * 1.6))) bodyShut();
   const b = F.look;
   if (!b) return;
   if (!(F.tend || b.tap) || moving || F.hot() || F.ride || L.down || !F.bodies.includes(b) || b.empty || !bodyReach(L, b)) {
@@ -97,7 +157,7 @@ function bodyOpen(b) {
 function bodyShut() {
   const b = F.loot;
   F.loot = null;
-  if (!b) return;
+  if (!b || b.house) return; // a building is written up when they leave it (sumRoom)
   if (!bodyKeys(b).length) b.empty = true;
   // what was taken is told once they are done with this one. Looking again and taking nothing is not worth a word
   if (b.told && !Object.values(F.haul).some(n => n > 0)) Object.assign(F, { searched: 0, looked: [], left: {} });
@@ -112,15 +172,33 @@ function bodyLeft() {
   }
   F.looked = F.loot ? [F.loot] : [];
 }
-const bodyGot = (b, k) => {
-  b.kit[k]--;
-  F.haul[k] = (F.haul[k] || 0) + 1;
-  if (WEARS[bodyAs(k)]) knowWear(bodyAs(k));
-};
+function bodyGot(b, k, at) {
+  lootKit(b, at)[k]--;
+  if (WEARS[lootAs(b, k)]) knowWear(lootAs(b, k));
+  if (!b.house) return void (F.haul[k] = (F.haul[k] || 0) + 1);
+  const h = b.house,
+    sk = +String(at).slice(1),
+    room = G.rooms[h.i],
+    H = (F.rooms[h.i] = F.rooms[h.i] || { h, haul: {}, n: 0 }),
+    own = ownerOf(h);
+  H.haul[k] = (H.haul[k] || 0) + 1;
+  H.n = H.n || 1;
+  if (own === 'stock' && G.stock[h.b.at][k] > 0) G.stock[h.b.at][k]--;
+  room.took = room.took || [];
+  if (own === 'lived' && !room.took.includes(sk)) {
+    // once for each cupboard, as it was when everything in it was taken at once
+    room.took.push(sk);
+    const o = G.towns.find(q => q.id === h.b.at);
+    if (o) o.trust = Math.max(0, o.trust - HANDS.home);
+    H.stole = true;
+    tell('The people who live here saw you take it.');
+  }
+}
 // One thing from the body into p's squares. to: { at, x, y, r }, or nothing for wherever it fits on p. Returns words when it cannot be done
-function bodyTake(t, p, b, k, to) {
-  if (!(b.kit[k] > 0)) return 'It is not there any more.';
-  const as = bodyAs(k),
+// bag: which of its bags, where a bag has things of its own (a building's)
+function bodyTake(t, p, b, k, to, bag) {
+  if (!(lootKit(b, bag)[k] > 0)) return 'It is not there any more.';
+  const as = lootAs(b, k),
     [a, c] = sizeOf(as, p),
     grids = layout(t).on[p.id].grids;
   let at = null;
@@ -139,13 +217,14 @@ function bodyTake(t, p, b, k, to) {
   p.spots.push({ k: as, ...at });
   if (HAULS.includes(as)) t.carry[as] = (t.carry[as] || 0) + 1;
   else t.bag[as] = (t.bag[as] || 0) + 1;
-  bodyGot(b, k);
+  bodyGot(b, k, bag);
   return null;
 }
 // Straight from the body onto p: armor for someone who has none, a long gun for someone with a pistol or nothing, anything else that is worn
-function bodyWear(t, p, b, k, slot) {
-  if (!(b.kit[k] > 0)) return 'It is not there any more.';
-  const kit = b.kit;
+function bodyWear(t, p, b, k, slot, at) {
+  const kit = lootKit(b, at);
+  if (!(kit[k] > 0)) return 'It is not there any more.';
+  if (b.house && !WEARS[k]) return 'Put it in a pack. Weapons and armor are changed over at camp.';
   if (k === 'vest' || k === 'soft') {
     if (p.armor > 0) return `${first(p.id)} has armor on already.`;
     p.armor = kit.left;
@@ -172,7 +251,7 @@ function bodyWear(t, p, b, k, slot) {
     t.bag[k]--;
     return no;
   }
-  bodyGot(b, k);
+  bodyGot(b, k, at);
   return null;
 }
 // One of yours laid down by the body. thing: as layout() put it
@@ -188,6 +267,20 @@ function bodyLeave(t, p, b, thing) {
   else {
     t.carry[k]--;
     if (p.pack[k] > 0) p.pack[k]--;
+  }
+  if (b.house) {
+    // into the thing that was opened last
+    const h = b.house,
+      room = G.rooms[h.i],
+      sk = b.last ?? (houseSpots(h)[0] || h.spots[0]).k,
+      was = Object.keys(SPOT_AS).find(i => SPOT_AS[i] === k) || k,
+      H = F.rooms[h.i];
+    room.left = room.left || {};
+    // counted in first, so that what the place has left does not cut it off
+    if (ownerOf(h) === 'stock') G.stock[h.b.at][was] = (G.stock[h.b.at][was] || 0) + 1;
+    (room.left[sk] = room.left[sk] || {})[was] = (room.left[sk][was] || 0) + 1;
+    if (H && H.haul[was] > 0) H.haul[was]--;
+    return null;
   }
   b.kit[k] = (b.kit[k] || 0) + 1;
   b.empty = false;
