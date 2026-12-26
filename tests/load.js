@@ -32,6 +32,7 @@ const fs = require('fs'),
       'named.js',
       'family.js',
       'living.js',
+      'groups.js',
       'range.js',
     ],
   }; // files that need each other

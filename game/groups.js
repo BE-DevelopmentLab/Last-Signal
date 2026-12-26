@@ -53,7 +53,7 @@ function fitGroups(g) {
   g.known.offers = g.known.offers || {};
 }
 
-const groupOf = id => G.groups.find(g => g.id === id),
+const grpOf = id => G.groups.find(g => g.id === id),
   liveGroups = () => G.groups.filter(g => !g.over),
   groupIn = town => liveGroups().find(g => g.town === town),
   members = g => g.people.map(P).filter(p => p && p.st === 'ok'),
@@ -225,7 +225,7 @@ Object.assign(GOAL_TASK, {
     return true;
   },
   glead(t, k, dt) {
-    const g = groupOf(k.to);
+    const g = grpOf(k.to);
     if (!g || g.over) return say_(t, 'warn', 'That group is no more.');
     if (ledBy(g)) return say_(t, 'warn', `Someone already leads the ${g.name}.`);
     if (dist(g, t) > GROUPS.near) return waited(t, k, dt, 90) ? say_(t, 'warn', `Could not find the ${g.name}. They are not where we thought.`) : false;
@@ -246,7 +246,7 @@ Object.assign(GOAL_TASK, {
     return true;
   },
   gdeliver(t, k) {
-    const g = groupOf(k.to);
+    const g = grpOf(k.to);
     if (g && !g.over && !ledBy(g) && dist(g, t) < 380) {
       groupTake(g, k.task);
       groupNews(g, t);
@@ -299,7 +299,7 @@ function groupHeard(o, t, when) {
     G.known.down = G.known.down || {};
     G.known.down[o.post] = when;
   } else {
-    const g = groupOf(o.id);
+    const g = grpOf(o.id);
     if (!g) return;
     if (o.k === 'new') {
       delete K[o.town];
@@ -428,7 +428,7 @@ function groupFree(g, t) {
     g.radio = k;
   } else if (k && t.radio === k && !leads(t).length) g.radio = k;
   Object.assign(g, { x: t.x, y: t.y, led: null, had: null, key: t.key, sched: [...(t.sched || [])], charge: Math.max(g.charge, 60) });
-  groupTake(g, { kind: 'home', ...groupHome(g) });
+  groupTake(g, { ...groupHome(g), kind: 'home' });
 }
 // Whoever led them is gone. For now they go home; later steps decide whether they carry on, scatter or go silent
 function groupsOrphaned(t) {
@@ -511,7 +511,11 @@ function convoyCost(at, n) {
 function groupsStep(dt) {
   if (!G.groups || !liveGroups().length) return;
   grp(() => {
-    for (const g of liveGroups()) groupStep(g, dt);
+    for (const g of liveGroups()) {
+      groupStep(g, dt);
+      // while camp hears them, it knows where they are
+      if (g.net && !g.over && !ledBy(g)) groupNow(g);
+    }
   });
 }
 function groupStep(g, dt) {
@@ -526,7 +530,7 @@ function groupStep(g, dt) {
   const k = g.task;
   if (!k) {
     g.still = 1;
-    if (!home) groupTake(g, { kind: 'home', ...groupHome(g) });
+    if (!home) groupTake(g, { ...groupHome(g), kind: 'home' });
     return;
   }
   if (g.hide > G.t) {
@@ -566,7 +570,7 @@ function groupStep(g, dt) {
   g.work += dt;
   if (!GROUP_DO[k.kind](g, k, dt) || g.over) return;
   if (k.kind === 'home') g.task = null;
-  else groupTake(g, { kind: 'home', ...groupHome(g) });
+  else groupTake(g, { ...groupHome(g), kind: 'home' });
 }
 // They note soldiers they see, and soldiers may see them. Returns true when that ended what they were doing
 function soldiersNear(g, dt) {
@@ -611,7 +615,7 @@ function groupSeen(g, by) {
   dispatch(g, 300, 'search', rr(6, 20));
   if (!groupCheck(g)) return true;
   gnote(g, { kind: 'fact', tone: 'bad', x: g.x, y: g.y, say: 'SEEN AT', text: `Soldiers saw us near ${at}. We scattered, and are making for home.${lost}` });
-  groupTake(g, { kind: 'home', ...groupHome(g) });
+  groupTake(g, { ...groupHome(g), kind: 'home' });
   return true;
 }
 // What each order comes to, once they are there. Each returns true when it is finished
@@ -793,4 +797,4 @@ function groupsTick() {
   });
 }
 // What camp can tell about reaching a group, from what it last heard: 'net', 'code' (they do not have today's), 'led' or 'out'
-const groupReach = g => (g.rep.led ? 'led' : g.rep.over ? 'over' : G.t - g.rep.t <= GROUPS.net + 1 ? 'net' : g.rep.key !== G.key ? 'code' : 'out');
+const groupReach = g => (g.rep.led ? 'led' : g.rep.over ? 'over' : g.rep.key !== G.key ? 'code' : G.t - g.rep.t <= GROUPS.net + 1 ? 'net' : 'out');

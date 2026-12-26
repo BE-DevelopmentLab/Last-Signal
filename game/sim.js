@@ -187,6 +187,7 @@ function newGame(seed) {
   fitNamed(G);
   fitKin(G);
   fitLiving(G);
+  fitGroups(G);
   log(
     'info',
     'Dawn, October 25. The six of your family, a beat-up military radio that a National Guard unit left in its wreck, two walkie-talkies and food for three days. Somewhere on the ridges the enemy is listening.',
@@ -217,6 +218,7 @@ function fitGame(g) {
   if (g.law && g.towns) fitNamed(g);
   if (g.law && g.towns) fitKin(g);
   if (g.law && g.towns) fitLiving(g);
+  if (g.law && g.towns) fitGroups(g);
 }
 // Games saved before October 2030 at Flag Pond were played in an invented valley, 8 km across. Everything on that map moves with the
 // place it was nearest to, so a camp stays in its hollow and a team at the store stays at the store. The invented towns took the names of the real ones
@@ -1612,7 +1614,7 @@ function sendRunner(t, ks, o) {
 
 // ---------- People and groups ----------
 const leads = t => t.people.map(P).filter(core),
-  room = t => leads(t).reduce((s, p) => s + TUNE.followers + (knows(p, 'soldier') ? 2 : 0), 0) - (t.people.length - leads(t).length);
+  room = t => leads(t).reduce((s, p) => s + TUNE.followers + (knows(p, 'soldier') ? 2 : 0), 0) - t.people.filter(i => P(i).vol && !P(i).group).length; // a group comes whole: groups.js
 function rename(t) {
   const id = leads(t)[0].id.toUpperCase();
   if (t.id === id) return;
@@ -1765,6 +1767,7 @@ function endGroup(t) {
     return false;
   }
   if (t.truck) parkTruck(t);
+  groupsOrphaned(t); // a group that walked with them goes its own way
   for (const i of t.people) {
     const p = P(i);
     p.st = 'home';
@@ -1823,6 +1826,7 @@ function deliver(t, face, quiet) {
     if (e.cap) capHeard(e.cap);
     if (e.named) namedHeard(e.named, t, e.t);
     if (e.band) bandHeard(e.band, e);
+    if (e.group) groupHeard(e.group, t, e.t);
     if (e.key_ != null) gotKey(e.key_, 'in their own codebook');
     if (e.text && !quiet) {
       log(e.tone || 'info', `${t.id}: ${e.text}${G.t - e.t > 30 ? ' (' + ago(e.t) + ')' : ''}`, e.x ? e : t);
@@ -3288,6 +3292,7 @@ function newKey(name, cipher, key, later) {
 }
 // Six in the morning: everyone who has the list moves to the next key on it
 function keyDay() {
+  groupKeyDay();
   for (const t of G.teams) {
     if (!t.ahead && !atCamp(t) && t.sched && t.sched.length) t.key = t.sched.shift();
     t.ahead = false; // whoever turned to it early because of the jamming is on it already
@@ -3838,6 +3843,7 @@ function step(dt) {
   if (G.over) return;
   livingStep(dt);
   if (G.over) return;
+  groupsStep(dt);
   jobStep();
   G.acc = (G.acc || 0) + dt;
   if (G.acc >= 5) {
@@ -3848,6 +3854,7 @@ function step(dt) {
     hoursStep();
     goalStep(5);
     kinStep();
+    groupsTick();
     for (const t of G.teams) {
       if (t.obs.length) tryReport(t);
     }
