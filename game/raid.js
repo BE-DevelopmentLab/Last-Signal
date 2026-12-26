@@ -174,6 +174,7 @@ function raidHeld() {
   const r = G.raid,
     E = G.en;
   r.state = 'held';
+  kinNote('raid');
   F.pack = false;
   unload(F.t);
   for (const k of ['rep', 'scanner', 'decoy']) while (F.t.bag[k] > 0 && atCamp(F.t)) pack(F.t, k, false);

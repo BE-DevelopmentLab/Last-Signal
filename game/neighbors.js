@@ -662,6 +662,7 @@ const reply = text => {
 function campWord(p) {
   const C = TALK.camp,
     v = p.mood ?? 65;
+  if (mourns(p)) return oneOf(KIN.mourning);
   return oneOf(p.wound ? C.wound : v < 35 ? C.low : v < 70 ? C.fair : C.good);
 }
 // What there is to say to them, as [what, how it reads]

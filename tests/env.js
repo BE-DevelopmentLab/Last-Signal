@@ -42,6 +42,7 @@ chromium.launch = async o => {
   b.newPage = async q => {
     const p = await page(q);
     await p.addInitScript(() => {
+      window.__kin = false; // nor on somebody at camp who wants a word
       window.__sky = 'fair'; // so that no test depends on the weather. ?weather= in the address goes first
       const f = Element.prototype.requestPointerLock;
       Element.prototype.requestPointerLock = function () {
