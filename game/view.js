@@ -128,7 +128,21 @@ const LU = {
   uB: vecs(LAMPS, () => new THREE.Vector4()),
   uC: vecs(LAMPS, () => new THREE.Vector3()),
   uT: vecs(STEMS, () => new THREE.Vector3()),
+  // snow that lies: how deep in the valley and on the crests. uRoom, uTurn: the building your people are in, where none lies
+  uSnow: { value: new THREE.Vector2() },
+  uRoom: { value: new THREE.Vector4() },
+  uTurn: { value: new THREE.Vector4() },
 };
+// Snow settles on whatever looks up. Nothing of this is worked out while there is none
+const SNOW_HEAD = `uniform vec2 uSnow; uniform vec4 uRoom, uTurn;
+float snowOn(vec3 p) { vec2 u = p.xz - uRoom.xy; u = vec2(u.x * uTurn.x - u.y * uTurn.y, u.x * uTurn.y + u.y * uTurn.x);
+  return uTurn.w > 0. && abs(u.x) < uRoom.z && abs(u.y) < uRoom.w ? 0. : mix(uSnow.x, uSnow.y, clamp((p.y - ${SKY.snow.low}.) / ${SKY.snow.high - SKY.snow.low}., 0., 1.)); }\n`,
+  SNOW_WHITE = 'vec3(.78, .82, .88)',
+  // roofs, cars, stones, stacks of wood
+  SNOW_FLAT = `if (uSnow.y > 0.) { vec3 sn = normalize(cross(dFdx(vFW), dFdy(vFW))); float sd = snowOn(vFW), sw = sin(vFW.x * .9 + vFW.y) * sin(vFW.z * 1.1) * .12; diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, smoothstep(.42, .7, sn.y + sw) * smoothstep(.06, .4, sd + sw) * .94); }\n`,
+  // each spray of leaves and blade by itself, and trunks on the side the wind blew from. Kept short, because leaves are drawn many times over
+  SNOW_PLANT = `if (uSnow.y > 0.) { float sd = mix(uSnow.x, uSnow.y, clamp((vFW.y - ${SKY.snow.low}.) / ${SKY.snow.high - SKY.snow.low}., 0., 1.)); diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_WHITE}, smoothstep(.05, .75, sd) * (vRnd > 1.5 ? .08 + .5 * step(.3, vBase.x - vFW.x) : .2 + .62 * fract(vRnd * 17.3))); }\n`,
+  snowKind = key => (key === 'ground' ? '' : /^plant/.test(key) ? SNOW_PLANT : /^(plain|build|buildflat|rock|stdglb|stdobj2)$/.test(key) ? SNOW_FLAT : null);
 const LIT_HEAD = `uniform int uN; uniform float uFoot, uDark; uniform vec4 uA[${LAMPS}], uB[${LAMPS}]; uniform vec3 uC[${LAMPS}], uT[${STEMS}]; varying vec3 vFW;\n`;
 const LIT = `if (uFoot > 0.) { vec3 add = vec3(0.), n = normalize(cross(dFdx(vFW), dFdy(vFW)));
   for (int i = 0; i < ${LAMPS}; i++) { if (i >= uN) break; vec3 L = uA[i].xyz - vFW; if (uB[i].w <= 0.) continue; float d = length(L), a = max(0., 1. - d / uA[i].w); if (a <= 0.) continue; a *= a; float c = uB[i].z < -.9 ? 1. : smoothstep(uB[i].z - .06, uB[i].z + .05, dot(normalize(-L.xz + 1e-4), uB[i].xy)); if (c <= 0.) continue;
@@ -136,6 +150,7 @@ const LIT = `if (uFoot > 0.) { vec3 add = vec3(0.), n = normalize(cross(dFdx(vFW
     add += uC[i] * uB[i].w * a * c * (.3 + .7 * max(dot(n, L / d), n.y * .75)); }
   gl_FragColor.rgb = gl_FragColor.rgb * uDark + diffuseColor.rgb * add; }`;
 function lit(mat, key, o = {}) {
+  const snow = snowKind(key);
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, LU, o.uniforms || {});
     s.vertexShader =
@@ -149,9 +164,11 @@ function lit(mat, key, o = {}) {
         );
     s.fragmentShader =
       LIT_HEAD +
+      (snow == null ? '' : SNOW_HEAD) +
       (o.fhead || '') +
       s.fragmentShader
         .replace('#include <map_fragment>', '#include <map_fragment>\n' + (o.frag || ''))
+        .replace('#include <color_fragment>', '#include <color_fragment>\n' + (snow || ''))
         .replace('#include <tonemapping_fragment>', LIT + '\n#include <tonemapping_fragment>');
   };
   mat.customProgramCacheKey = () => 'lit' + key;

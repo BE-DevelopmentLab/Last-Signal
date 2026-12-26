@@ -70,22 +70,30 @@ const SKY = {
   hard: [0.4, 1], // how hard it comes down at its worst
   before: 5, // hours that clouds come in ahead of it
   haze: 0.75, // the most cloud on a dry day
+  // some fronts bring snow. odds: for the first front, the second and so on, the last one for all after it. deep: hours of the heaviest snow until it is ankle-deep, as deep as it gets
+  // stays: hours until most of it has melted again, in the valley and on the crests. low, high: those two in metres above the sea
+  snow: { odds: [0, 0.6, 0.6, 0.5], deep: 5, stays: [26, 80], low: 720, high: 1250, cold: 28, night: 0.5 }, // cold: °F while it falls. night: how much less of it melts in the dark
   dries: 7, // hours until wet ground is mostly dry
   // chance of fog in the morning, after a dry day and after rain. top: how high it reaches, in metres above the sea. The cabin stands at 922, Flag Pond at 698, the ledge above the gap at 1217
   fog: { dry: 0.25, damp: 0.7, top: [840, 990], edge: 70 },
   temp: { mean: 47, off: 5, fall: 0.3, front: 8, swing: 11, rain: 38, floor: 700, lapse: 1.1 }, // fall: a day. front: how much colder behind the rain. lapse: for each 100 m up
   // what it does, at its worst
-  sight: { rain: 0.3, fog: 0.3 }, // rain: how much shorter anyone sees. fog: the share that is left
+  sight: { rain: 0.3, snow: 0.4, fog: 0.3 }, // rain, snow: how much shorter anyone sees while it falls. fog: the share that is left
   quiet: 0.5, // how much less far steps, shots and voices carry in heavy rain
+  hush: [0.35, 0.15], // and in heavy snow, and over snow that lies
   nose: 0.5, // and how much worse a dog smells
   mud: 0.12, // how much slower everyone walks
+  wade: 0.2, // and in ankle-deep snow, away from roads. On roads half of that
+  plain: 1, // how much plainer boot prints are in ankle-deep snow
+  fills: 0.02, // how fast heavy snow covers prints, a minute
   soft: 0.3, // how much plainer boot prints are in wet ground once the rain has stopped
   wash: 0.027, // how fast heavy rain takes prints away, a minute
   gone: 0.08,
   shade: 0.75, // what clouds take from a solar panel
   forage: 0.35, // and heavy rain from hunting and gathering
-  indoors: 0.5, // from this much rain neighbors stay in
-  lose: { rain: 0.01, fog: 0.03 }, // chance a minute, added, that soldiers lose people out of their sight
+  buried: 0.45, // and ankle-deep snow
+  indoors: 0.5, // from this much rain or snow neighbors stay in
+  lose: { rain: 0.01, snow: 0.015, fog: 0.03 }, // chance a minute, added, that soldiers lose people out of their sight
   // people outdoors get cold: from 0 to 100, faster the colder it feels
   cold: {
     under: 42, // °F, as it feels, below which someone gets colder
@@ -96,6 +104,7 @@ const SKY = {
     roof: 14, // how close to a building they must stop to be in it, in metres
     leaves: 0.6, // how much of the rain comes through thick woods
     soaks: 1.2, // hours of heavy rain until they are wet through
+    flakes: 0.3, // how much of that heavy snow does
     dries: 6,
     most: 55, // as cold as anyone gets in dry clothes
     back: 5, // how much they get back in a mild hour
@@ -110,16 +119,21 @@ const SKY = {
     rain: 'It has begun to rain. Steps carry less far, and tracks wash out.',
     'heavy rain': 'It is raining hard. Nobody hears or sees far, and nobody stays dry.',
     fog: 'Fog lies in the low ground. Down there nobody sees far, soldiers included.',
+    snow: 'It has begun to snow. While it falls it covers your tracks. Once it stops, every step shows.',
+    'heavy snow': 'It is snowing hard. Nobody sees far, and prints fill in within the hour.',
+    clears: 'It has stopped snowing. From now on anyone who crosses open ground leaves a trail a child could follow.',
     stops: 'The rain has stopped. The ground is soft, and boots leave plain prints.',
   },
   // ?weather=rain in the address holds one kind, for a look at it
   force: {
-    clear: { rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0 },
-    cloudy: { rain: 0, cloud: 1, fog: 0, wind: 0.4, wet: 0 },
-    rain: { rain: 0.5, cloud: 1, fog: 0, wind: 0.4, wet: 1 },
-    storm: { rain: 1, cloud: 1, fog: 0, wind: 0.8, wet: 1 },
-    fog: { rain: 0, cloud: 0.3, fog: 1, wind: 0.05, wet: 0.4, top: 990 },
-    cold: { rain: 0, cloud: 0.05, fog: 0, wind: 0.3, wet: 0 },
+    clear: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0 },
+    cloudy: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 1, fog: 0, wind: 0.4, wet: 0 },
+    rain: { snow: 0, lie: 0, crest: 0, rain: 0.5, cloud: 1, fog: 0, wind: 0.4, wet: 1 },
+    storm: { snow: 0, lie: 0, crest: 0, rain: 1, cloud: 1, fog: 0, wind: 0.8, wet: 1 },
+    fog: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.3, fog: 1, wind: 0.05, wet: 0.4, top: 990 },
+    cold: { snow: 0, lie: 0, crest: 0, rain: 0, cloud: 0.05, fog: 0, wind: 0.3, wet: 0 },
+    snow: { snow: 0.8, lie: 0.75, crest: 1, rain: 0, cloud: 1, fog: 0, wind: 0.35, wet: 0, temp: 28 },
+    white: { snow: 0, lie: 0.9, crest: 1, rain: 0, cloud: 0.1, fog: 0, wind: 0.2, wet: 0, temp: 30 }, // the morning after
   },
 };
 // Killing without a sound: quiet.js. Distances in map metres, times in real seconds. None of the numbers are from Brad

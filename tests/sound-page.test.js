@@ -60,7 +60,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       },
       Math.round(s * 30),
     );
-  const STEPS = ['leaves', 'grass', 'gravel', 'hard', 'wood', 'water'],
+  const STEPS = ['leaves', 'grass', 'gravel', 'hard', 'wood', 'water', 'snow'],
     steps = H => H.filter(h => STEPS.includes(h.name)),
     mean = L => L.reduce((s, h) => s + h.v, 0) / (L.length || 1);
 

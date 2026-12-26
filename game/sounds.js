@@ -170,6 +170,15 @@ const { SOUNDS, soundOf } = (() => {
         return thump(a, rate, 0.4);
       },
     },
+    snow: {
+      // it packs together under the boot: a dull crunch without any clicks
+      n: 5,
+      make(rate, r) {
+        const a = grains(blank(rate, 0.36), rate, r, 60, heelToe, 500, 2400, 0.006);
+        mix(a, shaped(sift(hiss(rate, 0.34, r), rate, 'band', 900, 0.6), rate, roll), 0.6);
+        return thump(a, rate, 0.35);
+      },
+    },
     grass: {
       n: 5,
       make(rate, r) {
