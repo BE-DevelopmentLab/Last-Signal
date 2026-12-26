@@ -1255,6 +1255,7 @@ const HANDS = {
   pry: 5, // to get the boards off a door
   look: 2.6, // to go through a cupboard
   frisk: 3,
+  body: { reach: 14, again: 0.5 }, // how close to a body to go through it, and seconds to open one you have been through. The first look is FIELD.strip
   sab: 6,
   start: 9, // to get a car going that has stood for months
   handy: 0.6,

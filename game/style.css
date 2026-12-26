@@ -1449,7 +1449,8 @@ select[data-want] {
   color: #eef3ef;
   font-weight: 400;
 }
-button.kthing[data-thing] {
+button.kthing[data-thing],
+button.kthing[data-loot] {
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -1561,6 +1562,46 @@ button.kthing[data-thing] {
 }
 .kpick .row {
   flex-wrap: wrap;
+}
+.kcases {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.kcase {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  justify-items: start;
+  padding: 6px 8px;
+  background: #1a2523;
+  font-weight: 400;
+  text-align: left;
+}
+.kcase .kshape {
+  grid-row: 1 / 3;
+  justify-self: center;
+}
+.kcase b {
+  align-self: end;
+}
+.kcase small {
+  align-self: start;
+  color: var(--dim);
+  font-size: calc(11px * var(--text));
+}
+#kit .klid {
+  padding: 1px 6px;
+  font-weight: 600;
+}
+#kit .klid::after {
+  content: ' ▾';
+}
+.kside.kover {
+  box-shadow: inset 0 0 0 2px var(--accent, #ffe48a);
 }
 .kload {
   display: flex;
