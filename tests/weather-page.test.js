@@ -157,6 +157,19 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   });
   check('people leave prints, left and right', trail.n > 8 && trail.seen && trail.sides === 2, JSON.stringify(trail));
   await shot('10-prints');
+  const furrow = await ev(() => {
+    const L = lead(),
+      b = { x: L.x + 5, y: L.y + 4 },
+      n = SKYV.prints.list.length;
+    F.drag = { who: L.id, b };
+    for (let i = 0; i < 60; i++) {
+      b.x += 0.3;
+      bootPrints(true, weather());
+    }
+    F.drag = null;
+    return [SKYV.prints.list.length - n, SKYV.prints.list.filter(q => q.drag).length];
+  });
+  check('a body dragged along leaves a furrow', furrow[0] === furrow[1] && furrow[0] > 9 && furrow[0] < 16, furrow.join());
   await ev(() => sky('snow'));
   await shot('11-snow-falling');
   check('it snows', await ev(() => SKYV.rain.visible && wetU.wetFlake.value === 1));

@@ -431,7 +431,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - The first front always brings rain. About half of those after it bring snow, so it comes two or three times in twelve days, at the earliest around the third day. It lies for one to a few days, longest on the crests, and melts by day.
 - While it snows nobody sees or hears far, and prints fill in within the hour. Once it stops, prints are up to twice as plain and can be followed for much longer. So the time to move is while it falls.
 - Deep snow slows everyone, soldiers too, by up to 20 percent, half of that on roads. Foraging brings in less. It is cold, but snow wets people less than rain.
-- The ground, roofs, cars, rocks and trees turn white, and everyone you see on foot leaves boot prints. Steps crunch (a CC0 recording). `?weather=snow` shows it falling, `?weather=white` the clear morning after.
+- The ground, roofs, cars, rocks and trees turn white, and everyone you see on foot leaves boot prints. A body dragged away leaves a furrow, which so far is only to be seen: soldiers do not follow it. Steps crunch (a CC0 recording). `?weather=snow` shows it falling, `?weather=white` the clear morning after.
 - The careful automatic player won 17 of 80 games with snow and 13 of 80 without. Not in: snow on people's clothes, wheel tracks, ice on the creeks, and prints of soldiers you cannot see.
 
 **Climbing, the knife and how people carry themselves (Dec 24, 2026):** Brad sent two clips of another game and asked for improvements to "the stealth knife takedown and body mechanics and obstacles clearance". Numbers and details are Claude's choice (`OVER` in `data.js`).

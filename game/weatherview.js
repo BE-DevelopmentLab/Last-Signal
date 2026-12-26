@@ -7,7 +7,7 @@ const DROPS = {
   fall: 46, // metres a second, in map metres
   // near: how much smaller the space is that flakes fill, so that there are more of them
   flake: { fall: 7, drift: 16, size: 0.09, near: 0.62 }, // snow: how fast it comes down, how far strong wind carries it and half the width of one
-  prints: { most: 700, side: 0.6, long: 1.5, wide: 0.62, buried: 50 }, // boot prints. buried: seconds until heavy snow has filled one
+  prints: { most: 700, side: 0.6, long: 1.5, wide: 0.62, buried: 50, drag: [1.3, 2.6, 2.2] }, // boot prints. drag: how often a body pulled along marks the snow, and how wide and long each mark is. buried: seconds until heavy snow has filled one
   flash: [18, 60], // seconds between two flashes in the worst of it
   murk: { foot: 300, clear: 60 }, // on foot: how far off things are gone in thick fog, and how close it begins
   sea: 72, // corners along each side of the sheet of fog that lies in the valley
@@ -137,6 +137,19 @@ function bootPrints(foot, w) {
     if (o.list.length > D.most) o.list.shift();
     o.fresh = true;
   }
+  // a body dragged along leaves a furrow
+  const b = F.drag && F.drag.b;
+  if (b && snowAt(b) > 0.2 && !wetAt(b.x, b.y) && !(OPEN.length && houseAt(b))) {
+    const was = SKYV.steps.get(b),
+      d = was ? dist(was, b) : 0;
+    if (!was || d > 12) SKYV.steps.set(b, { x: b.x, y: b.y });
+    else if (d > D.drag[0]) {
+      o.list.push({ x: b.x, y: b.y, h: Math.atan2(b.x - was.x, b.y - was.y), t: F.s, drag: 1 });
+      if (o.list.length > D.most) o.list.shift();
+      SKYV.steps.set(b, { x: b.x, y: b.y });
+      o.fresh = true;
+    }
+  }
   // new snow fills them, the oldest first
   while (o.list.length && (o.list[0].t > F.s || (w.snow > 0.1 && F.s - o.list[0].t > D.buried / w.snow))) {
     o.list.shift();
@@ -151,7 +164,8 @@ function bootPrints(foot, w) {
     q.position.set(s.x, hAt(s.x, s.y) + 0.12, s.y);
     q.quaternion.setFromUnitVectors(FXY, wetV.set(hAt(s.x - 1, s.y) - hAt(s.x + 1, s.y), 2, hAt(s.x, s.y - 1) - hAt(s.x, s.y + 1)).normalize());
     q.rotateY(s.h);
-    q.scale.set(D.wide, 1, D.long);
+    if (s.drag) q.scale.set(D.drag[1], 1, D.drag[2]);
+    else q.scale.set(D.wide, 1, D.long);
     q.updateMatrix();
     o.setMatrixAt(i, q.matrix);
   });
