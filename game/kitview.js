@@ -13,6 +13,9 @@ const KIT_NAME = {
     found: ['captured radio', 'captured radios', 'Worth parts, or a radio'],
     uni: ['uniform', 'uniforms', 'A soldier’s'],
     charge: ['explosive charge', 'explosive charges', 'Placed on foot with G, set off with T'],
+    nade: ['hand grenade', 'hand grenades', 'Thrown on foot with I, or put on the end of a tripwire'],
+    smoke: ['smoke grenade', 'smoke grenades', 'Thrown on foot with O, to get away behind'],
+    trip: ['tripwire', 'tripwires', 'Put up on foot with U. Needs a hand grenade or a charge on its end'],
     vest: ['plate vest', 'plate vests', 'Not worn, only carried'],
     arrows: ['bundle of arrows', 'bundles of arrows', 'Six arrows for a bow'],
     canr: ['rifle suppressor', 'rifle suppressors', 'Fits any rifle, but no shotgun or machine gun'],
@@ -33,6 +36,9 @@ const KIT_NAME = {
     vest: 'M7 4l2 3h6l2-3 2 5-1 11H6L5 9zM9 12h6v5H9z',
     uni: 'M8 4L3 8l3 4 1-1v9h10v-9l1 1 3-4-5-4-4 2z',
     charge: 'M4 10h14v10H4zM4 13h14M4 17h14M11 10V7a3 3 0 0 1 6 0M18.5 3v2M21 5l-1.5 1M21 8.5l-1.7-.6',
+    nade: 'M12 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM10 8V5h4v3M14 5l5 2 1 5M12 8v12M6 14h12',
+    smoke: 'M8 9h8v12H8zM10 9V6h4v3M8 13h8M8 17h8M11 3.5a2 2 0 0 1 3-1.5M16 5a2.5 2.5 0 0 1 4-1',
+    trip: 'M4 6v15M20 6v15M4 13c5 2 11 2 16 0M9 14.2v3.3M7.5 17.5h3v2.5h-3z',
     gun: 'M2 9h14l5 1v2h-9l-2 6H7l1-6H2z',
     sleeping: 'M4 9h16v8H4zM8 9v8M16 9v8M4 13a2 2 0 0 0 0-4',
     tentbag: 'M12 4L3 20h18zM12 10l-4 10M12 10l4 10',
@@ -197,13 +203,14 @@ function kitSuit(p, home) {
     return `<div class="krow"><h4>${name}: at camp${home ? '<button data-suit="1">Put it on</button>' : ''}</h4><p class="small dim">The plates are gone, so it stops no bullets.</p></div>`;
   return `<div class="krow"><h4>${name}: ${at[0] === '@' ? 'on its way to camp' : 'not found'}</h4>${at[0] === '@' ? '' : `<p class="small dim">${s.hint}</p>`}</div>`;
 }
-// Charges are packed one click at a time. When no more can go in, the next click puts them all back
-const moreCharge = t => G.camp.gear.charge > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR.charge.load);
-function kitCharges(t) {
-  const n = t.bag.charge || 0,
-    left = G.camp.gear.charge;
+const KIT_BANGS = ['charge', 'nade', 'smoke', 'trip'];
+// Charges, grenades and wires are packed one click at a time. When no more can go in, the next click puts them all back
+const moreBangs = (t, k) => G.camp.gear[k] > 0 && Object.values(layout(t).on).some(o => o.room >= GEAR[k].load);
+function kitBang(t, k) {
+  const n = t.bag[k] || 0,
+    left = G.camp.gear[k];
   return n || left
-    ? `<button class="kadd ${n ? 'on' : ''}" data-gear="charge" ${n || moreCharge(t) ? '' : 'disabled'} title="${KIT_NAME.charge[2]}. ${moreCharge(t) ? 'Click to pack one' : n ? 'Click to put them back' : 'No room for one'}">${kitIcon('charge')}<span>Explosive charges</span><b>${n ? `${n} packed` : left}</b></button>`
+    ? `<button class="kadd ${n ? 'on' : ''}" data-gear="${k}" ${n || moreBangs(t, k) ? '' : 'disabled'} title="${KIT_NAME[k][2]}. ${moreBangs(t, k) ? 'Click to pack one' : n ? 'Click to put them back' : 'No room for one'}">${kitIcon(k)}<span>${cap1(KIT_NAME[k][1])}</span><b>${n ? `${n} packed` : left}</b></button>`
     : '';
 }
 // The guns there are to choose from: what each weighs, how its bullet falls and what it still does far away. From ballistics.js
@@ -253,7 +260,7 @@ function kitStores(t, p) {
     gear('rep', 'Repeater', c.reps) +
     gear('ham', 'Spare ham radio', c.radios.ham) +
     gear('scanner', 'Scanner', c.scanner) +
-    kitCharges(t);
+    KIT_BANGS.map(k => kitBang(t, k)).join('');
   if (UI.intro)
     // the storeroom at home holds more than the camp ever will
     for (const k in HOME_GEAR) {
@@ -333,7 +340,7 @@ function kitClick(e) {
   if (d.person) KIT.who = d.person;
   else if (d.more) w = packOne(t, p, d.more, 1);
   else if (d.less) w = packOne(t, p, d.less, -1);
-  else if (d.gear) w = pack(t, d.gear, d.gear === 'charge' ? moreCharge(t) : !t.bag[d.gear]);
+  else if (d.gear) w = pack(t, d.gear, KIT_BANGS.includes(d.gear) ? moreBangs(t, d.gear) : !t.bag[d.gear]);
   else if (d.veil) flipVeil(p);
   else if (d.suit) wearSuit(t, p, d.suit === '1');
   else if (d.take) giveWeapon(t, p, d.take);

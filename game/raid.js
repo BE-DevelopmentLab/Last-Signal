@@ -89,12 +89,13 @@ const radioTent = () => (atCabin() ? cabinSpot(CABIN.radio) : { x: G.camp.x + RA
     return lead() && dist(lead(), c) < RAID.reach ? standing().filter(m => dist(m, c) < RAID.reach && m.v < 4 && !m.aid && !m.carry) : [];
   },
   // what is taken first
-  PACK = ['meds', 'batt', 'charge', 'rep', 'scanner', 'ammo', 'food', 'parts', 'decoy'];
+  PACK = ['meds', 'batt', 'charge', 'nade', 'smoke', 'trip', 'rep', 'scanner', 'ammo', 'food', 'parts', 'decoy'];
 function packNext(t) {
   const c = G.camp,
     free = capOf(t) - loadOf(t);
   for (const k of PACK) {
-    const one = { charge: c.gear.charge, rep: c.reps, scanner: c.scanner ? 1 : 0, decoy: c.decoys }[k] ?? c[k];
+    const one =
+      { charge: c.gear.charge, nade: c.gear.nade, smoke: c.gear.smoke, trip: c.gear.trip, rep: c.reps, scanner: c.scanner ? 1 : 0, decoy: c.decoys }[k] ?? c[k];
     if (Math.floor(one) >= 1 && (['rep', 'decoy'].includes(k) ? CARRY.space.rep : spaceOf(k)) <= free) return k;
   }
   return null;
@@ -121,7 +122,7 @@ function packStep(dt) {
   }
   const k = packNext(t);
   r.took++;
-  if (['charge', 'rep', 'scanner', 'decoy'].includes(k)) pack(t, k, true);
+  if (['charge', 'nade', 'smoke', 'trip', 'rep', 'scanner', 'decoy'].includes(k)) pack(t, k, true);
   else {
     G.camp[k]--;
     t.carry[k]++;

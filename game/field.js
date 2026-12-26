@@ -394,7 +394,12 @@ function fieldKey(k, e) {
   else if (k === 'j') {
     if (!e || !e.repeat) selector();
   } else if (k === 'g') fieldAct('do:charge');
-  else if (k === 't') {
+  else if (k === 'i' || k === 'o') {
+    if (!e || !e.repeat) tossNow(k === 'i' ? 'nade' : 'smoke');
+  } else if (k === 'u') fieldAct('do:wire');
+  else if (k === 'y') {
+    if (!e || !e.repeat) fieldAct(F.drag ? 'do:drop' : 'do:drag');
+  } else if (k === 't') {
     if (!e || !e.repeat) fieldAct('blow');
   } else if (k === '0' || k === '`') bePerson(null);
   else if (k === 'tab') openPanel();
@@ -535,6 +540,7 @@ addEventListener('blur', () => {
 
 // What E does: the closest thing, with the dead first when a body is closer than anything else
 function firstHand() {
+  if (F.drag) return handsNear()[0];
   const q = handsNear()[0],
     L = lead(),
     b = !F.ride && !F.hot() && lootNear().sort((x, y) => dist(x, L) - dist(y, L))[0];
@@ -556,7 +562,11 @@ function handActs(t) {
     a.push(['do:ransack', F.ransack ? 'Stop searching' : F.men.length > 1 ? `Everyone search the ${houseName(h)}` : `Search the whole ${houseName(h)}`]);
   if (overAhead()) a.push(['over', 'Climb over (Space)']);
   if (!F.ride && !hot && t.bag.charge) a.push(['do:charge', `Place a charge (G), ${t.bag.charge} left`]);
-  if (!F.ride && atCamp(t) && G.camp.gear.charge && hasRoom(t, 'charge')) a.push(['take', `Take an explosive charge, ${G.camp.gear.charge} here`]);
+  a.push(...ambushActs(t));
+  if (!F.ride && atCamp(t))
+    for (const k of KIT_BANGS)
+      if (G.camp.gear[k] > 0 && hasRoom(t, k))
+        a.push([`take:${k}`, `Take ${/^[aeiou]/.test(GEAR[k].name) ? 'an' : 'a'} ${GEAR[k].name}, ${G.camp.gear[k]} here`]);
   const n = lead() ? chargesOn(lead()).length : 0;
   if (n) a.push(['blow', `Set off ${n > 1 ? n + ' charges' : 'the charge'} (T)`]);
   return a;
@@ -634,13 +644,15 @@ function fieldAct(o) {
     return;
   }
   if (o === 'over') return void climbNow();
-  if (o.startsWith('do:') || o === 'blow' || o === 'take') {
+  if (o.startsWith('toss:')) return void tossNow(o.slice(5));
+  if (o.startsWith('do:') || o === 'blow' || o.startsWith('take:')) {
     if (o === 'blow') {
       w = blow();
       if (!UI.field || !F.t) return;
-    } else if (o === 'take') {
-      G.camp.gear.charge--;
-      t.bag.charge = (t.bag.charge || 0) + 1;
+    } else if (o.startsWith('take:')) {
+      const k = o.slice(5);
+      G.camp.gear[k]--;
+      t.bag[k] = (t.bag[k] || 0) + 1;
     } else {
       if (t.tasks.length && o !== 'do:out') {
         t.tasks = [];
@@ -1121,6 +1133,7 @@ function lamps(t, nt) {
         u = 1 - ((F.s - s.t) / SHOTS.lit) ** 2;
       lampAt(s.x0 + Math.sin(s.a || 0) * 5, s.y0 + Math.cos(s.a || 0) * 5, 7, SHOTS.reach * big, 0, -1, lerp(SHOTS.day, SHOTS.night, nt) * big * u, FLASH);
     }
+  boomLamps(nt);
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
@@ -1285,6 +1298,7 @@ function drawField() {
   if (STAGE) homeNeighbor(dt);
   for (let i = peopleN; i < people.length; i++) people[i].g.visible = false;
   drapesEnd(dt);
+  drawAmbush(dt);
   fxStep(dt);
   litterStep();
   drawArrows();
@@ -1612,6 +1626,7 @@ function fieldMarks(c, t, L, nt, whole) {
     else show(r.fall, 12, `Fallback, ${Math.round(dist(L, r.fall) / 10) * 10} m`, '#bfe8b4');
   }
   handMarks(c, L, at);
+  ambushMarks(c, L, at);
   neighborMarks(c, L, at);
   compassStrip(c);
   // how much is left in the gun, beside the one who fires, for a moment after each shot

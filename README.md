@@ -15,6 +15,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `cabin.js`, `cabinview.js` | The family's cabin: what it gives, building on to it, defending, leaving and losing it; how it and its yard look |
 | `captive.js` | People the enemy has taken: where they are held, rescue, and the large force after 48 hours |
 | `climb.js`, `moves.js` | Getting over walls, fences and car hoods; how climbing, the knife and a lowered weapon look |
+| `ambush.js`, `ambushview.js` | Tripwires, timers, grenades, smoke and dragging bodies; how they look |
 | `quiet.js`, `quietview.js` | Quiet kills, suppressors, the bow and second weapons; how they look |
 | `supplies.js` | Food, batteries, caches, foraging and camp upkeep. Works together with `sim.js` |
 | `folk.js` | Town needs and trust, volunteers and informers, morale, the UN, the deputies, favors from the resistance |
@@ -59,6 +60,21 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - All six people are always loyal. A volunteer may not be (see "People and towns" below).
 
 ## Changes
+
+**Planned ambushes (Dec 26, 2026):** tripwires, charges on a timer, hand grenades, smoke, and dragging bodies out of sight. Brad approved the feature; every number, key and detail below is Claude's choice. The rules are in `ambush.js`, the pictures in `ambushview.js`, the numbers in `AMBUSH` in `data.js`.
+
+- **Tripwire (U):** goes up across the way you face, 5 m wide, in 7 seconds, with a hand grenade or an explosive charge on one end. A squad that comes near has one chance to see it: 30% by day, 12% at night, more if it is searching or has a dog, about half in thick brush. If they find it they cut it, keep it and look harder. You are told only if you could see them do it. Otherwise whoever passes later sees that it is gone.
+- It is not the cabin's warning wire: that one only rings, and hurts nobody.
+- **Timer:** a charge can be left set to 30 seconds, 2 minutes or 10 minutes. On the map 5 of those seconds are a minute.
+- Traps go on working when you have left. A grenade costs a patrol on the map 1 or 2 soldiers, a charge 2 to 4.
+- Your own people, neighbors, deputies and peacekeepers step over a wire, and a trap never hurts your own. A town close to a charge can still be hurt. Soldiers who lose someone to a trap search the place, and only know it was you if you are within 22 m of it.
+- **Hand grenade (I):** goes to the cross, 19 m at most. The game refuses one that would land within 8 m of your own people, but it does hurt them if they walk into it. Walls stop most of it. Some of the soldiers beside it run.
+- Soldiers throw too: a quarter of riflemen and half of squad leaders carry one. They throw at people who stay in one place, from 7 to 18 m, 8 seconds into a fight or later. A red label shows where it lies, and your people run from it without being told.
+- **Smoke (O):** nobody sees or shoots through the cloud, on either side. It lasts 45 seconds and makes soldiers close by come to look. On the map, a team that is being chased and has smoke gets one more order: throw smoke and run.
+- **Bodies (Y):** take hold of a body and walk backward with it, at less than half your pace. Let go of it in thick brush or indoors and it is hidden: it is found only from an eighth of the usual distance, and the search for whoever is missing raises half the alarm.
+- The stores start with one tripwire and one smoke grenade. The wrecked convoy has two hand grenades and two smoke. The workshop makes tripwires and smoke for 2 parts each, not hand grenades: those come from soldiers.
+- Games saved before this get the same things when they are loaded.
+- Test: `node tests/ambush.test.js`, and `node tests/ambush-page.test.js shots` in the real page.
 
 **Named enemies and side missions (Dec 26, 2026):** three people on the other side can be known by name: the commanding officer of the Korean forces, a soldier who robs homes as he likes, and a corrupt UN peacekeeper. The more you hear, the better idea you have. That is Brad's (Dec 24). The names, clues, missions and numbers are Claude's choice and not confirmed. Rules are in `game/named.js`, the page in `game/namedview.js`, numbers in `NAMED` in `data.js`.
 
@@ -180,7 +196,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 - Knife: on foot, come up behind a soldier who has not noticed you and press E. It takes 1.9 seconds, or 1.2 for the scout and the soldier. The label warns when a soldier you can see would notice.
 - A soldier killed by a knife, an arrow or a suppressed shot starts no fight unless another soldier hears the fall or has that one in view.
-- The others miss a dead soldier after 18 to 35 seconds and two come to look. A body is found from 60 m by day, 24 m at night, and much less in thick brush. Then they are watchful for a minute and other patrols are sent. Bodies cannot be moved yet.
+- The others miss a dead soldier after 18 to 35 seconds and two come to look. A body is found from 60 m by day, 24 m at night, and much less in thick brush. Then they are watchful for a minute and other patrols are sent.
 - Suppressors fit the AR-15, M4, AK, hunting rifle, M110, Dragunov (one kind) and the pistol (another). They are quieter, not silent: soldiers within 90 m know a rifle shot for what it is (30 m for a pistol) and those within 210 m (90 m) come to look. Unsuppressed, everyone near is alarmed.
 - One rifle suppressor lies in the wrecked convoy, marksmen may carry another (35%), squad leaders may carry one for a pistol (20%), and the workshop makes both.
 - The bow makes almost no noise. Arrows fly slowly and drop: the marks under the cross show 45 to 90 m. Rifle plates stop arrows, soft vests do not. About two arrows in three can be picked up again.

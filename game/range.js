@@ -17,7 +17,7 @@ function rangeEnter() {
     t = G.teams.find(q => q.people.includes(p.id));
   G.teams = [t];
   Object.assign(t, { x, y, people: [p.id], tasks: [], path: [], radio: null });
-  t.bag.charge = RANGE.charges;
+  t.bag.charge = t.bag.nade = RANGE.charges;
   p.second = null;
   p.ruck = 0;
   HGT.fill(h);
@@ -173,7 +173,7 @@ function rangeStep(dt) {
   if (!L) return;
   fillGun(p);
   if (!L.down) Object.assign(L, { hp: 100, bleed: 0 }); // nobody is hurt by their own charge here
-  F.t.bag.charge = RANGE.charges;
+  F.t.bag.charge = F.t.bag.nade = RANGE.charges;
   if (F.arrows.length > 40) F.arrows.shift();
   for (const f of F.foes) {
     f.kick = Math.max(0, f.kick - dt * 7);
