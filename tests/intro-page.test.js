@@ -122,7 +122,7 @@ const ok = (n, v, x = '') => {
     let last = '';
     for (let s = 0; s < 120 && FILM.i < FILM.shots.length - 1; s += 0.5) {
       run(0.5);
-      if ($('filmSay').textContent !== last) t.push((last = $('filmSay').textContent));
+      if (($('filmTale').textContent || $('filmSay').textContent) !== last) t.push((last = $('filmTale').textContent || $('filmSay').textContent));
     }
     return t;
   });
