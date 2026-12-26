@@ -8,7 +8,7 @@ const WX = { force: null, seed: null, fronts: [], key: '', now: null };
 function skyDice(seed, n, what) {
   return mulberry((Math.imul(seed | 0, 48271) ^ Math.imul(n + 11, 7919) ^ Math.imul(what + 3, 104729)) | 0)();
 }
-// Fronts come over the mountains one after the other: [when the rain begins, when it ends, how hard it comes down]
+// Fronts come over the mountains one after the other: when the rain begins, when it ends, how hard it comes down, and whether it is snow
 function frontsTo(seed, t) {
   if (WX.seed !== seed) Object.assign(WX, { seed, fronts: [], key: '' });
   const L = WX.fronts;
@@ -17,7 +17,12 @@ function frontsTo(seed, t) {
       dice = k => skyDice(seed, n, k),
       gap = n ? lerp(...SKY.dry, dice(1)) : lerp(...SKY.first, dice(1)),
       from = (n ? L[n - 1].to : 0) + gap * 60;
-    L.push({ from, to: from + lerp(...SKY.lasts, dice(2)) * 60, amt: lerp(...SKY.hard, dice(3)) });
+    L.push({
+      from,
+      to: from + lerp(...SKY.lasts, dice(2)) * 60,
+      amt: lerp(...SKY.hard, dice(3)),
+      snow: dice(4) < SKY.snow.odds[Math.min(n, SKY.snow.odds.length - 1)],
+    });
   }
   return L;
 }
@@ -29,13 +34,17 @@ const smoothDays = (seed, t, what, every) => {
     f = u - i;
   return lerp(skyDice(seed, i, what), skyDice(seed, i + 1, what), f * f * (3 - 2 * f));
 };
-const FAIR = { rain: 0, cloud: 0.15, fog: 0, wind: 0.25, wet: 0, temp: 50, top: 0 };
-// rain, cloud, fog, wind and wet ground go from 0 to 1. temp is in °F on the valley floor. top: how high the fog reaches, in metres above the sea
+const FAIR = { rain: 0, snow: 0, lie: 0, crest: 0, cloud: 0.15, fog: 0, wind: 0.25, wet: 0, temp: 50, top: 0 };
+// rain, snow, cloud, fog, wind and wet ground go from 0 to 1. lie, crest: how deep snow lies in the valley and on the crests, 1 is ankle-deep. temp is in °F on the valley floor. top: how high the fog reaches, in metres above the sea
 function skyAt(t, seed = G.seed) {
   const h = (t / 60) % 24,
     d = Math.floor(t / 1440),
     L = frontsTo(seed, t);
   let rain = 0,
+    snow = 0,
+    lie = 0,
+    crest = 0,
+    freeze = 0,
     cloud = SKY.haze * smoothDays(seed, t, 5, 600),
     wind = 0.1 + 0.3 * smoothDays(seed, t, 6, 420),
     wet = 0,
@@ -47,7 +56,23 @@ function skyAt(t, seed = G.seed) {
     wind = Math.max(wind, 0.75 * q.amt * hump(t, q.from - 200, q.from + 30, q.to, q.to + 420));
     if (t < q.from) break;
     const fall = q.amt * hump(t, q.from, q.from + 45, q.to - 60, q.to);
+    if (q.snow) {
+      snow = Math.max(snow, fall * lerp(0.6, 1, smoothDays(seed, t, 7, 50)));
+      freeze = Math.max(freeze, hump(t, q.from, q.from + 45, q.to, q.to + 600));
+      // what has come down by now, and what the sun has left of it since
+      const deep = clamp((q.amt * (Math.min(t, q.to) - q.from)) / 60 / SKY.snow.deep, 0, 1),
+        gone = t > q.to ? meltHours(q.to, t) : 0;
+      lie = Math.max(lie, deep * Math.exp(-gone / SKY.snow.stays[0]));
+      crest = Math.max(crest, deep * Math.exp(-gone / SKY.snow.stays[1]));
+      if (t > q.to) chill = Math.max(chill, Math.exp(-(t - q.to) / 2400));
+      last = Math.min(t, q.to);
+      continue;
+    }
     rain = Math.max(rain, fall * lerp(0.6, 1, smoothDays(seed, t, 7, 50))); // it comes in showers
+    // rain on snow is the end of it
+    const wash = Math.exp((-q.amt * (Math.min(t, q.to) - q.from)) / 60 / 4);
+    lie *= wash;
+    crest *= wash;
     wet = Math.max(wet, clamp((t - q.from) / 60, 0, 1) * clamp(q.amt * 1.6, 0, 1) * (t < q.to ? 1 : Math.exp(-(t - q.to) / (SKY.dries * 60))));
     if (t > q.to) {
       chill = Math.max(chill, Math.exp(-(t - q.to) / 2400)); // colder air comes in behind it
@@ -58,7 +83,8 @@ function skyAt(t, seed = G.seed) {
   const how = skyDice(seed, d, 8),
     strong = lerp(0.6, 1, skyDice(seed, d, 9)),
     odds = d < 1 ? 0 : (d * 1440 + 300 - last) / 60 < 20 ? SKY.fog.damp : SKY.fog.dry,
-    fog = how < odds ? strong * hump(h, 3.5, 5.5, 7.8 + 1.6 * strong, 9.2 + 1.8 * strong) * clamp(1 - rain * 4, 0, 1) * clamp(1.6 - cloud * 1.2, 0, 1) : 0,
+    fog =
+      how < odds ? strong * hump(h, 3.5, 5.5, 7.8 + 1.6 * strong, 9.2 + 1.8 * strong) * clamp(1 - (rain + snow) * 4, 0, 1) * clamp(1.6 - cloud * 1.2, 0, 1) : 0,
     T = SKY.temp;
   let temp =
     T.mean +
@@ -67,7 +93,17 @@ function skyAt(t, seed = G.seed) {
     T.front * chill +
     T.swing * (1 - 0.55 * cloud) * Math.cos(((h - 15) * Math.PI) / 12);
   if (rain > 0.02) temp = Math.max(temp, T.rain);
-  return { rain, cloud, fog, wind: Math.max(0, wind * (1 - 0.8 * fog)), wet, temp, top: lerp(...SKY.fog.top, strong) };
+  if (freeze) temp = lerp(temp, Math.min(temp, SKY.snow.cold), freeze);
+  return { rain, snow, lie, crest, cloud, fog, wind: Math.max(0, wind * (1 - 0.8 * fog)), wet, temp, top: lerp(...SKY.fog.top, strong) };
+}
+// Hours of melting between two times: the dark counts for less
+function meltHours(a, b) {
+  const N = SKY.snow.night,
+    sunny = t => {
+      const d = Math.floor(t / 1440);
+      return d * 600 + clamp(t - d * 1440 - 480, 0, 600); // eight in the morning until six
+    };
+  return ((b - a) * N + (sunny(b) - sunny(a)) * (1 - N)) / 60;
 }
 // The weather now. Worked out once for each half minute of the game, because every look at anyone asks for it
 function weather() {
@@ -90,18 +126,29 @@ const fogAt = q => {
 // How far anyone sees between two places, as a share of what it is on a clear day. The thicker end counts
 const clearAir = (a, b = a) => {
   const w = weather();
-  return w.rain || w.fog ? (1 - SKY.sight.rain * w.rain) * lerp(1, SKY.sight.fog, w.fog ? Math.max(fogAt(a), fogAt(b)) : 0) : 1;
+  return w.rain || w.snow || w.fog
+    ? (1 - SKY.sight.rain * w.rain) * (1 - SKY.sight.snow * w.snow) * lerp(1, SKY.sight.fog, w.fog ? Math.max(fogAt(a), fogAt(b)) : 0)
+    : 1;
 };
-const quieter = () => 1 - SKY.quiet * weather().rain, // how far a sound carries
-  noseIn = () => 1 - SKY.nose * weather().rain, // and a scent
-  slog = () => 1 - SKY.mud * Math.max(weather().wet * 0.6, weather().rain), // how fast anyone walks
+// How deep snow lies at one place. It stays longest on the crests
+const snowAt = q => {
+  const w = weather();
+  return w.crest && lerp(w.lie, w.crest, clamp((hAt(q.x, q.y) - SKY.snow.low) / (SKY.snow.high - SKY.snow.low), 0, 1));
+};
+const quieter = () => {
+    const w = weather();
+    return (1 - SKY.quiet * w.rain) * (1 - SKY.hush[0] * w.snow) * (1 - SKY.hush[1] * w.lie);
+  }, // how far a sound carries
+  noseIn = () => 1 - SKY.nose * Math.max(weather().rain, weather().snow), // and a scent
+  // how fast anyone walks there
+  slog = q => (1 - SKY.mud * Math.max(weather().wet * 0.6, weather().rain)) * (1 - SKY.wade * snowAt(q) * (ROAD[pIdx(q.x, q.y)] ? 0.5 : 1)),
   sunLeft = () => 1 - SKY.shade * clamp((weather().cloud - 0.2) / 0.8, 0, 1), // what a solar panel makes
-  printsLeft = () => 1 + SKY.soft * weather().wet * (1 - weather().rain); // how deep a boot sinks into wet ground
-// Rain takes tracks away
+  printsLeft = q => 1 + SKY.soft * weather().wet * (1 - weather().rain) + SKY.plain * snowAt(q); // how deep a boot sinks into wet ground or snow
+// Rain takes tracks away, and falling snow covers them
 function washTracks(dt) {
-  const r = weather().rain;
-  if (r < 0.05 || !G.tracks.length) return;
-  const k = Math.exp(-SKY.wash * r * dt);
+  const r = SKY.wash * weather().rain + SKY.fills * weather().snow;
+  if (r < 0.001 || !G.tracks.length) return;
+  const k = Math.exp(-r * dt);
   for (const q of G.tracks) q.s *= k;
   G.tracks = G.tracks.filter(q => q.s > SKY.gone);
 }
@@ -124,9 +171,9 @@ const airAt = q => weather().temp - (Math.max(0, hAt(q.x, q.y) - SKY.temp.floor)
 function coldStep(t, dt) {
   const C = SKY.cold,
     s = shelterOf(t),
-    r = weather().rain,
+    r = weather().rain + SKY.cold.flakes * weather().snow,
     hrs = dt / 60;
-  t.soak = clamp((t.soak || 0) + (s || r < 0.05 ? -hrs / (s > 1 ? 2 : C.dries) : (r * hrs * lerp(1, C.leaves, woodAt(t.x, t.y))) / C.soaks), 0, 1);
+  t.soak = clamp((t.soak || 0) + (s || r < 0.02 ? -hrs / (s > 1 ? 2 : C.dries) : (r * hrs * lerp(1, C.leaves, woodAt(t.x, t.y))) / C.soaks), 0, 1);
   const felt = airAt(t) + (s ? C.indoors : t.still ? 0 : C.moving) - C.wet * t.soak,
     was = coldest(t);
   for (const p of t.people.map(P)) {
@@ -161,15 +208,28 @@ function weatherStep(dt) {
   if (weather() !== FAIR) for (const t of G.teams) coldStep(t, dt);
   const k = skyKind();
   if (G.skySaid && k !== G.skySaid && SKY.news[k]) log('info', SKY.news[k]);
-  else if (/rain/.test(G.skySaid || '') && !/rain/.test(k)) log('info', SKY.news.stops);
+  else if (/rain/.test(G.skySaid || '') && !/rain|snow/.test(k)) log('info', SKY.news.stops);
+  else if (/snow/.test(G.skySaid || '') && !/rain|snow/.test(k)) log('info', SKY.news.clears);
   G.skySaid = k;
 }
 
 // ---- In words ----
 function skyKind(w = weather()) {
-  return w.rain > 0.65 ? 'heavy rain' : w.rain > 0.08 ? 'rain' : w.fog > 0.3 ? 'fog' : w.cloud > 0.6 ? 'cloudy' : 'clear';
+  return w.rain > 0.65
+    ? 'heavy rain'
+    : w.rain > 0.08
+      ? 'rain'
+      : w.snow > 0.65
+        ? 'heavy snow'
+        : w.snow > 0.08
+          ? 'snow'
+          : w.fog > 0.3
+            ? 'fog'
+            : w.cloud > 0.6
+              ? 'cloudy'
+              : 'clear';
 }
-const skyWords = () => `${Math.round(weather().temp)}°F, ${skyKind()}`;
+const skyWords = () => `${Math.round(weather().temp)}°F, ${skyKind()}${weather().lie > 0.15 && !weather().snow ? ', snow on the ground' : ''}`;
 // What someone who has lived here all their life would say about the hours ahead. It is right, but not to the hour
 function skyAhead() {
   if (weather() === FAIR || WX.force) return '';
@@ -191,12 +251,15 @@ function skyAhead() {
     },
     now = weather(),
     out = [];
-  if (now.rain > 0.08) {
+  if (now.snow > 0.08) {
+    const m = find(w => w.snow < 0.05);
+    out.push(m ? `The snow should stop ${when(m)}. Whoever walks after that leaves a trail.` : 'This snow has set in for the day.');
+  } else if (now.rain > 0.08) {
     const m = find(w => w.rain < 0.05);
     out.push(m ? `The rain should stop ${when(m)}.` : 'This rain has set in for the day.');
   } else {
-    const m = find(w => w.rain > 0.08);
-    if (m) out.push(`Rain is coming ${when(m)}.`);
+    const m = find(w => w.rain > 0.08 || w.snow > 0.08);
+    if (m) out.push(`${skyAt(G.t + m).snow > 0.08 ? 'Snow' : 'Rain'} is coming ${when(m)}.`);
   }
   if (now.fog > 0.3) out.push('The fog will lift when the sun gets to it.');
   else if (find(w => w.fog > 0.3)) out.push('Fog is likely in the low ground before dawn.');

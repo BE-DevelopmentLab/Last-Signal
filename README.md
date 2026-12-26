@@ -7,7 +7,7 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 | `data.js` | Every name, faction, radio, place, cost and starting number. Change balance here first. |
 | `world.js` | The valley, route finding, line of sight, radio path loss |
 | `sim.js` | All the rules. What is true (`G.teams`, `G.patrols`, `G.posts`, `G.en`) is kept apart from what the player believes (`rep`, `G.known`, `G.claims`, `G.log`) |
-| `weather.js`, `weatherview.js` | Rain, fog, cold nights and the look of the sky ahead, and how they are drawn |
+| `weather.js`, `weatherview.js` | Rain, snow, fog, cold nights and the look of the sky ahead, and how they are drawn |
 | `stealth.js` | Brush, hiding, noise, being chased, and what a look or a report is worth. Works together with `sim.js` and `fight.js` |
 | `valley.js` | Heights, creeks and roads around Flag Pond, made by `tools/valley/make.py` from US Geological Survey data |
 | `places.js` | Stands the Blender buildings on their ground, with a stand-in drawn in code for each; draws the roads, truck stop, overlook and gap |
@@ -434,6 +434,14 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Clouds take most of what a solar panel makes, and heavy rain a third of what a hunt brings in.
 - It is worked out from the game's number and the time, so saves are unchanged. The story and the firing range stay fair. `?weather=storm`, `rain`, `fog`, `cloudy`, `cold` or `clear` in the address holds one kind.
 - The careful automatic player won 17 of 80 games with weather and 8 of 40 without, so the game is about as hard as before.
+
+**Snow (Dec 25, 2026):** Brad: "Add snow". The numbers (`SKY.snow` and what stands near it in `data.js`) are Claude's choice.
+
+- The first front always brings rain. About half of those after it bring snow, so it comes two or three times in twelve days, at the earliest around the third day. It lies for one to a few days, longest on the crests, and melts by day.
+- While it snows nobody sees or hears far, and prints fill in within the hour. Once it stops, prints are up to twice as plain and can be followed for much longer. So the time to move is while it falls.
+- Deep snow slows everyone, soldiers too, by up to 20 percent, half of that on roads. Foraging brings in less. It is cold, but snow wets people less than rain.
+- The ground, roofs, cars, rocks and trees turn white, and everyone you see on foot leaves boot prints. A body dragged away leaves a furrow, which so far is only to be seen: soldiers do not follow it. Steps crunch (a CC0 recording). `?weather=snow` shows it falling, `?weather=white` the clear morning after.
+- The careful automatic player won 17 of 80 games with snow and 13 of 80 without. Not in: snow on people's clothes, wheel tracks, ice on the creeks, and prints of soldiers you cannot see.
 
 **Climbing, the knife and how people carry themselves (Dec 24, 2026):** Brad sent two clips of another game and asked for improvements to "the stealth knife takedown and body mechanics and obstacles clearance". Numbers and details are Claude's choice (`OVER` in `data.js`).
 

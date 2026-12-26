@@ -259,7 +259,7 @@ function loseChance(p, t) {
   const night = isNight(),
     d = dist(p, t);
   let c = STEALTH.run[0] + woodAt(t.x, t.y) * STEALTH.run[1] + (night ? 0.02 : 0) + (t.split ? 0.03 : 0) - (G.en.heat[hc(t)] > 45 ? 0.012 : 0);
-  c += SKY.lose.rain * weather().rain + SKY.lose.fog * fogAt(t);
+  c += SKY.lose.rain * weather().rain + SKY.lose.snow * weather().snow + SKY.lose.fog * fogAt(t);
   if (wetAt(t.x, t.y)) c = 0.4;
   if (t.hide > G.t) {
     const b = coverNow(t);
