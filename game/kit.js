@@ -5,7 +5,7 @@ const gunPer = p => WEAPONS[p.weapon].per || 0, // rounds in one magazine or box
   magsOf = p => (gunPer(p) ? Math.round(p.ammo / gunPer(p)) : 0),
   extraMags = p => Math.max(0, magsOf(p) - usualAmmo(p.weapon)), // more than the belt holds
   spaceOf = k => CARRY.space[k] ?? (GEAR[k] ? GEAR[k].load : 0),
-  poundsOf = k => CARRY.lb[k] ?? (WEAPONS[k] ? WEAPONS[k].lb : spaceOf(k) * 4);
+  poundsOf = k => CARRY.lb[k] ?? (WEAPONS[k] ? WEAPONS[k].lb : WEARS[k] ? WEARS[k].lb : spaceOf(k) * 4);
 const newPack = w => ({ ...SUPPLY.kit, ammo: usualAmmo(w) });
 // ---- Sights ----
 // What is on someone's gun: a name from SCOPES, or null for iron sights. An AR-15 or M4 comes with one of two, and that one stays on it
@@ -39,13 +39,13 @@ function fitPerson(p, g = G) {
   p.pack = p.pack || newPack(p.weapon);
   p.can = p.can || 0; // a suppressor, and the weapon they carry beside the one in their hands: quiet.js
   p.second = p.second || null;
+  p.worn = p.worn || {}; // wear.js
   p.sight = p.sight || sightFor(p.weapon, g);
   return p;
 }
 function fitKit(g) {
   const c = g.camp;
   c.rucks = c.rucks || 0;
-  g.suits = g.suits || Object.fromEntries(Object.keys(SUITS).map(k => [k, 'camp'])); // an older save, where they already had it
   g.spent = g.spent || { decoy: [], rep: [] }; // what is left in the batteries of things that were picked up again
   for (const p of g.people) fitPerson(p, g);
   for (const t of g.teams)
@@ -74,8 +74,8 @@ function fitKit(g) {
 
 // ---- Room ----
 const pouches = p => ({
-    pockets: CARRY.pockets,
-    vest: p.armor > 0 ? CARRY.vest : 0,
+    pockets: CARRY.pockets + wornSum(p, 'room'),
+    vest: p.armor > 0 && p.lv !== 2 ? CARRY.vest : 0,
     ruck: p.ruck ? CARRY.ruck + (p.trade === 'farmhand' ? FOLK.farmhand : 0) : 0,
   }),
   roomOn = p => Object.values(pouches(p)).reduce((s, n) => s + n, 0),
@@ -87,7 +87,8 @@ const packSpace = p =>
 
 // ---- Weight ----
 const gunPounds = q => poundsOf(q.weapon) + magsOf(q) * poundsOf(q.weapon === 'bow' ? 'arrows' : 'ammo') + (q.can ? poundsOf(canFor(q.weapon)) : 0),
-  wornPounds = p => gunPounds(p) + (p.second ? gunPounds(p.second) : 0) + (p.armor > 0 ? poundsOf('vest') : 0) + (p.ruck ? poundsOf('ruck') : 0);
+  wornPounds = p =>
+    gunPounds(p) + (p.second ? gunPounds(p.second) : 0) + (p.armor > 0 ? poundsOf(vestOf(p)) : 0) + (p.ruck ? poundsOf('ruck') : 0) + wornSum(p, 'lb');
 // What the group shares. In camp it is what they are going to take
 function sharedPounds(t) {
   const L = atCamp(t) && !t.away ? t.people.map(P) : null,
@@ -228,35 +229,6 @@ function setKit(t, kit) {
     for (let n = kit[k] || 0; n > 0; n--) L.sort((a, b) => roomOn(b) - packSpace(b) - (roomOn(a) - packSpace(a)))[0].pack[k]++;
 }
 const kitOf = t => ({ food: Math.min(...t.people.map(i => P(i).pack.food)), batt: t.people.reduce((s, i) => s + P(i).pack.batt, 0) });
-// ---- The gear they find (SUITS). G.suits says where each one's is: a place, '@' and whoever carries it, 'camp', or 'on' ----
-const suitAt = k => {
-    const at = G.suits[k],
-      by = at[0] === '@' && P(at.slice(1));
-    return by === undefined || (by && by.st === 'gone') ? SUITS[k].at : at; // lost with whoever carried it: there was more where it came from
-  },
-  suitsAt = id => Object.keys(G.suits).filter(k => suitAt(k) === id),
-  suitWords = L => L.map(k => `${/gear$/.test(SUITS[k].name) ? '' : 'a '}${SUITS[k].name} in ${P(k).name.split(' ')[0]}’s size`);
-// A search of a place turns it up, whoever does the searching. Returns the words for what they found
-function takeSuits(t, id) {
-  const L = suitsAt(id);
-  for (const k of L) G.suits[k] = '@' + t.people[0];
-  return suitWords(L);
-}
-function dropSuits(t) {
-  const L = Object.keys(G.suits).filter(k => t.people.includes(G.suits[k].slice(1)) && G.suits[k][0] === '@');
-  for (const k of L) G.suits[k] = 'camp';
-  return suitWords(L);
-}
-function wearSuit(t, p, on) {
-  if (!atCamp(t) || G.suits[p.id] !== (on ? 'camp' : 'on')) return;
-  G.suits[p.id] = on ? 'on' : 'camp';
-  p.suit = !!on;
-}
-// The leaf hood and cape of the recon suit can stay off
-const veilOn = p => p.veil !== false;
-function flipVeil(p) {
-  p.veil = !veilOn(p);
-}
 function wearRuck(t, p, on) {
   const c = G.camp;
   if (!atCamp(t) || !!on === !!p.ruck) return null;

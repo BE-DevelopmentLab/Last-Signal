@@ -383,7 +383,7 @@ function burst(at, w, o = {}) {
     if (d > N.hurt) return 0;
     let k = d < N.kill ? 1 : (1 - (d - N.kill) / (N.hurt - N.kill)) * (0.5 + Math.random());
     for (const b of SOLIDS) if (!(b.low && !q.low) && wallHit(at.x, at.y, (q.x - at.x) / d, (q.y - at.y) / d, d, b) < d - 0.5) k *= N.wall[b.m] ?? N.wall.other;
-    return N.dmg * k * (q.ar > 0 ? N.vest : 1) * (q.low ? N.low : 1);
+    return N.dmg * k * (q.ar > 0 ? N.vest : 1) * (helmOf(q) ? WEARS.helmet.hard : 1) * (q.low ? N.low : 1);
   };
   if (o.trap) F.trap = o.trap;
   for (const f of F.foes.slice()) {

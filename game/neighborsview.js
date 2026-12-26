@@ -348,8 +348,7 @@ function drawNeighbors(dt) {
               vest: armed && p.armor > 0,
               ruck: false,
               sight: armed ? sightOf(p) : undefined,
-              suit: !!p.suit,
-              veil: armed && veilOn(p),
+              ...wornLook(p, !armed),
               who: !armed && p.skill === 'volunteer' ? (BLENDER && modelWho(p.skill, p.weapon)) || undefined : undefined,
               talk,
               work: work && work.q ? work : null,
@@ -368,8 +367,7 @@ function drawNeighbors(dt) {
         vest: p.armor > 0,
         ruck: p.ruck,
         sight: sightOf(p),
-        suit: !!p.suit,
-        veil: veilOn(p),
+        ...wornLook(p),
       });
     });
   }

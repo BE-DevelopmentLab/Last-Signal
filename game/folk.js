@@ -356,7 +356,7 @@ const bare = t =>
   !t.carry.batt &&
   !t.carry.ammo &&
   !t.carry.parts &&
-  alive(t).every(p => p.weapon === 'none' && !p.second && !(p.armor > 0));
+  alive(t).every(p => p.weapon === 'none' && !p.second && !(p.armor > 0) && !wornList(p).length);
 // By day they pass for people from the valley. After dark nobody has any business being out
 const looksPlain = t => !isNight() && bare(t) && !alive(t).some(notorious);
 const gearNear = (t, r = 200) => G.gear.filter(g => (g.camp ? atCamp(t) : dist(g, t) < r));
@@ -386,8 +386,9 @@ function shedGear(t, id = G.nextId++) {
       carry: { batt: c.batt, ammo: c.ammo, parts: c.parts },
     };
   for (const p of alive(t)) {
-    if (p.weapon !== 'none' || p.armor > 0)
-      g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, sight: p.sight, second: p.second, armor: p.armor || 0, lv: p.lv };
+    if (p.weapon !== 'none' || p.armor > 0 || wornList(p).length)
+      g.who[p.id] = { weapon: p.weapon, ammo: p.ammo, can: p.can, sight: p.sight, second: p.second, armor: p.armor || 0, lv: p.lv, worn: p.worn };
+    p.worn = {};
     p.weapon = 'none';
     p.ammo = p.armor = p.can = 0;
     p.second = p.sight = null;
@@ -430,11 +431,14 @@ function armUp(t) {
       }
       if (w.armor > 0) {
         if (mine && !(p.armor > 0)) Object.assign(p, { armor: w.armor, lv: w.lv });
-        else if (w.armor >= LOOT.vestMin) spare.push('vest');
+        else if (w.armor >= LOOT.vestMin) spare.push(vestOf(w));
       }
+      for (const k of wornList(w))
+        if (mine && !p.worn[WEARS[k].slot]) p.worn[WEARS[k].slot] = k;
+        else spare.push(k);
     }
     for (const w of spare) {
-      const p = alive(t).find(q => q.weapon === 'none' && w !== 'vest');
+      const p = alive(t).find(q => q.weapon === 'none' && WEAPONS[w]);
       if (p) arm(p, w);
       else t.bag[w] = (t.bag[w] || 0) + 1;
     }

@@ -378,7 +378,7 @@ function kitPicture(now) {
     p = P(KIT.who);
   if (!UI.kit || $('kit').hidden || !el || !t || !p || !RL.skins) return false;
   if (!kitS) kitScene();
-  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p), suit: !!p.suit, veil: veilOn(p) },
+  const o = { vest: p.armor > 0, uni: dressed(t), ruck: !!p.ruck, can: !!p.can, sight: sightOf(p), ...wornLook(p) },
     look = lookKey(p.skill, p.weapon, o) + p.id;
   if (look !== KIT.look) {
     KIT.look = look;
