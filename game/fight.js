@@ -760,6 +760,7 @@ function killFoe(f, bled, hush) {
   f.hp = 0;
   const p = squadOf(f);
   if (f.folk) noted(f.folk).dead = G.t;
+  if (f.named) namedDown(f.named, F.t);
   F.bodies.push({
     x: f.x,
     y: f.y,
@@ -835,7 +836,7 @@ function alarm(p, why) {
     n: p.n,
     tone: 'bad',
     say: 'CONTACT AT',
-    text: `In contact with ${p.town ? 'armed people from ' + PLACE[p.town].name : p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
+    text: `In contact with ${p.town ? 'armed people from ' + PLACE[p.town].name : p.lp?.who ? unitWords(p.lp) : p.law ? p.lp.name : p.lp ? (p.lp.at ? 'the soldiers at ' + p.id : 'the guards of a listening post') : 'a patrol of ' + p.n} near ${locName(t)}.`,
   });
   tryReport(t);
 }
@@ -884,7 +885,7 @@ function endFight(p) {
     if (p.law) lawHurt(p.lp, gone, t);
     else if (gone) p.lp.back = G.t + 1440;
     calm(p, 0);
-    if (!p.n && !p.law) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
+    if (!p.n && !p.law && !p.lp.who) truth(`The guards of ${p.id} were wiped out. New ones came a day later.`);
   } else if (p.n < 2) {
     patrolGone(p, t);
   } else if (gone) {
@@ -917,6 +918,7 @@ function ensureFoes(p) {
     F.foes.push({
       p: p.id,
       i,
+      named: namedFoe(p, i),
       ...soldier(p, roles[i - have] || 'rifle'),
       x: p.x + s.x,
       y: p.y + s.y,
@@ -944,7 +946,7 @@ const sentry = i => {
 function guardsNear(L) {
   // the guards of a post become people once you are close enough to meet them
   F.guards = F.guards.filter(p => p.fight || (dist(p, L) < FIELD.meet + 40 && p.lp.guards > 0) || void (F.foes = F.foes.filter(f => f.p !== p.id)));
-  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere)))
+  for (const lp of G.posts.concat(liveHolds(), G.law.filter(lawHere), namedHere()))
     if (lp.guards > 0 && dist(lp, L) < FIELD.meet && !F.guards.some(p => p.lp === lp))
       F.guards.push({ id: lp.id, lp, x: lp.x, y: lp.y, n: lp.guards, mode: 'guard', path: [], army: lp.army || 'coalition', law: !!lp.army });
 }
@@ -1662,7 +1664,7 @@ function foesStep(dt) {
       if (p.note >= 1 && p.law) {
         // the UN and the deputies do not open fire. They look, and most of them call it in
         p.note = 0;
-        if (G.t > (t.lawT || 0)) lawSees(p.lp, t);
+        if (G.t > (t.lawT || 0) && !p.lp.who) lawSees(p.lp, t);
       } else if (p.note >= 1 && t.grace < G.t) alarm(p, 'seen');
     } else {
       const A = F.foes.filter(f => f.p === p.id && !f.dead),

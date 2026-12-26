@@ -106,7 +106,7 @@ function burden(t) {
   const L = t.people.map(P),
     worn = L.map(wornPounds),
     each = (worn.reduce((s, n) => s + n, 0) + sharedPounds(t)) / Math.max(1, L.length);
-  return paceUnder(Math.max(each, ...worn));
+  return paceUnder(Math.max(each, ...worn)) * (t.guests ? NAMED.jobs.family.pace : 1); // a family walks slowly
 }
 
 // ---- Who has what ----

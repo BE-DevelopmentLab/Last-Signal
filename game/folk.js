@@ -662,6 +662,7 @@ function deputyTip(text, at) {
 }
 // Why the UN would not feed this group: what they carry, a face on the list, or a town that wants them gone. Null means they get their aid
 function aidRefusal(t, o) {
+  if (unBlind()) return null;
   if (!bare(t)) return { why: 'gear', who: pick(alive(t)) };
   const list = G.law.some(u => u.sworn && u.friend && !u.back) ? FOLK.fame.friend : 1,
     p = alive(t)
@@ -784,7 +785,7 @@ const FOLK_TASK = {
     const n = fresh_.length,
       room_ = roomFor(t, 'food'),
       meds = Math.min(FOLK.un.meds, room_),
-      food = Math.min(FOLK.un.food[0] + FOLK.un.food[1] * n, room_ - meds);
+      food = Math.min(Math.round((FOLK.un.food[0] + FOLK.un.food[1] * n) * (G.named.voss.st === 'out' ? NAMED.expose.food : 1)), room_ - meds);
     t.carry.food += food;
     t.carry.meds += meds;
     observe(t, {
@@ -795,6 +796,7 @@ const FOLK_TASK = {
       say: 'HAVE AID FROM',
       text: `The UN gave us ${food} food and ${meds} medicine. They wrote down the names we gave.`,
     });
+    namedLine(t, o);
     tryReport(t);
     return true;
   },
@@ -924,6 +926,10 @@ const FOLK_TASK = {
       c.spread = 3;
       return say('good', 'They will talk to the people they are sure of. Give it three days.');
     }
+    if (k.ask === 'names') {
+      const s = clue(t, 'friends', 'the resistance, day ' + day(), 'The resistance', ['ri', 'pak', 'voss']);
+      return s ? (tryReport(t), true) : say('info', 'They know nothing that we have not heard.');
+    }
     if (k.ask === 'eyes') {
       c.eyes = G.t + F_.eyes;
       return say(
@@ -1051,7 +1057,10 @@ function askLocal(c) {
 // ---------- What to offer the player ----------
 // Orders that make sense in a town, as [order, name, hint]
 function townOrders(o, t) {
-  const L = [],
+  const L =
+      o.ally || (o.seen && o.known)
+        ? [['job:ask', 'Ask about the men in charge', 'An hour and a half. What they say may be wrong, so ask in more than one place']]
+        : [],
     due = G.known.due,
     un = G.known.law.UN,
     there = un && un.stay && dist(un, PLACE[o.id]) < 260 && G.t - un.t < FOLK.un.stay;
@@ -1094,6 +1103,7 @@ const friendOrders = () => {
         ['friends:spread', 'Ask them to win people over', 'Trust and volunteers in Flag Pond over three days. The most dangerous favor'],
         ['friends:eyes', 'Ask them to watch the soldiers', 'Three days of word about patrols near Flag Pond'],
         ['friends:join', 'Ask two of them to join us', 'Loyal, and with rifles. That leaves fewer in town'],
+        ['friends:names', 'Ask what they know of the men in charge', 'They hear a good deal, and are usually right'],
         ['friends:shelter', 'Hide in their cellar', 'A day out of sight. Wounds heal'],
       ]
     : [];
@@ -1109,5 +1119,5 @@ function aidRoute(o, t, at) {
 // Turns 'friends:eyes' into the task it stands for
 function folkOrder(o) {
   const [kind, x] = o.split(':');
-  return kind === 'friends' ? { kind, ask: x } : kind === 'sound' ? { kind, who: x } : { kind };
+  return kind === 'friends' ? { kind, ask: x } : kind === 'sound' ? { kind, who: x } : kind === 'job' ? { kind: 'j' + x } : { kind };
 }

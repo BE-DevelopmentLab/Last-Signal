@@ -1392,13 +1392,116 @@ select[data-want] {
   font-weight: 600;
   color: var(--ink);
 }
+/* People of interest and side missions */
+#named {
+  position: fixed;
+  left: 286px;
+  right: 304px;
+  top: 62px;
+  max-width: 1080px;
+  max-height: calc(100% - 86px - var(--bar, 0px));
+  display: flex;
+  flex-direction: column;
+  background: #1d2826;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  z-index: 3;
+}
+#named[hidden] {
+  display: none;
+}
+#goal h2.side {
+  margin-top: 12px;
+}
+.obj.who i {
+  border-color: transparent;
+  color: var(--good);
+}
+#named header {
+  display: flex;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+#named header b {
+  font-size: 17px;
+}
+#named [data-named-close] {
+  margin-left: auto;
+  font-size: 20px;
+  line-height: 1;
+}
+.nscroll {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 14px 12px;
+}
+.nbody {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0 24px;
+}
+.nman h3,
+.nfoot h3 {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+.nman h3 .new {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--good);
+}
+.nman > p {
+  margin: 2px 0 6px;
+}
+.nman.unknown h3 {
+  color: var(--dim);
+}
+.nfact {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.nfact span {
+  color: var(--dim);
+}
+.nfact p {
+  margin: 0;
+}
+.nfact small {
+  display: block;
+}
+.njob {
+  margin: 10px 0 4px;
+}
+.njob p {
+  margin: 2px 0 4px;
+}
+.njob button {
+  margin-top: 4px;
+}
+.njob button small {
+  display: block;
+  font-weight: 400;
+}
+.nfoot {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  max-width: 560px;
+}
 @media (max-width: 1100px) {
-  #kit {
+  #kit,
+  #named {
     right: 12px;
   }
 }
 @media (max-width: 760px) {
   #kit,
+  #named,
   .onfoot #kit {
     left: 8px;
     right: 8px;
