@@ -2338,6 +2338,52 @@ const NAMED = {
   },
 };
 
+// Resistance groups: people of a town who act on their own by your orders. The rules are in groups.js. Times in minutes, distances in map metres,
+// chances from 0 to 1. Brad's: never more than eight in a group, two or three possible leaders, orders by radio or runner, and that a group without
+// one of the six is less reliable and more likely to be found. Every number is Claude's
+const GROUPS = {
+  most: 8, // people in a group, its leader among them (Brad)
+  least: 3,
+  raised: 2, // groups you can raise in one valley
+  trust: 50, // what a town must think of you before it stands behind one
+  cost: 8, // trust each member costs
+  talk: 90, // how long asking takes
+  muster: 45, // and gathering them, once you have named the leader
+  offers: [2, 3], // how many could lead (Brad)
+  word: 0.75, // how often what the neighbors say about someone is so
+  skill: [0.3, 0.9], // what a leader is worth, which nobody tells you. 1 is as good as one of the six
+  near: 250, // how close one of the six must be to take command, bring news or pass on an order
+  net: 5, // minutes between looks at whether camp can hear them
+  call: 60, // minutes between the short calls a group makes while it is out and in contact. The enemy can hear them
+  seen: 1.3, // how much further off soldiers pick out a group on its own than a team of yours
+  caught: 0.14, // chance for each of them when soldiers see the group and it scatters
+  taken: 0.4, // how many of those are taken alive
+  watch: { mins: 240, off: 0.5 }, // off: how often a poor leader's count of soldiers is wrong, at skill 0
+  raid: { base: 0.2, skill: 0.35, watched: 0.2, each: 0.03, guard: 0.03, risk: [0.15, 0.6], haul: { food: [3, 7], ammo: [2, 5], meds: [0, 2], batt: [0, 2] } },
+  // big: a road with army trucks all day (I-26). small: any other road. come: chance an hour that something worth stopping comes by
+  convoy: {
+    wait: 480,
+    road: 160,
+    big: { come: 0.45, guards: [4, 8] },
+    small: { come: 0.1, guards: [2, 4] },
+    haul: { food: [6, 12], ammo: [3, 6], meds: [1, 3], batt: [1, 3] },
+    risk: [0.3, 0.7],
+  },
+  foot: 3, // how many more than FIELD.maxPeople can be on foot when one of the six leads a group
+  // What the neighbors say. [when it is so, when it is not]. The first two are about how good a leader someone is, the rest about what they are like
+  says: {
+    able: [
+      ['Hunted these ridges for thirty years, and never came home empty.', 'Has not been past the county line with a rifle.'],
+      ['Was a sergeant in the Guard before the war.', 'Talks about the army, but nobody remembers them going.'],
+      ['Ran the volunteer fire company. People did what they said.', 'Could not get four people to mend a fence together.'],
+      ['Walked two families over the mountain in the first winter, and lost nobody.', 'Got lost on Higgins Ridge with a map in their hand.'],
+    ],
+    careful: 'Never took a risk they did not have to.',
+    hothead: 'Quick to anger. Lost a brother at the bridge, and wants it paid for.',
+    proud: 'Never once said they were wrong, not in forty years.',
+    steady: 'Does what was agreed. No more, and no less.',
+  },
+};
 // The living valley: deer, dogs, hunting, and the people met between towns. The rules are in living.js.
 // Distances in map metres, times in minutes, unless it says otherwise. None of the numbers are from Brad
 const WILDS = {

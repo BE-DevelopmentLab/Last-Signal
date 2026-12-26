@@ -31,6 +31,7 @@ const fs = require('fs'),
       'reach.js',
       'named.js',
       'living.js',
+      'groups.js',
       'range.js',
     ],
   }; // files that need each other

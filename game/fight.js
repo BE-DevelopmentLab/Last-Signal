@@ -49,7 +49,9 @@ const squads = () => (F.guards.length ? G.patrols.concat(F.guards) : G.patrols),
   tell = s => F.say && F.say(s);
 const up = m => !m.down,
   standing = () => F.men.filter(up),
-  lead = () => F.men.find(m => m.id === F.who && up(m)) || F.men.find(up);
+  six = m => !(P(m.id) || {}).vol,
+  // the one you play: only ever one of the six. A follower stands in just while none of the six is on their feet
+  lead = () => F.men.find(m => m.id === F.who && up(m) && six(m)) || F.men.find(m => up(m) && six(m)) || F.men.find(up);
 const wrap = a => ((((a + Math.PI) % 6.2832) + 6.2832) % 6.2832) - Math.PI,
   headTo = (a, b) => Math.atan2(b.x - a.x, b.y - a.y); // heading 0 looks along +y
 
