@@ -147,7 +147,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
       const t = teamOf('JAKE');
       Object.assign(t, { x: PLACE.STORE.x + 30, y: PLACE.STORE.y + 30, radio: null, obs: [], tasks: [] });
       for (const k in t.carry) t.carry[k] = 0;
-      G.stock.STORE = { food: 6, batt: 3, meds: 2 };
+      G.stock.STORE = { food: 12, batt: 3, meds: 2 };
       toast('');
       __ls.drawLog();
     });

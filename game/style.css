@@ -2230,6 +2230,16 @@ p.demo {
   font-size: calc(9px * var(--text));
   fill: #a9b8b2;
 }
+/* the table of guns stands above the rest, so here it all scrolls as one */
+.intro .kbody {
+  grid-template-rows: none;
+  overflow-y: auto;
+}
+.intro .klook,
+.intro .kman,
+.intro .kside {
+  overflow: visible;
+}
 .intro .kshoot {
   grid-column: 1 / -1;
   display: grid;

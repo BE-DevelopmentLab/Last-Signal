@@ -171,7 +171,7 @@ const ok = (n, v, x = '') => {
     return t;
   });
   ok('the news, then one line', said.length === 4 && /Russian forces have taken Kyiv/.test(said[2]) && said[3] === 'Rachel We need to leave.', said);
-  ok('then you stand in the house, alone', await ev(() => F.who === 'rachel' && F.men.length === 1 && P('rachel').weapon === 'none' && !P('rachel').ruck));
+  ok('then you stand in the house, alone', await ev(() => F.who === 'rachel' && F.men.length === 1 && P('rachel').weapon === 'none' && !packOf(P('rachel'))));
   await ev(() => {
     playFilm(PHONE_CALL(), () => {});
     FILM.i = 0;
@@ -258,7 +258,7 @@ const ok = (n, v, x = '') => {
   await shot('storeroom');
   await ev(() => come());
   await p.keyboard.press('e');
-  ok('the ruck goes on', await ev(() => P('rachel').ruck && step_() === 'Open the gun cabinet'));
+  ok('the ruck goes on', await ev(() => packOf(P('rachel')) === 'ruck' && step_() === 'Open the gun cabinet'));
   await ev(() => come());
   await p.keyboard.press('e');
   await ev(() => run(0.3));
