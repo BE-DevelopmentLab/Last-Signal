@@ -290,7 +290,7 @@ function moodMorning() {
     if (p.st !== 'ok') continue;
     const t = teamWith(p);
     if (!t) continue;
-    if (!mourns(p) || p.mood > M.start) cheer(p, Math.sign(M.start - p.mood) * Math.min(M.back, Math.abs(M.start - p.mood)));
+    cheer(p, Math.sign(M.start - p.mood) * Math.min(M.back, Math.abs(M.start - p.mood)));
     if (isIdle(t) || t.station) cheer(p, M.rest);
     if (p.hunger) cheer(p, -M.hungry * Math.min(3, p.hunger));
     if (p.wound) cheer(p, -M.wound);

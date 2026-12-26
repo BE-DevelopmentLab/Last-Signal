@@ -69,11 +69,6 @@ function setFree(t, L) {
     endTaken(p);
     if (!t.people.includes(p.id)) t.people.push(p.id);
   }
-  if (L.length)
-    kinNote(
-      'freed',
-      L.map(p => p.id),
-    );
   if (L.length) observe(t, { kind: 'fact', tone: 'good', x: t.x, y: t.y, say: 'FRIEND FREE AT', text: `We got ${namesOf(L)} out.` });
 }
 function endTaken(p) {
@@ -182,8 +177,7 @@ function rescueOdds(t, s) {
       (rep ? O.report : 0) +
       (has(t, 'soldier') ? O.soldier : 0) +
       (has(t, 'scout') ? O.scout : 0) +
-      Math.min(O.most, (t.people.length - 2) * O.each) +
-      (kinComes(t, heldAt(s)) ? KIN.plea.odds : 0) -
+      Math.min(O.most, (t.people.length - 2) * O.each) -
       (s.guards - 5) * O.guard,
   };
 }
@@ -232,7 +226,7 @@ GOAL_TASK.rescue = (t, k, dt) => {
       tryReport(t);
       return false;
     }
-    hurt(t, 0.35 + (kinComes(t, L) ? KIN.plea.hurt : 0));
+    hurt(t, 0.35);
     dispatch(s, 600, 'search', 12);
   }
   t.tasks = [k, home];
