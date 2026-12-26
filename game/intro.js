@@ -1168,6 +1168,7 @@ function storyGame() {
   // a game of its own for each part of the story, empty of soldiers
   newGame(2030);
   UI.intro = true; // from here on nothing is saved until the real game begins
+  G.wx = 'fair';
   resetUI();
   hideTitle();
   document.body.classList.add('intro');

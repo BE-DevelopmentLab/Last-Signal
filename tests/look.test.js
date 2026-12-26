@@ -1,4 +1,5 @@
 // Saves views of the valley from the map and on foot, with what each costs to draw. node look.test.js <folder> <scene,scene>
+// WEATHER=storm (or rain, fog, cloudy, cold) in front shows them in that weather
 const { chromium, three, crane } = require('./env.js'),
   http = require('http'),
   fs = require('fs'),
@@ -11,7 +12,7 @@ const errs = [];
 (async () => {
   const srv = http
     .createServer((q, r) => {
-      const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]);
+      const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
       if (!fs.existsSync(f)) {
         r.writeHead(404);
         return r.end();
@@ -33,7 +34,7 @@ const errs = [];
     return r.abort();
   });
   await p.addInitScript(`window.__still=true;window.__why=${process.env.WHY || 0}`);
-  await p.goto('http://localhost:' + srv.address().port + '/');
+  await p.goto('http://localhost:' + srv.address().port + '/' + (process.env.WEATHER ? '?weather=' + process.env.WEATHER : ''));
   await p
     .waitForFunction(() => window.__ls && typeof FG !== 'undefined' && FG, null, { timeout: 20000 })
     .catch(e => {

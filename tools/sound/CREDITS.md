@@ -15,7 +15,9 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 | [Silenced Sniper Rifle (US government video)](https://freesound.org/s/182815/) | qubodup | can_rifle |
 | [50 Caliber MG (US government video)](https://freesound.org/s/183656/) | qubodup | gun_m2 |
 | [BodyFall](https://freesound.org/s/187136/) | 000600 | fall |
+| [Distant Thunder](https://freesound.org/s/195522/) | sarson | thunder |
 | [01-20 Footsteps, sneakers on dry leaves](https://freesound.org/s/218305/) | SpliceSound | leaves |
+| [Rain Ambience](https://freesound.org/s/234317/) | nick121087 | rain |
 | [Dynamite explosion in the mountain](https://freesound.org/s/251401/) | felix.blume | boom |
 | [AR15 Various Sounds](https://freesound.org/s/263513/) | wadaltmon | magOut, magIn |
 | [Mosin Nagant Bolt (fast)](https://freesound.org/s/267895/) | rammbostein | bolt |
@@ -52,6 +54,7 @@ All are from [freesound.org](https://freesound.org) and marked CC0 there: free t
 | [Arrow target impact, archery 02](https://freesound.org/s/534945/) | JoeDinesSound | thud |
 | [Arrow target impact, archery 05](https://freesound.org/s/534948/) | JoeDinesSound | thud |
 | [Crow](https://freesound.org/s/537988/) | Ambientsoundapp | crow |
+| [distant rumble of thunder](https://freesound.org/s/570334/) | freemanwalking | thunder |
 | [50 cal shot](https://freesound.org/s/668071/) | ajhartman42295 | gun_dshk, gun_m2 |
 | [object falling on grass](https://freesound.org/s/711443/) | F3ather | fall |
 | [Muffled talking (female)](https://freesound.org/s/724979/) | UnrealQW | woman |

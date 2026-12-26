@@ -4,6 +4,7 @@ const fs = require('fs'),
   WITH = {
     'world.js': ['valley.js', 'world.js'],
     'sim.js': [
+      'weather.js',
       'stealth.js',
       'sim.js',
       'supplies.js',
@@ -25,13 +26,15 @@ const fs = require('fs'),
       'range.js',
     ],
   }; // files that need each other
-module.exports = (files, extra = '') =>
+// Every day is fair, so that each test is about its own part of the game. weather: true gives them the real weather
+module.exports = (files, extra = '', weather = false) =>
   vm.runInThisContext(
     '(()=>{' +
       files
         .flatMap(f => WITH[f] || [f])
         .map(f => fs.readFileSync(g + f, 'utf8'))
         .join('\n') +
+      (weather || !files.includes('sim.js') ? '' : "\n;WX.force='fair'") +
       '\n;return ' +
       extra +
       '})()',

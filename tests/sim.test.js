@@ -2,6 +2,7 @@
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
   `(()=>{const V=solverMain();V.init({b64:QUAD_B64,lo:QUAD_LO,s:QUAD_S,mono:MONO,words:WORDS.split(' ')});S.solve=(m,c,cb)=>cb(V.solve(m,c));return {newGame,setKit,step,order,ask,build,group,split,stationed,isIdle,giveRadio,pack,newKey,attackEnemy,moveCamp,atCamp,PLACE,LP_POS,CON,teamOf,isNight,day,hour,clock,goalList,GOALS,campRadio,dist,dbg:()=>G}})()`,
+  !process.env.FAIR,
 );
 const { order, PLACE, atCamp, teamOf } = L;
 const runs = +process.argv[2] || 12,

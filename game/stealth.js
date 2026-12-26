@@ -176,7 +176,12 @@ function coverNow(t) {
 }
 // How far this patrol, or a sentry, can see this team
 const visR = (p, t) =>
-  520 * exposure(t) * (dressed(t) && p.mode !== 'hunt' ? 0.55 : 1) * (looksPlain(t) && p.mode !== 'hunt' ? FOLK.plain : 1) * (p.mode === 'ambush' ? 0.8 : 1);
+  520 *
+  clearAir(p, t) *
+  exposure(t) *
+  (dressed(t) && p.mode !== 'hunt' ? 0.55 : 1) *
+  (looksPlain(t) && p.mode !== 'hunt' ? FOLK.plain : 1) *
+  (p.mode === 'ambush' ? 0.8 : 1);
 
 // ---- On foot: how far one soldier can see or hear one of your people ----
 function brushHides(m, f) {
@@ -190,10 +195,10 @@ function brushHides(m, f) {
   return r;
 }
 function hearRange(p, m, f) {
-  const nose = p.dog && !wetAt(m.x, m.y) ? STEALTH.nose : 0;
+  const nose = p.dog && !wetAt(m.x, m.y) ? STEALTH.nose * noseIn() : 0;
   if (m.v < 2) return nose;
   const kind = m.v > FIELD.ours * 1.15 ? 'fast' : m.v < FIELD.ours * 0.62 ? 'hidden' : 'careful';
-  return Math.max(nose, STEALTH.hear[kind] * (1 + brushAt(m.x, m.y) * 0.3) * (isNight() ? 1.25 : 1) * (f && f.v > 3 ? 0.6 : 1));
+  return Math.max(nose, STEALTH.hear[kind] * (1 + brushAt(m.x, m.y) * 0.3) * (isNight() ? 1.25 : 1) * quieter() * (f && f.v > 3 ? 0.6 : 1));
 }
 // How far off a soldier facing you would pick out the easiest of your people to see. This is about your own people, so the player may know it
 const seenFrom = () => Math.max(0, ...standing().map(m => spotRange({}, m)));
@@ -252,6 +257,7 @@ function loseChance(p, t) {
   const night = isNight(),
     d = dist(p, t);
   let c = STEALTH.run[0] + woodAt(t.x, t.y) * STEALTH.run[1] + (night ? 0.02 : 0) + (t.split ? 0.03 : 0) - (G.en.heat[hc(t)] > 45 ? 0.012 : 0);
+  c += SKY.lose.rain * weather().rain + SKY.lose.fog * fogAt(t);
   if (wetAt(t.x, t.y)) c = 0.4;
   if (t.hide > G.t) {
     const b = coverNow(t);
@@ -362,7 +368,16 @@ function coverTracks(t) {
 // ---- What a look is worth ----
 // 0 to 1: how well this team can make out something at q
 const eyesOn = (t, q) =>
-  clamp((has(t, 'scout') ? 1 : 0.75) * (1 - dist(t, q) / STEALTH.farthest) * (isNight() ? 0.55 : 1) * (t.still ? 1 : 0.85) * (hungry(t) ? 0.85 : 1), 0, 1);
+  clamp(
+    (has(t, 'scout') ? 1 : 0.75) *
+      (1 - dist(t, q) / STEALTH.farthest) *
+      (isNight() ? 0.55 : 1) *
+      clearAir(t, q) *
+      (t.still ? 1 : 0.85) *
+      (hungry(t) ? 0.85 : 1),
+    0,
+    1,
+  );
 // How many soldiers they think they saw. sure: they counted every one
 function countOf(t, p) {
   const e = eyesOn(t, p);

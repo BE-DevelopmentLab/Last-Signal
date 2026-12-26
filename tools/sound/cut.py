@@ -2,6 +2,7 @@
 
   python3 -I tools/sound/cut.py <folder>            build it all; recordings are fetched into <folder>
   python3 -I tools/sound/cut.py <folder> <wav dir>  also save every cut there as a .wav to listen to
+  python3 -I tools/sound/cut.py <folder> --only rain,thunder   make only these, and keep the rest of the file as it is
 
 Needs numpy and ffmpeg. Every recording is from freesound.org and CC0 (free to use and share). SOURCES names each one, and
 tools/sound/CREDITS.md is written from it. Only add a recording whose own page says CC0, or CC BY with its author in the credits.
@@ -75,6 +76,9 @@ SOURCES = {
     530299: (1402315, 'Sandermotions', 'Night time crickets'),
     414767: (4955305, 'samarobryn', 'Crackling Fire'),
     128160: (1372389, 'ibirdfilm', 'Diesel Truck Idling Front'),
+    234317: (3840537, 'nick121087', 'Rain Ambience'),
+    195522: (1272172, 'sarson', 'Distant Thunder'),
+    570334: (6339769, 'freemanwalking', 'distant rumble of thunder'),
     367175: (4966293, 'DiscoverSound', 'generator small 01'),
 }
 OLD = 'highpass=f=90,afftdn=nr=14:nf=-45,lowpass=f=9000'  # for the old optical recordings, which hiss
@@ -139,6 +143,8 @@ CUTS = {
     'creek': dict(level=-16, loop=(325182, 9.0)),
     'crickets': dict(level=-17, loop=(530299, 20.0), af='highpass=f=1800'),
     'fire': dict(level=-20, loop=(414767, 26.0), af='highpass=f=60'),
+    'rain': dict(level=-16, loop=(234317, 8.0), af='highpass=f=120'),
+    'thunder': dict(level=-9, cuts=[(195522, 0.3, 11.0), (570334, 0.3, 10.0)], af='highpass=f=35', soft=True),
     'engine': dict(level=-16, loop=(128160, 8.0)),
     'genset': dict(level=-14, loop=(367175, 4.0)),
 }
@@ -263,16 +269,23 @@ def ff(x, args):
 def main():
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
-    data = {}
+    data, only, wavs = {}, None, sys.argv[2] if len(sys.argv) > 2 else None
+    if wavs == '--only':
+        only, wavs = sys.argv[3].split(','), None
+        with open(os.path.join(ROOT, 'game', 'sounds-rec.js')) as f:
+            kept = {k.strip(): v for k, v in (q.rstrip(',\n').split(': ', 1) for q in f if q.startswith('  '))}
     for name, c in CUTS.items():
+        if only and name not in only:
+            data[name] = json.loads(kept[name])
+            continue
         takes = make(name, c, folder)
         rate = '80k' if name.startswith(('gun_', 'boom')) else '56k'
         data[name] = [base64.b64encode(ff(x, ['-c:a', 'libmp3lame', '-b:a', rate, '-map_metadata', '-1', '-f', 'mp3', '-'])).decode() for x in takes]
         print(f"{name:12} {len(takes)} x {len(takes[0]) / RATE:.2f} s  loudest {loudest(takes[0]):.1f} dB  {sum(map(len, data[name])) // 1024} KB")
-        if len(sys.argv) > 2:
-            os.makedirs(sys.argv[2], exist_ok=True)
+        if wavs:
+            os.makedirs(wavs, exist_ok=True)
             for i, x in enumerate(takes):
-                with open(os.path.join(sys.argv[2], f'{name}-{i + 1}.wav'), 'wb') as f:
+                with open(os.path.join(wavs, f'{name}-{i + 1}.wav'), 'wb') as f:
                     f.write(ff(x, ['-f', 'wav', '-']))
     with open(os.path.join(ROOT, 'game', 'sounds-rec.js'), 'w') as f:
         f.write('// Recordings cut by tools/sound/cut.py: do not edit. Where they come from: tools/sound/CREDITS.md\n')

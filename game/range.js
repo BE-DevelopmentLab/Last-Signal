@@ -12,7 +12,7 @@ function rangeEnter() {
     h = hAt(x, y);
   F.range = o;
   newGame(1);
-  Object.assign(G, { patrols: [], posts: [], law: [], trucks: [], decoys: [], t: 13 * 60 });
+  Object.assign(G, { patrols: [], posts: [], law: [], trucks: [], decoys: [], t: 13 * 60, wx: 'fair' });
   const p = P(RANGE.who),
     t = G.teams.find(q => q.people.includes(p.id));
   G.teams = [t];

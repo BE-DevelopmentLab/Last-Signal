@@ -572,6 +572,31 @@ const { SOUNDS, soundOf } = (() => {
         );
       },
     },
+    rain: {
+      // drops on leaves, more than anyone could count
+      n: 1,
+      loop: true,
+      make(rate, r) {
+        const a = shaped(sift(sift(hiss(rate, 7, r), rate, 'high', 700), rate, 'low', 7000), rate, t => 0.5 + 0.04 * Math.sin(t * 2.1));
+        return seamless(
+          grains(a, rate, r, 900, u => u * 6.8, 1500, 6000, 0.003, 0.9),
+          rate,
+          1.2,
+        );
+      },
+    },
+    thunder: {
+      n: 1,
+      make(rate, r) {
+        const a = shaped(
+          sift(hiss(rate, 7, r), rate, 'low', t => 60 + 260 * Math.exp(-t / 0.9)),
+          rate,
+          t => Math.min(1, t * 6) * (0.65 + 0.35 * Math.sin(t * 5.3) * Math.sin(t * 2.1)) * Math.exp(-t / 1.6),
+        );
+        for (let i = 0, n = Math.round(rate * 0.3); i < n; i++) a[a.length - 1 - i] *= i / n;
+        return a;
+      },
+    },
     engine: {
       // a diesel ticking over: 26 strokes a second, no two alike. Played faster as it speeds up
       n: 1,

@@ -298,8 +298,8 @@ function settle(S_, m) {
     Object.assign(m, { x: q.x, y: q.y });
   }
 }
-// People stay in after dark: there is a curfew
-const abed = m => !m.id && (hour() < SUN.first + m.late || hour() > SUN.last - DAILY.out + m.late * 0.8);
+// People stay in after dark, because there is a curfew, and out of the rain
+const abed = m => !m.id && (weather().rain > SKY.indoors || hour() < SUN.first + m.late || hour() > SUN.last - DAILY.out + m.late * 0.8);
 const goIn = m =>
   Object.assign(m, {
     in: true,

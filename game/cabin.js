@@ -47,7 +47,7 @@ const homeName = () => (atCabin() ? 'cabin' : 'camp');
 // Against one comparison of strength (raidArrives in sim.js), and how much sooner they know who is coming
 const cabinStrength = () => (atCabin() ? Object.keys(CABIN.strength).reduce((s, k) => s + (cabinHas(k) ? CABIN.strength[k] : 0), CABIN.walls) : 1),
   cabinEyes = () => (cabinHas('lookout') ? CABIN.lookout.notice : 1),
-  raidNotice = () => (isNight() && !cabinHas('wires') ? RAID.notice[1] : RAID.notice[0]) * cabinEyes(),
+  raidNotice = () => (isNight() && !cabinHas('wires') ? RAID.notice[1] : RAID.notice[0]) * cabinEyes() * clearAir(G.camp),
   cabinHeal = () => CABIN.heal * (cabinHas('infirmary') ? CABIN.infirmary : 1);
 function cabinStep() {
   const k = G.cabin,
@@ -57,7 +57,7 @@ function cabinStep() {
     if (cabinHas('lookout') && campPeople().length && !isNight() && G.t > (k.look || 0)) {
       k.look = G.t + CABIN.lookout.every;
       for (const p of G.patrols)
-        if (!p.out && dist(p, c) < CABIN.lookout.sees && canSee({ x: c.x, y: c.y }, p, CABIN.lookout.up))
+        if (!p.out && dist(p, c) < CABIN.lookout.sees * clearAir(c, p) && canSee({ x: c.x, y: c.y }, p, CABIN.lookout.up))
           G.known.enemy[p.id] = { x: p.x, y: p.y, n: p.n, t: G.t, src: 'camp', doing: '' };
     }
   }
