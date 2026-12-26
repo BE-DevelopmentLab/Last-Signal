@@ -206,4 +206,15 @@ const sound = t => {
   }
   check('sixty random loads all lie flat', ok, `${(ms / n).toFixed(3)} ms to see if one thing fits`);
 }
+{
+  // everything that can be packed has a picture of itself (art/blender/items.py), and no picture is left over
+  const box = {};
+  require('vm').runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '../game/items-data.js'), 'utf8') + '\nthis.pics = ITEM_PICS;', box);
+  const want = [...Object.keys(L.GEAR), ...Object.keys(L.CARRY.size), ...Object.keys(L.HOME_GEAR)],
+    guns = Object.keys(L.WEAPONS).filter(k => L.GEAR[k] && k !== 'bow' && k !== 'm4');
+  for (const k of guns) want.push('mag_' + k);
+  const none = want.filter(k => !/^data:image\/webp;base64,.{400}/.test(box.pics[k] || '')),
+    over = Object.keys(box.pics).filter(k => !want.includes(k));
+  check('everything that can be packed has a picture of itself', !none.length && !over.length, `${none} ${over}`);
+}
 process.exit(bad ? 1 : 0);

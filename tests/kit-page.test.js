@@ -82,6 +82,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await look();
   const text = () => ev(() => $('kit').innerText);
   check('an AR-15 is packed in magazines of 30', /30 to a magazine/.test(await text()));
+  await p.waitForFunction(() => typeof ITEM_PICS !== 'undefined' && document.querySelector('#kit .kthing img'));
+  check(
+    'everything packed, and everything in the stores, is shown as itself',
+    await ev(() => [...document.querySelectorAll('#kit .kthing, #kit .ktile')].every(e => e.querySelector('img') && !e.querySelector('svg'))),
+    await ev(() =>
+      [...document.querySelectorAll('#kit .kthing, #kit .ktile')]
+        .filter(e => !e.querySelector('img'))
+        .map(e => e.title)
+        .join('; '),
+    ),
+  );
   await shot('kit-brad');
   check(
     'the person is drawn',

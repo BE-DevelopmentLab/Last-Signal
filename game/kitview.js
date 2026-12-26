@@ -117,6 +117,7 @@ const kitIcon = (k, p) => {
 const KIT = { key: '', turn: 0.45, who: null, at: 0, shown: '', pick: null, slot: null, drag: null, pics: {} };
 const kitTeam = () => (UI.field ? UI.field : sels().length === 1 ? sels()[0] : null);
 function openKit(on = !UI.kit) {
+  itemPictures();
   UI.kit = on;
   KIT.key = '';
   KIT.pick = KIT.slot = null;
@@ -142,14 +143,40 @@ const kitName = (k, n, p) => cap1(kitWord(k, n, p)),
     foundf: 'air',
   },
   tintOf = k => KIT_KIND[k] || (k === 'mags' || k === 'ammo' || k === 'arrows' || KIT_BANGS.includes(k) ? 'ammo' : WEAPONS[k] ? 'gun' : ''),
-  // a picture of the gun itself, once it has been taken
-  kitFace = (k, p) => (KIT.pics[k] ? `<img src="${KIT.pics[k]}" alt="" draggable="false">` : kitIcon(k, p));
+  // Guns that take the same magazine
+  ITEM_AS = { m4: 'ar15' },
+  // The picture of the thing itself, made in Blender (art/blender/items.py). ?plain, or before they have arrived: none
+  itemPic = (k, p) => {
+    if (typeof ITEM_PICS === 'undefined') return null;
+    const w = p && p.weapon;
+    if (k === 'mags' || (k === 'ammo' && w && w !== 'none')) k = w === 'bow' ? 'arrows' : 'mag_' + (ITEM_AS[w] || w);
+    return ITEM_PICS[k] || null;
+  },
+  kitFace = (k, p) => {
+    const src = itemPic(k, p) || KIT.pics[k]; // or the gun as the page itself drew it
+    return src ? `<img src="${src}" alt="" draggable="false">` : kitIcon(k, p);
+  };
+// Fetched once the page is up, so that the title does not wait for them
+function itemPictures() {
+  if (KIT.asked || /plain/.test(location.search)) return;
+  KIT.asked = true;
+  const s = document.createElement('script');
+  s.src = 'items-data.js';
+  s.onload = () => {
+    KIT.key = '';
+    if (UI.kit) drawKit(true);
+  };
+  document.head.appendChild(s);
+}
+if (typeof window !== 'undefined') window.addEventListener('load', () => setTimeout(itemPictures, 1500));
+
 // One thing in its squares. hands: it can be moved
 function kitThing(p, q, hands) {
   const name = kitName(q.k, 1, p),
     on = samePick(KIT.pick, q),
     in_ = `class="kthing ${tintOf(q.k)}${on ? ' on' : ''}${q.r ? ' turned' : ''}" style="--x:${q.x};--y:${q.y};${gridBox(q.w, q.h)}" title="${esc(name)}, ${q.w} by ${q.h}" aria-label="${esc(name)}"`,
-    face = kitFace(q.k, p) + (q.w * q.h > 3 && q.w > 1 ? `<span>${esc(name)}</span>` : '');
+    pic = kitFace(q.k, p),
+    face = pic + (pic[1] === 's' && q.w * q.h > 3 && q.w > 1 ? `<span>${esc(name)}</span>` : '');
   return hands
     ? `<button ${in_} data-thing="${q.k}" data-at="${q.at}" data-x="${q.x}" data-y="${q.y}" data-r="${q.r || 0}" aria-pressed="${on}">${face}</button>`
     : `<div ${in_}>${face}</div>`;
@@ -167,7 +194,7 @@ function kitBelt(p, n, home) {
       const left = home ? per : Math.max(0, Math.min(per, p.ammo - i * per)),
         name = `One ${WEAPONS[p.weapon].pack[0]}, ${left} ${unitOf(p.weapon)}`,
         in_ = `class="kthing ammo" style="--x:${i * w};--y:0;${gridBox(w, h)}"`,
-        text = `${kitIcon('mags', p)}<b>${left}</b>`;
+        text = `${kitFace('mags', p)}<b>${left}</b>`;
       return home
         ? `<button ${in_} data-less="ammo" title="${name}. Click to put it back in the stores">${text}</button>`
         : `<div ${in_} title="${name}">${text}</div>`;
@@ -239,11 +266,11 @@ function kitSlots(t, p, home, hands) {
     if (on)
       open = `<div class="kopen"><h4>${SLOT_NAME[s]}<span class="dim">${now ? slotDoes(s, now) : 'Choose one'}</span></h4>${L.map(
         k =>
-          `<button data-put="${s}" data-k="${k}">${k ? kitFace(k === 'frs' || k === 'ham' ? 'ham' : k) : ''}<span><b>${esc(slotWord(s, k))}</b>${k ? `<small>${esc(slotDoes(s, k))}${s !== 'radio' && gearOf(t)[k] > 1 ? `. ${gearOf(t)[k]} of them` : ''}</small>` : ''}</span></button>`,
+          `<button data-put="${s}" data-k="${k}">${k ? kitFace(k) : ''}<span><b>${esc(slotWord(s, k))}</b>${k ? `<small>${esc(slotDoes(s, k))}${s !== 'radio' && gearOf(t)[k] > 1 ? `. ${gearOf(t)[k]} of them` : ''}</small>` : ''}</span></button>`,
       ).join('')}</div>`;
     const word = slotWord(s, now || (s === 'gun' ? 'none' : '')),
       face = now
-        ? kitFace(s === 'radio' ? 'ham' : now)
+        ? kitFace(now)
         : kitIcon(s === 'gun' || s === 'second' ? 'ak' : s === 'vest' ? 'vest' : s === 'radio' ? 'ham' : Object.keys(WEARS).find(k => WEARS[k].slot === s));
     return `<button class="kslot${now ? '' : ' none'}${on ? ' on' : ''}" data-slot="${s}" ${L.length ? `aria-expanded="${!!on}"` : 'disabled'} title="${esc(word)}${now ? '. ' + esc(slotDoes(s, now)) : ''}"><small>${SLOT_NAME[s]}${L.filter(Boolean).length ? '<i></i>' : ''}</small>${face}<span>${esc(now || s === 'gun' ? word : 'None')}</span></button>`;
   };

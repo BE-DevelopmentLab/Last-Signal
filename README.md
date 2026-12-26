@@ -66,6 +66,8 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 
 ## Changes
 
+**Things as themselves (Dec 26, 2026):** Brad: "i don't want it represented by a rough draft and word like ghillie suit, i want the actual ghillie suit item to show in the pack". Each of the 80 things that can be packed is built in Blender by our own scripts and photographed there (`art/blender/items.py`); the Kit screen shows that picture and no name. What each looks like is Claude's: the labels on cans and boxes, the colours of the packs, what lies with each set of gear. The guns are the ones `guns.js` builds.
+
 **Packs as grids of squares (Dec 26, 2026):** Brad: "instead of drop down menus ... I want it to be a grid system". From him: a ruck is 9 by 9, a backpack 4 by 6, ammo 1 square, an M4 magazine 2, a radio battery 1, a car battery 4. All other numbers are Claude's.
 
 - Everything has a size, and has to fit where it is put: a machine gun does not go into a backpack, however empty. Things can be dragged, turned (R, or the button) and given to someone else. When something new needs the room, the rest moves over.
