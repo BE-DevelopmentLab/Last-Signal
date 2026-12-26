@@ -163,6 +163,13 @@ function fieldTick(dt) {
 function fieldAim() {
   const L = lead();
   if (!L) return;
+  if (V.look) {
+    // looking round: the aim stays where it was, ahead of them
+    F.aim = { x: L.x + Math.sin(V.look.yaw) * 300, y: L.y - Math.cos(V.look.yaw) * 300, z: F.aim ? F.aim.z : undefined };
+    F.pick = null;
+    F.game = null;
+    return;
+  }
   const o = cam3.position,
     d = cam3.getWorldDirection(V.v).clone(),
     flat = Math.hypot(d.x, d.z) || 1e-6,
@@ -257,13 +264,21 @@ const pxPerRad = () => V.H / 2 / Math.tan((cam3.fov * Math.PI) / 360),
 // The mouse turns the view, so the page holds on to it. Where a page may not (some frames forbid it), the view also turns while the pointer is at the edge
 const heldMouse = () => document.pointerLockElement === ov,
   busy = () => UI.kit || UI.room || V.panel || meetAsks();
+// Only a page inside another page can be forbidden to hold the mouse for good. A page of its own is refused for a moment at most
+function framed() {
+  try {
+    return window.__framed ?? window.top !== window.self;
+  } catch (e) {
+    return true;
+  }
+}
 function holdMouse() {
   V.panel = false;
   if (!ov.requestPointerLock) V.noLock = true;
   if (V.touch || heldMouse() || V.noLock) return;
   // Only a page that may never hold it goes on without. A refusal because nobody has clicked yet, or too soon after Esc, is asked again at the next click
   const no = e => {
-      if (e && e.name === 'SecurityError' && !V.hadLock) V.noLock = true;
+      if (e && e.name === 'SecurityError' && !V.hadLock && framed()) V.noLock = true;
     },
     ask = o => {
       try {
@@ -328,7 +343,8 @@ function fieldKeys(dt) {
   if (k('-')) fieldZoom(1 + dt);
   const px = 620 * dt;
   turnView((k('arrowright') + k('.') - k('arrowleft') - k(',')) * px, (k('arrowdown') - k('arrowup')) * px * 0.6);
-  if (!heldMouse() && V.edge && !busy()) turnView(V.edge.x * px, V.edge.y * px * 0.6);
+  // where the page may not hold the mouse: only while a hand is on it. A pointer left lying at the edge turns nothing
+  if (!heldMouse() && V.edge && !busy() && performance.now() - (V.moveT || 0) < FIELD.edgeSecs * 1000) turnView(V.edge.x * px, V.edge.y * px * 0.6);
   let f = k('w') - k('s'),
     r = k('d') - k('a');
   const st = stick || (F.ride ? null : PAD.stick); // a finger, or the left stick of a controller
@@ -339,8 +355,17 @@ function fieldKeys(dt) {
     f = clamp(f + PAD.gas, -1, 1);
     r = clamp(r + PAD.steer, -1, 1);
   }
-  const s = Math.sin(V.fyaw),
-    c = Math.cos(V.fyaw); // forward on the ground is (sin, -cos)
+  // Held: the view turns alone, and the body, the weapon and the way they walk stay as they were. Let go, the view comes back
+  const free = k('alt') && !F.ride && !V.ads && !V.glass && !busy();
+  if (free && !V.look) V.look = { yaw: V.fyaw, pitch: V.fpitch };
+  else if (!free && V.look) {
+    V.fyaw = V.look.yaw;
+    V.fpitch = V.look.pitch;
+    V.look = null;
+  }
+  const way = V.look ? V.look.yaw : V.fyaw,
+    s = Math.sin(way),
+    c = Math.cos(way); // forward on the ground is (sin, -cos)
   if (F.ride) {
     // at the wheel: W and S are the pedals. With a finger, the car heads the way it points
     const h = F.ride.h,
@@ -353,7 +378,7 @@ function fieldKeys(dt) {
     t.drive.gait = 'fast';
     // the view swings round behind the car, unless you are turning it yourself
     if (v > 8 && performance.now() > (V.turnT || 0)) V.fyaw += wrap(Math.PI - h - V.fyaw) * (1 - Math.exp(-dt * 1.6));
-    F.sights = false;
+    F.sights = F.follow = false;
     F.tend = false;
     return;
   }
@@ -361,7 +386,8 @@ function fieldKeys(dt) {
   t.drive.y = -f * c + r * s;
   // nobody runs with the gun up or with binoculars
   t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (st && st.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
-  // like Ghost Recon Wildlands: they run whichever way you steer while the view turns freely, and face where you look only to aim or shoot
+  // the body and the weapon face where the view points (Brad, Dec 26, 2026), except while the key to look round is held
+  F.follow = !V.look && !V.touch;
   F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
   F.ads = V.ads;
   F.tend = k('e');
@@ -482,7 +508,7 @@ function fireTogether() {
   fieldHud();
 }
 addEventListener('keydown', e => {
-  if (UI.field && !UI.room && e.key === 'Tab') e.preventDefault(); // it opens the orders and must not step through the buttons
+  if (UI.field && !UI.room && (e.key === 'Tab' || e.key === 'Alt')) e.preventDefault(); // it opens the orders and must not step through the buttons
 });
 // Mouse: it turns the view, right holds the gun up, left shoots. Both can be down at once, and then only pointermove tells.
 // Fingers: left half walks, right half turns the view. The buttons on the screen aim and shoot
@@ -530,8 +556,18 @@ function lookBy(x, y) {
   V.moveT = performance.now();
   V.moveD = Math.max(d, was * 0.7);
   if (d > 150 && d > was * 6 + 60) return;
-  const s = V.ads || V.glass ? SET.aim : SET.mouse;
-  turnView(clamp(x, -300, 300) * s, clamp(y, -300, 300) * s * (SET.flip ? -1 : 1));
+  // However the reports arrive (a burst after a picture that took long, a driver that repeats itself), the view turns no faster than a quick hand does
+  const now = performance.now(),
+    k = FIELD.turn * Math.min(1, V.sF / FIELD.fov) || 1e-9,
+    s = V.ads || V.glass ? SET.aim : SET.mouse;
+  V.lookLeft = Math.min(FIELD.turnMost[1], (V.lookLeft ?? FIELD.turnMost[1]) + ((now - (V.lookT || now)) / 1000) * FIELD.turnMost[0]);
+  V.lookT = now;
+  x = clamp(x, -300, 300) * s;
+  y = clamp(y, -300, 300) * s;
+  const want = Math.hypot(x, y) * k,
+    f = want > V.lookLeft ? V.lookLeft / want : 1;
+  V.lookLeft -= want * f;
+  turnView(x * f, y * f * (SET.flip ? -1 : 1));
 }
 ov.addEventListener('mousedown', e => UI.field && e.button === 1 && e.preventDefault()); // or some browsers start to scroll
 // off the picture, the view must not go on turning
@@ -1134,6 +1170,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
       ready,
       talk: o.talk || 0,
       work: o.work,
+      calm: F.men.includes(m),
     });
   if (real) moveStep(g, m, dt, { v, lo, stoop, free: weapon === 'none', kick });
   g.visible = true;

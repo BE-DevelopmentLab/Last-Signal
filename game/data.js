@@ -1047,6 +1047,8 @@ const FIELD = {
   pitch: 0.06, // how far down they look at the start, in radians
   pitchMax: 1.05, // up and down
   turn: 0.0022, // radians for each dot the mouse moves
+  edgeSecs: 1.2, // where the mouse cannot be held: the pointer at the edge turns the view this long after the mouse last moved
+  turnMost: [14, 1.1], // the mouse turns the view at most this many radians a second, and this many at once after a rest
   fov: 58,
   fovIn: 68, // indoors the view is wider, because walls keep it close
   fovAim: [32, 22, 46], // with the gun up and no scope: at first, and the least and most the wheel gives

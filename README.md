@@ -539,3 +539,12 @@ Open `game/index.html` in a browser (three.js r128 and the fonts load from the i
 - Sticks are measured from where they lay when the controller was first seen, so a worn stick does not creep, and an axis that rests beyond half its travel is not read.
 - A controller takes over only when a button is pressed or a stick is pushed away from where it lay when the keyboard or the mouse last took over (`PADSET.wake`).
 - Checked too: with the keyboard, 400 random moves in the intro's house, also with pictures a second apart, never end inside a wall.
+
+**The body follows the mouse (Dec 26, 2026):** Brad: "the mouse movement should move the players weapon and body, like they should always aim where the mouse is pointed. we can make a button to hold and do free look where the camera turns and not the body or point of aim", and "small head movement is the only idle movement, but nothing else".
+
+- On foot the one you lead always faces where the view points, standing, walking and running (`F.follow`, set in `field.js`, used in `fight.js`). Running to the side or backward they step that way and keep facing forward.
+- Hold Alt to look round: the view turns alone, the body, the aim and the way they walk stay, and the view comes back when the key is let go (`V.look`). Not while aiming, with binoculars or at the wheel. The key can be changed in Settings.
+- Your own people stand still while they wait: the recorded shifting and looking about is now only for others (`GAIT.calm`), and the head turns a little (`GAIT.nod`).
+- The mouse speed is as it was (Brad: "turn the mouse speed back up to its orignial"). New: however the reports arrive, the mouse turns the view no faster than `FIELD.turnMost`, so a burst after a slow picture cannot spin it.
+- Where a page may not hold the mouse, the pointer at the edge turns the view only for `FIELD.edgeSecs` after the mouse last moved, and only a page inside another page is ever treated that way.
+
