@@ -148,6 +148,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('Pick a path works with the left button', (await tasks('AMANDA')) === 'move,move', await tasks('AMANDA'));
   // a path, then a job at the end of it
   await p.click('[data-team=RACHEL]');
+  await p.click('[data-now=leave]'); // she has the radio, and goes nowhere until she leaves it
   await p.click('[data-aim=path]');
   q = await at(`${pts[0].x},${pts[0].y}`);
   await p.mouse.click(q[0], q[1]);

@@ -352,9 +352,10 @@ function nextJob(S_, m, first_) {
   if (m.id === G.camp.operator && S_.camp) {
     // whoever has the radio stays by it
     leaveSpot(m);
-    Object.assign(m, { x: S_.x + 24, y: S_.y - 8, h: Math.PI / 2, job: 'radio', path: [], v: 0, low: false, until: LIVES.s + 900 });
+    Object.assign(m, { ...radioSeat(), job: 'radio', path: [], v: 0, low: false, until: LIVES.s + 900 });
     return;
   }
+  if (m.job === 'radio') Object.assign(m, atCabin() ? cabinSpot([0, 7.6]) : { x: S_.x + 14, y: S_.y + 8 }, { job: null }); // up from the radio, and out of the door
   if (m.carry) {
     m.carry = null;
     if (m.job === 'water' && setOff(S_, m, m.step, 'pour')) return void (m.carry = 'bucket');

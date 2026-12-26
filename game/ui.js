@@ -207,6 +207,7 @@ const planText = t =>
       : 'Waiting for orders';
 const sels = () => UI.sel.map(teamOf).filter(Boolean),
   pickTeams = (ids, add) => {
+    if (ids.length > 1) ids = ids.filter(i => !atRadio(teamOf(i))); // whoever is at the radio stays there
     UI.sel = add ? (ids.length === 1 && UI.sel.includes(ids[0]) ? UI.sel.filter(i => i !== ids[0]) : [...new Set([...UI.sel, ...ids])]) : ids;
     UI.camp = false;
     UI.wp = [];
@@ -214,7 +215,6 @@ const sels = () => UI.sel.map(teamOf).filter(Boolean),
     UI.queue = false;
     UI.hover = null;
     $('menu').hidden = true;
-    reachOff();
     drawLeft(true);
   };
 const names = t => t.people.map(i => first(i)).join(', '),
@@ -222,7 +222,7 @@ const names = t => t.people.map(i => first(i)).join(', '),
 // A word or two for the list: what they are doing, and how old the news is
 const nowDoing = t =>
   t.people.includes(G.camp.operator) && isIdle(t)
-    ? 'radio tent'
+    ? 'on the radio'
     : isIdle(t)
       ? 'at camp'
       : t.hunt && fresh(t)
@@ -286,7 +286,7 @@ const AIMS = {
   meet: ['Meet people', 'Click the place where people are', 'Go and talk, face to face', 'There is nobody to meet there. Pick one of the ringed places.'],
   rescue: ['Rescue', 'Click where they are held', 'They wait in cover until dark, then go in', 'None of ours is held there, as far as we know.'],
   decoy: ['Place decoy', 'Click where the decoy repeater should go', 'It sends noise that sounds like us, and draws patrols there for two days'],
-  repeater: ['Place repeater', 'Click where the repeater should go', 'High ground works best'],
+  repeater: ['Place repeater', 'Click where the repeater should go', 'Green shows what it would add'],
   menu: ['Other', 'Click any spot to see everything they can do there', 'Caches, hunting, listening, relaying, a rally point and more'],
 };
 const aimSpots = () =>
@@ -310,6 +310,8 @@ const reachLine = t =>
       : `<span class="k-warn">${manned() ? 'Out of reach, as far as you can tell.' : 'Nobody is in the radio tent to call them.'}</span>`;
 function orderBar(ts) {
   if (!ts.length || UI.camp || UI.field) return '';
+  if (ts.length === 1 && atRadio(ts[0]))
+    return `<div class="ohead"><b>${esc(nameOf(ts[0]))}</b><span>At the radio, inside. Has to leave it before going anywhere</span></div><div class="row"><button data-now="room" title="R">Radio room</button><button data-now="leave">Leave the radio</button><button data-kit-open title="K" class="${UI.kit ? 'on' : ''}">Kit</button></div>`;
   const t = ts[0],
     one = ts.length === 1,
     home = ts.every(isIdle),
@@ -358,7 +360,7 @@ function orderBar(ts) {
       b('data-now="return"', 'Come home');
   if (!one) h += b('data-now="group"', 'Form one group', 'G');
   else {
-    if (home && !many && !t.people.includes(G.camp.operator)) h += b('data-now="tent"', 'Man the radio');
+    if (home && !many && !t.people.includes(G.camp.operator)) h += b('data-now="man"', 'Man the radio');
     h +=
       b('data-now="with"', 'Go on foot', 'V. See it from the ground, beside them') +
       b('data-kit-open', many ? 'Kit and people' : 'Kit', 'K. What they wear and carry, and their standing orders', UI.kit);
@@ -379,7 +381,7 @@ function teamPathMemo(t) {
       id: t.id,
       op: G.camp.operator,
       t: G.t,
-      v: !!(campRadio() && t.radio && asBelieved(() => commPath(node.camp(), { ...node.team(t), x: e.x, y: e.y }))),
+      v: asBelieved(() => !!linkTo(t, e, estimate)),
     };
   }
   return tpm.v;
@@ -453,7 +455,7 @@ function campPanel() {
     .map(p => `<option value="${p.id}" ${c.operator === p.id ? 'selected' : ''}>${esc(p.name)}, ${esc(p.skill)}</option>`)
     .join(
       '',
-    )}</select></div><p class="small dim">Whoever is in the tent has to stay at camp. ${home ? 'An empty room' : 'An empty tent'} saves batteries and gives nothing away.</p>`;
+    )}</select></div><p class="small dim">Whoever is in the tent sits at the radio and cannot be sent anywhere. Without a radio you reach people up to ${RADIO.voice} m away. ${home ? 'An empty room' : 'An empty tent'} saves batteries and gives nothing away.</p>`;
   const fd = campDays(),
     sky = skyAhead();
   if (sky) h += `<h3>The sky</h3><p class="small">${sky}</p>`;
@@ -525,7 +527,6 @@ const panelClick = e => {
     UI.wp = [];
     UI.aim = null;
     UI.hover = null;
-    reachOff();
   } else if (d.lesson) {
     if (d.lesson === 'stop') G.lesson = null;
     else w = startLesson(...d.lesson.split(':'));
@@ -543,8 +544,14 @@ const panelClick = e => {
   } else if (d.now === 'with') {
     goWith(t);
     return;
-  } else if (d.now === 'tent') {
-    G.camp.operator = t.people[0];
+  } else if (d.now === 'room') {
+    showRoom(true);
+    return;
+  } else if (d.now === 'leave') {
+    manRadio(null);
+    w = 'The radio tent is empty. Nobody out of earshot can call you until someone sits down there.';
+  } else if (d.now === 'man') {
+    manRadio(t.people[0]);
     w = first(t.people[0]) + ' is in the radio tent.';
   } else if (d.now === 'scatter') {
     const p = teamPath(t);
@@ -570,7 +577,7 @@ const panelChange = e => {
   let w = null;
   if (d.opt) UI[d.opt] = e.target.checked;
   else if ('op' in d) {
-    G.camp.operator = e.target.value || null;
+    manRadio(e.target.value);
   } else if ('ration' in d) G.camp.ration = e.target.value;
   else if ('tale' in d) UI.tale = e.target.value;
   else if ('pupil' in d) UI.pupil = e.target.value;
@@ -733,12 +740,12 @@ function routeTo(p, straight, near = picking()) {
     put: PLACED[UI.aim] ? UI.aim : null,
     min,
     straight,
-    text: `${UI.aim === 'decoy' ? 'Decoy here. ' : UI.aim === 'repeater' ? 'Repeater here. ' : ''}${TRAVEL[how].name}${straight ? ', straight' : ''}, ${hours(min)}${atCamp(t) ? '' : '. ' + airWords([t], p)}`,
+    text: `${UI.aim === 'decoy' ? 'Decoy here. ' : UI.aim === 'repeater' ? 'Repeater here. ' : ''}${TRAVEL[how].name}${straight ? ', straight' : ''}, ${hours(min)}. ${reachWords(t, p)}${!airWords([t], p) ? '' : '. ' + airWords([t], p)}`,
   };
 }
 // What it costs to say it by radio, for people who have already left
 const airWords = (ts, p) => {
-  const out = ts.filter(t => !atCamp(t));
+  const out = ts.filter(t => !atCamp(t) && !inVoice(estimate(t)));
   if (!out.length || !campRadio()) return '';
   const r = out.map(t =>
     risk(orderText(t, [...legs(t), { kind: 'move', x: p.x, y: p.y, how: t.how }]), { key: t.key, kind: t.radio === 'frs' ? 'frs' : 'ham' }),
@@ -768,6 +775,10 @@ function command(sx, sy, e) {
   }
   if (UI.camp) {
     openMenu(sx, sy, p);
+    return;
+  }
+  if (atRadio(ts[0])) {
+    toast(`${esc(first(ts[0].people[0]))} is at the radio. Press Leave the radio first, or pick someone else.`);
     return;
   }
   if (e.shiftKey) {
@@ -903,6 +914,7 @@ function openMenu(sx, sy, p, all) {
       : '');
   const air = UI.camp ? '' : airWords(ts, at);
   if (air) m.innerHTML += `<p class="small dim">Said by radio: about ${esc(air)}.</p>`;
+  if (t && !UI.camp) m.innerHTML += `<p class="small">${esc(reachWords(t, at))}.</p>`;
   UI.hover = null;
   toast(''); // it would cover the end of a long menu
   m.hidden = false;
@@ -1068,11 +1080,12 @@ ov.addEventListener('pointerdown', e => {
 });
 ov.addEventListener('pointermove', e => {
   if (UI.field && fieldMove(e)) return;
+  if (!UI.field && !drag) planOver(e.clientX, e.clientY);
   if (!ptr.has(e.pointerId) || !drag) {
     if (UI.field || e.pointerType === 'touch' || !UI.sel.length || UI.title || !$('menu').hidden || performance.now() < hovT) return;
     hovT = performance.now() + 60;
     const p = groundAt(e.clientX, e.clientY);
-    UI.hover = p && sels().length ? routeTo(p, e.altKey, e.shiftKey || picking()) : null;
+    UI.hover = p && sels().length && !atRadio(sels()[0]) ? routeTo(p, e.altKey, e.shiftKey || picking()) : null;
     return;
   }
   ptr.set(e.pointerId, e);
@@ -1111,6 +1124,7 @@ ov.addEventListener('pointerup', e => {
     UI.box = null;
     const ids = G.teams
       .filter(t => {
+        if (atRadio(t)) return false; // inside, not in the yard
         const s = onScreen(t);
         return s.x > b.x0 && s.x < b.x1 && s.y > b.y0 && s.y < b.y1;
       })
@@ -1128,9 +1142,11 @@ ov.addEventListener('pointerup', e => {
     aimAt(e.clientX, e.clientY);
     return;
   }
+  if (planClick(e.clientX, e.clientY)) return;
   let hit = null,
     bd = 24;
   for (const t of G.teams) {
+    if (atRadio(t)) continue;
     const s = onScreen(t),
       q = Math.hypot(s.x - e.clientX, s.y - e.clientY);
     if (q < bd) {
@@ -1191,7 +1207,8 @@ addEventListener('keydown', e => {
   else if (k === 'r') showRoom(!UI.room);
   else if (k === 'v' && !UI.room) {
     const t = S_[0];
-    if (t) goWith(t);
+    if (t && atRadio(t)) toast(homeWords(`${esc(first(t.people[0]))} is at the radio. Press Leave the radio first.`));
+    else if (t) goWith(t);
     else toast('Pick someone first, then press V to go with them.');
   } else if (k === 'escape') {
     if (UI.room) showRoom(false);
@@ -1279,35 +1296,7 @@ $('bFlat').onclick = () => {
   $('bFlat').classList.toggle('on', V.flat);
   $('gl').style.visibility = V.flat ? 'hidden' : '';
 };
-function reachOff() {
-  if (V.reach) {
-    V.reach = null;
-    $('bReach').click();
-  }
-}
-$('bReach').onclick = () => {
-  if (V.reach) {
-    V.reach = null;
-    overlayMesh.visible = false;
-  } else {
-    const t = sels()[0];
-    let n = node.camp(),
-      k = 'ham',
-      who = 'the camp radio';
-    if (t && t.radio) {
-      const e = showPos(t);
-      n = { ...node.team(t), x: e.x, y: e.y };
-      k = t.radio;
-      who = t.id;
-    }
-    if (n.pw === 'top' && k === 'frs') n.pw = 'hi';
-    computeReach(n, k);
-    V.reach = 1;
-    overlayMesh.visible = true;
-    toast(`Reach of ${esc(who)}. Blue: a handheld there can talk with you. Orange: only an enemy post there would hear you.`, 7000);
-  }
-  $('bReach').classList.toggle('on', !!V.reach);
-};
+$('bReach').onclick = () => showReach(!V.reach || RV.auto);
 $('bSnd').onclick = () => soundNext();
 $('bMore').onclick = () => {
   $('more').hidden = !$('more').hidden;
@@ -1464,7 +1453,7 @@ $('knobs').addEventListener('click', e => {
 });
 $('knobs').addEventListener('change', e => {
   if (e.target.id === 'opsel') {
-    G.camp.operator = e.target.value || null;
+    manRadio(e.target.value);
     e.target.blur();
     drawRoom(true);
   }
@@ -2132,6 +2121,7 @@ function draw() {
       sync3D();
       renderScene(cam3, null);
     }
+    reachTick();
     drawOverlay(octx, UI.title ? [] : sels());
   }
 }
