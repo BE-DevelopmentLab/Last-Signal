@@ -387,8 +387,8 @@ function fieldKeys(dt) {
   // nobody runs with the gun up or with binoculars
   t.drive.gait = UI.sneak ? 'hidden' : (k('shift') || (st && st.far)) && !V.ads && !V.glass ? 'fast' : 'careful';
   // the body and the weapon face where the view points (Brad, Dec 26, 2026), except while the key to look round is held
-  F.follow = !V.look && !V.touch;
-  F.heading = wrap(Math.PI - way);
+  F.follow = !V.look && !V.touch && !OFF.has('follow');
+  F.heading = OFF.has('face') ? null : wrap(Math.PI - way);
   F.sights = V.ads || V.glass || F.trigger || (lead() && lead().shotT > F.s - 1);
   F.ads = V.ads;
   F.tend = k('e');
@@ -569,7 +569,7 @@ function lookBy(x, y) {
   x = clamp(x, -300, 300) * s;
   y = clamp(y, -300, 300) * s;
   const want = Math.hypot(x, y) * k,
-    f = want > V.lookLeft ? V.lookLeft / want : 1;
+    f = want > V.lookLeft && !OFF.has('cap') ? V.lookLeft / want : 1;
   V.lookLeft -= want * f;
   turnView(x * f, y * f * (SET.flip ? -1 : 1));
 }
@@ -1106,7 +1106,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
     v = soft('sv', m.v || 0, 12),
     lo = soft('slo', low ? 1 : 0, 10),
     // with the weapon up they stand ready: knees bent and the weight forward
-    ready = soft('rdy', !lie && !o.stand && weapon !== 'none' && aiming(m) ? 1 : 0, 8),
+    ready = soft('rdy', !lie && !o.stand && weapon !== 'none' && aiming(m) && !OFF.has('ready') ? 1 : 0, 8),
     kick = lie ? 0 : kickOf(m, weapon); // the shot they have just fired: moves.js
   const real = GAIT.on && !!p.g.bones && !lie; // recorded motion: gait.js
   if (GAIT.on && p.g.bones && p.g.hold === undefined) {
@@ -1175,7 +1175,7 @@ function putPerson(kind, weapon, m, dt, o = {}) {
       ready,
       talk: o.talk || 0,
       work: o.work,
-      calm: F.men.includes(m),
+      calm: F.men.includes(m) && !OFF.has('calm'),
     });
   if (real) moveStep(g, m, dt, { v, lo, stoop, free: weapon === 'none', kick });
   g.visible = true;
@@ -1449,7 +1449,7 @@ function fieldCam(L, rdt) {
   // gun, slowly from a shotgun or a big rifle (recoilOf in ballistics.js)
   const kicks = recoilOf(P(L.id).weapon);
   if (L.shotT !== V.kickT) {
-    if (V.kickT != null && L.shotT > F.s - 0.2) {
+    if (V.kickT != null && L.shotT > F.s - 0.2 && !OFF.has('recoil')) {
       const k = RECOIL.climb * kicks.v * (L.low ? 0.7 : 1);
       V.fpitch -= k;
       const x = (Math.random() - 0.5) * k * RECOIL.side;
@@ -1482,7 +1482,7 @@ function fieldCam(L, rdt) {
     // from the head first to the side, then back
     lid = eye1 ? Infinity : lidOver(),
     // inside, the view stays in the building they are in: it does not slip out through the door and jump back in at the next wall
-    room = car || eye1 ? null : houseAt({ x: V.fx3, y: V.fy3 }),
+    room = car || eye1 || OFF.has('room') ? null : houseAt({ x: V.fx3, y: V.fy3 }),
     keep = (a, b, slide) => (room ? inRoom(room, a, b, slide) : b),
     T1 = clearTo(H, { x: H.x + Math.cos(yaw) * V.sS, y: Math.min(H.y + V.sU, lid), z: H.z + Math.sin(yaw) * V.sS }),
     // (and for a moment after stepping out, so that the door is no jump either)

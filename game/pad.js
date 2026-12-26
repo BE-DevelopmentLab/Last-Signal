@@ -175,7 +175,7 @@ function padOff() {
   $('padcur').hidden = true;
 }
 function padStep(dt) {
-  const p = pads()[0];
+  const p = OFF.has('pad') ? null : pads()[0];
   if (!p) return void (padOff(), (PAD.was = []), (PAD.rest = null));
   const raw = [0, 1, 2, 3].map(i => p.axes[i] || 0);
   // where its sticks lie when nobody touches them: a worn stick rests a little off the middle, and one that rests far off is not read at all

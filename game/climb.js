@@ -80,7 +80,7 @@ function climbs(m, dx, dy, v, dt) {
   const able = m.id || (!!F.t && !!squadOf(m)?.fight), // soldiers do it only in a fight
     run = v > FIELD.ours * 1.2 && !m.limp;
   let far = -1;
-  if (able && run) far = v * OVER.stride;
+  if (able && run && !(m.id && OFF.has('vault'))) far = v * OVER.stride;
   else if (able && !m.low) {
     const x = m.x + dx * v * dt * 1.5,
       y = m.y + dy * v * dt * 1.5;

@@ -1,4 +1,7 @@
 // Every name and starting number in one place, so they can be changed before launch.
+// Switches for trying out: ?off=follow,room in the page address turns a change to the view or to movement off again, to feel which one is wrong
+// (Brad, Dec 26, 2026: "we need to go through these and figure out what is wrong"). Each name is explained in README.md. Nothing is saved
+const OFF = new Set(typeof location === 'undefined' ? [] : ((location.search.match(/[?&]off=([\w,]+)/) || [])[1] || '').split(',').filter(Boolean));
 const FACTION = {
   // the design calls for renameable factions: change them here
   name: 'North Korean',
