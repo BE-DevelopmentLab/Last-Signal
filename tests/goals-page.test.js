@@ -88,7 +88,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await menu('EMILY', 'PLACE.FLAGPOND', 'meet');
   await ev(() => __ls.advance(700));
   check('contact is made', await done(0));
-  for (let i = 0; i < 8 && !(await ev(() => !!G.goal.cell)); i++) {
+  for (let i = 0; i < 8 && !(await ev(() => !!G.goal.cell && G.goal.marks.length > 0)); i++) {
     await morning();
     await menu('EMILY', 'PLACE.FLAGPOND', 'signs');
     await ev(() => __ls.advance(800));

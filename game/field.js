@@ -12,11 +12,12 @@ Object.assign(V, { ads: false, glass: false, panel: false, za: FIELD.fovAim[0], 
 
 // Where people take their places in a raid: near the radio tent, toward the raiders, with nothing in the way of them or of the view behind them
 function raidSpot() {
+  if (atCabin()) return cabinSpot(CABIN.stand);
   const c = radioTent(),
     from = G.raid.from,
     d = dist(from, c),
     back = { x: ((from.x - c.x) / d) * -FIELD.dist, y: ((from.y - c.y) / d) * -FIELD.dist },
-    things = campGrp.props.children.map(o => ({ x: G.camp.x + o.position.x * 0.8, y: G.camp.y + o.position.z * 0.8 })),
+    things = campGrp.props.children.filter(o => o.visible).map(o => ({ x: G.camp.x + o.position.x * 0.8, y: G.camp.y + o.position.z * 0.8 })),
     room = p => Math.min(24, ...things.map(o => dist(o, p)));
   let b = c,
     bs = -1e9;
@@ -754,7 +755,10 @@ $('fhud').addEventListener('click', e => {
 // How well your people are hidden where they are now
 function hiddenText(L) {
   if (F.ride) return 'An engine can be heard from far off, and everyone looks at a car';
-  if (houseAt(L)) return 'Indoors. Only someone in line with the door can see you';
+  if (houseAt(L))
+    return houseAt(L) === CABIN_HOUSE
+      ? 'Indoors. Only someone in line with a window or a door can see you'
+      : 'Indoors. Only someone in line with the door can see you';
   const b = brushAt(L.x, L.y),
     r = Math.max(10, Math.round(seenFrom() / 10) * 10);
   return `${b > 0.6 ? 'Thick brush' : b > 0.2 ? 'Some brush' : woodAt(L.x, L.y) > 0.5 ? 'Under trees, no brush' : 'No brush'}. A soldier could see you from about ${r} m`;
@@ -830,6 +834,7 @@ function fieldHud() {
   $('fhud').classList.toggle('open', V.panel || !!F.talk);
   document.body.classList.toggle('orders', V.panel);
   document.body.classList.toggle('narrow', V.glass || (!!scoped() && !scopeOf(lead()).window));
+  h.forEach((q, i) => (h[i] = homeWords(q)));
   const j = h.join('|');
   if (j !== hudKey) {
     hudKey = j;
@@ -857,12 +862,13 @@ function fieldHud() {
             : odds === 'even'
               ? 'Shoot and run, or let them pass.'
               : 'Let them pass.',
-    o2 =
+    o2 = homeWords(
       raidLine(L) +
-      (odds && !(raidOn() && !F.hot())
-        ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>`
-        : '') +
-      (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : '');
+        (odds && !(raidOn() && !F.hot())
+          ? `<b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b> <span>${tip}</span>`
+          : '') +
+        (late > 0 ? `<span class="k-warn">More soldiers in about ${Math.ceil(late / 10) * 10} s</span>` : ''),
+    );
   od.hidden = !o2;
   if (od.innerHTML !== o2) od.innerHTML = o2;
 }
@@ -873,8 +879,8 @@ function raidLine(L) {
     go = `Fallback ${Math.round(dist(L, r.fall) / 10) * 10} m ${compass(L, r.fall)}.`,
     t = UI.field;
   if (r.take > 1)
-    return `<b class="k-bad">They are in the camp. ${Math.ceil(RAID.hold - r.take)} s to drive them out${r.set ? '' : ', or the radio is lost and the game with it'}.</b>`;
-  if (!r.set) return `<b class="k-bad">${F.pack ? 'Packing the radio.' : 'The radio is still in the tent. Press P beside it to get it out.'}</b>`;
+    return `<b class="k-bad">They are in the ${homeName()}. ${Math.ceil(RAID.hold - r.take)} s to drive them out${r.set ? '' : ', or the radio is lost and the game with it'}.</b>`;
+  if (!r.set) return `<b class="k-bad">${F.pack ? 'Packing the radio.' : homeWords('The radio is still in the tent. Press P beside it to get it out.')}</b>`;
   return `<b class="k-good">You have the radio.</b> <span>${F.pack ? `Packing stores: ${loadWords(t.carry) || 'nothing yet'}.` : go}</span>`;
 }
 function drawMini(t) {
@@ -1117,6 +1123,9 @@ function lamps(t, nt) {
   if (nt) {
     const c = G.camp;
     if (L && dist(c, L) < 200) lampAt(c.x, c.y, 9, 95, 0, -1, 1.5 + Math.sin(F.s * 9) * 0.12, WARM);
+    // the ruin while it still burns, and the lamp and the stove in the main room
+    if (L && cabinBurns() && dist(CABIN_AT, L) < 300) lampAt(CABIN_AT.x, CABIN_AT.y, 14, 190, 0, -1, 2 + Math.sin(F.s * 8) * 0.3, WARM);
+    if (L && atCabin() && dist(CABIN_AT, L) < 60) lampAt(CABIN_AT.x - 2, CABIN_AT.y - 4, 9, 60, 0, -1, 1.1, WARM);
     if (F.lamp) for (const m of F.men) if (m !== L && up(m) && lampN < 7) lampAt(m.x, m.y, 5, 95, m.ah ?? m.h, 0.9, 0.9, COOL);
     for (const p of squads())
       if (p.mode !== 'ambush')
@@ -1226,6 +1235,7 @@ function drawField() {
   const room = houseAt(L);
   for (const b of SOLIDS.concat(OPEN.map(q => q.shell).filter(Boolean)))
     if (!Object.values(truckPool).some(q => q.wall === b)) b.o.visible = !(room && b === room.shell);
+  cabinView(room);
   shotLines();
   peopleN = 0;
   drapesStart();
@@ -1458,7 +1468,9 @@ function fieldMarks(c, t, L, nt, whole) {
     };
   // the nearest name wins where two would overlap, and nobody sees the valley through a wall
   const named = [];
-  for (const p of houseAt(L) || STAGE || F.range ? [] : [...PLACES, { ...G.camp, name: 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
+  for (const p of houseAt(L) || STAGE || F.range
+    ? []
+    : [...PLACES, { ...G.camp, name: atCabin() ? 'The cabin' : 'Camp' }].sort((a, b) => dist(a, L) - dist(b, L))) {
     const m = dist(p, L);
     if (m > 70 && m < 1500) {
       const q = at(p.x, p.y, 24);
@@ -1593,7 +1605,7 @@ function fieldMarks(c, t, L, nt, whole) {
         if (q.ok && q.x > 40 && q.x < V.W - 40 && q.y > 50 && q.y < V.H - 40) halo(c, text, q.x, q.y, col, 13);
         else edge(c, p, L, text, col, 13);
       };
-    if (!r.set) show(radioTent(), 16, `Radio tent, ${Math.round(dist(L, radioTent()) / 5) * 5} m`, '#ffd27a');
+    if (!r.set) show(radioTent(), 16, `${atCabin() ? 'The radio' : 'Radio tent'}, ${Math.round(dist(L, radioTent()) / 5) * 5} m`, '#ffd27a');
     else show(r.fall, 12, `Fallback, ${Math.round(dist(L, r.fall) / 10) * 10} m`, '#bfe8b4');
   }
   handMarks(c, L, at);

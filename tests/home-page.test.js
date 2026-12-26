@@ -157,7 +157,7 @@ const ok = (n, v, x = '') => {
   }
   await p.screenshot({ path: `${out}/cast.jpg`, type: 'jpeg', quality: 85 });
   // [walls, open houses, food], to see that the valley comes back as it was
-  const was = await ev(() => [SOLIDS.length, OPEN.length, Object.keys(GEAR).length]);
+  const was = await ev(() => (syncHouses(), [SOLIDS.length, OPEN.length, Object.keys(GEAR).length]));
   await p.waitForFunction(() => REAL.ready === 'yes', null, { timeout: 20000 });
   await p.click('[data-hero=rachel]');
   ok('thirty-six hours before', await ev(() => FILM.on && !!STAGE && /36 hours before the blackout/.test($('film').textContent)));

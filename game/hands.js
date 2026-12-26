@@ -62,6 +62,7 @@ const inPlan = (b, p) => {
     hamshack: 'ham shack',
     shed: 'shed',
     weigh: 'inspection building',
+    cabin: 'cabin',
   };
 const still = { visible: true }; // stands in for a picture where only the wall counts
 function openHouse(h) {
@@ -71,7 +72,7 @@ function openHouse(h) {
   h.shell = h.shell || SOLIDS.find(s => s.built === h.i) || null;
   if (h.shell && SOLIDS.includes(h.shell)) SOLIDS.splice(SOLIDS.indexOf(h.shell), 1);
   const { b, w, d, plan } = h,
-    hard = STRUCT[b.kind].m === 'hard' ? 'hard' : 'board',
+    hard = { hard: 'hard', log: 'log' }[STRUCT[b.kind].m] || 'board',
     [du, dw] = plan.door,
     parts = [],
     wall = (u0, v0, u1, v1, m = hard) => {
@@ -90,15 +91,23 @@ function openHouse(h) {
         inner: [u0, v0, u1, v1],
       });
     };
-  let from = -w; // the front, less the door and any other opening
-  for (const [u, gap] of [[du, dw], ...(plan.open || [])].sort((a, b) => a[0] - b[0])) {
-    wall(from, d, u - gap / 2, d);
-    from = u + gap / 2;
-  }
-  wall(from, d, w, d);
-  wall(-w, -d, w, -d);
-  wall(-w, -d, -w, d);
-  wall(w, -d, w, d);
+  // a side of the house, less its doors and any window that is a gap with a sill under it. line: from a distance along it to a point
+  const side = (from, to, line, doors, face) => {
+    const L = doors.map(([at, gap]) => [at, gap]);
+    if (plan.gaps) for (const [f, at, gap] of plan.panes) if (f === face) L.push([at, h.shutters ? CABIN.slit : gap, true]);
+    for (const [at, gap, sill] of L.sort((a, b) => a[0] - b[0])) {
+      wall(...line(from), ...line(at - gap / 2));
+      from = at + gap / 2;
+      if (!sill) continue;
+      wall(...line(at - gap / 2), ...line(from));
+      Object.assign(parts[parts.length - 1], { h: plan.gaps * LIFE, low: true, sill: true, shut: !!h.shutters });
+    }
+    wall(...line(from), ...line(to));
+  };
+  side(-w, w, u => [u, d], [[du, dw], ...(plan.open || [])], 'front');
+  side(-w, w, u => [u, -d], plan.back ? [plan.back] : [], 'back');
+  side(-d, d, v => [-w, v], [], 'left');
+  side(-d, d, v => [w, v], [], 'right');
   for (const [k, at, mid, gap] of plan.rooms)
     if (k === 'v') {
       wall(-w, at, mid - gap / 2, at, 'board');
@@ -166,7 +175,8 @@ function shutHouse(h) {
 // Makes the valley match the game being played: another game may have been loaded
 function syncHouses() {
   for (const h of OPEN.slice()) if (!G.rooms[h.i]) shutHouse(h);
-  for (const h of HOUSES) if (G.rooms[h.i]) openHouse(h);
+  for (const h of HOUSES) if (G.rooms[h.i] && h !== CABIN_HOUSE) openHouse(h);
+  syncCabin();
 }
 // The way from m to q through whichever door or opening lies between them. Returns q itself when nothing does
 function viaDoor(m, q) {
@@ -175,13 +185,22 @@ function viaDoor(m, q) {
     b = houseAt(q),
     h = a || b;
   if (!h) return q;
-  const p = inPlan(h.b, m),
-    [du, dw] = h.plan.door;
+  const p = inPlan(h.b, m);
+  let [du, dw] = h.plan.door,
+    s = 1; // the front door, or the one at the back when that is the shorter way
   if (a !== b) {
+    if (h.plan.back) {
+      const o = inPlan(h.b, q),
+        way = (u, v) => Math.hypot(p.u - u, p.v - v) + Math.hypot(o.u - u, o.v - v);
+      if (way(h.plan.back[0], -h.d) < way(du, h.d)) {
+        [du, dw] = h.plan.back;
+        s = -1;
+      }
+    }
     // straight through once they are in line with it
     const past = a ? -1 : 1;
-    if (Math.abs(p.u - du) < dw / 2 - 0.3 && Math.abs(p.v - h.d) < 1.7) return spotIn(h.b, du, h.d - past * 1.3);
-    const near = { u: du, v: h.d + past * 1.1 };
+    if (Math.abs(p.u - du) < dw / 2 - 0.3 && Math.abs(p.v - s * h.d) < 1.7) return spotIn(h.b, du, s * (h.d - past * 1.3));
+    const near = { u: du, v: s * (h.d + past * 1.1) };
     if (a) return within2(h, p, near) || spotIn(h.b, near.u, near.v);
     return spotIn(h.b, near.u, near.v);
   }
@@ -714,7 +733,7 @@ function explode(c, w) {
       w.posts++;
     }
   for (const h of HOUSES)
-    if (boxD(h.b, at) < 14) {
+    if (boxD(h.b, at) < 14 && h !== CABIN_HOUSE) {
       // nothing inside is worth having after that, and the door is off
       const own = ownerOf(h),
         was = G.rooms[h.i];
@@ -760,6 +779,7 @@ function handsNear() {
       A[A.length - 1].foe = f;
     }
   const h = houseAt(L);
+  cabinHands(L, h, hot, add);
   if (h && !hot)
     for (const s of spotsLeft(h)) {
       const d = Math.min(dist(L, s.stand), boxD(s.box, L));
@@ -769,7 +789,7 @@ function handsNear() {
     }
   if (!h)
     for (const o of HOUSES) {
-      if (OPEN.includes(o) || Math.abs(o.b.x - L.x) > 120 || Math.abs(o.b.y - L.y) > 120) continue;
+      if (OPEN.includes(o) || o === CABIN_HOUSE || Math.abs(o.b.x - L.x) > 120 || Math.abs(o.b.y - L.y) > 120) continue;
       const door = spotIn(o.b, o.plan.door[0], o.d + (STRUCT[o.b.kind].porch ? 0.6 : 0.4)),
         d = dist(L, door),
         shut = ownerOf(o) === 'empty';

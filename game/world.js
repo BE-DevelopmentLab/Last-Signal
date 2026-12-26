@@ -364,6 +364,15 @@ const TRAIL = [
     at: 'GAP',
   });
 }
+// The family's cabin looks over its yard. It is the last in the list, because saved games know buildings by their number. It is no place on the map of the valley:
+// nobody but the family knows that it is there
+{
+  const s = STRUCT.cabin,
+    x = CAMP0.x,
+    y = CAMP0.y - CABIN.behind;
+  PLACE.CABIN = { id: 'CABIN', name: 'the cabin', kind: 'home', x, y, n: 0 };
+  BUILT.push({ kind: 'cabin', x, y, r: 0, w: (s.w * LIFE) / 2, d: (s.d * LIFE) / 2, at: 'CABIN' });
+}
 // The gravel ramp for trucks that lost their brakes coming down from the gap
 const RAMP = (() => {
   const r = ROADS[1],
@@ -665,7 +674,8 @@ function trees() {
     const x = rnd() * W,
       y = rnd() * W,
       w = woodAt(x, y);
-    if (rnd() > w || riverD(x, y) < 40 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85) continue;
+    if (rnd() > w || riverD(x, y) < 40 || Math.hypot(x - CAMP0.x, y - CAMP0.y) < 85 || Math.hypot(x - PLACE.CABIN.x, y - PLACE.CABIN.y) < CABIN.clear + 12)
+      continue;
     const h = hAt(x, y);
     (h > 1330 + rnd() * 160 || rnd() < 0.12 ? con : hard).push([x, h, y, rnd(), rnd()]);
   }

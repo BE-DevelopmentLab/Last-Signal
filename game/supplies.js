@@ -129,7 +129,7 @@ function eatDay() {
     here = G.teams.filter(atCamp),
     n = here.reduce((s, t) => s + t.people.length, 0),
     half = c.ration === 'half',
-    warm = c.fire || c.stove,
+    warm = warmCamp(),
     need = n * TUNE.foodPerPerson * (half ? 0.5 : 1) * (warm ? 1 : SUPPLY.cold.eat);
   for (const t of G.teams) {
     if (atCamp(t)) continue;
@@ -282,6 +282,8 @@ function heardSupply(e) {
   if (e.kind === 'cache') {
     K.caches = K.caches.filter(q => (e.id ? q.id !== e.id : dist(q, e) > 200));
     if (!e.gone) K.caches.push({ id: e.id, x: e.x, y: e.y, t: e.t, has: e.has });
+  } else if (e.kind === 'cabin') {
+    if (!atCabin()) K.cabin = e.is;
   } else if (e.kind === 'supplied') {
     const u = teamOf(e.id);
     if (u && u.rep.t <= e.t) Object.assign(u.rep, { sup: e.days, supT: e.t });
@@ -291,13 +293,14 @@ function heardSupply(e) {
 const daysLeft = t => Math.max(0, (t.rep.sup ?? SUPPLY.ample) - (G.t - (t.rep.supT ?? t.rep.t)) / 1440);
 
 // ---- Camp ----
-const warmCamp = () => G.camp.fire || G.camp.stove,
-  campGlow = () => (isNight() && G.camp.fire && !G.camp.stove ? SUPPLY.cold.glow : 1), // how much further off a fire gives the camp away
-  healRate = () => (isNight() && !warmCamp() ? SUPPLY.cold.heal : 1),
+const warmCamp = () => atCabin() || G.camp.fire || G.camp.stove,
+  campGlow = () => (atCabin() ? CABIN.glow : isNight() && G.camp.fire && !G.camp.stove ? SUPPLY.cold.glow : 1), // how much further off a fire gives the camp away
+  healRate = () => (atCabin() ? cabinHeal() : isNight() && !warmCamp() ? SUPPLY.cold.heal : 1),
   setWeak = () => (G.camp.cond < SUPPLY.set.low ? SUPPLY.set.loss : 0); // decibels lost by a set that needs work
 function campKeep(dt) {
   const c = G.camp,
     d = dt / 1440;
+  cabinStep();
   if (c.job && !campPeople().length) c.job.t += dt; // the workshop stops while everyone is away
   if (campRadio()) {
     const S = SUPPLY.set,
@@ -326,6 +329,7 @@ function campBuilt(id) {
   if (id === 'service') c.cond = campHas('mechanic') ? 100 : SUPPLY.set.fixed;
   else if (id === 'cells') c.batt += SUPPLY.cells;
   else if (id === 'solar' || id === 'stove') c[id] = true;
+  else if (BUILDS[id].cabin) G.cabin.built[id] = true;
   else return false;
   return true;
 }

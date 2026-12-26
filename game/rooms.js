@@ -139,7 +139,124 @@ Object.assign(FURNISH, {
     part(g, slab(1.1, 0.3, 0.75), flat('#26282a'), 0, h * 0.9 + 0.25, 0.1);
   },
 });
+Object.assign(FURNISH, {
+  // an iron stove with its door ajar, and its pipe
+  woodstove(g, w, d, h) {
+    const iron = flat('#26272a');
+    part(g, slab(w * 0.9, h * 0.62, d * 0.86), iron, 0, h * 0.58, 0);
+    part(g, slab(w, h * 0.08, d), iron, 0, h * 0.93, 0);
+    for (const i of [-1, 1]) for (const j of [-1, 1]) part(g, slab(0.4, h * 0.28, 0.4), iron, i * w * 0.36, h * 0.14, j * d * 0.33);
+    part(g, slab(w * 0.46, h * 0.3, 0.2), new THREE.MeshBasicMaterial({ color: '#ff9440' }), 0, h * 0.56, d * 0.44);
+    for (const y of [0.45, 0.56, 0.67]) part(g, slab(w * 0.5, 0.18, 0.3), iron, 0, h * y, d * 0.46);
+    part(g, new THREE.CylinderGeometry(0.42, 0.42, ROOM.cut * LIFE - h, 10), iron, 0, (ROOM.cut * LIFE + h) / 2, -d * 0.18);
+    part(g, new THREE.CylinderGeometry(0.75, 0.65, 1, 12), flat('#5f6f7c'), w * 0.24, h + 0.35, 0.3);
+  },
+  // the desk with the military set, a lamp and the logbook
+  radio(g, w, d, h) {
+    FURNISH.desk(g, w, d, h);
+    const od = flat('#59604a'),
+      dark = flat('#2a2c26');
+    part(g, slab(w * 0.42, 2.5, d * 0.5), od, w * 0.02, h + 1.45, -d * 0.16);
+    part(g, slab(w * 0.2, 0.9, 0.12), new THREE.MeshBasicMaterial({ color: '#d8e6a0' }), -w * 0.05, h + 1.8, d * 0.1);
+    for (let i = 0; i < 4; i++)
+      part(g, new THREE.CylinderGeometry(0.17, 0.17, 0.25, 8), dark, (i - 1.2) * w * 0.09, h + 0.7, d * 0.12).rotation.x = Math.PI / 2;
+    part(g, slab(1.4, 1.5, 1.2), dark, w * 0.36, h + 0.95, -d * 0.18);
+    part(g, new THREE.CylinderGeometry(0.3, 0.4, 0.9, 10), new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), -w * 0.4, h + 0.75, -d * 0.2);
+    // a stool
+    part(g, new THREE.CylinderGeometry(0.95, 0.95, 0.35, 12), surf('plank', '#8a7150'), 0, h * 0.62, d * 1.05);
+    for (const k of [0.6, 2.7, 4.8]) part(g, slab(0.25, h * 0.6, 0.25), surf('plank', '#73593e'), Math.cos(k) * 0.65, h * 0.3, d * 1.05 + Math.sin(k) * 0.65);
+  },
+});
+// A wall of whole logs, chinked with clay: from y0 to y1, L long, along x
+// the grain runs along a log, and no two show the same piece of it
+function grainAlong(geo, L, i) {
+  const u = geo.attributes.uv;
+  for (let k = 0; k < u.count; k++) u.setXY(k, (u.getY(k) * L) / 14 + i * 0.37, u.getX(k) * 0.3 + i * 0.21);
+  return geo;
+}
+function logWall(g, L, y0, y1, t) {
+  const o = new THREE.Group(),
+    n = Math.max(1, Math.round((y1 - y0) / 1.3)),
+    step = (y1 - y0) / n,
+    log = surf('plank', '#a98863');
+  part(o, slab(L, y1 - y0, t * 0.7), flat('#7d6f58'), 0, (y0 + y1) / 2, 0);
+  for (let i = 0; i < n; i++) {
+    const q = part(o, grainAlong(new THREE.CylinderGeometry(step * 0.53, step * 0.53, L, 10), L, i), log, 0, y0 + (i + 0.5) * step, 0);
+    q.rotation.z = Math.PI / 2;
+    q.scale.z = t / step;
+  }
+  g.add(o);
+  return o;
+}
+// One stretch of wall in the cabin. Over a windowsill it is open as far as the head of the window
+function cabinWall(g, q, h) {
+  const [u0, v0, u1, v1] = q.inner,
+    X = LIFE,
+    L = Math.hypot(u1 - u0, v1 - v0) * X,
+    o = new THREE.Group(),
+    cut = ROOM.cut * X,
+    t = WALL_M * X,
+    trim = surf('plank', '#d8cfba'),
+    out = q.m === 'log';
+  o.position.set(((u0 + u1) / 2) * X, 0, ((v0 + v1) / 2) * X);
+  o.rotation.y = -Math.atan2(v1 - v0, u1 - u0);
+  g.add(o);
+  if (!out) part(o, slab(L, cut, t), surf('plank', '#b79a74'), 0, cut / 2, 0);
+  else if (!q.sill) logWall(o, L, 0, cut, t);
+  else {
+    const top = 2.1 * X;
+    logWall(o, L, 0, q.h, t);
+    logWall(o, L, top, cut, t);
+    part(o, slab(L * 1.04, 0.35, t * 1.7), trim, 0, q.h, 0);
+    part(o, slab(L * 1.04, 0.35, t * 1.5), trim, 0, top, 0);
+    for (const k of [-1, 1]) part(o, slab(0.35, top - q.h, t * 1.4), q.shut ? surf('plank', '#5f4c39') : trim, (k * L) / 2, (top + q.h) / 2, 0);
+  }
+  part(o, slab(L, 0.15, t), flat('#2d2822'), 0, cut + 0.08, 0);
+}
+// What only the cabin has: quilts, a rug, the hatch once it is dug, the infirmary corner, and shutters seen from inside
+function cabinRoom(g, h) {
+  const X = LIFE,
+    b = G.cabin.built,
+    at = (u, v, turn = 0) => {
+      const o = new THREE.Group();
+      o.position.set(u * X, 0, v * X);
+      o.rotation.y = turn;
+      g.add(o);
+      return o;
+    },
+    rug = at(0.4, 1.2);
+  for (const [w, d, c] of [
+    [2.4, 1.7, '#6b3d33'],
+    [2, 1.3, '#b39a6b'],
+    [1.6, 0.9, '#4b5a63'],
+  ])
+    part(rug, slab(w * X, 0.06, d * X), flat(c), 0, 0.05 + (2.4 - w) * 0.05, 0);
+  // the family in a frame, and a lantern on a beam
+  const pic = at(-2.32, 1.5, Math.PI / 2);
+  part(pic, slab(0.9 * X, 0.65 * X, 0.3), surf('plank', '#5f4a34'), 0, 1.6 * X, 0);
+  part(pic, slab(0.78 * X, 0.53 * X, 0.34), flat('#cdbf9f'), 0, 1.6 * X, 0);
+  for (let i = 0; i < 6; i++) part(pic, slab(0.3, 1 + (i % 3) * 0.25, 0.36), flat(['#4a5560', '#6b4a3c', '#59664a'][i % 3]), (i - 2.5) * 0.52, 1.5 * X, 0);
+  if (b.tunnel) {
+    const q = at(...CABIN.hatch);
+    part(q, slab(1.1 * X, 0.14, 1.1 * X), flat('#1a1715'), 0, 0.06, 0);
+    const lid = part(q, slab(1 * X, 0.35, 1 * X), surf('plank', '#7d6a54'), 0, 0.5 * X, -0.62 * X);
+    lid.rotation.x = 1.25;
+    for (let i = 0; i < 2; i++) part(q, slab(0.9 * X, 0.2, 0.3), surf('plank', '#94785a'), 0, 0.12, (0.15 + i * 0.25) * X);
+  }
+  if (b.infirmary) {
+    // a curtain round the bed by the front wall, a stand with a bottle, a lamp and a white chest
+    const q = at(5.4, 2.9);
+    part(q, slab(2.1 * X, 0.12, 0.12), flat('#77756e'), 0, 2.2 * X, -0.75 * X);
+    for (let i = 0; i < 9; i++)
+      part(q, slab(0.12 * X, 1.7 * X, 0.25), flat(i % 2 ? '#d9d6cc' : '#c6c4ba'), (-1 + i * 0.13) * X, 1.32 * X, -0.75 * X + (i % 2) * 0.3);
+    part(q, new THREE.CylinderGeometry(0.09, 0.09, 1.8 * X, 6), flat('#a9adab'), 0.2 * X, 0.9 * X, 0.62 * X);
+    part(q, slab(0.7, 1.4, 0.4), flat('#cfdad6'), 0.2 * X, 1.7 * X, 0.62 * X);
+    part(q, slab(0.5 * X, 0.4 * X, 0.35 * X), flat('#dcdad2'), -1.35 * X, 0.2 * X, 0.6 * X);
+    part(q, slab(0.16 * X, 0.05 * X, 0.36 * X), flat('#a5382c'), -1.35 * X, 0.28 * X, 0.6 * X);
+  }
+}
 const FLOORS = {
+  cabin: '#8d7352',
   school: '#a89a7e',
   clinic: '#8f948c',
   post: '#7d7767',
@@ -152,6 +269,13 @@ const FLOORS = {
 };
 function roomOf(h) {
   let g = ROOM.group.get(h);
+  const key = h === CABIN_HOUSE ? cabinKey() : '';
+  if (g && g.userData.key !== key) {
+    // something was built in it
+    scene.remove(g);
+    g.traverse(o => o.isMesh && o.geometry.dispose());
+    g = null;
+  }
   if (g) return g;
   const { b, w, d } = h,
     X = LIFE,
@@ -159,11 +283,14 @@ function roomOf(h) {
   // clear of the ground at every corner, so that no grass comes through
   h.floor = Math.max(b.h ?? 0, ...[-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => hAt(spotIn(b, i * w, j * d).x, spotIn(b, i * w, j * d).y)))) + 0.4;
   g = new THREE.Group();
+  g.userData.key = key;
   g.position.set(b.x, h.floor, b.y);
   g.rotation.y = b.r;
   part(g, slab(w * 2 * X, 3, d * 2 * X), bare_ ? flat(FLOORS[b.kind]) : surf('plank', FLOORS[b.kind] || '#9c8462'), 0, -1.5, 0);
   for (const q of h.parts)
-    if (q.inner) {
+    if (q.inner && h === CABIN_HOUSE) {
+      cabinWall(g, q, h);
+    } else if (q.inner) {
       const [u0, v0, u1, v1] = q.inner,
         L = Math.hypot(u1 - u0, v1 - v0),
         o = part(
@@ -186,6 +313,7 @@ function roomOf(h) {
       o.rotation.y = (q.turn * Math.PI) / 2;
       g.add(o);
     }
+  if (h === CABIN_HOUSE) cabinRoom(g, h);
   const mat = part(g, slab(h.plan.door[1] * 0.8 * X, 0.12, 3), flat('#5b4a3a'), h.plan.door[0] * X, 0.08, (d - 0.6) * X);
   mat.castShadow = false;
   weld(g);

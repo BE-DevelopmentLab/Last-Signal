@@ -33,7 +33,7 @@ const bots = {
       if (o) c.operator = o.people[0];
     }
     for (const t of [A, B]) if (t && atCamp(t) && !t.radio) L.giveRadio(t, c.radios.ham > 1 ? 'ham' : 'frs');
-    if (G.en.camp && !c.move && m.mv !== G.en.camp.x && G.log.some(l => /came close to camp/.test(l.text) && G.t - l.t < 600)) {
+    if (G.en.camp && !c.move && m.mv !== G.en.camp.x && G.log.some(l => /came close to (camp|the cabin)/.test(l.text) && G.t - l.t < 600)) {
       m.mv = G.en.camp.x;
       m.s = -(m.s || -1);
       for (let i = 0; i < 40; i++) {

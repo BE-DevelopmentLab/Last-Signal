@@ -424,7 +424,7 @@ function talkPanel() {
   $('fhud').classList.toggle('talking', !!T);
   if (!T) return void (talkBox.innerHTML = '');
   const m = T.m;
-  talkBox.innerHTML = `<b>${esc(m.name)}</b><span>${esc(m.town ? PLACE[m.town].name : 'At camp')}</span><p>${esc(T.text)}</p><div class="row">${talkChoices()
+  talkBox.innerHTML = `<b>${esc(m.name)}</b><span>${esc(m.town ? PLACE[m.town].name : homeWords('At camp'))}</span><p>${esc(homeWords(T.text))}</p><div class="row">${talkChoices()
     .map(([k, s], i) => `<button data-say="${k}">${i + 1}. ${esc(s)}</button>`)
     .join('')}</div>`;
 }

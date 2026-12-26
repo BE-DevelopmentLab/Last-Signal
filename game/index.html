@@ -6,7 +6,7 @@
     <title>Last Signal</title>
     <meta
       name="claude:search"
-      content="Last Signal is a single-player survival and radio strategy game that runs in the browser. The player commands a small hidden camp in an Appalachian valley in 3D, sends six people out alone or in groups, walks and fights beside them on foot in third person, and sits in a first-person radio tent with tuning, codes, a logbook and a wall map. An enemy listens, finds transmitters and runs a real code breaker. The goal is to make contact with Flag Pond, find its resistance, scout the enemy and keep watch over the I-26 gap."
+      content="Last Signal is a single-player survival and radio strategy game that runs in the browser. The player commands a family in a hidden cabin above an Appalachian valley in 3D, sends six people out alone or in groups, walks and fights beside them on foot in third person, and sits in a first-person radio room with tuning, codes, a logbook and a wall map. An enemy listens, finds transmitters and runs a real code breaker. The goal is to make contact with Flag Pond, find its resistance, scout the enemy and keep watch over the I-26 gap."
     />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@400;600&display=swap" />
     <link rel="stylesheet" href="style.css" />
@@ -65,7 +65,7 @@
         <div id="wnote"></div>
       </div>
       <div class="strip">
-        <button id="bLeave">Leave the tent</button><button id="bSit">Sit back</button><button id="bDesk">Show everything</button><span id="rclock"></span>
+        <button id="bLeave">Leave the radio</button><button id="bSit">Sit back</button><button id="bDesk">Show everything</button><span id="rclock"></span>
         <div class="grp" id="speed2">
           <button data-s="0">Pause</button><button data-s="1">1×</button><button data-s="3">3×</button><button data-s="8">8×</button>
         </div>
@@ -82,7 +82,7 @@
     </div>
     <div id="ftouch"><button id="faim">Aim</button><button id="ffire">Fire</button></div>
     <canvas id="fmap" width="340" height="340" hidden></canvas>
-    <section id="raid" role="alertdialog" aria-label="The camp is under attack" hidden></section>
+    <section id="raid" role="alertdialog" aria-label="You are under attack" hidden></section>
     <div id="air" hidden></div>
     <aside id="coach" aria-live="polite" hidden></aside>
     <div id="say" role="status" hidden></div>
@@ -135,6 +135,7 @@
     <script src="neighbors.js"></script>
     <script src="crossfire.js"></script>
     <script src="raid.js"></script>
+    <script src="cabin.js"></script>
     <script src="captive.js"></script>
     <script src="quiet.js"></script>
     <script src="range.js"></script>
@@ -147,6 +148,7 @@
     <script src="models.js"></script>
     <script src="build.js"></script>
     <script src="places.js"></script>
+    <script src="cabinview.js"></script>
     <script src="people.js"></script>
     <script src="mocap-data.js"></script>
     <script src="gait.js"></script>

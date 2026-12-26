@@ -65,7 +65,7 @@ check('nothing is taught while she is hurt', G.lesson.left === left);
 G = L.newGame(6);
 const cost = G.camp.parts;
 L.build('service');
-check('Jake works twice as fast', G.camp.job && G.camp.job.t - G.t === 30, G.camp.job && G.camp.job.t - G.t);
+check('Jake works twice as fast, and faster still at the bench in the cabin', G.camp.job && G.camp.job.t - G.t === 30 * 0.75, G.camp.job && G.camp.job.t - G.t);
 
 // a game saved when they had other jobs
 G = L.newGame(7);

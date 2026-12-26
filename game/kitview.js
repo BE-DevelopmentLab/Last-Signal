@@ -300,7 +300,7 @@ function drawKit(force) {
     sure = !!UI.field || fresh(t),
     many = t.people.length > 1;
   const trade = p.vol ? `${cap1(p.trade || 'volunteer')} from ${PLACE[p.home].name}` : cap1(p.skill);
-  const h = `<header>${many ? t.people.map(i => `<button data-person="${i}" class="${i === p.id ? 'on' : ''}">${esc(first(i))}</button>`).join('') : `<b>${esc(p.name)}</b>`}<button data-kit-close aria-label="Close" title="Esc">×</button></header>
+  let h = `<header>${many ? t.people.map(i => `<button data-person="${i}" class="${i === p.id ? 'on' : ''}">${esc(first(i))}</button>`).join('') : `<b>${esc(p.name)}</b>`}<button data-kit-close aria-label="Close" title="Esc">×</button></header>
     <div class="kbody">${
       UI.intro && home
         ? kitShoots(
@@ -311,6 +311,7 @@ function drawKit(force) {
     }<div class="klook"><canvas id="kitpic" width="420" height="600" aria-label="${esc(p.name)}, seen from the front. Drag to turn"></canvas><h3>${esc(p.name)}</h3><p class="small"><b>${esc(trade)}.</b> ${core(p) ? SKILL[p.skill] + '.' : ''}${esc(alsoCan(p))}</p><p class="small dim">Wears: ${esc(wears(t, p).replace(/^./, c => c.toLowerCase()))}.${p.kit ? ` Always has: ${esc(p.kit.toLowerCase().replace('morse', 'Morse'))}.` : ''}</p><p class="small">${sure && p.wound ? '<span class="k-bad">Wounded.</span> ' : ''}${wanted(p) ? '<span class="k-bad">The soldiers know this face.</span> ' : ''}${sure ? `<span class="${p.mood < 40 ? 'k-warn' : 'dim'}">${moodWord(p)}.</span>` : ''}${sure && hungry(t) ? ' <span class="k-bad">Hungry.</span>' : ''}</p>${many && core(p) && leads(t).length > 1 && !UI.field ? `<button data-off="${p.id}">Split off from the group</button>` : ''}</div>
     <div class="kman">${kitPerson(t, p, home, sure)}</div><div class="kside">${home ? kitStores(t, p) : `<h4>Supplies</h4>${supplyLine(t, sure)}`}${kitOrders(t, home)}</div></div>`;
   el.hidden = false;
+  h = homeWords(h);
   if (h !== KIT.key) {
     const y = el.querySelector('.kbody') ? el.querySelector('.kbody').scrollTop : 0;
     KIT.key = h;

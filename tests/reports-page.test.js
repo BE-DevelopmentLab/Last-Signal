@@ -67,8 +67,8 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   await shot('w2-report');
   const pane = await p.textContent('#pane');
   check(
-    'it opens the report in the radio tent',
-    /Written reports/.test(pane) && /Searched Country Store/.test(pane) && /Back at camp with/.test(pane),
+    'it opens the report in the radio room',
+    /Written reports/.test(pane) && /Searched Country Store/.test(pane) && /Back at the cabin with/.test(pane),
     pane.slice(0, 400),
   );
   await p.click('#pane [data-trip]');

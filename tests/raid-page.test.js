@@ -97,14 +97,17 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     fieldHud();
   });
   check('no leaving for the map in a raid', await ev(() => !!UI.field));
-  check('the screen says where the radio is', /radio is still in the tent/i.test(await p.textContent('#fodds')), await p.textContent('#fodds'));
+  check('the screen says where the radio is', /radio is still in the radio room/i.test(await p.textContent('#fodds')), await p.textContent('#fodds'));
   await shot('start');
+  const walkTo = f =>
+    ev(`(()=>{const q=(${f})();F.men.forEach((m,i)=>Object.assign(m,{x:q.x+(i%3)*2,y:q.y+(i>2)*3,post:null}));Object.assign(F.t,q);F.stay=false})()`);
+  await walkTo(() => spotIn(CABIN_AT, CABIN.radio[0] + 1.3, CABIN.radio[1]));
   await p.keyboard.press('p');
   check('P starts packing', await ev(() => F.pack));
   await run(4);
   await shot('packing');
   for (let i = 0; i < 20 && !(await ev(() => G.raid.set)); i++) await run(1);
-  check('the radio is out of the tent', await ev(() => G.raid.set));
+  check('the radio is out of the radio room', await ev(() => G.raid.set));
   await ev(() => {
     const f = G.raid.fall,
       l = lead();
@@ -112,6 +115,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     F.pack = false;
     fieldHud();
   });
+  await walkTo(() => spotIn(CABIN_AT, 0, 8)); // out of the front door: finding the way through it is in raid.test.js
   await shot('to-the-fallback');
   // walk there with the real keys
   await p.keyboard.down('Shift');

@@ -140,7 +140,7 @@ S.onAir = (tx, nodes) => {
 };
 let toastT = 0;
 function toast(html, ms = 4500) {
-  $('toast').innerHTML = html;
+  $('toast').innerHTML = homeWords(html);
   toastT = performance.now() + ms;
 }
 
@@ -257,7 +257,7 @@ function drawLeft(force) {
   const S_ = sels();
   const ae = document.activeElement;
   if (!force && ae && ($('left').contains(ae) || $('orders').contains(ae)) && /SELECT|INPUT/.test(ae.tagName)) return;
-  let h = `<div id="who"><button class="team ${UI.camp ? 'sel' : ''}" data-camp><b>Camp</b><span class="st">${c.move ? 'moving' : c.batt <= 0 ? '<span class="k-bad">no power</span>' : c.cond <= 0 ? '<span class="k-bad">radio dead</span>' : manned() ? esc(first(c.operator)) + ' on the radio' : '<span class="k-warn">radio unmanned</span>'}</span></button>`;
+  let h = `<div id="who"><button class="team ${UI.camp ? 'sel' : ''}" data-camp><b>${atCabin() ? 'Cabin' : 'Camp'}</b><span class="st">${c.move ? 'moving' : c.batt <= 0 ? '<span class="k-bad">no power</span>' : c.cond <= 0 ? '<span class="k-bad">radio dead</span>' : manned() ? esc(first(c.operator)) + ' on the radio' : '<span class="k-warn">radio unmanned</span>'}</span></button>`;
   for (const t of G.teams)
     h += `<button class="team ${S_.includes(t) ? 'sel' : ''}" data-team="${esc(t.id)}" title="${esc(names(t) + (isIdle(t) ? '' : '. ' + planText(t)))}"><b><i style="background:${SHIRT[leads(t)[0].skill]}"></i>${esc(nameOf(t))}</b><span class="st">${nowDoing(t)}</span>${S_.includes(t) ? specialties(t) : ''}</button>`;
   h += '</div>';
@@ -269,13 +269,14 @@ function drawLeft(force) {
   if (UI.camp) h += campPanel();
   else if (!S_.length) h += '<p class="small dim">Click a person, or drag a box around several.</p>';
   drawKit();
+  h = homeWords(h);
   if (h !== leftKey) {
     leftKey = h;
     const y = $('left').scrollTop;
     $('left').innerHTML = h;
     $('left').scrollTop = y;
   }
-  const o = orderBar(S_);
+  const o = homeWords(orderBar(S_));
   if (o !== barKey) {
     barKey = o;
     $('orders').innerHTML = o;
@@ -449,12 +450,15 @@ function lessonPanel() {
 }
 function campPanel() {
   const c = G.camp;
-  let h = `<h3>Radio tent</h3><div class="row"><select data-op aria-label="Who is in the radio tent"><option value="">Nobody. Radio off, nothing heard or sent</option>${campPeople()
+  const home = atCabin();
+  let h = `<h3>${home ? 'Radio room' : 'Radio tent'}</h3><div class="row"><select data-op aria-label="Who is in the radio tent"><option value="">Nobody. Radio off, nothing heard or sent</option>${campPeople()
     .filter(core)
     .map(p => `<option value="${p.id}" ${c.operator === p.id ? 'selected' : ''}>${esc(p.name)}, ${esc(p.skill)}</option>`)
-    .join('')}</select></div><p class="small dim">Whoever is in the tent has to stay at camp. An empty tent saves batteries and gives nothing away.</p>`;
+    .join(
+      '',
+    )}</select></div><p class="small dim">Whoever is in the tent has to stay at camp. ${home ? 'An empty room' : 'An empty tent'} saves batteries and gives nothing away.</p>`;
   const fd = campDays();
-  h += `<h3>Food and warmth</h3><p class="small ${fd < 2 ? 'k-warn' : ''}">${fd > 90 ? 'Nobody here to feed.' : `Food for the people here lasts about ${fd < 1 ? 'less than a day' : Math.floor(fd) + (fd < 2 ? ' day' : ' days')}.`}</p><div class="row"><select data-ration aria-label="Meals"><option value="full" ${c.ration === 'full' ? 'selected' : ''}>Full meals</option><option value="half" ${c.ration === 'half' ? 'selected' : ''}>Half meals. Everyone is slower and weaker</option></select></div>${c.stove ? '<p class="small dim">The hidden stove keeps people warm.</p>' : `<div class="row"><label><input type="checkbox" data-fire ${c.fire ? 'checked' : ''}> Keep a fire at night</label></div><p class="small dim">${c.fire ? 'Patrols can notice the camp from further away.' : 'In the cold people eat a quarter more and heal at half speed.'}</p>`}`;
+  h += `<h3>Food and warmth</h3><p class="small ${fd < 2 ? 'k-warn' : ''}">${fd > 90 ? 'Nobody here to feed.' : `Food for the people here lasts about ${fd < 1 ? 'less than a day' : Math.floor(fd) + (fd < 2 ? ' day' : ' days')}.`}</p><div class="row"><select data-ration aria-label="Meals"><option value="full" ${c.ration === 'full' ? 'selected' : ''}>Full meals</option><option value="half" ${c.ration === 'half' ? 'selected' : ''}>Half meals. Everyone is slower and weaker</option></select></div>${home ? '<p class="small dim">The wood stove keeps people warm, and in real beds wounds heal faster. Its smoke and light can be noticed from further away.</p>' : c.stove ? '<p class="small dim">The hidden stove keeps people warm.</p>' : `<div class="row"><label><input type="checkbox" data-fire ${c.fire ? 'checked' : ''}> Keep a fire at night</label></div><p class="small dim">${c.fire ? 'Patrols can notice the camp from further away.' : 'In the cold people eat a quarter more and heal at half speed.'}</p>`}`;
   h += fold(
     'shop',
     `Workshop<span class="st">${c.cond < SUPPLY.set.low ? '<span class="k-bad">radio failing</span>' : c.job ? 'busy' : 'free'}</span>`,
@@ -462,7 +466,7 @@ function campPanel() {
       c.job
         ? `<p class="small">Working on: ${BUILDS[c.job.id].name}, about ${Math.max(1, Math.ceil((c.job.t - G.t) / 60))} h left.</p>`
         : Object.entries(BUILDS)
-            .filter(([k]) => !(c[k] === true) && (k !== 'service' || c.cond < 90))
+            .filter(([k, b]) => !(c[k] === true) && !cabinHas(k) && (home ? k !== 'stove' : !b.cabin) && (k !== 'service' || c.cond < 90))
             .map(
               ([k, b]) =>
                 `<button class="team" data-build="${k}"><span class="st">${buildCost(k)} parts${b.batt ? ', ' + b.batt + ' batt' : ''}</span><b>${b.name}</b><br><span class="small dim">${b.text}</span></button>`,
@@ -473,9 +477,13 @@ function campPanel() {
   h += lessonPanel() + folkPanel();
   const g = Object.keys(GEAR).filter(k => c.gear[k] > 0);
   if (g.length) h += `<h3>Weapons and gear</h3><p class="small">${g.map(k => gearWords(k, c.gear[k])).join(', ')}. Pick someone at camp to hand it out.</p>`;
+  const built = Object.keys(G.cabin.built).filter(k => cabinHas(k));
+  if (built.length) h += `<h3>Built here</h3><p class="small">${built.map(k => BUILDS[k].name).join(', ')}.</p>`;
   return (
     h +
-    '<p class="small dim">To move the whole camp, keep Camp picked and right-click wooded ground. The same menu sets the fallback, where everyone meets if a raid drives you out.</p>'
+    (home
+      ? '<p class="small dim">If the cabin is lost, you live in a camp. To leave it by choice, keep Cabin picked and right-click wooded ground. The same menu sets the fallback, where everyone meets if a raid drives you out.</p>'
+      : `<p class="small dim">To move the whole camp, keep Camp picked and right-click wooded ground. The same menu sets the fallback, where everyone meets if a raid drives you out.${cabinBelieved() === 'left' ? ' The cabin still stands. Move back into it the same way.' : ''}</p>`)
   );
 }
 const panelClick = e => {
@@ -554,7 +562,7 @@ const panelClick = e => {
   drawLeft(true);
 };
 const workHours = id => {
-  const h = Math.round((((BUILDS[id].time || 180) * (campHas('mechanic') ? 0.5 : 1)) / 60) * 2) / 2;
+  const h = Math.round((buildTime(id) / 60) * 2) / 2;
   return h < 1 ? 'Half an hour' : h === 1 ? 'One hour' : h + ' hours';
 };
 const panelChange = e => {
@@ -798,7 +806,11 @@ function choices(p) {
   let its = [];
   if (UI.camp)
     its = [
-      ['camp', 'Move the camp here', 'Costs a third of the stores. Radio off while moving.'],
+      atCabin()
+        ? ['camp', 'Leave the cabin for a camp here', 'A third of the stores stays behind in the cellar. Radio off while moving']
+        : nearCabin(p) && !['burned', 'post'].includes(cabinBelieved())
+          ? ['camp', 'Move back into the cabin', 'Costs a third of the stores. Radio off while moving']
+          : ['camp', 'Move the camp here', 'Costs a third of the stores. Radio off while moving.'],
       ['fall', 'Make this the fallback', 'Where everyone meets if a raid drives you out of the camp'],
     ];
   else {
@@ -871,7 +883,7 @@ function openMenu(sx, sy, p, all) {
   const m = $('menu'),
     c = choices(p),
     { ts, t, near, post, truck, cache, at } = c,
-    item = i => `<button data-o="${i[0]}">${i[1]}${i[2] ? `<small>${i[2]}</small>` : ''}</button>`,
+    item = i => `<button data-o="${i[0]}">${homeWords(i[1])}${i[2] ? `<small>${homeWords(i[2])}</small>` : ''}</button>`,
     rare = i => !all && RARE.includes(i[0]) && !(i[0] === 'stash' && cache),
     short = c.its.filter(i => !rare(i)),
     more = short.length > 2 ? c.its.filter(rare) : [], // open ground has little else to offer
@@ -921,7 +933,7 @@ function give(o, { p, ts, near, truck, placed, mate, cache, at }, queue) {
   } else if (o === 'takeup') ts = [ts[0]];
   if (o === 'camp') {
     const w = moveCamp(p);
-    toast(w ? esc(w) : 'The camp is packing up.');
+    toast(w ? esc(w) : 'Everyone is packing up.');
   } else if (o === 'fall') toast(esc(setFallback(p) || 'Fallback set. In a raid, get the radio out and go there.'));
   else if (o === 'rally') {
     for (const q of ts) {
@@ -1559,6 +1571,7 @@ function drawPane(force) {
             .join('')
         : '<p class="dim">None yet. Send someone to watch something from hiding.</p>');
   }
+  h = homeWords(h);
   if (h === UI.paneKey && !force) return;
   UI.paneKey = h;
   $('pane').innerHTML = h;
@@ -1914,7 +1927,7 @@ function drawRoom(force) {
 }
 
 // ---- Title, help and the end ----
-const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map to send them. To choose the path yourself, hold Shift and right-click each point, then press Enter. The bar at the bottom has the other orders: press one, then click the place. T changes how they travel.</li><li><b>Someone has to sit in the radio tent</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks, and the mouse looks round. Hold the right button to aim and press the left to shoot: the round goes where the cross is, and drops over a long distance, so hold high. A rifle with a scope or a holographic sight looks through it. An AR-15 fires once for each press; J sets an M4 to semi or full auto. The wheel changes its power, and turned all the way back it looks past the scope, over the shoulder. Pressing the wheel changes between the two. Without the gun up, the wheel moves the view closer or further back. X looks over the other shoulder. Run at a low wall, a fence or the hood of a car to get over it in your stride, or press Space in front of it. B looks through binoculars. Tab opens the orders and frees the mouse. Press 1 to 6 to be someone else, 0 to move everyone. Q has everyone fire with you. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Patrol, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Kill quietly.</b> Come up behind a soldier who has not noticed you, sneaking, and press E. It works on a sentry standing alone: anyone close hears the body fall, and anyone looking that way sees it. A bow is silent, but an arrow does not go through a plate, so aim at the head or shoot from the side, and hold high past 30 metres. A suppressor makes a rifle carry a quarter as far and a pistol much less. Fit one on the Kit screen, and give people a bow or a pistol as a second weapon there. N swaps weapons. Arrows that did not break can be picked up by walking over them. The rest of a patrol soon misses whoever is gone, and one that finds a body searches for you. The workshop makes suppressors, bows and arrows, and marksmen and squad leaders sometimes carry a suppressor.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food. A soldier left behind hurt or alone may give up, and can be searched too.</li><li><b>Use your hands.</b> On foot, E does whatever is closest: open a door, search a cupboard or a neighbor, get into a car, cut the wires of an army truck. The buttons at the bottom show everything else in reach. Walk through an open door to go in. Empty houses are free to search, but taking from a home costs you that town. G places an explosive charge and T sets it off once everyone is clear. The workshop makes charges, and the quarry may still have some. At the wheel, W and S are the pedals, A and D steer. Engines are heard from far off.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use. On the wall map, scroll to zoom in and drag to move around.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>If soldiers find the camp, they come for it.</b> You can fight the raid on foot. Few camps hold, so pack the military radio and get out to the fallback, a spot in the woods where everyone meets. If they take the camp with the radio still in it, the game is over.</li><li><b>You have 48 hours to rescue someone who was captured.</b> Find out where they are held, then pick people and press Rescue, or go on foot and press E to cut them loose. After 48 hours they are lost, and a large force goes to the camp they knew. Move it before then.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp and press Kit to choose what they wear and take. A full ruck and armor slow them down. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Emily is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy repeater draws patrols away: build one at camp, press Place decoy, and click where it should stand. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. Graphics, under More, picks a sharper or a smoother picture.</p>`;
+const HELP = `<ul><li><b>You control your six people,</b> one at a time or in groups you form. Click or drag a box to pick them, then right-click the map to send them. To choose the path yourself, hold Shift and right-click each point, then press Enter. The bar at the bottom has the other orders: press one, then click the place. T changes how they travel.</li><li><b>Someone has to sit at the radio</b> for you to call anyone who has left camp. The enemy may hear every order.</li><li><b>The cabin is your home.</b> It is warm, people heal faster in it, there is a garden and a cellar, and log walls to fight from. You can build on to it. Its smoke is easier to notice than a camp. Lose it and you live in tents. Lose the radio with it and the game is over.</li><li><b>To lead more people,</b> send one of your six to live in a town. Once the town trusts them, volunteers will follow that person. Lose that person and the volunteers go home. Bring a town what it asks for. A town that hardly knows you may send someone who reports to the enemy: watch for empty bedrolls, and test people from the Cabin or Camp panel.</li><li><b>Not everyone in uniform shoots.</b> The UN feeds anyone who comes unarmed and without gear, but hands over the resistance. Hide your things near the town first, or leave them at camp and walk the whole way without. They turn away people the soldiers know by sight, and people the town distrusts. Most deputies call in what they see. One may be a friend, so watch what they do and ask around before you walk up to them.</li><li><b>See it from the ground.</b> Pick a team of up to six and press V to go with them. W A S D moves, Shift runs, Z sneaks, and the mouse looks round. Hold the right button to aim and press the left to shoot: the round goes where the cross is, and drops over a long distance, so hold high. A rifle with a scope or a holographic sight looks through it. An AR-15 fires once for each press; J sets an M4 to semi or full auto. The wheel changes its power, and turned all the way back it looks past the scope, over the shoulder. Pressing the wheel changes between the two. Without the gun up, the wheel moves the view closer or further back. X looks over the other shoulder. Run at a low wall, a fence or the hood of a car to get over it in your stride, or press Space in front of it. B looks through binoculars. Tab opens the orders and frees the mouse. Press 1 to 6 to be someone else, 0 to move everyone. Q has everyone fire with you. Soldiers wear plates that stop rifle rounds until they crack, but only on the chest, so shoot from the side or aim high. Anyone bleeding has to stand still for a few seconds, or be helped, to stop it. C changes their orders: Stealth, Patrol, Attack or Ambush. You can join anyone at camp or in radio contact.</li><li><b>Kill quietly.</b> Come up behind a soldier who has not noticed you, sneaking, and press E. It works on a sentry standing alone: anyone close hears the body fall, and anyone looking that way sees it. A bow is silent, but an arrow does not go through a plate, so aim at the head or shoot from the side, and hold high past 30 metres. A suppressor makes a rifle carry a quarter as far and a pistol much less. Fit one on the Kit screen, and give people a bow or a pistol as a second weapon there. N swaps weapons. Arrows that did not break can be picked up by walking over them. The rest of a patrol soon misses whoever is gone, and one that finds a body searches for you. The workshop makes suppressors, bows and arrows, and marksmen and squad leaders sometimes carry a suppressor.</li><li><b>Hit and run.</b> Soldiers wear plates and win a fair fight. Lie still on Ambush, fire first, then finish it or press F to break away before help comes. Drop the one marked radio and no help is called. E searches the dead for rifles, vests, uniforms, radios, medicine and food. A soldier left behind hurt or alone may give up, and can be searched too.</li><li><b>Use your hands.</b> On foot, E does whatever is closest: open a door, search a cupboard or a neighbor, get into a car, cut the wires of an army truck. The buttons at the bottom show everything else in reach. Walk through an open door to go in. Empty houses are free to search, but taking from a home costs you that town. G places an explosive charge and T sets it off once everyone is clear. The workshop makes charges, and the quarry may still have some. At the wheel, W and S are the pedals, A and D steer. Engines are heard from far off.</li><li><b>Sit in the radio tent.</b> Press R, look around with the mouse and click what you want to use. On the wall map, scroll to zoom in and drag to move around.</li><li><b>The map shows reports, not the truth.</b> A faded figure is only where you think they are.</li><li><b>Patrols walk rounds and learn.</b> Watch a place to learn how often they come. Anyone on foot leaves tracks they can follow, even home: move hidden, or cross water to lose them. A patrol that finds your camp has to carry the news in, so stop it or move. Attacks near a town bring soldiers down on that town.</li><li><b>If soldiers find the camp, they come for it.</b> You can fight the raid on foot. Few camps hold, so pack the military radio and get out to the fallback, a spot in the woods where everyone meets. If they take the camp with the radio still in it, the game is over.</li><li><b>You have 48 hours to rescue someone who was captured.</b> Find out where they are held, then pick people and press Rescue, or go on foot and press E to cut them loose. After 48 hours they are lost, and a large force goes to the camp they knew. Move it before then.</li><li><b>Everyone away from camp lives on what they carry.</b> Pick someone at camp and press Kit to choose what they wear and take. A full ruck and armor slow them down. When they run low, send someone with more, or hide a cache where they can reach it. The woods feed you slowly, and Emily is best at it. Pick Camp to see to the fire, meals and repairs.</li><li><b>Two enemy posts that hear you can find you.</b> Keep messages short, power low, and send teams out in radio silence.</li><li><b>The more you send on one key, the easier it breaks.</b> A real code breaker is working on your traffic. Each key has its own channel, which the enemy must find first, so put a few on the key list and change every morning.</li><li><b>Turn their tricks on them.</b> Tell someone with a ham handheld or a scanner to listen from a hill, and their bearings cross with the tent's to show where a post or a voice really is. A decoy repeater draws patrols away: build one at camp, press Place decoy, and click where it should stand. If someone who was captured calls you, ask for the safe word.</li><li><b>To open the road to Asheville,</b> finish the five objectives, in any order and with no last day. A watch over the gap needs a repeater near it, and someone with a ham handheld where they can see both the gap and the truck stop. They need food and batteries, and the longer they stay in one hide the likelier a patrol walks onto them. Change people, or move the hide.</li></ul><p class="dim small">Space pauses. 1 to 6 pick a person, Shift adds, Ctrl+A picks all, G groups, H holds, Alt+right-click goes in a straight line. WASD or middle-drag moves the view, right-drag, Q and E turn it, Z and X tilt, the wheel zooms. R radio room, M flat map, C radio reach. Graphics, under More, picks a sharper or a smoother picture.</p>`;
 function showTitle(mode) {
   document.body.classList.add('titled');
   UI.title = true;
@@ -1924,7 +1937,7 @@ function showTitle(mode) {
   const s = loadSave(),
     c = $('titleCard');
   if (mode === 'help') {
-    c.innerHTML = `<h1>How to play</h1>${HELP}<button class="big on" id="tb">Back to the game</button><button class="big" id="tn">Start over</button>`;
+    c.innerHTML = `<h1>How to play</h1>${homeWords(HELP)}<button class="big on" id="tb">Back to the game</button><button class="big" id="tn">Start over</button>`;
     $('tb').onclick = () => {
       hideTitle();
       setSpeed(UI.was);
@@ -1947,7 +1960,7 @@ function showTitle(mode) {
     }
     $('tn').onclick = begin;
   } else {
-    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have a family of six, a camp in the trees above Flag Pond, Tennessee, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${WATCH.on ? '<p class="demo"><b>Demo.</b> The whole map is shown: every patrol and where it is going, listening posts, police, the UN, tracks and your own people. The enemy plays by the normal rules. This game is saved apart from your normal one.</p>' : ''}${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}${WATCH.on ? '' : `<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button>`}<button class="big ${WATCH.on && !s ? 'on' : ''}" id="tn">${WATCH.on ? 'New game' : 'New game, skip the intro'}</button>${WATCH.on ? '<button class="big" id="tr">Firing range</button>' : ''}${WATCH.on ? '' : `<p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about fifteen minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p>`}<h2 style="margin-top:22px">How to play</h2>${HELP}`;
+    c.innerHTML = `<h1>Last Signal</h1><p>The war lasted three years and was lost eight months ago. You have a family of six, a cabin in the woods above Flag Pond, Tennessee, that Emily's family built, a military radio from a wrecked National Guard truck, and two walkie-talkies. It is October 25, 2030. Make contact with Flag Pond, find out who there still resists, and learn what comes through the gap on I-26. That opens the road to Asheville.</p><p>You can only command what your radio can reach, and anyone may be listening.</p>${WATCH.on ? '<p class="demo"><b>Demo.</b> The whole map is shown: every patrol and where it is going, listening posts, police, the UN, tracks and your own people. The enemy plays by the normal rules. This game is saved apart from your normal one.</p>' : ''}${s ? `<button class="big on" id="tc">Continue, day ${day(s.t)}</button>` : ''}${WATCH.on ? '' : `<button class="big ${s ? '' : 'on'}" id="ti">${s ? 'New game with the story' : 'Start the story'}</button>`}<button class="big ${WATCH.on && !s ? 'on' : ''}" id="tn">${WATCH.on ? 'New game' : 'New game, skip the intro'}</button>${WATCH.on ? '<button class="big" id="tr">Firing range</button>' : ''}${WATCH.on ? '' : `<p class="dim small" style="margin-top:12px">The story teaches you the game as you play. It takes about fifteen minutes.${s ? ' Your saved game stays until day 1 begins.' : ''}</p>`}<h2 style="margin-top:22px">How to play</h2>${HELP}`;
     if (s)
       $('tc').onclick = () => {
         useSave(s);
@@ -2005,7 +2018,10 @@ function begin() {
   V.pitch = 0.8;
   if (WATCH.on) Object.assign(V, WATCHED.start); // the demo opens on the whole valley
   drawLeft(true);
-  toast('Time is paused. Pick someone and right-click where they should go. Press Kit to hand out the two walkie-talkies. Jake is in the radio tent.', 12000);
+  toast(
+    `Time is paused. Pick someone and right-click where they should go. Press Kit to hand out the two walkie-talkies. ${first(G.camp.operator) || 'Nobody'} is in the radio tent.`,
+    12000,
+  );
 }
 
 // ---- A raid on the camp: how do you meet it? The clock waits for the answer. The rules are in raid.js ----
@@ -2022,12 +2038,14 @@ function raidCard() {
   const r = G.raid,
     L = campPeople(),
     odds = oddsOf(L, foeStrength(r.n));
-  el.innerHTML = `<h2>They are attacking the camp</h2><p>About ${r.n} soldiers, coming from the ${compass(G.camp, r.from)}. You have ${L.length} ${L.length > 1 ? 'people' : 'person'} at camp. <b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b></p><button class="on" data-raid="foot">Go on foot<small>Hold them off, or get the radio and stores out to the fallback.</small></button><button data-raid="auto">Let them fight without you<small>They stay and defend the camp. If they lose, the game is over.</small></button>`;
+  el.innerHTML = homeWords(
+    `<h2>They are attacking the camp</h2><p>About ${r.n} soldiers, coming from the ${compass(G.camp, r.from)}. You have ${L.length} ${L.length > 1 ? 'people' : 'person'} at camp. <b class="${{ good: 'k-good', even: 'k-warn', bad: 'k-bad' }[odds]}">${ODDS.words[odds]}</b></p><button class="on" data-raid="foot">Go on foot<small>Hold them off, or get the radio and stores out to the fallback.</small></button><button data-raid="auto">Let them fight without you<small>They stay and defend the camp. ${cabinHas('tunnel') ? 'If they lose, they get out by the hidden way with the radio, and little else.' : 'If they lose, the game is over.'}</small></button>`,
+  );
 }
 $('raid').addEventListener('click', e => {
   const b = e.target.closest('[data-raid]');
   if (!b || !raidAsks()) return;
-  if (UI.field) leaveField('You are needed at camp.');
+  if (UI.field) leaveField(homeWords('You are needed at camp.'));
   if (b.dataset.raid === 'auto') raidAuto();
   else {
     const t = raidFight();
@@ -2035,7 +2053,9 @@ $('raid').addEventListener('click', e => {
       goWith(t);
       setRule('ambush');
       toast(
-        '<b>Raid.</b> Stand by the tent and press P to get the military radio out, then pack stores for as long as you dare. Shift runs. F breaks away and heads for the fallback.',
+        atCabin()
+          ? '<b>Raid.</b> The others hold the windows. Stand behind a sill with Z and you can shoot over it. If it goes badly, press P in the radio room to get the military radio out, then run for the fallback. F breaks away.'
+          : '<b>Raid.</b> Stand by the tent and press P to get the military radio out, then pack stores for as long as you dare. Shift runs. F breaks away and heads for the fallback.',
         12000,
       );
     } else raidAuto();

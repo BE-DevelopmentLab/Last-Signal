@@ -43,7 +43,8 @@ function plantsIn(i, j) {
     wet = (x, y) => riverD(x, y) < RIVER_W + 6 || (ROAD[pIdx(x, y)] && roadD(x, y) < 12) || (roadD(x, y) < 34 && ROADS.big.d(x, y) < 3) || kept(x, y),
     town = PLACES.filter(p => Math.hypot(p.x - cx, p.y - cy) < 330),
     near = SOLIDS.filter(b => Math.hypot(b.x - cx, b.y - cy) < 120),
-    inB = (x, y) => near.some(b => Math.hypot(x - b.x, y - b.y) < Math.max(b.w, b.d) + 3);
+    yardD = (x, y) => Math.min(Math.hypot(x - c.x, y - c.y), Math.hypot(x - CAMP0.x, y - CAMP0.y)), // the yard of the cabin stays trodden when they have gone
+    inB = (x, y) => boxD(CABIN_AT, { x, y }) < 3 || near.some(b => Math.hypot(x - b.x, y - b.y) < Math.max(b.w, b.d) + 3);
   for (let a = 0; a < 21; a++)
     for (let b = 0; b < 21; b++) {
       const x = x0 + ((a + r()) * PLOT) / 21,
@@ -52,7 +53,7 @@ function plantsIn(i, j) {
         z = r(),
         t = r();
       if (wet(x, y) || inB(x, y)) continue;
-      const d = Math.hypot(x - c.x, y - c.y),
+      const d = yardD(x, y),
         w = woodAt(x, y),
         crop = cropAt(x, y, w) > 0.4,
         yard = town.some(q => Math.hypot(x - q.x, y - q.y) < (q.kind === 'town' ? 60 : 55)),
@@ -75,7 +76,7 @@ function plantsIn(i, j) {
         t = r(),
         rd = riverD(x, y),
         bank = rd < RIVER_W + 15;
-      if (Math.hypot(x - c.x, y - c.y) < 60 || inB(x, y)) continue;
+      if (yardD(x, y) < 60 || inB(x, y)) continue;
       if (bank) {
         if (rd > RIVER_W - 7 && q < 0.7) rk[(i + j) & 1].push([x, y, 0.7 + z * z * 3, t]);
         continue;

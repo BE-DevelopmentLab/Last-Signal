@@ -1,7 +1,7 @@
-// Raids on the camp fought on foot, without a screen: node raid.test.js <fights of each kind>
+// Raids on the camp fought on foot, without a screen: node raid.test.js <fights of each kind>, then cabin or camp for only those
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {S,newGame,step,group,teamOf,volunteer,isIdle,campTeams,campPeople,atCamp,giveRadio,F,FIELD,RAID,TUNE,fEnter,fStep,fLeave,lead,standing,breakAway,squads,core,capOf,loadOf,wetAt,woodAt,dist,P,raidFight,raidAuto,raidAsks,raidOn,raiders,raidLoad,raidStep,setFallback,fallback,canPack,fitGame,use(g){G=g},G:()=>G}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {S,newGame,step,group,teamOf,volunteer,isIdle,campTeams,campPeople,atCamp,giveRadio,F,FIELD,RAID,TUNE,viaDoor,fEnter,fStep,fLeave,lead,standing,breakAway,squads,core,capOf,loadOf,wetAt,woodAt,dist,P,raidFight,raidAuto,raidAsks,raidOn,raiders,raidLoad,raidStep,setFallback,fallback,canPack,fitGame,use(g){G=g},G:()=>G}})()`,
 );
 const { F, RAID, dist } = L;
 const runs = +process.argv[2] || 12;
@@ -17,10 +17,16 @@ const run = (min, until) => {
   }
   return until();
 };
+let tents = false; // whether they live in a camp in the woods instead of the cabin
 // A new game with a raid of so many squads just setting off for the camp
 function raid(seed, squads = 2, h = 14, ask = true) {
   L.S.raidAsk = ask;
   const G = L.newGame(seed);
+  if (tents) {
+    G.cabin.st = 'left';
+    Object.assign(G.camp, { x: G.camp.x + 700, y: G.camp.y + 100 });
+    for (const t of G.teams) Object.assign(t, { x: G.camp.x, y: G.camp.y });
+  }
   G.t = h * 60;
   G.patrols.forEach((p, i) => {
     if (i >= squads) return Object.assign(p, { out: 1e9, x: -9000, y: -9000, path: [] });
@@ -55,7 +61,8 @@ function play(G, think, secs = 400) {
 const toward = (t, q) => {
   const l = L.lead();
   if (!l) return;
-  Object.assign(t.drive, { x: q.x - l.x, y: q.y - l.y, gait: 'fast' });
+  const w = L.viaDoor(l, q); // out of the cabin by a door
+  Object.assign(t.drive, { x: w.x - l.x, y: w.y - l.y, gait: 'fast' });
 };
 const stand = t => Object.assign(t.drive, { x: 0, y: 0, gait: 'careful' });
 const stay = t => stand(t),
@@ -171,31 +178,35 @@ for (const set of [false, true]) {
   check('and can be played on', run(200, () => !G.raid) || !!G.over);
 }
 const got = {};
-for (const [name, squads, h, think] of [
-  ['stand and fight', 2, 14, stay],
-  ['stand and fight three squads', 3, 14, stay],
-  ['radio, then run', 2, 14, leave(false)],
-  ['radio and stores, then run', 2, 14, leave(true)],
-  ['fight, then get out', 2, 14, late],
-  ['radio, then run, at night', 2, 23, leave(false)],
-]) {
-  const s = { held: 0, out: 0, lost: 0, foot: 0 },
-    left = [];
-  let secs = 0,
-    food = 0;
-  for (let k = 1; k <= runs; k++) {
-    const G = raid(k * 17, squads, h);
-    if (!run(60, L.raidAsks)) continue;
-    const o = play(G, think);
-    s[o.state]++;
-    secs += o.s;
-    left.push(G.people.filter(p => L.core(p) && p.st === 'ok').length);
-    if (o.state === 'out') food += G.camp.food;
+for (tents of [false, true]) {
+  if (process.argv[3] && process.argv[3] !== (tents ? 'camp' : 'cabin')) continue;
+  console.log(tents ? '     In a camp in the woods:' : '     At the cabin:');
+  for (const [name, squads, h, think] of [
+    ['stand and fight', 2, 14, stay],
+    ['stand and fight three squads', 3, 14, stay],
+    ['radio, then run', 2, 14, leave(false)],
+    ['radio and stores, then run', 2, 14, leave(true)],
+    ['fight, then get out', 2, 14, late],
+    ['radio, then run, at night', 2, 23, leave(false)],
+  ]) {
+    const s = { held: 0, out: 0, lost: 0, foot: 0 },
+      left = [];
+    let secs = 0,
+      food = 0;
+    for (let k = 1; k <= runs; k++) {
+      const G = raid(k * 17, squads, h);
+      if (!run(60, L.raidAsks)) continue;
+      const o = play(G, think);
+      s[o.state]++;
+      secs += o.s;
+      left.push(G.people.filter(p => L.core(p) && p.st === 'ok').length);
+      if (o.state === 'out') food += G.camp.food;
+    }
+    got[name + (tents ? ', camp' : '')] = s;
+    console.log(
+      `     ${name}: ${JSON.stringify(s)}, ${(left.reduce((a, b) => a + b, 0) / left.length).toFixed(1)} of six left, ${Math.round(secs / runs)} s, food saved ${(food / (s.out || 1)).toFixed(1)}`,
+    );
   }
-  got[name] = s;
-  console.log(
-    `     ${name}: ${JSON.stringify(s)}, ${(left.reduce((a, b) => a + b, 0) / left.length).toFixed(1)} of six left, ${Math.round(secs / runs)} s, food saved ${(food / (s.out || 1)).toFixed(1)}`,
-  );
 }
 check('holding the camp is possible, and rare', got['stand and fight'].held < runs * 0.7);
 check('three squads are too many', got['stand and fight three squads'].held <= runs * 0.2);

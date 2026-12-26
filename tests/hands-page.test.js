@@ -220,7 +220,10 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
     G = newGame(77);
     __ls.draw();
   });
-  check('a new game puts every door and car back', await ev(() => !OPEN.length && CARS.every(c => SOLIDS.includes(c.wall)) && !wreckPool.length));
+  check(
+    'a new game puts every door and car back',
+    await ev(() => OPEN.every(h => h === CABIN_HOUSE) && CARS.every(c => SOLIDS.includes(c.wall)) && !wreckPool.length),
+  );
   check('no errors', !errs.length, errs.slice(0, 5).join(' | '));
   await b.close();
   srv.close();
