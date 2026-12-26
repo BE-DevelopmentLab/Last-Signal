@@ -381,19 +381,20 @@ function neighborMarks(c, L, at) {
       if (m.in || !m.say || m.say.till < LIVES.s || (T && T.m === m) || dist(m, L) > 150) continue;
       const q = at(m.x, m.y, 11);
       if (!q.ok || q.x < 0 || q.x > V.W || q.y < 50 || q.y > V.H) continue;
-      c.font = '600 13px Overpass, sans-serif';
+      const k = SET.text;
+      c.font = `600 ${13 * k}px Overpass, sans-serif`;
       const w = c.measureText(m.say.text).width + 18,
         x = clamp(q.x, w / 2 + 6, V.W - w / 2 - 6);
       c.globalAlpha = clamp((m.say.till - LIVES.s) * 3, 0, 1) * clamp(1.6 - dist(m, L) / 150, 0.35, 1);
       c.fillStyle = 'rgba(12,18,16,.8)';
       c.beginPath();
-      c.roundRect(x - w / 2, q.y - 24, w, 23, 8);
+      c.roundRect(x - w / 2, q.y - 1 - 23 * k, w, 23 * k, 8);
       c.moveTo(q.x - 5, q.y - 1);
       c.lineTo(q.x, q.y + 6);
       c.lineTo(q.x + 5, q.y - 1);
       c.fill();
       c.fillStyle = '#f4f6ee';
-      c.fillText(m.say.text, x, q.y - 8);
+      c.fillText(m.say.text, x, q.y - 1 - 7 * k);
       c.globalAlpha = 1;
     }
   talkPanel();

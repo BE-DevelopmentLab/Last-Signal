@@ -679,14 +679,14 @@ let IN = null; // the lesson now: {steps, i, s, ...}
 const me = () => F.men.find(m => m.id === HERO.id) || F.men[0],
   nearTo = (p, r) => !!me() && Math.hypot(me().x - p[0], me().y - p[1]) < r;
 function say(who, words, secs = sayTime(words)) {
-  $('say').innerHTML = `<b>${esc(who)}</b> ${esc(words)}`;
+  $('say').innerHTML = `<b>${esc(who)}</b> ${keyWords(esc(words))}`;
   $('say').hidden = false;
   $('say').until = performance.now() + secs * 1000;
 }
 const caps = k =>
   k
     .split(' ')
-    .map(c => `<kbd>${esc(c.replace(/_/g, ' '))}</kbd>`)
+    .map(c => `<kbd>${esc(/^([A-Z]|Shift|Space|Tab)$/.test(c) ? keyName(c === 'Space' ? ' ' : c.toLowerCase()) : c.replace(/_/g, ' '))}</kbd>`)
     .join(' ');
 function coach(q, n, of) {
   $('coach').hidden = !q;
@@ -698,7 +698,7 @@ function coach(q, n, of) {
           .join('')}</ul>`
       : '',
     go = q.ok ? `<button data-in="ok" class="on" ${q.can && !q.can() ? 'disabled' : ''}>${esc(q.ok)}</button>` : '',
-    h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${esc(q.why)}</p>` : ''}${list}<div class="row">${go}<button data-in="next" class="small">Skip this${UI.intro ? ' (N)' : ''}</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button></div>`;
+    h = `<div class="dim small">${n} of ${of}</div><b>${esc(q.text)}</b>${q.keys ? `<div class="keys">${caps(q.keys)}</div>` : ''}${q.why ? `<p>${keyWords(esc(q.why))}</p>` : ''}${list}<div class="row">${go}<button data-in="next" class="small">Skip this${UI.intro ? keyWords(' (N)') : ''}</button><button data-in="all" class="small">${UI.intro ? 'Skip the intro' : 'Stop the lessons'}</button>${UI.intro ? '<button data-in="set" class="small">Settings</button>' : ''}</div>`;
   if ($('coach').now !== h) $('coach').innerHTML = $('coach').now = h;
 }
 function runSteps(steps) {
@@ -967,7 +967,7 @@ function introMarks(c) {
   c.closePath();
   c.fill();
   c.stroke();
-  halo(c, q.label && d < q.near + 2 ? 'E: ' + q.label : Math.round(d / LIFE) + ' m', x, y - 20, '#ffc7a6', 13);
+  halo(c, q.label && d < q.near + 2 ? keyName('e', 'foot') + ': ' + q.label : Math.round(d / LIFE) + ' m', x, y - 20, '#ffc7a6', 13);
 }
 
 // ---- The deer ----
@@ -1221,6 +1221,7 @@ $('cast').addEventListener('click', e => {
 $('coach').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.in === 'set') return openSettings();
   if (b.dataset.in === 'ok') return IN.steps[IN.i].onOk();
   if (!UI.intro) {
     if (b.dataset.in === 'all') G.guide = null;

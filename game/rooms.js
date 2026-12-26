@@ -431,5 +431,5 @@ function handMarks(c, L, at) {
     c.beginPath();
     c.arc(p.x, p.y - 22, 12, -1.57, -1.57 + clamp(D.at, 0, 1) * 6.28);
     c.stroke();
-  } else halo(c, `E: ${q.label}`, p.x, p.y - 34, '#ffe48a', 13.5);
+  } else halo(c, `${keyName('e', 'foot')}: ${q.label}`, p.x, p.y - 34, '#ffe48a', 13.5);
 }
