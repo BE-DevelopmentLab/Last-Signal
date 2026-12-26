@@ -1,7 +1,7 @@
 // Resistance groups, one situation at a time: node groups.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,fitGame,townOf,grpOf,groupIn,liveGroups,ledBy,ledGroups,members,raiseBar,makeOffer,grp,chooseLeader,groupOrder,groupLink,groupReach,groupStep,groupsTick,groupSeen,newKey,room,endGroup,drop,deliver,tryReport,isNight,roadKind,GROUP_DO,S,PLACE,GROUPS,P,dbg:()=>G}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,order,teamOf,fitGame,townOf,grpOf,groupIn,liveGroups,ledBy,ledGroups,members,raiseBar,makeOffer,grp,chooseLeader,groupOrder,groupLink,groupReach,groupStep,groupsTick,groupSeen,groupOwn,groupQuit,loseMember,groupNews,groupNow,lastCheck,grpOf,hour,dist,newKey,room,endGroup,drop,deliver,tryReport,isNight,roadKind,GROUP_DO,S,PLACE,GROUPS,P,dbg:()=>G}})()`,
 );
 const { PLACE, GROUPS } = L;
 let bad = 0;
@@ -280,6 +280,291 @@ const raised = (seed, o = {}) => {
   delete s.known.offers;
   L.fitGame(s);
   check('a game saved before groups opens', Array.isArray(s.groups) && !!s.grp && !!s.known.offers);
+}
+
+// ---------- Step 2: standing orders, the leader's nature, losing contact ----------
+// a spot outside their town from which camp still hears them
+const NEAR = { x: PLACE.RICECREEK.x + 420, y: PLACE.RICECREEK.y + 260 };
+const outAt = (g, q) => Object.assign(g, { x: q.x, y: q.y, there: true, work: 0 });
+{
+  const { G, g } = raised(31);
+  check(
+    'a new group has standing orders nobody had to set',
+    JSON.stringify(g.sop) === JSON.stringify(GROUPS.sop) && g.rep.sop.radio === 'sched',
+    JSON.stringify(g.sop),
+  );
+  at(G, 9);
+  const r = L.groupOrder(g, 'sop', null, { sop: { fight: 'never', quit: 'first' } });
+  check(
+    'standing orders go to them by radio like any order',
+    r.ok && r.by === 'radio' && g.sop.fight === 'never' && g.sop.quit === 'first' && g.sop.far === GROUPS.sop.far && g.rep.sop.fight === 'never',
+    r.why,
+  );
+  L.groupOrder(g, 'sop', null, { sop: { radio: 'silent' } });
+  run(G, 10);
+  check('told to keep silent, they cannot be raised any more', !L.groupLink(g) && L.groupReach(g) === 'silent', L.groupReach(g));
+  const r2 = L.groupOrder(g, 'sop', null, { sop: { radio: 'matters' } });
+  check('so the next orders need a runner', r2.ok && r2.by === 'runner' && g.sop.radio === 'silent', r2.by);
+  run(G, 2000, () => g.sop.radio === 'matters');
+  check('who brings them', g.sop.radio === 'matters');
+  const old = JSON.parse(JSON.stringify(G));
+  delete old.groups[0].v;
+  old.groups[0].sop = { fight: 'odds', far: 'valley', radio: 'matters', quit: 'heavy' };
+  delete old.groups[0].rep.sop;
+  L.fitGame(old);
+  check(
+    'a group saved before standing orders opens, and still calls as it did',
+    old.groups[0].sop.radio === 'sched' && old.groups[0].rep.sop.radio === 'sched' && old.groups[0].n0 > 0,
+  );
+}
+{
+  // only when it matters: camp hears when they are in place and when they report, not in between
+  const { G, g } = raised(32);
+  at(G, 9);
+  L.groupOrder(g, 'sop', null, { sop: { radio: 'matters' } });
+  L.groupOrder(g, 'watch', NEAR);
+  const t0 = g.rep.t;
+  let stale = 0;
+  run(G, 400, () => {
+    if (G.t - g.rep.t > 12 && L.dist(g, g.rep) > 100) stale++;
+    return g.there && g.rep.t > t0 + 5;
+  });
+  check('calling only when it matters, they are not followed on the way', stale > 5 && L.groupReach(g) !== 'out', `${stale} half minutes unseen`);
+  check('but say when they are in place', g.there && L.dist(g, g.rep) < 60 && /Watching/.test(g.rep.note), g.rep.note);
+  run(G, 30);
+  check('and are then listed as listening', L.groupReach(g) === 'listen', L.groupReach(g));
+}
+{
+  // set check-ins: one that does not come is noticed
+  const { G, g } = raised(33);
+  at(G, 9);
+  outAt(g, NEAR);
+  g.task = { ...NEAR, kind: 'watch', t: G.t };
+  g.work = -9999; // they stay
+  run(G, 20);
+  const live = L.groupReach(g);
+  g.charge = 0;
+  at(G, 13.9);
+  run(G, 40);
+  check(
+    'a missed check-in is noticed twenty minutes after the hour',
+    live === 'net' && g.rep.missed === 1 && said(G, /missed its 14:00 check-in/),
+    `${live} ${g.rep.missed}`,
+  );
+  at(G, 19.9);
+  run(G, 40);
+  check(
+    'and the next one too, with a hint to send someone',
+    g.rep.missed === 2 && said(G, /second in a row.*find out/),
+    G.log.filter(l => /check-in/.test(l.text)).pop().text,
+  );
+  g.charge = 100;
+  run(G, 10);
+  check('heard again, the count is forgotten', g.rep.missed === 0 && L.groupReach(g) === 'net');
+}
+{
+  // someone goes to find out
+  const { G, g } = raised(34);
+  at(G, 9);
+  g.charge = 0;
+  outAt(g, PLACE.GARAGE);
+  g.task = { ...PLACE.GARAGE, kind: 'watch', t: G.t };
+  g.work = -9999;
+  g.rep = { ...g.rep, x: PLACE.ORCHARD.x, y: PLACE.ORCHARD.y };
+  const r = L.groupOrder(g, 'find');
+  check('someone can be sent to find out', r.ok && r.by === 'runner', r.why);
+  run(G, 2500, () => said(G, /not at home, and not where/));
+  check(
+    'not where they were last heard, the runner asks in their town',
+    said(G, /In Rice Creek they say it left .* for /),
+    G.log.filter(l => /Rice Creek group/.test(l.text)).pop().text,
+  );
+  run(G, 900, () => G.teams.every(t => !t.tasks.length));
+  outAt(g, PLACE.RICECREEK);
+  g.task = null;
+  g.next = 1e9;
+  L.groupOrder(g, 'find');
+  run(G, 900, () => said(G, /Found the Rice Creek group: /));
+  check('at home they are found, with their news', said(G, /Found the Rice Creek group: /) && G.t - g.rep.t < 900);
+  run(G, 900, () => G.teams.every(t => !t.tasks.length));
+  for (const i of g.people.slice()) L.loseMember(g, L.P(i), 'gone');
+  L.groupStep(g, 1);
+  check('a group can be gone without camp knowing', !!g.over && !g.rep.over);
+  L.groupOrder(g, 'find');
+  check(
+    '(nobody is sent to a group known to be gone, but this one is not known)',
+    G.teams.some(t => t.tasks.some(k => k.kind === 'gdeliver')),
+  );
+  run(G, 900, () => g.rep.over);
+  check('then the runner comes back with bad news', !!g.rep.over && said(G, /is no more/));
+}
+{
+  // quiet for a good reason, and a code changed for one
+  const { G, g } = raised(35);
+  at(G, 9);
+  outAt(g, PLACE.ORCHARD);
+  g.task = { ...PLACE.ORCHARD, kind: 'watch', t: G.t };
+  g.work = -9999;
+  run(G, 10);
+  const p = G.patrols[0];
+  Object.assign(p, { out: 0, x: g.x + 420, y: g.y, n: 5, mode: 'rest', until: 1e9, path: [] });
+  g.sop.fight = 'never';
+  let off = false;
+  for (let i = 0; i < 6 && !off; i++) {
+    L.grp(() => L.groupStep(g, 0.01));
+    off = g.quiet > G.t;
+  }
+  check('with soldiers close by they go off the air', off && !L.groupLink(g));
+  Object.assign(p, { out: 1e9, x: -9000, y: -9000 });
+  g.quiet = 0;
+  g.trait = 'careful';
+  let changed = 0;
+  for (let i = 0; i < 40; i++) {
+    const s = raised(200 + i);
+    s.g.trait = 'careful';
+    L.grp(() => L.loseMember(s.g, L.P(s.g.people[1]), 'taken'));
+    if (s.g.key === null && s.g.code) changed++;
+    if (i === 39) {
+      const { G, g, t } = s;
+      if (!g.code) (L.grp(() => L.loseMember(g, L.P(g.people[1]), 'taken')), (g.key = null), (g.code = g.code || 'Someone'));
+      check('a careful leader changes the code when one of theirs is taken alive', changed > 22 && changed < 40, `${changed} of 40`);
+      check('and then camp cannot raise them', !L.groupLink(g));
+      put(t, g);
+      L.groupNews(g, t);
+      check(
+        'whoever goes there brings the reason, and they have your code again',
+        g.key === t.key && !g.code && t.obs.some(e => /had changed its code/.test(e.text)),
+      );
+    }
+  }
+}
+{
+  // when to fight
+  const tally = (fight, trait = 'steady') => {
+    const T = { down: 0, lost: 0, home: 0, alert: 0, stood: 0 };
+    for (let i = 0; i < 50; i++) {
+      const { G, g } = raised(300 + i);
+      Object.assign(g, { trait, skill: 0.6 });
+      Object.assign(g.sop, { fight, quit: 'never' });
+      outAt(g, PLACE.ORCHARD);
+      g.task = { ...PLACE.ORCHARD, kind: 'watch', t: G.t };
+      const p = Object.assign(G.patrols[0], { n: 4 }),
+        n = g.people.length,
+        a = G.en.alert;
+      L.grp(() => L.groupSeen(g, 'a test', p));
+      T.down += 4 - p.n;
+      T.lost += n - g.people.length;
+      T.home += g.task && g.task.kind === 'home' ? 1 : 0;
+      T.alert += G.en.alert - a;
+      T.stood += G.truth.some(l => /stood and fought/.test(l.text)) ? 1 : 0;
+    }
+    return T;
+  };
+  const never = tally('never'),
+    back = tally('attacked'),
+    always = tally('always'),
+    hot = tally('never', 'hothead');
+  check('told never to fight, they run and nobody shoots', never.down === 0 && never.stood === 0 && never.home === 50, JSON.stringify(never));
+  check(
+    'told to fight only if attacked, they shoot back and break away',
+    back.down > 5 && back.stood === 0 && back.lost < never.lost && back.home < 50,
+    JSON.stringify(back),
+  );
+  check('told to fight whenever they can, they stand', always.stood === 50 && always.down > back.down, JSON.stringify(always));
+  check('which rouses the enemy more', always.alert > never.alert * 1.3, `${always.alert.toFixed(0)} against ${never.alert.toFixed(0)}`);
+  check('a hothead told never to fight sometimes does', hot.down > 2 && hot.down < back.down * 1.2, JSON.stringify(hot));
+}
+{
+  // when to quit
+  const after = (quit, trait = 'steady') => {
+    const { G, g } = raised(36);
+    Object.assign(g, { trait });
+    Object.assign(g.sop, { fight: 'attacked', quit });
+    outAt(g, PLACE.ORCHARD);
+    g.task = { ...PLACE.ORCHARD, kind: 'watch', t: G.t };
+    L.grp(() => L.loseMember(g, L.P(g.people[1]), 'gone'));
+    const q = L.grp(() => L.groupQuit(g));
+    return { q, rest: g.rest > G.t, said: g.obs.some(e => /enough for us/.test(e.text)) };
+  };
+  const a = after('first'),
+    b = after('heavy'),
+    c = after('never');
+  check('told to stop at the first loss, they rest a day', a.q && a.rest && a.said);
+  check('told to stop at heavy losses, one lost is not enough', !b.q && !b.rest);
+  check('told never to stop, they do not', !c.q);
+  const { G, g } = raised(37);
+  g.sop.quit = 'heavy';
+  while (g.people.length > g.n0 * GROUPS.own.heavy) L.grp(() => L.loseMember(g, L.P(g.people[1]), 'gone'));
+  check('four in ten gone is heavy: they rest two days', L.grp(() => L.groupQuit(g)) && g.rest >= G.t + 2800);
+  g.task = null;
+  g.next = 0;
+  at(G, 9);
+  L.grp(() => L.groupOwn(g));
+  check('and do nothing by themselves while they rest', !g.task);
+  const r = L.groupOrder(g, 'watch', PLACE.ORCHARD);
+  check('though a direct order still gets them out', r.ok && g.task.kind === 'watch' && g.rest === 0);
+}
+{
+  // what they find to do by themselves
+  const own = (sop, trait, seeds = 40) => {
+    const T = { watch: 0, raid: 0, convoy: 0, none: 0, far: 0 };
+    for (let i = 0; i < seeds; i++) {
+      const { G, g } = raised(400 + i);
+      Object.assign(g, { trait, next: 0 });
+      Object.assign(g.sop, sop);
+      at(G, 9);
+      for (const q of G.posts) g.watched[q.id] = G.t;
+      for (const q of G.holds) g.watched[q.id] = G.t;
+      L.grp(() => L.groupOwn(g));
+      T[g.task ? g.task.kind : 'none']++;
+      if (g.task) T.far = Math.max(T.far, L.dist(g.task, PLACE.RICECREEK));
+      if (g.task && !g.task.own) T.none = -99;
+    }
+    return T;
+  };
+  const a = own({ fight: 'never', far: 'home' }, 'steady'),
+    b = own({ fight: 'always', far: 'valley' }, 'careful'),
+    c = own({ fight: 'always', far: 'valley' }, 'steady'),
+    d = own({ fight: 'never', far: 'home' }, 'hothead');
+  check('left alone, a group goes and watches something near home', a.watch === 40 && a.far <= GROUPS.reach.home, JSON.stringify(a));
+  check('allowed to fight anywhere, it also raids and waits by roads', b.raid > 5 && b.convoy > 2 && b.watch > 2, JSON.stringify(b));
+  check('a steady leader does nothing beyond watching', c.raid === 0 && c.convoy === 0 && c.watch === 40, JSON.stringify(c));
+  check('a hothead told to stay near home and never fight does not always', d.far > GROUPS.reach.home || d.raid + d.convoy > 0, JSON.stringify(d));
+}
+{
+  // a proud leader's reports
+  const { G, t, g } = raised(38);
+  at(G, 9);
+  g.trait = 'proud';
+  const n = g.people.length;
+  L.grp(() => L.loseMember(g, L.P(g.people[1]), 'gone'));
+  L.groupNow(g);
+  check('a proud leader goes on giving the old number', g.rep.n === n && g.people.length === n - 1);
+  put(t, g);
+  L.groupNews(g, t);
+  check('until one of yours stands in front of them', t.obs.some(e => new RegExp(`is ${n - 1} people now, not ${n}`).test(e.text)) && !g.shown);
+}
+{
+  // going in early, and calling it off
+  let early = 0,
+    off = 0;
+  for (let i = 0; i < 40; i++) {
+    for (const trait of ['hothead', 'careful']) {
+      const { G, g } = raised(500 + i);
+      const lp = G.posts[0];
+      lp.guards = 7;
+      at(G, 10);
+      Object.assign(g, { trait, x: lp.x + 150, y: lp.y, there: true, task: { kind: 'raid', x: lp.x, y: lp.y, t: G.t } });
+      L.grp(() => L.GROUP_DO.raid(g, g.task, 1));
+      if (trait === 'hothead' && g.task.early) early++;
+      if (trait === 'careful') {
+        at(G, 23);
+        if (L.grp(() => L.GROUP_DO.raid(g, g.task, 1)) && g.obs.some(e => /called off/.test(e.text))) off++;
+      }
+    }
+  }
+  check('a hothead does not always wait for dark', early > 8 && early < 26, `${early} of 40`);
+  check('a careful leader calls off a raid on too many guards, about half the time', off > 10 && off < 30, `${off} of 40`);
 }
 console.log(bad ? bad + ' failed' : 'all passed');
 process.exit(bad ? 1 : 0);

@@ -2359,7 +2359,16 @@ const GROUPS = {
   caught: 0.14, // chance for each of them when soldiers see the group and it scatters
   taken: 0.4, // how many of those are taken alive
   watch: { mins: 240, off: 0.5 }, // off: how often a poor leader's count of soldiers is wrong, at skill 0
-  raid: { base: 0.2, skill: 0.35, watched: 0.2, each: 0.03, guard: 0.03, risk: [0.15, 0.6], haul: { food: [3, 7], ammo: [2, 5], meds: [0, 2], batt: [0, 2] } },
+  raid: {
+    base: 0.2,
+    skill: 0.35,
+    watched: 0.2,
+    early: 0.15,
+    each: 0.03,
+    guard: 0.03,
+    risk: [0.15, 0.6],
+    haul: { food: [3, 7], ammo: [2, 5], meds: [0, 2], batt: [0, 2] },
+  },
   // big: a road with army trucks all day (I-26). small: any other road. come: chance an hour that something worth stopping comes by
   convoy: {
     wait: 480,
@@ -2368,6 +2377,50 @@ const GROUPS = {
     small: { come: 0.1, guards: [2, 4] },
     haul: { food: [6, 12], ammo: [3, 6], meds: [1, 3], batt: [1, 3] },
     risk: [0.3, 0.7],
+  },
+  // Standing orders (step 2). sop: what a new group is told unless you say otherwise
+  sop: { fight: 'attacked', far: 'town', radio: 'sched', quit: 'heavy' },
+  // [name, what it means], in the order they are offered
+  limits: {
+    fight: {
+      never: ['Never', 'Seen, they run. Nobody shoots'],
+      attacked: ['Only if attacked', 'Seen and shot at, they shoot back and break away'],
+      odds: ['With good odds', 'They stand against fewer soldiers, and may raid what they have watched'],
+      always: ['Whenever they can', 'They stand and fight, and look for soldiers to hit'],
+    },
+    far: {
+      home: ['Near home', 'About a mile from their town'],
+      town: ['The next town', 'About two and a half miles'],
+      valley: ['The whole valley', 'Anywhere'],
+    },
+    radio: {
+      sched: ['Set check-ins', 'They call at 08:00, 14:00 and 20:00 and every hour while out. You see where they are, and so may the enemy'],
+      matters: ['Only when it matters', 'They listen, and call when in place and to report. In between you see where they were'],
+      silent: ['Silent, with runners', 'Their radio stays off. Only a runner reaches them or brings their news'],
+    },
+    quit: {
+      first: ['First person lost', 'They go home and rest a day'],
+      heavy: ['Heavy losses', 'They go home when four in ten are gone, and rest two days'],
+      never: ['Never', 'They go on until nobody is left'],
+    },
+  },
+  reach: { home: 1600, town: 4000, valley: 1e9 },
+  checks: [8, 14, 20], // the hours at which a group with set times calls
+  wait: 600, // minutes a runner waits in their town for a group that is out
+  grace: 20, // minutes camp waits before it counts a check-in as missed
+  quiet: { near: 500, mins: 90, code: { careful: 0.8, steady: 0.5, proud: 0.35, hothead: 0.2 } }, // off the air while soldiers are this close; code: how likely a leader changes code when one of theirs is taken alive
+  stand: { odds: 1.3, back: 0.75, hit: 0.4, risk: [0.15, 0.6], low: 60 }, // seen by soldiers: odds they want before they stand, losses when they shoot back and break away, minutes they lie low after
+  own: {
+    every: [360, 720], // minutes between things a group at home finds to do by itself
+    raid: 0.5, // how often a group that may fight goes for a place within its limits
+    road: 0.35, // or lies in wait by a road
+    many: 0.8, // guards for each of them above which good odds are not good, and a careful leader calls a raid off
+    calloff: 0.5,
+    stretch: 0.45, // how often a hothead reads a limit one step further (a proud one, less often)
+    early: 0.4, // how often a hothead does not wait for dark
+    heavy: 0.6, // part of the group left at which losses are heavy
+    rest: { first: 1440, heavy: 2880 },
+    blame: 0.35, // chance that soldiers come to the group's town after it hurt them
   },
   foot: 3, // how many more than FIELD.maxPeople can be on foot when one of the six leads a group
   // What the neighbors say. [when it is so, when it is not]. The first two are about how good a leader someone is, the rest about what they are like
