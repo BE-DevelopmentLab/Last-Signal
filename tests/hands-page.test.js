@@ -123,6 +123,30 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
   check('E opens it', await ev(() => OPEN.includes(hh)));
   await goIn(1.6);
   await shot('2-inside');
+  // turning all the way round in a room, the view stays inside the walls and never jumps (Brad, Dec 26: "it still gets a little weird inside of buildings")
+  const round = await ev(() => {
+    window.__still = false;
+    const L = lead(),
+      yaw = V.fyaw,
+      step = () => (fieldKeys(1 / 60), fieldTick(1 / 60), fieldCam(L, 1 / 60));
+    for (let i = 0; i < 60; i++) step();
+    const prev = cam3.position.clone();
+    let worst = 0,
+      out = 0;
+    for (let i = 0; i < 360; i++) {
+      V.fyaw += Math.PI / 180;
+      step();
+      worst = Math.max(worst, cam3.position.distanceTo(prev));
+      prev.copy(cam3.position);
+      if (!houseAt({ x: cam3.position.x, y: cam3.position.z })) out++;
+    }
+    V.fyaw = yaw;
+    window.__still = true;
+    V.fx3 = 9e4;
+    step();
+    return { worst, out };
+  });
+  check('turning round inside, the view stays inside the walls and does not jump', round.out === 0 && round.worst < 1.2, JSON.stringify(round));
   check('the outside is left out while you are in', await ev(() => hh.shell && !hh.shell.o.visible && ROOM.group.get(hh).visible));
   await ev(() => fieldAct('do:ransack'));
   await run(1.2);
