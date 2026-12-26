@@ -1802,7 +1802,7 @@ const PEOPLE = [
 ];
 // What people can wear beside armor, a ruck and a uniform. Brad, Dec 25, 2026: "gear that can be found and or worn by any player. Its up to the player to
 // decide who gets what and what suits each role best." So each is ordinary gear (it goes into GEAR below) with a use of its own. The numbers are Claude's.
-// slot: one thing in each. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
+// slot: one thing in each. short: what it does, for the list to choose from. load: spaces when packed. lb: pounds. model: the figure in Blender that wears it. leaves: with the hood and cape of leaves, and the face covered
 // hide: how far off someone is seen, as a share: [lying or standing still, moving]. Clothes and a hood both count. room: more spaces in the pockets. aid: how much faster they dress wounds.
 // handy: the share of the time that charges, wires and wrecking take. eyes: how much further they make things out on the map. gain: dB on the group's radio
 // night: they see in the dark. hard: a helmet, which stops handguns, buckshot and splinters
@@ -1816,6 +1816,7 @@ const WEARS = {
     model: 'scout',
     leaves: true,
     wears: 'Ghillie suit: netting full of dead leaves and grass over camouflage, with a hood',
+    short: 'hides best',
     does: 'Harder to see than in anything else, above all lying still. It has its own hood, so a leaf hood adds nothing',
     hide: [0.55, 0.8],
     hint: 'Deer hunters around the orchard and the sawmill sat out whole days without being seen.',
@@ -1828,6 +1829,7 @@ const WEARS = {
     lb: 5,
     model: 'scout',
     wears: 'Camouflage jacket and trousers, carrier, knee pads',
+    short: 'hides',
     does: 'Harder to see, moving or still. Goes with a leaf hood',
     hide: [0.86, 0.88],
     hint: 'The Guard had scouts with the convoy that was wrecked. Their gear may still be in the trucks.',
@@ -1840,6 +1842,7 @@ const WEARS = {
     lb: 5,
     model: 'bradwar',
     wears: 'Field cap, headset, olive jacket, carrier, camouflage trousers',
+    short: '2 more spaces',
     does: '2 more spaces in its pouches',
     room: 2,
     hint: 'A Guard unit slept at the old school, and left in a hurry.',
@@ -1852,6 +1855,7 @@ const WEARS = {
     lb: 5,
     model: 'emilywar',
     wears: 'Gray-blue jacket, carrier with bandage pouches, blue gloves',
+    short: 'dresses wounds faster',
     does: 'Dresses wounds half again as fast',
     aid: 1.5,
     hint: 'The ambulance crew at the fire station had carriers for bad calls.',
@@ -1864,6 +1868,7 @@ const WEARS = {
     lb: 6,
     model: 'jakewar',
     wears: 'Wool cap, goggles, canvas work coat, black carrier, tool belt, knee pads',
+    short: 'faster sabotage',
     does: 'Charges, wires and wrecking take a third less time',
     handy: 0.67,
     hint: 'Tate fixed trucks for the Guard, and was paid in whatever they had.',
@@ -1876,6 +1881,7 @@ const WEARS = {
     lb: 4,
     model: 'amandawar',
     wears: 'Wool cap, headset, scarf, wine-red jacket, carrier with a map case',
+    short: 'sees further',
     does: 'Sees patrols from further off on the map, and counts them better',
     eyes: 1.15,
     hint: 'Somebody watched the valley from the fire tower, night and day, with maps and a headset.',
@@ -1888,6 +1894,7 @@ const WEARS = {
     lb: 5,
     model: 'rachelwar',
     wears: 'Blue hooded jacket, headset, carrier with two radios',
+    short: 'radio reaches further',
     does: 'A longer antenna: the group’s radio reaches further, for the enemy’s ears too',
     gain: 3,
     hint: 'Whoever ran the ham shack also went out with radios on their chest.',
@@ -1899,6 +1906,7 @@ const WEARS = {
     load: 1,
     lb: 3,
     wears: 'a helmet',
+    short: 'stops pistol rounds',
     does: 'Stops one pistol round or buckshot to the head, and some grenade splinters. No rifle round',
     hard: 0.7,
   },
@@ -1909,6 +1917,7 @@ const WEARS = {
     load: 1,
     lb: 3,
     wears: 'a peacekeeper’s blue helmet',
+    short: 'stops pistol rounds, easy to see',
     does: 'Stops the same as any helmet, but blue is easier to see',
     hard: 0.7,
     hide: [1.1, 1.1],
@@ -1920,6 +1929,7 @@ const WEARS = {
     load: 0.5,
     lb: 2,
     wears: 'a leaf hood and cape, with a face mask',
+    short: 'hides',
     does: 'Harder to see, above all while still. Goes over any clothes and any helmet',
     hide: [0.8, 0.92],
     hint: 'Miller hunted turkeys behind the farm, and the store sold to hunters. Enemy marksmen wear leaf hoods too.',
@@ -1931,6 +1941,7 @@ const WEARS = {
     load: 0.5,
     lb: 1,
     wears: 'night vision goggles',
+    short: 'sees in the dark',
     does: 'Sees soldiers in the dark, without a light that gives you away',
     night: true,
   },
@@ -1941,6 +1952,7 @@ const WEARS = {
     load: 0.5,
     lb: 2,
     wears: 'an aid pouch',
+    short: 'dresses wounds faster',
     does: 'Dresses wounds a quarter faster',
     aid: 1.25,
   },
@@ -1951,6 +1963,7 @@ const WEARS = {
     load: 0.5,
     lb: 2,
     wears: 'a duty belt',
+    short: '1 more space',
     does: '1 more space',
     room: 1,
   },

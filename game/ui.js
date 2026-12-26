@@ -559,7 +559,7 @@ const workHours = id => {
 };
 const panelChange = e => {
   const d = e.target.dataset,
-    t = sels()[0];
+    t = (UI.kit && kitTeam()) || sels()[0]; // on foot, whoever you are with
   let w = null;
   if (d.opt) UI[d.opt] = e.target.checked;
   else if ('op' in d) {

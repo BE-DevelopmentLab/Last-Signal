@@ -232,9 +232,9 @@ function kitWorn(t, p, sure) {
         does = does_;
       return `<div class="kgun">${kitIcon(L[0])}<div>${
         can
-          ? `<select data-wear="${slot}" data-on="${p.id}" aria-label="${WEAR_SLOTS[slot]} for ${esc(p.name)}"><option value="">${none}</option>${L.map(k => `<option value="${k}" title="${does(k)}" ${k === now ? 'selected' : ''}>${cap1(WEARS[k].name)}${k === now ? '' : ` (${s[k]})`}</option>`).join('')}</select>`
+          ? `<select data-wear="${slot}" data-on="${p.id}" aria-label="${WEAR_SLOTS[slot]} for ${esc(p.name)}"><option value="">${none}</option>${L.map(k => `<option value="${k}" title="${does(k)}" ${k === now ? 'selected' : ''}>${cap1(WEARS[k].name)}${s[k] > 1 && k !== now ? ` (${s[k]})` : ''}: ${WEARS[k].short}</option>`).join('')}</select>`
           : `<b>${cap1(WEARS[now].name)}</b>`
-      }<span class="dim small">${now ? `${does(now)}. ${WEARS[now].lb} pounds` : L.map(k => `${cap1(WEARS[k].name)}: ${does(k).replace(/^./, c => c.toLowerCase())}`).join('. ')}</span></div></div>`;
+      }<span class="dim small">${now ? `${does(now)}. ${WEARS[now].lb} pound${WEARS[now].lb > 1 ? 's' : ''}` : `${cap1(WEAR_SLOTS[slot].toLowerCase())}: ${L.length} to choose from`}</span></div></div>`;
     }),
     look = atCamp(t) ? wearHints() : [];
   return (
