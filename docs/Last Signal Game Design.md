@@ -28,7 +28,9 @@ It is October 25, 2030. The war began in early 2027 and ended eight months ago, 
 
 The game uses real-world locations. The radio came from a National Guard unit that wrecked and left it behind. The six are one family: Brad, Derek and Rachel are siblings, married to Emily, Amanda and Jake. Emily grew up above Flag Pond and Derek has hunted there for years, so both know people in Flag Pond and Asheville.
 
-The story opens 36 hours before the blackout in early 2027, in Valley Township, Pennsylvania. This opening is the canon the rest of the story follows. The player chooses one of the six. The television shows Russian forces taking Kyiv when a one-word message, "waterfall", comes in the family's group chat: the word they agreed on for leaving at once. The player packs a ruck and drives away. It then skips to October 24, 2030, for a deer hunt that becomes a scouting trip, and ends with a radio message about the carrier group. The game begins the next morning.
+The family was prepared. They already owned a cabin in the woods, which came from Emily's family, and the game starts there. If they have to abandon it, they live in a camp.
+
+The story opens 36 hours before the blackout in early 2027, in Valley Township, Pennsylvania. This opening is the canon the rest of the story follows. The player chooses one of the six. The television shows Russian forces taking Kyiv when a one-word message, "waterfall", comes in the family's group chat: the word they agreed on, meaning "get to the cabin". The player packs a ruck and drives away. It then skips to October 24, 2030, for a deer hunt that becomes a scouting trip, and ends with a radio message about the carrier group. The game begins the next morning.
 
 The full story, with what is decided and what is still open, is in the [Last Signal storyline](https://claude.ai/artifact/HkDNmUMLJgU31Vab6JCHAg).
 
@@ -504,6 +506,8 @@ It tries keys, scores each result by how much it looks like English, and keeps i
 - The player is an unseen leader at camp, separate from the six
 
 - Real-world locations
+
+- The game starts at a cabin the family already owned, from Emily's family; "waterfall" meant "get to the cabin"; if it is lost, the family lives in a camp (Dec 24)
 
 - The six are family. Emily is the medic (an ER nurse), Amanda the cryptographer, Jake the mechanic, Derek the scout, Brad a cop, Rachel a teacher who can learn and teach any role and is the main radio person (Dec 24)
 - Emily and Derek know people in Flag Pond and Asheville; Brad is 38; the radio came from a wrecked National Guard unit
