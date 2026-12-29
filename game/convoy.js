@@ -165,7 +165,7 @@ function walkOn(p, left) {
     p.x += (q.x - p.x) * k;
     p.y += (q.y - p.y) * k;
     left -= d;
-    if (k === 1) p.path.shift();
+    if (k === 1 || !d) p.path.shift();
   }
 }
 // How close it came to a point in its last step

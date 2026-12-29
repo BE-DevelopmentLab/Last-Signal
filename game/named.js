@@ -273,7 +273,7 @@ function rollOn(u, dt) {
     u.x += (q.x - u.x) * v;
     u.y += (q.y - u.y) * v;
     left -= d;
-    if (v === 1) u.path.shift();
+    if (v === 1 || !d) u.path.shift();
   }
   return !u.path.length;
 }

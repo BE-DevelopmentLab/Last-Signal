@@ -1,7 +1,7 @@
 // The convoy, how many soldiers there are, and where new ones come from: node convoy.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'ballistics.js', 'world.js', 'sim.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {fEnter,newGame,step,order,teamOf,group,patrolLost,fitGame,theConvoy,runsOn,dispatch,isFree,passed,convoyAt,clash,freshGuards,sendHelp,roundOf,findPath,fStep,alarm,standing,lead,explode,goOff,convoyTrucks,dist,day,hour,locName,raiseGroup:typeof groupTake==='function'&&groupTake,PLACE,ENEMY,CONVOY,FACTION,GROUPS,F,use(g){G=g},roadNear,squads,F_:()=>F}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {fEnter,newGame,step,order,teamOf,group,patrolLost,walkOn,fitGame,theConvoy,runsOn,dispatch,isFree,passed,convoyAt,clash,freshGuards,sendHelp,roundOf,findPath,fStep,alarm,standing,lead,explode,goOff,convoyTrucks,dist,day,hour,locName,raiseGroup:typeof groupTake==='function'&&groupTake,PLACE,ENEMY,CONVOY,FACTION,GROUPS,F,use(g){G=g},roadNear,squads,F_:()=>F}})()`,
 );
 const { dist, PLACE, ENEMY, CONVOY } = L;
 let bad = 0;
@@ -220,6 +220,25 @@ const alone = G => {
   L.use(S);
   L.step(0.5);
   check('a game saves', S.patrols.length === 2);
+}
+{
+  // on foot the steps are short, less than a metre: standing exactly on a point of the road must not hold it there
+  let asked = 0;
+  const at = {
+      get x() {
+        if (++asked > 100) throw new Error('goes round for ever');
+        return 5;
+      },
+      y: 5,
+    },
+    p = { x: 5, y: 5, path: [at, { x: 5, y: 50 }] };
+  let note = '';
+  try {
+    L.walkOn(p, 0.5);
+  } catch (e) {
+    note = e.message;
+  }
+  check('a short step from a point of the road goes on to the next', !note && p.y === 5.5 && p.path.length === 1, note);
 }
 console.log(bad ? bad + ' wrong' : 'all good');
 process.exit(bad ? 1 : 0);
