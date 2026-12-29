@@ -1,7 +1,7 @@
 // The three known by name, what is heard about them, and side missions. No screen: node named.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});S.raidAsk=false;return {S,newGame,step,group,teamOf,deliver,P,dist,order,fitGame,own,clue,believed,wrongFor,nextTopic,namedHeard,namedStep,jobsKnown,jobAt,jobOrders,offerJob,askNamed,vossEnds,unBlind,unitFor,roadSpot,townOf,trustUp,observe,enemyKey,gotKey,reveal,aidRefusal,orderText,evidence,tripOfRi,takePak,stealPlans,riGone,pakTalks,pakTip,namedPatrolLost,patrolLost,factWords,callName,jobOver,dispatch,GOAL_TASK,F,fEnter,fStep,fLeave,handsNear,killFoe,friskSoldier,papers,isNight,hour,day,NAMED,PLACE,SIGNS,TASK,use(g){G=g}}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});S.raidAsk=false;return {S,rollOn,newGame,step,group,teamOf,deliver,P,dist,order,fitGame,own,clue,believed,wrongFor,nextTopic,namedHeard,namedStep,jobsKnown,jobAt,jobOrders,offerJob,askNamed,vossEnds,unBlind,unitFor,roadSpot,townOf,trustUp,observe,enemyKey,gotKey,reveal,aidRefusal,orderText,evidence,tripOfRi,takePak,stealPlans,riGone,pakTalks,pakTip,namedPatrolLost,patrolLost,factWords,callName,jobOver,dispatch,GOAL_TASK,F,fEnter,fStep,fLeave,handsNear,killFoe,friskSoldier,papers,isNight,hour,day,NAMED,PLACE,SIGNS,TASK,use(g){G=g}}})()`,
 );
 const { NAMED, PLACE, dist } = L;
 let bad = 0;
@@ -336,6 +336,25 @@ const know = (G, id, topic, v = G.named[id][topic], src = 'seen') => L.namedHear
     check('killed, he is dead', N.pak.st === 'dead' && !L.F.foes.some(q => q.named === 'pak' && !q.dead));
   }
   L.fLeave();
+}
+{
+  // the same for the colonel's car and the supply truck, see walkOn in convoy.js
+  let asked = 0;
+  const at = {
+      get x() {
+        if (++asked > 100) throw new Error('goes round for ever');
+        return 5;
+      },
+      y: 5,
+    },
+    u = { x: 5, y: 5, path: [at, { x: 5, y: 50 }] };
+  let note = '';
+  try {
+    L.rollOn(u, 1 / 6000);
+  } catch (e) {
+    note = e.message;
+  }
+  check('a car standing on a point of its road drives on', !note && u.y > 5 && u.path.length === 1, note);
 }
 console.log(bad ? `${bad} failed` : 'all good');
 process.exit(bad ? 1 : 0);
