@@ -1,7 +1,7 @@
 // The convoy, how many soldiers there are, and where new ones come from: node convoy.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'ballistics.js', 'world.js', 'sim.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {fEnter,newGame,step,order,teamOf,group,patrolLost,walkOn,fitGame,theConvoy,runsOn,dispatch,isFree,passed,convoyAt,clash,freshGuards,sendHelp,roundOf,findPath,fStep,alarm,standing,lead,explode,goOff,convoyTrucks,dist,day,hour,locName,raiseGroup:typeof groupTake==='function'&&groupTake,PLACE,ENEMY,CONVOY,FACTION,GROUPS,F,use(g){G=g},roadNear,squads,F_:()=>F}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {fEnter,newGame,step,order,teamOf,group,patrolLost,walkOn,fitGame,theConvoy,runsOn,dispatch,isFree,passed,convoyAt,clash,freshGuards,sendHelp,roundOf,findPath,fStep,alarm,comeBack,patrolGone,standing,lead,explode,goOff,convoyTrucks,dist,day,hour,locName,raiseGroup:typeof groupTake==='function'&&groupTake,PLACE,ENEMY,CONVOY,FACTION,GROUPS,F,use(g){G=g},roadNear,squads,F_:()=>F}})()`,
 );
 const { dist, PLACE, ENEMY, CONVOY } = L;
 let bad = 0;
@@ -190,6 +190,49 @@ const alone = G => {
     tr = L.convoyTrucks(p2)[0];
   L.explode({ x: tr.x, y: tr.y }, { foes: 0, cars: 0, folk: 0, posts: 0 });
   check('a charge under a truck kills those in it', p2.n < n2 && G2.wrecks.length > 0, `${n2}, then ${p2.n}`);
+}
+{
+  // on foot beside the truck stop when it leaves
+  const G = L.newGame(23),
+    p = alone(G),
+    F = L.F_(),
+    t = L.teamOf('BRAD');
+  for (const h of G.holds) h.guards = h.had = 0;
+  Object.assign(p, { x: PLACE.TRUCKSTOP.x, y: PLACE.TRUCKSTOP.y, ride: false, mode: 'rest', path: [], until: 1e9 });
+  Object.assign(t, { x: p.x + 300, y: p.y + 60, tasks: [], path: [], grace: 1e9 });
+  L.fEnter(t);
+  L.fStep(1 / 20);
+  const before = F.foes.filter(f => f.p === p.id).length;
+  p.fight = null;
+  Object.assign(p, { ride: true, mode: 'route', leg: 'out', path: L.findPath(p, PLACE.FLAGPOND, 'drive') });
+  L.fStep(1 / 20);
+  const left = F.foes.filter(f => f.p === p.id && !f.dead).length;
+  check('when the convoy leaves the truck stop, its soldiers go with it', before > 0 && !left, `${before} standing there, then ${left}`);
+}
+{
+  // everyone in a patrol is dead, but their call for help got through
+  const G = L.newGame(24),
+    F = L.F_(),
+    [w] = G.patrols.filter(p => !p.convoy),
+    h = G.holds.find(q => q.at === 'TRUCKSTOP'),
+    t = L.teamOf('BRAD');
+  Object.assign(t, { x: PLACE.GARAGE.x, y: PLACE.GARAGE.y, tasks: [], path: [] });
+  L.fEnter(t);
+  const men = h.guards;
+  L.patrolGone(w, t);
+  F.after = { at: 0, id: w.id, x: t.x, y: t.y };
+  L.comeBack(L.lead());
+  const came = men - h.guards,
+    x = w.x,
+    y = w.y;
+  check('only the help comes when a patrol was wiped out', came > 0 && w.n === came, `${came} left the truck stop, ${w.n} came`);
+  check(
+    'those they came for are replaced after a week',
+    w.owed.length + w.n <= ENEMY.squad[1] + came && w.owed.every(q => q - G.t > 6 * 1440),
+    `${w.owed.length} owed`,
+  );
+  for (let i = 0; i < 20; i++) L.step(0.05);
+  check('and they come looking, not stand about', !w.out && dist(w, { x, y }) > 1, `${dist(w, { x, y }).toFixed(1)} m`);
 }
 {
   // a game from before

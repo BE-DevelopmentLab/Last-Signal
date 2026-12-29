@@ -249,6 +249,8 @@ function convoyFoot(p, dt) {
     if (!p.fight && !convoyTrucks(p).length) convoyPark(p);
     return false;
   }
+  // whoever stood about at the truck stop is in the trucks now
+  if (!p.fight && F.foes.some(f => f.p === p.id && !f.dead)) F.foes = F.foes.filter(f => f.p !== p.id || f.dead);
   // the lead truck is where the patrol is, the next ones follow in its tracks
   const W_ = (F.wake = F.wake || []),
     last = W_[W_.length - 1],
