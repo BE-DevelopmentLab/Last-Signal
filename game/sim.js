@@ -1997,7 +1997,7 @@ const haulText = h =>
     .map(([k, n]) =>
       GEAR[k]
         ? gearWords(k, n)
-        : `${n} ${{ rad: n > 1 ? 'enemy radios' : 'enemy radio', ammo: 'ammo', meds: 'medicine', food: 'food', batt: n > 1 ? 'batteries' : 'battery' }[k]}`,
+        : `${n} ${{ rad: n > 1 ? 'enemy radios' : 'enemy radio', ammo: 'ammo', meds: 'medicine', food: 'food', batt: n > 1 ? 'batteries' : 'battery', parts: n > 1 ? 'spare parts' : 'spare part' }[k] ?? k}`,
     )
     .join(', ');
 // Handing gear out at camp

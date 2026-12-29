@@ -1035,6 +1035,12 @@ function comeBack(L) {
   if (!p || p.fight || p.lp || dist(a, L) > 330) return;
   const more = sendHelp(Math.round(lerp(...FIELD.helpSize, Math.random())));
   if (!more) return;
+  if (p.out) {
+    // nobody is left of them: only the help comes, and those who died are replaced a week later as ever
+    p.owed = new Array(p.n).fill(p.out);
+    p.out = p.n = 0;
+    if (p.convoy) p.afoot = true; // they come on foot, not in its trucks
+  }
   const at = helpFrom(p);
   F.foes = F.foes.filter(f => f.p !== p.id);
   Object.assign(p, {
