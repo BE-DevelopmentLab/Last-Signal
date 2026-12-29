@@ -6,7 +6,25 @@
 //   kitMouse(what, x, y)              what: 'down', 'move', 'up', 'right', 'wheel' (y is then the step, -1 or 1)
 //   kitKey(c)                         true when the key was for this screen
 // Nothing is changed here: every change goes through kitDo.
-const KH = { who: null, pick: null, slot: null, drag: null, body: null, x: -1, y: -1, roll: 0, most: 0, hits: [], s: null, old: 99, say: '', sayN: 0, u: 1 };
+// KH.bench: { may(who), open(who) }, set by the game, for the screen where a rifle's parts are changed. It opens from the weapon slot
+const KH = {
+  bench: null,
+  who: null,
+  pick: null,
+  slot: null,
+  drag: null,
+  body: null,
+  x: -1,
+  y: -1,
+  roll: 0,
+  most: 0,
+  hits: [],
+  s: null,
+  old: 99,
+  say: '',
+  sayN: 0,
+  u: 1,
+};
 const KH_COLOR = {
   back: '#10181a',
   panel: '#18231f',
@@ -154,6 +172,11 @@ function kitHud(W, H) {
     }
     text(q.now.name, a + 10, b + 94, 16, q.now.k ? C.text : C.dim, 216);
     hit(a, b, 234, 120, { slot: q.slot });
+    if (q.slot === 'gun' && KH.bench && KH.bench.may(s.who)) {
+      box(a + 150, b + 88, 76, 26, over(a + 150, b + 88, 76, 26) ? C.line : C.square);
+      text('Parts', a + 188, b + 93, 15, C.on, 0, 'center');
+      hit(a + 150, b + 88, 76, 26, { bench: true });
+    }
   });
   let y = 800;
   if (s.known) {
@@ -442,7 +465,11 @@ function khDrop(d) {
   else if (at) khDo({ do: 'take', k: d.store.k, to: at });
 }
 function khClick(h) {
-  if (h.person) Object.assign(KH, { who: h.person, pick: null, slot: null, body: null, roll: 0, s: null });
+  if (h.bench) {
+    const who = KH.who;
+    kitShut();
+    KH.bench.open(who);
+  } else if (h.person) Object.assign(KH, { who: h.person, pick: null, slot: null, body: null, roll: 0, s: null });
   else if (h.slot) {
     const q = khState().slots.find(o => o.slot === h.slot);
     KH.slot = KH.slot === h.slot || !q.options.length ? null : h.slot;

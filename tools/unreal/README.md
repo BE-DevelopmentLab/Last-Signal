@@ -18,3 +18,4 @@ Tests, without Unreal: `node tools/unreal/kitlink.test.js`, `node tools/unreal/k
 3. While `kitIsOpen()`: paint `kitHud(W, H)` and nothing else, send the mouse to `kitMouse('down' | 'move' | 'up' | 'right' | 'wheel', x, y)` and the keys to `kitKey(c)`, show the mouse pointer, and keep both from the game. The game goes on, as in the browser.
 4. `kitOpen(id)` opens it for one of the six, on foot and on the map. With a body or a cupboard being gone through (`F.loot`), it shows that on the right.
 5. Add the fields of `fairView()` to what is sent out, and draw them.
+6. Set `KH.bench = { may(who), open(who) }` to the screen where the parts of a rifle are changed. It then opens from the weapon slot.
