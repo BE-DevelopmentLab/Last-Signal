@@ -1,7 +1,7 @@
 // Going through a body by hand, without a screen: the hold, the bags, and one thing at a time into your own squares. node loot.test.js
 const L = require('./load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,P,F,FIELD,HANDS,CARRY,WEARS,GEAR,fEnter,fStep,fLeave,lead,ensureFoes,killFoe,layout,sizeOf,ROADS,woodAt,riverD,bodyNear,bodyStart,bodyLayout,bodyBags,bodyKeys,bodyTake,bodyWear,bodyLeave,bodyShut,sumHaul,S,HOUSES,openHouse,syncHouses,houseAt,handsNear,handsDo,spotsLeft,houseSpots,houseKit,houseLeft,ownerOf,sumRoom,PLACE,get G(){return G}}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,teamOf,P,F,FIELD,HANDS,CARRY,WEARS,GEAR,fEnter,fStep,fLeave,lead,ensureFoes,killFoe,layout,sizeOf,ROADS,woodAt,riverD,bodyNear,bodyStart,bodyLayout,bodyBags,bodyKeys,bodyTake,bodyWear,bodyLeave,bodyShut,sumHaul,haulText,S,HOUSES,openHouse,syncHouses,houseAt,handsNear,handsDo,spotsLeft,houseSpots,houseKit,houseLeft,ownerOf,sumRoom,PLACE,get G(){return G}}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {
@@ -236,6 +236,10 @@ const count = (o, k) => o.put.filter(q => q.k === k).length;
   if (!F.loot) F.loot = h.loot;
   check('one of yours can be left in it', L.bodyLeave(t, p, F.loot, mine) === null && !t.bag.nade && L.houseLeft(h).nade === 1);
   L.S.choose = false;
+}
+{
+  const all = L.haulText({ rad: 1, ammo: 2, meds: 1, food: 3, batt: 2, parts: 2, rope: 1 });
+  check('everything taken has a name', /2 spare parts/.test(all) && !/undefined/.test(all), all);
 }
 console.log(bad ? `${bad} FAILED` : 'all ok');
 process.exit(bad ? 1 : 0);
