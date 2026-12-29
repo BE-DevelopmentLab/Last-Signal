@@ -47,7 +47,9 @@ const KL_NAME = {
     radio: 'No radio',
   },
   KL_BAG = ['charge', 'nade', 'smoke', 'trip', 'hatchet', 'fellaxe'],
-  KL_PACK = ['food', 'batt', 'meds', 'ammo'];
+  KL_PACK = ['food', 'batt', 'meds'];
+// The kinds of ammunition this person's gun takes, best first. One shared kind for now: only this and klName, klDoes and klPic change when each weapon has its own
+const klKinds = p => ['ammo'];
 const klCap = s => s[0].toUpperCase() + s.slice(1),
   klFirst = id => P(id).name.split(' ')[0],
   klUnit = w => (w === 'shotgun' ? 'shells' : w === 'bow' ? 'arrows' : 'rounds'),
@@ -155,7 +157,8 @@ function klStores(t, p) {
     bag = (k, n) => (n > 0 ? [one(k, n, canTake(t, p, k))] : []);
   return {
     pack: [
-      ...KL_PACK.map(k => one(k, spare(k, p), (k !== 'ammo' || !!gunPer(p)) && canTake(t, p, k))),
+      ...KL_PACK.map(k => one(k, spare(k, p), canTake(t, p, k))),
+      ...klKinds(p).map(k => one(k, spare(k, p), !!gunPer(p) && canTake(t, p, k))),
       ...bag('decoy', c.decoys),
       ...bag('rep', c.reps),
       ...bag('ham', c.radios.ham),
