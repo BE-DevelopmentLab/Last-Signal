@@ -17,6 +17,7 @@ const NEW = load();
 fs.readFileSync = read;
 const OLD = load(); // the rules as they are, with nothing put in
 let L = NEW;
+L.SQ.bursts = true; // the browser rules have none; the Unreal rules do
 const runs = +process.argv[2] || 40,
   only = process.argv[3] || '',
   tune = process.argv[4] ? Object.assign(L.SQ, JSON.parse(process.argv[4])) : 0,
@@ -188,6 +189,14 @@ if (!only || only === 'rules') {
   let medics = 0;
   for (let k = 0; k < 200; k++) medics += L.rolesOf({ id: 'P' + k, n: 7, special: 'rpk' }).includes('medic');
   ok('about half the squads have a medic', medics > 70 && medics < 130, medics + ' of 200');
+  const roles = (q, k) => L.rolesOf({ id: 'Q' + k, n: 7, ...q });
+  const guns = q => [...new Set(Array.from({ length: 60 }, (_, k) => roles(q, k)).flat())];
+  ok('no PKM or SVD in a patrol on foot, but an RPK', ((g, all) => g.includes('rpk') && !/gunner|marksman/.test(all))(guns({}), guns({}).join()));
+  ok('nor in one from an earlier save', !/gunner|marksman/.test(roles({ special: 'gunner', roles: ['radio', 'gunner', 'marksman'] }, 1).join()));
+  ok(
+    'PKMs at posts and in the convoy, no RPK',
+    [{ lp: {} }, { convoy: true }].every(q => guns(q).includes('gunner') && !guns(q).includes('rpk')),
+  );
   ok('UN squads always do', L.rolesOf({ id: 'P1', n: 7, army: 'un', special: 'gunner' }).includes('medic'));
   console.log([...said].filter(q => /shout|organ|charge/i.test(q)));
 }

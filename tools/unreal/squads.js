@@ -3,7 +3,8 @@
 // Decided by Brad (Dec 29, 2026): they are less organized, less professional, less equipped, and take less ammunition into a fight.
 // The numbers are Claude's. Distances are in map units of the browser game and shrink with FOOT_K at true scale
 const SQ = {
-  on: true,
+  on: typeof TRUE_SCALE === 'undefined' || !!TRUE_SCALE, // behind the Unreal switch, like every change to the rules there
+  bursts: false, // the Unreal rules have bursts and scatter of their own; true only to try this beside the browser rules
   load: { rifle: 5, leader: 5, radio: 5, medic: 5, gunner: 7, rpk: 5, marksman: 9, heavy: 4 }, // magazines or belts, with the one in the gun. A US infantry load cut by a third (Brad): 210 rounds become 150, 600 for a machine gun 400
   plates: 0.45, // share who wear armor plates. A leader always does
   medic: 0.5, // share of squads with a medic, and with a radio that works
@@ -29,11 +30,18 @@ const SK = () => (typeof FOOT_K === 'undefined' ? 1 : FOOT_K),
   sqLuck = (p, k) => mulberry([...(p.id + k)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, G.seed | 0))();
 
 // ---- What they carry ----
+// The PKM is only at posts and other fixed positions and on vehicles. A patrol on foot has AKs and RPKs, nothing else (Brad, Dec 29, 2026)
+const sqFixed = p => !!(p.lp || p.convoy || p.truck);
 function sqRoles(p, want) {
-  if (!sqIs(p) || p.lp || sqLuck(p, 'medic') < SQ.medic) return;
+  if (!sqIs(p)) return;
+  const was = p.special;
+  p.special = !sqFixed(p) ? 'rpk' : was === 'rpk' ? 'gunner' : was;
+  for (const L of [want, p.roles || []]) L.forEach((r, i) => (r === was || (!sqFixed(p) && /gunner|marksman/.test(r))) && (L[i] = p.special));
   const i = want.indexOf('medic');
-  if (i >= 0) want[i] = 'rifle';
+  if (i >= 0 && !p.lp && sqLuck(p, 'medic') >= SQ.medic) want[i] = 'rifle';
 }
+// The gun that comes with help called on foot
+const sqHelp = p => (sqIs(p) ? 'rpk' : p.special);
 const sqPlate = (p, role) => (!sqIs(p) || role === 'leader' || Math.random() < SQ.plates ? 100 : 0);
 // Magazines besides the one in the gun. The ammunition rules (ammo.js) are to answer this one day: only sqSpare, sqRounds and sqFull know how it is kept
 function sqSpare(f) {
@@ -65,14 +73,14 @@ function sqFire(f, p, m, d) {
     }
     return d < gunOf(f).range * SQ.saving.reach;
   }
-  if (f.cd > 0 || f.rel > 0) return true;
+  if (!SQ.bursts || f.cd > 0 || f.rel > 0) return true;
   if (!(f.burst > 0)) f.burst = Math.round(sqBetween(SQ.burst));
   if (--f.burst <= 0) f.hold = F.s + sqBetween(SQ.rest);
   return true;
 }
 const sqAuto = f => ['ak', 'rpk', 'pkm'].includes(f.gun),
-  sqSlow = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.slow : sqAuto(f) ? SQ.quick : 1),
-  sqWide = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.wide : sqAuto(f) || f.nerve === 'wild' ? SQ.wild : 1);
+  sqSlow = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.slow : SQ.bursts && sqAuto(f) ? SQ.quick : 1),
+  sqWide = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.wide : (SQ.bursts && sqAuto(f)) || f.nerve === 'wild' ? SQ.wild : 1);
 
 // ---- Shouting. Your people do not know the words, only where it comes from and what follows ----
 const SHOUT = {
