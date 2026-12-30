@@ -613,6 +613,14 @@ function planHud(W_, H_) {
       x,
       y,
     );
+    if (a.job === 'block') {
+      y = row(
+        Object.keys(BLOCK_BY).map(k => [BLOCK_BY[k][0], set({ stop: k }), (a.stop || 'fire') === k, C.ok]),
+        x,
+        y,
+      );
+      if (y < 850 - pl.here.length * 66) y = para(blockWords(a), x, y, 15, C.dim, 550, 2) + 6;
+    }
     const B = [];
     if (['assault', 'flank', 'over'].includes(a.job))
       B.push([a.fire ? 'Turn area of fire' : 'Mark area of fire', a.fire ? tool('fire', 'Click the way they may shoot') : set({ fire: true }), !!a.fire]);
@@ -730,7 +738,6 @@ function planHud(W_, H_) {
           [
             ['No order', { set: { do: 'part', id: a.id, if: c, then: null } }, !now],
             ...Object.keys(PLAN_DO)
-              .filter(d => d !== 'blow' || (a.job === 'block' && c === 'trucks'))
               .filter(d => d !== 'join' || (a.job === 'block' && c === 'trucks'))
               .map(d => [PLAN_DO[d], { set: { do: 'part', id: a.id, if: c, then: d } }, !!now && now.then === d]),
           ],

@@ -5,7 +5,7 @@ const fs = require('fs'),
   read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const L = require(repo + '/tests/load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${read('raidplan.js')}\n${read('planhud.js')}\nreturn {planOpen,planShut,planIsOpen,planHud,planMouse,planKey,PH,PH_MAP,phAt,phFrom,planTimes,planAnswer,planOwn,newGame,step,teamOf,townOf,grpOf,grp,newGroup,members,PLACE,dbg:()=>G}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${read('raidplan.js')}\n${read('raidblock.js')}\n${read('blocks.js')}\n${read('remain.js')}\n${read('planhud.js')}\nreturn {planOpen,planShut,planIsOpen,planHud,planMouse,planKey,PH,PH_MAP,phAt,phFrom,planTimes,planAnswer,planOwn,newGame,step,teamOf,townOf,grpOf,grp,newGroup,members,PLACE,dbg:()=>G}})()`,
 );
 let bad = 0;
 const check = (name, ok, note = '') => {

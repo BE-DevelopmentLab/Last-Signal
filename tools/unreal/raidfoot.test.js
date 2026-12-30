@@ -3,7 +3,7 @@ const fs = require('fs'),
   read = f => fs.readFileSync(__dirname + '/' + f, 'utf8');
 const L = require(__dirname + '/../../tests/load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${read('raidplan.js')}\n${read('raidfoot.js')}\nreturn {newGame,step,F,FIELD,fEnter:t=>fEnter(t),fStep:d=>fStep(d),fLeave:()=>fLeave(),lead,teamOf,townOf,grpOf,members,grp,newGroup,ledBy,groupAtHome,planCall,planSet,planAgree,planWord,planShare,footWords,partPeople,P,dist,PLACE,PLAN,RFOOT,dbg:()=>G}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${read('raidplan.js')}\n${read('raidblock.js')}\n${read('blocks.js')}\n${read('remain.js')}\n${read('raidfoot.js')}\nreturn {newGame,step,F,FIELD,fEnter:t=>fEnter(t),fStep:d=>fStep(d),fLeave:()=>fLeave(),lead,teamOf,townOf,grpOf,members,grp,newGroup,ledBy,groupAtHome,planCall,planSet,planAgree,planWord,planShare,footWords,partPeople,P,dist,PLACE,PLAN,RFOOT,dbg:()=>G}})()`,
 );
 const { F, FIELD, PLACE } = L,
   N = +process.argv[2] || 12;

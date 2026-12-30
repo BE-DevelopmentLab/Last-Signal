@@ -45,7 +45,6 @@ const PLAN = {
   arc: 0.3, // half of an area of fire, as an angle
   goal: { gen: 0.6, loot: 0.35, free: 0.35, clear: 0 }, // part of the guards left at which it can be done
   help: { after: [14, 34], late: 30, n: [3, 6], near: 3000 }, // soldiers who come to help. late: how much a diversion holds them up
-  blow: 0.8, // chance that a blown road stops them
   leave: 0.55, // part of everyone left at which all fall back
   waits: { careful: 60, steady: 150, proud: 100, hothead: 25 }, // minutes past the hour before a leader who hears nothing gives up. A hothead goes in instead
   see: 0.35, // how much a part waiting in cover shows, against one on its own account
@@ -69,14 +68,19 @@ const PLAN_JOBS = {
     clear: ['Wipe out the post', 'The longest fight'],
   },
   PLAN_IF = { trucks: 'Trucks come', quiet: 'Overwatch goes quiet', hit: 'We lose someone' },
-  PLAN_DO = { hold: 'Hold on', back: 'Fall back', blow: 'Blow the road', join: 'Join the assault' },
+  PLAN_DO = { hold: 'Hold on', back: 'Fall back', join: 'Join the assault' },
   PLAN_BY = { foot: 'On foot', car: 'By car', truck: 'By truck' },
   PLAN_WORDS = ['COPPER', 'LANTERN', 'HICKORY', 'SPARROW', 'GRANITE', 'WILLOW', 'BUGLE', 'CIDER', 'MARBLE', 'FIDDLE', 'TIMBER', 'RAVEN'];
-Object.assign(TASK, { meet: 'At the planning meeting', planwait: 'Waiting for the raid', planpos: 'In place for the raid', planafter: 'At the rally point' });
-Object.assign(VERB, { meet: 'MEET AT', planwait: 'WAIT AT', planpos: 'TAKE YOUR PLACE AT', planafter: 'RALLY AT' });
+Object.assign(TASK, {
+  planmeet: 'At the planning meeting',
+  planwait: 'Waiting for the raid',
+  planpos: 'In place for the raid',
+  planafter: 'At the rally point',
+});
+Object.assign(VERB, { planmeet: 'MEET AT', planwait: 'WAIT AT', planpos: 'TAKE YOUR PLACE AT', planafter: 'RALLY AT' });
 Object.assign(GROUP_JOBS, {
   plan: ['On the raid at', 'RAID AS PLANNED AT'],
-  meet: ['Meeting us at', 'SEND YOUR LEADER TO'],
+  planmeet: ['Meeting us at', 'SEND YOUR LEADER TO'],
   findcar: ['Looking for a car near', 'FIND A CAR NEAR'],
 });
 
@@ -217,7 +221,7 @@ function planTimes(a) {
   const night = isNight(pl.at - 60),
     min = L => L.reduce((s, l) => s + planMins(l.from, l.path, l.how, night), 0),
     i = legs.findIndex(l => l.at === 'rally'),
-    place = pl.at - (a.job === 'divert' ? PLAN.place * 2 : PLAN.place) - (a.early || 0),
+    place = pl.at - (a.job === 'divert' ? PLAN.place * 2 : PLAN.place) - (a.early || 0) - blockPrep(a),
     off = place - min(legs.slice(i + 1)),
     home = i < 0 ? off : off - PLAN.spare - min(legs.slice(0, i + 1));
   return { home, off, place, walk: min(legs), late: home < planReady(a) };
@@ -247,12 +251,12 @@ function planCall(target, who, o = {}) {
   if (atRadio(host)) return { ok: false, why: `${first(host.people[0])} is on the radio. Someone else has to go.` };
   const at = o.at || groupHome(L[0]);
   if (dist(at, G.camp) < 600) return { ok: false, why: 'Too close to home. Nobody in a group may learn where we live.' };
-  const go = paceOrder(host, [{ kind: 'meet', x: at.x, y: at.y, how: host.how }], {});
+  const go = paceOrder(host, [{ kind: 'planmeet', x: at.x, y: at.y, how: host.how }], {});
   if (!go.ok) return go;
   G.plan = newPlan(T || known, at, host.id);
   G.plan.name = known.name;
   for (const g of L) {
-    const r = groupOrder(g, 'meet', at, { how: o.how });
+    const r = groupOrder(g, 'planmeet', at, { how: o.how });
     G.plan.asked.push({ id: g.id, by: r.ok ? r.by : null, why: r.why, st: r.ok ? 'asked' : 'none' });
     if (!r.ok) planSay('warn', `The ${g.name} was not asked: ${r.why}`, at);
   }
@@ -290,7 +294,7 @@ function newPlan(T, at, host) {
   };
 }
 // The leader sets out alone. Their group stays at home
-GROUP_DO.meet = () => true;
+GROUP_DO.planmeet = () => true;
 function meetGoing() {
   const pl = G.plan;
   for (const a of pl.asked) {
@@ -299,7 +303,7 @@ function meetGoing() {
       a.st = 'none';
       continue;
     }
-    if (a.st === 'asked' && g.task && g.task.kind === 'meet') {
+    if (a.st === 'asked' && g.task && g.task.kind === 'planmeet') {
       // the order reached them
       const here = { x: g.x, y: g.y };
       groupTake(g, { ...groupHome(g), kind: 'home' });
@@ -310,7 +314,7 @@ function meetGoing() {
     }
   }
 }
-GOAL_TASK.meet = (t, k) => {
+GOAL_TASK.planmeet = (t, k) => {
   const pl = G.plan;
   if (!pl || pl.host !== t.id || !planOn('calling', 'meeting')) return true;
   if (pl.st === 'meeting') return false; // the table is open
@@ -334,8 +338,9 @@ GOAL_TASK.meet = (t, k) => {
 function planEnd(why) {
   const pl = G.plan;
   if (!pl) return;
+  for (const a of pl.parts) blockGive(a);
   const t = teamOf(pl.host);
-  if (t && t.tasks[0] && t.tasks[0].kind === 'meet') thenHome(t, t.tasks[0]);
+  if (t && t.tasks[0] && t.tasks[0].kind === 'planmeet') thenHome(t, t.tasks[0]);
   for (const a of pl.parts) if (!isTeam(a.who) && a.car) carBack(a);
   for (const g of liveGroups()) if (g.task && g.task.kind === 'plan') groupTake(g, { ...groupHome(g), kind: 'home' });
   for (const q of G.teams) for (const k of q.tasks) if (['planpos', 'planafter'].includes(k.kind)) k.done = true;
@@ -345,7 +350,7 @@ function planEnd(why) {
 
 // ---------- Making the plan ----------
 // A spot round the target: dir is a compass angle. The best of a few by cover, by height or by road
-function planSpot(T, dir, r, want) {
+function partSpot(T, dir, r, want) {
   let b = null,
     bs = -1e9;
   for (let i = -3; i <= 3; i++)
@@ -370,16 +375,16 @@ const planDir = (a, b) => Math.atan2(b.x - a.x, a.y - b.y); // 0 is north
 function planPos(job, from) {
   const T = G.plan.target,
     d = planDir(T, from);
-  if (job === 'assault') return planSpot(T, d, PLAN.mark);
-  if (job === 'flank') return planSpot(T, d + 1.6, PLAN.mark);
-  if (job === 'over') return planSpot(T, d - 0.7, (PLAN.far.over[0] + PLAN.far.over[1]) / 2, 'over');
-  if (job === 'divert') return planSpot(T, d + 2.6, PLAN.far.divert);
+  if (job === 'assault') return partSpot(T, d, PLAN.mark);
+  if (job === 'flank') return partSpot(T, d + 1.6, PLAN.mark);
+  if (job === 'over') return partSpot(T, d - 0.7, (PLAN.far.over[0] + PLAN.far.over[1]) / 2, 'over');
+  if (job === 'divert') return partSpot(T, d + 2.6, PLAN.far.divert);
   // the road that help would come by: from the truck stop, or from the far side of it
   const s = PLACE[GOALS.stop],
     far = dist(s, T) < 600 ? { x: T.x, y: T.y - 2000 } : s,
     way = planWay(far, T, 'drive').filter(q => ROAD[pIdx(q.x, q.y)] && dist(q, T) > PLAN.far.block * 0.6),
     at = way.sort((a, b) => Math.abs(dist(a, T) - PLAN.far.block) - Math.abs(dist(b, T) - PLAN.far.block))[0];
-  return at ? { x: at.x, y: at.y } : planSpot(T, planDir(T, far), PLAN.far.block);
+  return at ? { x: at.x, y: at.y } : partSpot(T, planDir(T, far), PLAN.far.block);
 }
 const planPart = (who, job, people) => {
   const a = { id: 'P' + G.nextId++, who, job, by: 'foot', rally: null, route: [], pos: null, ifs: [], fire: false, early: 0, st: 'home' };
@@ -416,10 +421,10 @@ function planFill() {
         members(g).map(p => p.id),
       ),
     );
-  const rally = planSpot(T, d, PLAN.far.rally);
+  const rally = partSpot(T, d, PLAN.far.rally);
   for (const a of pl.parts) a.rally = { ...rally };
-  pl.after = planSpot(T, d, PLAN.far.after);
-  pl.spare = planSpot(T, d + 0.9, PLAN.far.after);
+  pl.after = partSpot(T, d, PLAN.far.after);
+  pl.spare = partSpot(T, d + 0.9, PLAN.far.after);
   // the first night hour that everyone can make
   const h = SUN.last + 2,
     d0 = Math.floor(G.t / 1440) * 1440;
@@ -494,10 +499,16 @@ const PLAN_SET = {
     if (q.route) a.route = q.route.slice(0, 8).map(at2);
     if (q.early !== undefined) a.early = clamp(q.early, 0, 240);
     // an area of fire: which way from their place. true is straight at the target
+    // how a blocking force stops trucks: raidblock.js
+    if (q.stop) {
+      const no = blockNo(a, q.stop);
+      if (no) return no;
+      a.stop = q.stop;
+    }
     if (q.fire !== undefined) a.fire = q.fire && { a: q.fire === true ? planDir(a.pos, pl.target) : planDir(a.pos, q.fire) };
     if (q.if) {
       a.ifs = a.ifs.filter(i => i.if !== q.if);
-      if (q.then) a.ifs.push({ if: q.if, then: q.then });
+      if (q.then && PLAN_DO[q.then]) a.ifs.push({ if: q.if, then: q.then });
       if (a.ifs.length > 2) a.ifs.shift();
     }
     if (q.move) {
@@ -679,7 +690,10 @@ function planAgree() {
   for (const a of pl.parts) {
     const n = carNo(a, a.by);
     if (n) return { ok: false, why: n };
+    const s = a.job === 'block' && blockNo(a, a.stop || 'fire');
+    if (s) return { ok: false, why: s };
   }
+  for (const a of pl.parts) if (a.job === 'block') blockTake(a);
   if (!pl.after) pl.after = { ...pl.meet };
   grp(() => {
     for (const a of pl.parts) {
@@ -705,7 +719,7 @@ function planAgree() {
   pl.st = 'set';
   for (const id of pl.here) if (partsOf(id).length) bondUp(grpOf(id), 0, (pl.drill || 0) * PLAN.drill.team);
   const host = teamOf(pl.host);
-  if (host && host.tasks[0] && host.tasks[0].kind === 'meet') {
+  if (host && host.tasks[0] && host.tasks[0].kind === 'planmeet') {
     if (partsOf(host.id).length) host.tasks = [{ kind: 'planwait', x: host.x, y: host.y, there: true }];
     else thenHome(host, host.tasks[0]);
   }
@@ -828,7 +842,7 @@ function partStart(a) {
   if (D.pos) {
     const T = G.plan.target,
       d = Math.max(110, dist(a.pos, T) * D.pos);
-    a.pos = planSpot(T, planDir(T, a.pos) + (g.trait === 'proud' ? 0.5 : 0), d);
+    a.pos = partSpot(T, planDir(T, a.pos) + (g.trait === 'proud' ? 0.5 : 0), d);
   }
   a.legs = planLegs(a).map(l => ({ how: l.how, at: l.at, path: l.path, to: l.to }));
   a.leg = null;
@@ -937,7 +951,7 @@ function planStep(dt) {
   if (planOn('calling', 'meeting')) {
     // taken on the way, or sent somewhere else: then nobody of ours is at the table
     const t = teamOf(pl.host);
-    if (!t || !leads(t).length || !t.tasks.some(k => k.kind === 'meet')) {
+    if (!t || !leads(t).length || !t.tasks.some(k => k.kind === 'planmeet')) {
       planSay('warn', 'None of us is at the meeting any more. The leaders went home.');
       return planEnd('no host');
     }
@@ -965,7 +979,7 @@ function planStep(dt) {
   if (pl.st === 'set' && pl.parts.some(a => a.st === 'fight' && PLAN.power[a.job] && a.job !== 'over')) planFight();
   if (pl.st === 'run' && !pl.ended && G.t >= pl.next) planRound();
   const L = pl.parts;
-  if (L.every(a => ['after', 'gone', 'done'].includes(a.st)) || (pl.ended && G.t > pl.ended + PLAN.after)) planOver();
+  if (L.every(a => ['after', 'gone', 'done'].includes(a.st)) || (pl.ended && G.t > pl.ended + PLAN.after)) raidOver();
 }
 function partStep(a, dt) {
   const pl = G.plan,
@@ -1181,19 +1195,10 @@ function planRound() {
         blk.st = 'fight';
         line(`The ${partName(blk)} left the road to join the assault.`, blk);
       }
-      if (blk && blk.job === 'block' && how === 'blow' && R() < PLAN.blow) line(`The ${partName(blk)} blew the road in front of them.`, blk);
-      else if (blk && blk.job === 'block') {
-        const us = strength(partPeople(blk)) * ODDS.ambush,
-          win = R() < us / (us + foeStrength(h.n));
-        if (win) {
-          line(`The ${partName(blk)} stopped the trucks on the road.`, blk);
-          hurtPart(blk, 0.08);
-        } else {
-          line(`The trucks broke through the ${partName(blk)}.`, blk);
-          hurtPart(blk, 0.2);
-          f.n += h.n;
-          f.more = h.n;
-        }
+      if (blk && blk.job === 'block') {
+        const n = blockRoad(blk, h, q => line(q, blk));
+        if (n > 0) f.more = n;
+        f.n += n;
       } else {
         line(`${h.n} more soldiers got there, and nobody held the road.`);
         f.n += h.n;
@@ -1351,7 +1356,7 @@ function planNext() {
 const partHearsAny = () => G.plan.parts.some(a => a.st !== 'gone' && partHears(a));
 
 // ---------- Afterwards ----------
-function planOver() {
+function raidOver() {
   const pl = G.plan,
     f = pl.f;
   if (!f) {
@@ -1504,7 +1509,7 @@ function planAnswer(yes, who) {
   if (yes) {
     const t = teamOf(who);
     if (!t || !leads(t).length || atRadio(t)) return { ok: false, why: 'One of the six has to go.' };
-    const r = paceOrder(t, [{ kind: 'meet', x: pl.meet.x, y: pl.meet.y, how: t.how }], {});
+    const r = paceOrder(t, [{ kind: 'planmeet', x: pl.meet.x, y: pl.meet.y, how: t.how }], {});
     if (!r.ok) return r;
     Object.assign(pl, { st: 'calling', host: t.id, asked: [{ id: g.id, st: 'here' }] });
     bondUp(g, B.yes, 2);
@@ -1572,7 +1577,7 @@ function planAnswer(yes, who) {
   };
   // whoever has a part in a raid that is agreed is not sent off on something else without a word
   groupOrder = (g, kind, at, o) => {
-    if (planOn('set', 'run', 'after') && partsOf(g.id).length && ['watch', 'raid', 'convoy', 'findcar', 'meet'].includes(kind))
+    if (planOn('set', 'run', 'after') && partsOf(g.id).length && ['watch', 'raid', 'convoy', 'findcar', 'planmeet'].includes(kind))
       return { ok: false, why: `The ${g.name} has a part in the raid on ${G.plan.name}. Call that off first.` };
     return order_(g, kind, at, o);
   };

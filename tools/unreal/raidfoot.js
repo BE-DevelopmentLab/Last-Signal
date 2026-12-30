@@ -27,12 +27,12 @@ function lendParts() {
   const pl = G.plan,
     L = lead();
   F.lent = F.lent || [];
-  if (!L || !pl || !pl.foot) return;
+  if (!L || !pl || !(pl.foot || pl.road)) return;
   const order_ = ['assault', 'flank', 'over', 'block'];
   for (const a of pl.parts
     .filter(q => !isTeam(q.who) && ['place', 'fight'].includes(q.st) && dist(q, L) < FIELD.meet * RFOOT.near)
     .sort((x, y) => order_.indexOf(x.job) - order_.indexOf(y.job))) {
-    if (a.job === 'block' && dist(a, pl.target) > FIELD.meet * 0.6) continue; // down the road, out of this fight
+    if (pl.road ? a.job !== 'block' : a.job === 'block' && dist(a, pl.target) > FIELD.meet * 0.6) continue; // out of this fight
     partPeople(a).forEach((p, i) => {
       if (lentOf(p.id) || F.t.people.length + F.lent.length >= RFOOT.most) return;
       const h = headTo(a, pl.target),
@@ -171,6 +171,9 @@ function footRaid(dt) {
     if (!t || F.range || STAGE) return old(dt);
     const L = lead();
     if (pl) pl.foot = !!L && planOn('set', 'run') && dist(L, pl.target) < FIELD.meet * RFOOT.from;
+    if (pl)
+      pl.road =
+        !!L && !pl.foot && planOn('set', 'run') && pl.parts.some(a => a.job === 'block' && ['place', 'fight'].includes(a.st) && dist(a, L) < FIELD.meet * 0.7);
     lendParts();
     const ids = F.lent.map(q => q.id),
       was = {};
@@ -216,7 +219,7 @@ function footRaid(dt) {
     lentBack((F.lent || []).map(q => q.id));
     old();
     if (!pl) return;
-    pl.foot = false;
+    pl.foot = pl.road = false;
     if (pl.f && pl.st === 'run' && !pl.ended) {
       const T = planTarget(pl.target);
       Object.assign(pl.f, { n: T ? T.guards : 0 });
@@ -255,17 +258,14 @@ function footRaid(dt) {
     const pl = G.plan,
       b = lentHere() && p.lp && dist(p, pl.target) < 200 && pl.parts.find(a => a.job === 'block' && ['place', 'fight'].includes(a.st));
     if (!b) return old(p);
-    const n = Math.round(lerp(...FIELD.helpSize, 0.5)),
-      us = strength(partPeople(b)) * ODDS.ambush,
-      win = grp(() => R()) < us / (us + foeStrength(n));
-    grp(() => hurtPart(b, win ? 0.08 : 0.2));
-    if (!win) {
-      tell(`Trucks broke through the ${partName(b)}.`);
-      return old(p);
-    }
+    // you are at the post, and this is down the road from you
     p.fight.help = 0;
-    tell(`The ${partName(b)} stopped the trucks on the road.`);
-    if (pl.f) pl.f.lines.push({ t: G.t, text: `The ${partName(b)} stopped the trucks on the road.`, who: b.who, job: b.job });
+    const L_ = [],
+      n = Math.round(lerp(...FIELD.helpSize, 0.5)),
+      left = grp(() => blockRoad(b, { n }, q => L_.push(q)));
+    for (const q of L_) if (pl.f) pl.f.lines.push({ t: G.t, text: q, who: b.who, job: b.job });
+    tell(`Shooting down the road. ${partHears(b) ? L_[L_.length - 1] : ''}`.trim());
+    if (left > 0) old(p);
   });
   planFight = wrapFn(planFight, old => {
     if (!lentHere()) return old();

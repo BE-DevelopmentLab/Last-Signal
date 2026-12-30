@@ -5,7 +5,7 @@ const names =
   'newGame,step,teamOf,townOf,grpOf,liveGroups,members,dist,P,grp,newGroup,makeOffer,groupsStep,isNight,PLACE,GROUPS,S,PLAN,PLAN_ASKS,bondOf,carsOf,planCall,planFill,planSet,planAsk,planAgree,planWord,planShare,planAnswer,planTimes,planLegs,planKeep,planKnown,planGuess,planTarget,planDrift,planOwn,carNo,lent,GROUP_DO,groupTake,groupOrder,planRatio,trucks:()=>newTruck,dbg:()=>G';
 const L = require(repo + '/tests/load.js')(
   ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${fs.readFileSync(__dirname + '/raidplan.js', 'utf8')}\nreturn {${names}}})()`,
+  `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${fs.readFileSync(__dirname + '/raidplan.js', 'utf8')}\n${['raidblock', 'blocks', 'remain'].map(f => fs.readFileSync(`${__dirname}/${f}.js`, 'utf8')).join('\n')}\nreturn {${names}}})()`,
 );
 const { PLACE, PLAN } = L;
 let bad = 0;
