@@ -285,7 +285,8 @@ for (const [stop, gun] of [
 // ---- With the blocking force, on foot ----
 {
   const C = {};
-  let once = 0;
+  let once = 0,
+    ruined = 0;
   for (const stop of ['fire', 'tree', 'car', 'charge'])
     for (let i = 1; i <= N; i++) {
       try {
@@ -305,6 +306,8 @@ for (const [stop, gun] of [
         L.fStep(1 / 30);
         L.planWord('go');
         let saw = false,
+          dead = 0,
+          out = false,
           why = '';
         F.say = x => (/stopped|through/.test(x) ? (why = x) : 0);
         for (let k = 0; k < 40000 && F.t && G.plan === pl && pl.st !== 'after'; k++) {
@@ -313,6 +316,17 @@ for (const [stop, gun] of [
           if (F.col) {
             saw = true;
             if (L.colTrucks().some(o => o.known)) once++;
+            // as the weapons thread's engineHit leaves a truck: for good, and nobody's
+            const T = L.colTrucks(),
+              hit = stop === 'fire' && i % 2 && !dead && T.find(o => o.known);
+            if (hit) {
+              Object.assign(hit, { stopped: 'engine', dead: true, owner: null });
+              dead = T.reduce((n, o) => n + o.n, 0);
+            }
+          } else if (dead && F.helped && !out) {
+            out = true;
+            if (F.helped.n !== dead) throw Error(`only ${F.helped.n} of ${dead} got out of the dead truck`);
+            ruined++;
           } else if (saw && !F.helped) break;
         }
         F.say = null;
@@ -327,6 +341,7 @@ for (const [stop, gun] of [
     }
   console.log(JSON.stringify(C, null, 1));
   check('trucks came down the road and were seen', once > 0);
+  check('soldiers get out of a truck whose engine is ruined', ruined > 0, ruined);
 }
 console.log(bad ? bad + ' failed' : 'all good');
 process.exit(bad ? 1 : 0);

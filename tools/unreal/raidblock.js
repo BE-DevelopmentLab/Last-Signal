@@ -512,7 +512,6 @@ function colStep(dt) {
   c.s += c.v * top * dt;
   T.forEach((tr, i) => {
     const q = alongRoad(c.path, Math.max(0, c.s - i * COLUMN.gap));
-    if (tr.dead) return;
     Object.assign(tr, { x: q.x, y: q.y, h: q.h });
     if (!tr.known) tr.known = standing().some(m => dist(m, tr) < (isNight() ? 260 : 600) && clearLine(m, tr));
   });
@@ -523,7 +522,7 @@ function colStep(dt) {
   if (a && a.st === 'place' && dist(here, c.spot) < 260) a.st = 'fight'; // nobody has to be told now
   if (want === 0 && c.v < 0.05) return colOut(c, T);
   if (c.s >= c.len - 1) {
-    const n = T.reduce((s, q) => s + (q.dead ? 0 : q.n), 0);
+    const n = T.reduce((s, q) => s + q.n, 0);
     colClear();
     tell('They are through.');
     c.done(n);
@@ -532,7 +531,7 @@ function colStep(dt) {
 // The trucks stand, and whoever is alive in them gets out on the road
 function colOut(c, T) {
   const more = c.out || 0, // out of a truck that was blown up
-    n = T.reduce((s, q) => s + (q.dead ? 0 : q.n), 0) + more,
+    n = T.reduce((s, q) => s + q.n, 0) + more,
     at = T[0] || alongRoad(c.path, c.s),
     say = {
       tree: 'They have stopped at the tree.',
@@ -552,7 +551,7 @@ function colOut(c, T) {
   // beside their trucks, and not all in one place
   let i = more;
   for (const tr of T)
-    for (let k = 0; k < tr.n && !tr.dead; k++) {
+    for (let k = 0; k < tr.n; k++) {
       const f = F.foes.filter(o => o.p === 'HELP')[i++];
       if (f) Object.assign(f, { x: tr.x + Math.cos(tr.h) * (k % 2 ? 9 : -9), y: tr.y - Math.sin(tr.h) * (k % 2 ? 9 : -9) - k * 2, react: 0.8 + Math.random() });
     }
@@ -602,7 +601,7 @@ function helpGone() {
 // Until the weapons thread has it in the rules of shooting itself: where a round ends in the front of a truck, it does its harm there
 let engineOwn = null;
 function engineRounds() {
-  if (engineOwn === null) engineOwn = /tr\.eng\b|\.eng\s*=/.test(String(shoot) + String(bullet));
+  if (engineOwn === null) engineOwn = typeof engineHit === 'function'; // the weapons thread's
   if (engineOwn) return;
   for (const s of F.shots) {
     if (s.t !== F.s || s.eng || s.hit) continue;
@@ -682,7 +681,7 @@ if (typeof fStep === 'function') {
   fLeave = (old => () => {
     for (const k in cuts()) if (G.cut[k].fall != null) treeDown(G.cut[k]);
     const c = F.col,
-      n = c && colTrucks().reduce((s, q) => s + (q.dead ? 0 : q.n), 0),
+      n = c && colTrucks().reduce((s, q) => s + q.n, 0),
       a = c && G.plan && G.plan.parts.find(q => q.id === c.a);
     if (c) colClear();
     F.chop = null;

@@ -22,7 +22,7 @@ Brad's joint raids (Dec 29, 2026): a meeting with the leaders of one or more gro
 5. `G.plan.true` is what the leaders really mean to do. No screen may read it.
 6. On foot, two keys for `blocksPick`, and `blocksSay()` on the screen while a charge can be placed. The deeds `chop` and `drop` come through F like the others.
 7. Draw: felled trees (`G.cut` with `down`; where it lies is `aside` or the stump, a tree that is falling has `fall`), stumps, wrecks (`G.wrecks`), and bodies with `lain` flat at once, with no fall. A tree in `G.cut` with `down` must no longer be drawn standing.
-8. The engine in the weapons work: `engineHarm(ammoId, v)`, `tr.eng`, `tr.stopped`, `tr.driver`. If those are there, check that a stopped truck halts the column.
+8. The engine in the weapons work (goes in after this): `engineHarm(ammo, v)`, `engineHit(tr, share)`, `engineState(tr)`, `driverDown(tr, dead)`, `tr.eng`, `tr.stopped`, `tr.driver`, `p.rigs`. Once `engineHit` exists the stand-in is silent. A truck it stops is `dead` and has no owner, and its soldiers still get out. Still to join up then: a truck stopped or destroyed by a charge has to leave `p.rigs`.
 
 ## Worth knowing
 
