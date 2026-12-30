@@ -1,7 +1,7 @@
 // The enemy learns your style: node tools/unreal/learn.test.js
 const load = require('./load-hooked.js'),
   NAMES = 'newGame,step,group,teamOf,F,fEnter,fStep,fLeave,volley,squads,woodAt,wetAt,dist,headTo,P,fitGame,G:()=>G,use(g){G=g}',
-  L = load(NAMES + ',LO,loNote,loGone,loReady,loStep,loSigns,loSight,loPost,loAlike,loOf,loTurn,killFoe'),
+  L = load(NAMES + ',LO,INTENT,SQ,loNote,loGone,loReady,loStep,loSigns,loSight,loPost,loAlike,loOf,loTurn,killFoe'),
   OLD = load(NAMES, true);
 const { F, LO } = L;
 let bad = 0;
@@ -116,7 +116,7 @@ const game = () => {
     delete g.lore;
     return [g.t, g.teams, g.posts, g.towns, g.patrols.map(p => [p.x, p.y, p.n, p.mode]), g.en].map(v => JSON.stringify(v)).join();
   };
-  LO.on = false;
+  LO.on = L.INTENT.on = L.SQ.on = false;
   ok(
     'switched off, five days are as they were',
     [3, 4].every(k => run(L, k) === run(OLD, k)),

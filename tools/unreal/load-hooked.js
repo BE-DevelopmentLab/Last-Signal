@@ -9,7 +9,7 @@ module.exports = (names, plain) => {
     fs.readFileSync = (f, ...a) => {
       const s = read(f, ...a),
         n = String(f).split('/').pop();
-      return hook(n, s) + (n === 'fight.js' ? '\n' + mine('squads.js') + mine('learn.js') : '');
+      return hook(n, s) + (n === 'fight.js' ? '\n' + mine('squads.js') + mine('learn.js') + mine('aims.js') : '');
     };
   try {
     return require('../../tests/load.js')(FILES, `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {${names}}})()`);

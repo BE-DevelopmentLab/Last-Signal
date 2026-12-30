@@ -2,17 +2,18 @@
 
 What it should do is in the document "Last Signal: how the enemy thinks and fights". The browser game does not use these files, and no rule file in `game/` is changed.
 
-| File | What it does |
-|---|---|
-| `squads.js` | North Korean squads: ammunition that runs out, bursts and saving rounds, taking magazines from the fallen, going round a side under a leader, panic without one, pulling back in halves, shouts. Numbers in `SQ` |
-| `learn.js` | The enemy learns your style: raids it hears about (hour, side, opening, target, way out), who tells it and when, what changes at the posts, and the signs of it. Numbers in `LO`, state in `G.lore` (saved) |
-| `squads-hooks.js` | Puts the calls to them into copies of `fight.js`, `sim.js` and `quiet.js`: `node squads-hooks.js <folder> --write`. It stops without writing if a line it looks for is not there exactly once |
+| File              | What it does                                                                                                                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `squads.js`       | North Korean squads: ammunition that runs out, bursts and saving rounds, taking magazines from the fallen, going round a side under a leader, panic without one, pulling back in halves, shouts. Numbers in `SQ`                        |
+| `learn.js`        | The enemy learns your style: raids it hears about (hour, side, opening, target, way out), who tells it and when, what changes at the posts, and the signs of it. Numbers in `LO`, state in `G.lore` (saved)                             |
+| `aims.js`         | The colonel's intent: find the camp, protect the road, cut you off from the towns, set a trap, sit tight. Chosen from what his people have seen, shown in radio orders, papers and signs. Numbers in `INTENT`, state in `G.aim` (saved) |
+| `squads-hooks.js` | Puts the calls to them into copies of `fight.js`, `sim.js`, `hands.js` and `quiet.js`: `node squads-hooks.js <folder> --write`. It stops without writing if a line it looks for is not there exactly once                               |
 
-Tests, without Unreal: `node tools/unreal/learn.test.js`, and `node tools/unreal/squads.test.js 40` (all), or with part of a name (`rules` for the rules alone), and numbers to try as JSON after it.
+Tests, without Unreal: `node tools/unreal/learn.test.js`, `node tools/unreal/aims.test.js`, and `node tools/unreal/squads.test.js 40` (all), or with part of a name (`rules` for the rules alone), and numbers to try as JSON after it.
 
 ## Putting it in
 
-1. Run the hooks on the Unreal copy of the rules, and load `squads.js` and `learn.js` after them, evaluated together with them.
+1. Run the hooks on the Unreal copy of the rules, and load `squads.js`, `learn.js` and `aims.js` after them, evaluated together with them.
 2. Distances are for the browser game and are multiplied by `FOOT_K`. **They have not been tried at true scale**: run the fights there and look at `SQ` again.
 3. Ammunition: `sqSpare`, `sqRounds`, `sqFull`, `sqEmpty`, `sqLoad` and `sqBorrow` are a stand-in. When `ammo.js` counts what soldiers carry, let these ask it, and drop `SQ.load`.
 4. `F.shouts` holds `{ x, y, t, what }` for a voice at that place. The words shown come through `tell`.
@@ -25,4 +26,4 @@ Guns (Brad, Dec 29, 2026): a patrol on foot has AKs, and an RPK or an SVD. The P
 ## Not in yet
 
 - `learn.js`: a diversion as a habit (there is none on foot yet; it comes with the raid planning), sandbags and lamps to be drawn (`loReady('side')`, `loReady('hour')`), tripwires on the expected side, a scout ahead of the convoy, a runner you can stop on his way (today the lesson is lost if every witness dies before it is passed on).
-- The colonel's aims, hidden men left behind, traps.
+- Two hidden men left behind by a beaten squad. A planted map or a fake radio order that misleads the colonel.
