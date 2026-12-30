@@ -10,10 +10,11 @@ const SQ = {
   medic: 0.5, // share of squads with a medic, and with a radio that works
   radio: 0.7,
   low: 0.4, // share of what they brought from which a soldier saves rounds
-  burst: [5, 10], // rounds in a burst while they have plenty, how much faster they come, seconds between bursts, and how much wider they go
+  open: { blind: 5, wide: 2.4 }, // each contact begins with one full magazine without a pause (Brad, Dec 29, 2026). blind: seconds after they last saw someone in which they go on firing at the place. wide: how much wider it goes
+  burst: [2, 5], // then they slow down: rounds in a burst, how much faster those come, seconds between bursts, and how much wider they go
   quick: 0.19,
-  rest: [1, 1.9],
-  wild: 1.9,
+  rest: [1.3, 2.6],
+  wild: 1.6,
   saving: { slow: 1.9, wide: 0.85, reach: 0.75 }, // single shots, better aimed, and only at someone this share of the gun's range away
   borrow: { reach: 60, most: 2, secs: 3 }, // how far they go for the magazines of the fallen, how many they take, and how long it takes
   dry: 0.17, // share of the squad's ammunition left when it breaks off
@@ -68,10 +69,29 @@ function sqLoad(f) {
 }
 
 // ---- Shooting ----
+// The first magazine of a contact, all of it at once. The marksman does not join in
+function sqOpening(f) {
+  const p = sqOf(f),
+    w = p && p.fight;
+  if (!sqIs(p) || !w || !sqAuto(f)) return false;
+  if (f.openIn !== w) Object.assign(f, { openIn: w, opened: false });
+  if (f.mag <= 0 || f.rel > 0) f.opened = true;
+  return !f.opened;
+}
+// At where they last saw somebody, seen or not
+function sqBlind(f, p, m) {
+  if (m || !sqOpening(f) || !f.last || F.s - p.seenT > SQ.open.blind || f.sup > F.s) return;
+  const a = headTo(f, f.last),
+    d = dist(f, f.last);
+  if (d < 8 * SK() || d > gunOf(f).range) return;
+  f.h += wrap(a - f.h) * 0.2;
+  if (Math.abs(wrap(a - f.h)) < 0.3) shoot(f, a, true, { far: d, slow: sqSlow(f), spread: SQ.open.wide * 2 });
+}
 // Whether they fire now. Full of ammunition they waste it in long bursts, later they count every round
 function sqFire(f, p, m, d) {
   if (!sqIs(p)) return true;
   if (f.mag <= 0) return !sqDry(f);
+  if (sqOpening(f)) return true;
   if (f.hold > F.s) return false;
   if (sqLow(f)) {
     if (!f.toldLow) {
@@ -86,8 +106,8 @@ function sqFire(f, p, m, d) {
   return true;
 }
 const sqAuto = f => ['ak', 'rpk', 'pkm'].includes(f.gun),
-  sqSlow = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.slow : SQ.bursts && sqAuto(f) ? SQ.quick : 1),
-  sqWide = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) ? SQ.saving.wide : (SQ.bursts && sqAuto(f)) || f.nerve === 'wild' ? SQ.wild : 1);
+  sqSlow = f => (!sqIs(sqOf(f)) ? 1 : sqLow(f) && !sqOpening(f) ? SQ.saving.slow : SQ.bursts && sqAuto(f) ? SQ.quick : 1),
+  sqWide = f => (!sqIs(sqOf(f)) ? 1 : sqOpening(f) ? SQ.open.wide : sqLow(f) ? SQ.saving.wide : (SQ.bursts && sqAuto(f)) || f.nerve === 'wild' ? SQ.wild : 1);
 
 // ---- Shouting. Your people do not know the words, only where it comes from and what follows ----
 const SHOUT = {
@@ -195,6 +215,8 @@ function sqMove(f, p, L, m, dt) {
     sqPlan(p, L);
   }
   if (gunOf(f).tripod) return false;
+  sqBlind(f, p, m);
+  if (!G.teams.includes(F.t)) return true;
   if (w.pull) {
     // one half goes while the other shoots, then they change over
     const half = Math.floor((F.s - w.pull) / SQ.pull.turn) % 2;

@@ -145,6 +145,41 @@ if (!only || only === 'rules') {
     r.said.forEach(q => said.add(q.replace(/left|right/, 'side')));
   }
   ok('rounds that are fired are gone', many && !grew && !over, `grew ${grew} over ${over}`);
+  {
+    // a contact begins with a whole magazine, and then they slow down
+    let first = 0,
+      later = 0,
+      t1 = 0,
+      t2 = 0,
+      emptied = 0,
+      men = 0;
+    for (let k = 1; k <= 12; k++) {
+      const was = new Map();
+      fight(k, {
+        ...stand,
+        each(p) {
+          if (!p.fight) return;
+          for (const f of L.sqMen(p)) {
+            if (!['ak', 'rpk'].includes(f.gun) || f.react > 0) continue;
+            const now = L.sqRounds(f),
+              q = was.get(f) || { n: now, open: true };
+            const used = Math.max(0, q.n - now);
+            if (f.opened && q.open) (emptied++, (q.open = false));
+            if (!was.has(f)) men++;
+            if (q.open) ((first += used), t1++);
+            else ((later += used), t2++);
+            q.n = now;
+            was.set(f, q);
+          }
+        },
+      });
+    }
+    ok(
+      'they fire far faster until the first magazine is empty',
+      first / t1 > 2 * (later / t2),
+      `${((first / t1) * 30).toFixed(2)} then ${((later / t2) * 30).toFixed(2)} rounds a second each; ${emptied} of ${men} emptied it`,
+    );
+  }
   // a soldier with nothing left goes to somebody who has fallen
   let got = 0,
     fired = 0;

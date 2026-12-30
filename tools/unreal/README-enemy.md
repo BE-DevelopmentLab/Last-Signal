@@ -23,6 +23,8 @@ Tests, without Unreal: `node tools/unreal/learn.test.js`, `node tools/unreal/aim
 
 Guns (Brad, Dec 29, 2026): a patrol on foot has AKs, and an RPK or an SVD. The PKM is only at posts, other fixed positions, and with vehicles. The rules (`sqRoles`, `sqHelp`) decide who has which gun, the models thread only draws it.
 
+8. A contact begins with one full magazine without a pause, also at the place where they last saw someone, then short bursts (Brad): `sqOpening` says whether a soldier is still in it. The pauses of the Unreal bursts must be skipped while it is true.
+
 ## Not in yet
 
 - `learn.js`: a diversion as a habit (there is none on foot yet; it comes with the raid planning), sandbags and lamps to be drawn (`loReady('side')`, `loReady('hour')`), tripwires on the expected side, a scout ahead of the convoy, a runner you can stop on his way (today the lesson is lost if every witness dies before it is passed on).
