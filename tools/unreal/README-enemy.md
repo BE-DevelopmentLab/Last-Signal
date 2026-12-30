@@ -27,6 +27,8 @@ Guns (Brad, Dec 29, 2026): a patrol on foot has AKs, and an RPK or an SVD. The P
 
 9. Told by the weapons thread (Dec 29, 2026): burst length and pause are decided only in `nextRound` (`rules-true\game\fight.js`, line 972 then; `shoot` calls it), numbers in `BURST` in `data.js`. Hook `sqOpening` and the slower bursts afterwards there. Its tracer turn changed `letFly`, `land`, `guardsNear` and `foesStep`, and soldiers stay in a fight out to 1,040 m, not 560: check the hooks on `spotRange` and the guards' walking spots, and `SQ.pull.far`. Compare fights won with and without the opening magazine, and tell Brad.
 
+10. The ammunition rules now count soldiers' rounds (`work-ballistics`, commit 490e9ea, AMMUNITION.md; not in the project on Dec 29, 2026). Replace the stand-ins: `sqSpare` with `troopSpare(f)`, `sqRounds` with `troopRounds(f)`, `sqDry` with `troopDry(f)`, `sqFull` with `troopFullRounds(army, gun)`, `sqLoad` and `sqEmpty` with `troopReload(f)`, the handing over in `sqBorrow` with `troopPass(from, to, most)`, `p.share` with `troopShare(p)`, its refill with `troopRefill(p)`. Then drop `SQ.load` and `sqKeep`. When a patrol goes for more (`sqHome`, `sqAtTrucks`) stays here. That turn also changed `shoot`, `reload`, `loaded`, `keepRoles`, `gunPost`, `soldier`, `guardsNear`, `foesStep`, `inTheWay` and `flyOn`, so expect the hooks on `reload` and `soldier` to need new lines.
+
 ## Not in yet
 
 - `learn.js`: a diversion as a habit (there is none on foot yet; it comes with the raid planning), sandbags and lamps to be drawn (`loReady('side')`, `loReady('hour')`), tripwires on the expected side, a scout ahead of the convoy, a runner you can stop on his way (today the lesson is lost if every witness dies before it is passed on).
