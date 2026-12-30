@@ -5,18 +5,24 @@ What it should do is in the document "Last Signal: how the enemy thinks and figh
 | File | What it does |
 |---|---|
 | `squads.js` | North Korean squads: ammunition that runs out, bursts and saving rounds, taking magazines from the fallen, going round a side under a leader, panic without one, pulling back in halves, shouts. Numbers in `SQ` |
-| `squads-hooks.js` | Puts the calls to it into copies of `fight.js` and `sim.js`: `node squads-hooks.js <folder> --write`. It stops without writing if a line it looks for is not there exactly once |
+| `learn.js` | The enemy learns your style: raids it hears about (hour, side, opening, target, way out), who tells it and when, what changes at the posts, and the signs of it. Numbers in `LO`, state in `G.lore` (saved) |
+| `squads-hooks.js` | Puts the calls to them into copies of `fight.js`, `sim.js` and `quiet.js`: `node squads-hooks.js <folder> --write`. It stops without writing if a line it looks for is not there exactly once |
 
-Test, without Unreal: `node tools/unreal/squads.test.js 40` (all), or with part of a name (`rules` for the rules alone), and numbers to try as JSON after it.
+Tests, without Unreal: `node tools/unreal/learn.test.js`, and `node tools/unreal/squads.test.js 40` (all), or with part of a name (`rules` for the rules alone), and numbers to try as JSON after it.
 
 ## Putting it in
 
-1. Run the hooks on the Unreal copy of the rules, and load `squads.js` after them, evaluated together with them.
+1. Run the hooks on the Unreal copy of the rules, and load `squads.js` and `learn.js` after them, evaluated together with them.
 2. Distances are for the browser game and are multiplied by `FOOT_K`. **They have not been tried at true scale**: run the fights there and look at `SQ` again.
 3. Ammunition: `sqSpare`, `sqRounds`, `sqFull`, `sqEmpty`, `sqLoad` and `sqBorrow` are a stand-in. When `ammo.js` counts what soldiers carry, let these ask it, and drop `SQ.load`.
 4. `F.shouts` holds `{ x, y, t, what }` for a voice at that place. The words shown come through `tell`.
 5. `SQ.on` follows `TRUE_SCALE`; `false` gives the old fights exactly (`fight\prove_off.js` must still say PROVED).
 6. The Unreal rules already have bursts, scatter and rates of fire of their own (Brad's ballistics), so `SQ.bursts` stays `false` there. Saving rounds (`SQ.saving`) has to be fitted to those bursts. All fight results so far are from the browser rules and must be measured again there, with the frame rate.
-7. Squad state is on soldiers and on `p.fight`; nothing new has to be saved.
+7. Squad state is on soldiers and on `p.fight`. `p.share` on a patrol is what is left of its ammunition; it is saved, and refilled only at the convoy's trucks or the truck stop (Brad). What the enemy has learned is in `G.lore`.
 
-Guns (Brad, Dec 29, 2026): a patrol on foot has AKs and RPKs only. The PKM is at posts, other fixed positions, and with vehicles. Claude's reading: that also takes the SVD marksman out of patrols on foot. The rules (`sqRoles`, `sqHelp`) decide who has which gun, the models thread only draws it.
+Guns (Brad, Dec 29, 2026): a patrol on foot has AKs, and an RPK or an SVD. The PKM is only at posts, other fixed positions, and with vehicles. The rules (`sqRoles`, `sqHelp`) decide who has which gun, the models thread only draws it.
+
+## Not in yet
+
+- `learn.js`: a diversion as a habit (there is none on foot yet; it comes with the raid planning), sandbags and lamps to be drawn (`loReady('side')`, `loReady('hour')`), tripwires on the expected side, a scout ahead of the convoy, a runner you can stop on his way (today the lesson is lost if every witness dies before it is passed on).
+- The colonel's aims, hidden men left behind, traps.

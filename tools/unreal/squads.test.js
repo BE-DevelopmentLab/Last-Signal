@@ -1,21 +1,8 @@
 // North Korean squads: node tools/unreal/squads.test.js [fights each] [part of a name] [numbers to try, as JSON]. The same fights with SQ.on off and on, and each rule by itself
-const fs = require('fs'),
-  { hook } = require('./squads-hooks.js'),
-  read = fs.readFileSync;
-// the rule files as they will be in the Unreal copy: with the hooks in, and squads.js behind the last of them
-fs.readFileSync = (f, ...a) => {
-  const s = read(f, ...a),
-    n = String(f).split('/').pop();
-  return n === 'fight.js' ? hook(n, s) + '\n' + read(__dirname + '/squads.js', 'utf8') : n === 'sim.js' ? hook(n, s) : s;
-};
-const load = () =>
-  require('../../tests/load.js')(
-    ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js', 'ballistics.js', 'fight.js'],
-    `(()=>{S.solve=(m,c,cb)=>cb({text:m});return {newGame,step,group,teamOf,F,TROOPS,fEnter,fStep,fLeave,breakAway,woodAt,rolesOf,killFoe,G:()=>G,P,dist,...(typeof SQ==='undefined'?{SQ:{}}:{SQ,sqRounds,sqFull,sqMen,sqSpare,sqEmpty,sqLoad,sqMove})}})()`,
-  );
-const NEW = load();
-fs.readFileSync = read;
-const OLD = load(); // the rules as they are, with nothing put in
+const load = require('./load-hooked.js'),
+  NAMES = 'newGame,step,group,teamOf,F,TROOPS,fEnter,fStep,fLeave,breakAway,woodAt,rolesOf,killFoe,G:()=>G,P,dist',
+  NEW = load(NAMES + ',SQ,sqRounds,sqFull,sqMen'),
+  OLD = load(NAMES, true); // the rules as they are, with nothing put in
 let L = NEW;
 L.SQ.bursts = true; // the browser rules have none; the Unreal rules do
 const runs = +process.argv[2] || 40,
@@ -184,6 +171,27 @@ if (!only || only === 'rules') {
     gone += r.pull;
   }
   ok('a squad that is nearly dry pulls back', gone >= 5, gone + ' of 6');
+  {
+    // what a patrol fires stays gone until it is back at the trucks
+    let share = null;
+    for (let k = 1; k <= 30 && share == null; k++) {
+      const r = fight(k, { ...stand, run: 6 });
+      const q = L.G().patrols[0];
+      if (r.rounds > 10 && q.share != null) share = q.share;
+    }
+    ok('after a fight a patrol has less than before', share < 1 && share > 0, String(share));
+    L.newGame(9);
+    const H = L.G(),
+      w = H.patrols.find(q => !q.convoy),
+      c = H.patrols.find(q => q.convoy);
+    Object.assign(w, { x: 3000, y: 3000, share: 0.2, mode: 'rest', until: H.t + 60, path: [], n: 6 });
+    Object.assign(c, { x: 9000, y: 9000, out: 1e9 });
+    L.step(1);
+    ok('nothing comes back out in the woods', w.share === 0.2);
+    let far = 0;
+    for (let i = 0; i < 6 * 1440 && w.share != null; i++) (L.step(1), far++);
+    ok('a patrol with little left goes to the truck stop for more', w.share == null, `after ${(far / 60).toFixed(1)} hours`);
+  }
   const G = L.newGame(9),
     p = G.patrols[0];
   let medics = 0;
@@ -191,8 +199,8 @@ if (!only || only === 'rules') {
   ok('about half the squads have a medic', medics > 70 && medics < 130, medics + ' of 200');
   const roles = (q, k) => L.rolesOf({ id: 'Q' + k, n: 7, ...q });
   const guns = q => [...new Set(Array.from({ length: 60 }, (_, k) => roles(q, k)).flat())];
-  ok('no PKM or SVD in a patrol on foot, but an RPK', ((g, all) => g.includes('rpk') && !/gunner|marksman/.test(all))(guns({}), guns({}).join()));
-  ok('nor in one from an earlier save', !/gunner|marksman/.test(roles({ special: 'gunner', roles: ['radio', 'gunner', 'marksman'] }, 1).join()));
+  ok('no PKM in a patrol on foot, but an RPK or an SVD', (g => g.includes('rpk') && g.includes('marksman') && !g.includes('gunner'))(guns({})));
+  ok('nor in one from an earlier save', !roles({ special: 'gunner', roles: ['radio', 'gunner'] }, 1).includes('gunner'));
   ok(
     'PKMs at posts and in the convoy, no RPK',
     [{ lp: {} }, { convoy: true }].every(q => guns(q).includes('gunner') && !guns(q).includes('rpk')),

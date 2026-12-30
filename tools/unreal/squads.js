@@ -20,6 +20,7 @@ const SQ = {
   flank: { after: [4, 8], again: [10, 18], most: 28, share: 0.4, gap: 7, wide: 72, turn: 1.05, late: 0.35 }, // late: chance that the others stop covering too early
   panic: { every: [2.5, 5], hide: 0.4, wild: 0.45 }, // without a leader. The rest of the chance is running
   pull: { secs: 11, turn: 2.6, far: 330 }, // how long a squad that has had enough takes to get away, how often its halves change over, and how far is away
+  refill: { stop: 400, convoy: 250, go: 0.35 }, // how near the truck stop or the convoy they get more, and the share left from which they go for it
   shout: { every: 5, hear: 420 },
 };
 const SK = () => (typeof FOOT_K === 'undefined' ? 1 : FOOT_K),
@@ -30,22 +31,28 @@ const SK = () => (typeof FOOT_K === 'undefined' ? 1 : FOOT_K),
   sqLuck = (p, k) => mulberry([...(p.id + k)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, G.seed | 0))();
 
 // ---- What they carry ----
-// The PKM is only at posts and other fixed positions and on vehicles. A patrol on foot has AKs and RPKs, nothing else (Brad, Dec 29, 2026)
+// The PKM is only at posts and other fixed positions and on vehicles. A patrol on foot has AKs, and an RPK or an SVD (Brad, Dec 29, 2026)
 const sqFixed = p => !!(p.lp || p.convoy || p.truck);
 function sqRoles(p, want) {
   if (!sqIs(p)) return;
   const was = p.special;
-  p.special = !sqFixed(p) ? 'rpk' : was === 'rpk' ? 'gunner' : was;
-  for (const L of [want, p.roles || []]) L.forEach((r, i) => (r === was || (!sqFixed(p) && /gunner|marksman/.test(r))) && (L[i] = p.special));
+  p.special = !sqFixed(p) ? (was === 'gunner' ? 'rpk' : was) : was === 'rpk' ? 'gunner' : was;
+  for (const L of [want, p.roles || []]) L.forEach((r, i) => (r === was || (!sqFixed(p) && r === 'gunner')) && (L[i] = p.special));
   const i = want.indexOf('medic');
   if (i >= 0 && !p.lp && sqLuck(p, 'medic') >= SQ.medic) want[i] = 'rifle';
 }
 // The gun that comes with help called on foot
-const sqHelp = p => (sqIs(p) ? 'rpk' : p.special);
+const sqHelp = p => (sqIs(p) && p.special === 'gunner' ? 'rpk' : p.special);
 const sqPlate = (p, role) => (!sqIs(p) || role === 'leader' || Math.random() < SQ.plates ? 100 : 0);
 // Magazines besides the one in the gun. The ammunition rules (ammo.js) are to answer this one day: only sqSpare, sqRounds and sqFull know how it is kept
 function sqSpare(f) {
-  if (f.spare == null) f.spare = Math.max(0, (SQ.load[f.role] || 3) - 1);
+  if (f.spare == null) {
+    const per = gunOf(f).mag,
+      p = sqOf(f),
+      left = Math.round((SQ.load[f.role] || 3) * per * (p && !p.lp ? (p.share ?? 1) : 1));
+    f.mag = Math.min(f.mag, left);
+    f.spare = Math.max(0, Math.round((left - f.mag) / per));
+  }
   return f.spare;
 }
 const sqRounds = f => Math.max(0, f.mag) + sqSpare(f) * gunOf(f).mag,
@@ -247,3 +254,28 @@ function sqOver(p, A, enough) {
   sqShout(p, A[0], 'back');
   return false;
 }
+
+// ---- What they fired is gone until they are back at their vehicles (Brad, Dec 29, 2026) ----
+// p.share: what is left of a patrol's ammunition, from 0 to 1. On the patrol, so it is saved
+function sqKeep(p) {
+  if (!sqIs(p) || p.lp) return; // a post has its own stock
+  const A = sqMen(p).filter(f => f.spare != null);
+  if (A.length) p.share = Math.min(1, A.reduce((s, f) => s + sqRounds(f) / sqFull(f), 0) / A.length);
+}
+// Their trucks: the convoy while it has them, or the ones at the truck stop
+const sqAtTrucks = p => {
+  const c = theConvoy();
+  return (
+    (p.convoy && !p.afoot) || dist(p, PLACE.TRUCKSTOP) < SQ.refill.stop || (c && c !== p && c.n > 0 && !c.afoot && !c.out && dist(p, c) < SQ.refill.convoy)
+  );
+};
+function sqRefill() {
+  if (!SQ.on) return;
+  for (const p of G.patrols)
+    if (p.share != null && !p.fight && (p.out || sqAtTrucks(p))) {
+      delete p.share;
+      for (const f of F.foes) if (f.p === p.id) f.spare = null;
+    }
+}
+// A patrol that has little left goes back for more by itself, when it next sets out
+const sqHome = p => (sqIs(p) && !p.convoy && p.share < SQ.refill.go ? { x: PLACE.TRUCKSTOP.x, y: PLACE.TRUCKSTOP.y } : null);
