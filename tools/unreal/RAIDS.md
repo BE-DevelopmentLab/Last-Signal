@@ -50,3 +50,7 @@ Brad's word, Jan 1, 2027. Three parts that come after the raids:
 4. No screen may read `g.silent`, `g.turned`, `G.hail.real`, `G.hail.knows` or `G.hills`.
 5. Not there yet: the hideout on foot. Someone who walks up to it is spoken to, and sees nobody.
 6. Of the game's own tests, two in `groups.test.js` fail by design with these files loaded: a group that loses its leader may break up instead of going home, and one that soldiers hit hard may be rounded up.
+
+### Groups that come to the cabin (Brad, Jan 1, 2027, 9:25 PM Eastern)
+
+`visit.js`, loaded after `fate.js` and before `grouphud.js`, which from this version on needs it. A group that trusts you sends its leader and one more to the cabin by day, to ask for a look at a place or for help with a raid (`G.visit`, numbers in `VISIT`, `VISIT.on` switches it off). The groups page shows them under "In the yard", and `groupCallsYou()` has words. A yes to a raid sets everyone down at the planning table at once, so the screen has to open it (`G.plan.st` is `meeting`). On foot the two stand in the yard: they are in `campFolk()` with `guest: true`, have no work to do, and can be talked with by the usual keys (`talkChoices`). Test: `node visit.test.js`.

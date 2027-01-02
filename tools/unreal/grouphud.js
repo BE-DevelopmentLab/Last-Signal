@@ -9,12 +9,19 @@
 const GH = { open: false, id: null, who: null, x: -1, y: -1, hits: [], down: null, say: '', bad: false, u: 1 };
 const groupShut = () => void Object.assign(GH, { open: false, hits: [], down: null }),
   groupIsOpen = () => GH.open,
-  groupCallsYou = () => (G.hail ? `A voice says it is the ${grpOf(G.hail.g).name}` : G.known.ridge && !ridgeGroup() ? 'Somebody is in the hills' : null),
+  groupCallsYou = () =>
+    visitAsks()
+      ? `The ${grpOf(G.visit.g).name} is in the yard, and asks for help`
+      : G.hail
+        ? `A voice says it is the ${grpOf(G.hail.g).name}`
+        : G.known.ridge && !ridgeGroup()
+          ? 'Somebody is in the hills'
+          : null,
   ghList = () => G.groups.filter(g => g.told && (!g.rep.over || g.rep.doubt)),
   ghTeams = () => G.teams.filter(t => leads(t).length && !atRadio(t) && !t.hunt && !(t.tasks[0] && t.tasks[0].kind === 'hstay')),
   ghName = t => listOf(t.people.slice(0, 3).map(first)) + (t.people.length > 3 ? ` and ${t.people.length - 3} more` : '');
 function groupOpen(id) {
-  Object.assign(GH, { open: true, id: id || (G.hail ? 'hail' : null), say: '', down: null });
+  Object.assign(GH, { open: true, id: id || (visitAsks() ? 'visit' : G.hail ? 'hail' : null), say: '', down: null });
   return true;
 }
 const ghTell = (r, yes) => {
@@ -60,7 +67,8 @@ function groupHud(W_, H_) {
   GH.hits = [];
   const L = ghList(),
     hills = G.known.ridge && !ridgeGroup(),
-    ids = [...(G.hail ? ['hail'] : []), ...L.map(g => g.id), ...(hills ? ['hills'] : [])],
+    guests = visitAsks(),
+    ids = [...(guests ? ['visit'] : []), ...(G.hail ? ['hail'] : []), ...L.map(g => g.id), ...(hills ? ['hills'] : [])],
     T = ghTeams();
   if (!ids.includes(GH.id)) GH.id = ids[0] || null;
   if (!T.some(t => t.id === GH.who)) GH.who = T[0] ? T[0].id : null;
@@ -79,6 +87,7 @@ function groupHud(W_, H_) {
     GH.hits.push({ x: X + 90 * u, y: Y + y * u, w: 480 * u, h: 74 * u, act: { id } });
     y += 82;
   };
+  if (guests) item('visit', 'In the yard', `The ${grpOf(guests.g).name} asks for help`, C.warn);
   if (G.hail) item('hail', 'A voice on the radio', `Says it is the ${grpOf(G.hail.g).name}`, C.warn);
   for (const g of L.slice(0, 7))
     item(g.id, g.name, g.rep.doubt ? 'We do not answer them' : `${g.rep.note}, ${ago(g.rep.t)}`, g.rep.doubt || g.rep.missed ? C.warn : C.dim);
@@ -98,7 +107,8 @@ function groupHud(W_, H_) {
         : para('None of the six is free to go.', x, y + 30, 17, C.warn, w) + 10;
     };
   y = 150;
-  if (GH.id === 'hail') hailPage();
+  if (GH.id === 'visit') visitPage();
+  else if (GH.id === 'hail') hailPage();
   else if (GH.id === 'hills') hillsPage();
   else if (GH.id) groupPage(grpOf(GH.id));
   if (GH.say) {
@@ -108,6 +118,38 @@ function groupHud(W_, H_) {
   }
   return A;
 
+  function visitPage() {
+    const v = guests,
+      g = grpOf(v.g),
+      raid = v.kind === 'raid';
+    text(raid ? `The ${g.name} wants to raid with us` : `The ${g.name} asks us to look at a place`, x, y, 27);
+    text(
+      `${listOf(v.who.map(i => P(i).name))} came on foot. They can stay for ${Math.max(5, Math.round((v.until - G.t) / 5) * 5)} more minutes.`,
+      x,
+      y + 40,
+      19,
+      C.dim,
+    );
+    y = para(visitWords(v), x, y + 82, 20, C.text, w) + 8;
+    y = para(
+      `That is ${(dist(G.camp, v) / 1000).toFixed(1)} km to the ${compass(G.camp, v)} of us.${raid ? ' The plan is made here, over the map, and you can still change it or say no.' : ` We would have ${VISIT.favor.days} days for it.`}`,
+      x,
+      y,
+      18,
+      C.dim,
+      w,
+    );
+    y = pickTeam(y + 20);
+    row(
+      [
+        [raid ? 'Sit down with them and plan it' : 'Go and look', { visit: true }],
+        ['We cannot help now', { visit: false }],
+      ],
+      x,
+      y,
+      w,
+    );
+  }
   function hailPage() {
     const c = G.hail,
       g = grpOf(c.g);
@@ -234,7 +276,11 @@ function ghAct(a) {
   if (a.shut) groupShut();
   else if (a.id) GH.id = a.id;
   else if (a.who) GH.who = a.who;
-  else if (a.hail) ghTell(hailAsk(a.hail));
+  else if ('visit' in a) {
+    const r = visitAnswer(a.visit, GH.who);
+    ghTell(r);
+    if (r.plan) groupShut(); // the planning table opens by itself
+  } else if (a.hail) ghTell(hailAsk(a.hail));
   else if (a.reply) ghTell(hailAnswer(a.reply), { code: 'They have our code.', meet: 'They will be there.', no: 'We told them to stay off the air.' }[a.reply]);
   else if (a.seek) ghTell(ridgeSeek(t), 'They are on their way to the hills.');
   else if (a.join) ghTell(ridgeJoin(t), 'They are on their way.');

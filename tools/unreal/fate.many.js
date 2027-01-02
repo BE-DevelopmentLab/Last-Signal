@@ -6,7 +6,7 @@ const fs = require('fs'),
   read = f => fs.readFileSync(__dirname + '/' + f + '.js', 'utf8'),
   L = require('../../tests/load.js')(
     ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-    `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${['raidplan', 'raidblock', 'blocks', 'remain', 'planhud', 'ridge', 'fate', 'grouphud'].map(read).join('\n')}
+    `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${['raidplan', 'raidblock', 'blocks', 'remain', 'planhud', 'ridge', 'fate', 'visit', 'grouphud'].map(read).join('\n')}
 return {newGame,step,fitGame,order,P,PLACE,leads,ledBy,grp,grpOf,newGroup,teamOf,townOf,groupOrder,endGroup,drop,GH,groupOpen,groupHud,groupMouse,atCamp,ridgeGroup,planCall,load:s=>{G=JSON.parse(s);fitGame(G);return G}}})()`,
   ),
   T = {};

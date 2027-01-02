@@ -5,7 +5,7 @@ const fs = require('fs'),
   read = f => fs.readFileSync(__dirname + '/' + f, 'utf8'),
   L = require(repo + '/tests/load.js')(
     ['english.js', 'solver.js', 'data.js', 'world.js', 'sim.js'],
-    `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${['raidplan', 'raidblock', 'blocks', 'remain', 'planhud', 'ridge', 'fate', 'grouphud'].map(f => read(f + '.js')).join('\n')}
+    `(()=>{S.solve=(m,c,cb)=>cb({text:m});\n${['raidplan', 'raidblock', 'blocks', 'remain', 'planhud', 'ridge', 'fate', 'visit', 'grouphud'].map(f => read(f + '.js')).join('\n')}
 return {newGame,step,fitGame,order,P,PLACE,GROUPS,RIDGE,FATE,hour,day,dist,hAt,woodAt,roadD,riverD,leads,first,ledBy,members,liveGroups,grp,grpOf,newGroup,teamOf,townOf,ridgeMeet,ridgeSign,ridgeLook,ridgeGroup,ridgeFriend,ridgeSeek,ridgeJoin,ridgeGift,ridgeOdds,ridgeHope,raiseBar,groupOrder,groupGiven,groupsTick,groupOver,loseMember,groupSeen,fateOdds,fateOf,endGroup,drop,nameSecond,hailAsk,hailAnswer,groupTest,groupDoubt,callsOf,hailOf,turnGroup,turnedStep,groupHeard,groupSeenBy,planCall,bondOf,GH,groupOpen,groupHud,groupMouse,groupKey,groupIsOpen,groupCallsYou,newKey,isNight,bondUp,dbg:()=>G}})()`,
   ),
   { PLACE, RIDGE, FATE } = L;
