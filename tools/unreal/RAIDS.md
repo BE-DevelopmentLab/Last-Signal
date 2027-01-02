@@ -32,3 +32,21 @@ Brad's joint raids (Dec 29, 2026): a meeting with the leaders of one or more gro
 - `a.was` is the job that was agreed when a part has left it for another. The screen shows that one.
 - On foot everything has been tried at the browser's scale only. With `TRUE_SCALE` on, run `raidfoot.test.js` against the copy on the Legion before anything else.
 - All numbers are Claude's choices, not tuned by Brad.
+
+## The rest of the resistance (version 1.31)
+
+Brad's word, Jan 1, 2027. Three parts that come after the raids:
+
+| File | What it is |
+|---|---|
+| `ridge.js` | The group in the hills across from the cabin. True is `G.hills`; what camp believes is `G.known.ridge` (a circle that shrinks with each sign). Once met it is an ordinary group with `ridge: true`. It is asked, not ordered (`ridgeRefuse`), and one of the six can live with it (task `hstay`). Numbers in `RIDGE` |
+| `fate.js` | A group whose commander falls carries on, breaks up or goes silent (`fateOdds`); a silent one calls days later (`G.hail`); a captured group goes on answering (`g.turned`). Numbers in `FATE` |
+| `grouphud.js` | The page of the groups, in the same flat list as `planhud.js`: `groupOpen(id)`, `groupShut()`, `groupIsOpen()`, `groupHud(W, H)`, `groupMouse`, `groupKey`, and `groupCallsYou()`, which has words when something waits for an answer there |
+| `fate.test.js`, `fate.many.js` | The rules and the page by mouse; whole weeks with everything pressed by chance, saved and loaded on the way |
+
+1. Load after the others: `ridge.js`, `fate.js`, then `grouphud.js` after `planhud.js`. Add them to the list that `prove_off.js` leaves out. `RIDGE.on` and `FATE.on` switch the two off.
+2. Two small changes belong to this: in `raidplan.js`, `meetGoing` lets a captured group stay "asked" (`g.over && !g.turned`); in `planhud.js`, three lists use `G.groups` in place of `liveGroups()`, because a group that is no more must not vanish from the map before camp knows.
+3. A button "Groups" on the map, which shows `groupCallsYou()` while it has words, and opens the page by itself when `G.hail` appears. While it is open, the clock of the map stands still.
+4. No screen may read `g.silent`, `g.turned`, `G.hail.real`, `G.hail.knows` or `G.hills`.
+5. Not there yet: the hideout on foot. Someone who walks up to it is spoken to, and sees nobody.
+6. Of the game's own tests, two in `groups.test.js` fail by design with these files loaded: a group that loses its leader may break up instead of going home, and one that soldiers hit hard may be rounded up.

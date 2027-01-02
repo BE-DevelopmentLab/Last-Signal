@@ -78,7 +78,7 @@ function planOpen(at) {
   if (T) Object.assign(PH, { cx: T.x, cy: T.y, span: pl ? 4200 : 9000 });
   PH.call = {
     target: T ? { x: T.x, y: T.y } : null,
-    who: liveGroups()
+    who: G.groups
       .filter(g => g.told && !g.rep.over && !ledBy(g))
       .slice(0, 2)
       .map(g => g.id),
@@ -306,7 +306,7 @@ function planHud(W_, H_) {
     ring(phAt(T), 31, 1.5, C.foe);
   }
   if (call && call.at) flag(call.at, C.ink, 'Meeting', { call: 'at' });
-  for (const g of liveGroups()) if (g.told && !g.rep.over && (!pl || !partsOf(g.id).length)) mark(g.rep, '#3f4a44', first(g.leader)[0]);
+  for (const g of G.groups) if (g.told && !g.rep.over && (!pl || !partsOf(g.id).length)) mark(g.rep, '#3f4a44', first(g.leader)[0]);
   if (pl) {
     pl.more.forEach((m, i) => {
       ring(phAt(m), 22, 3, C.foe);
@@ -407,7 +407,7 @@ function planHud(W_, H_) {
   function phCallPage() {
     const c = PH.call,
       L = planTargets(),
-      Q = liveGroups().filter(g => g.told && !g.rep.over);
+      Q = G.groups.filter(g => g.told && !g.rep.over);
     text('1. Which soldiers?', x, y, 20);
     y = L.length
       ? row(

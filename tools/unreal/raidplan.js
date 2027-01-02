@@ -299,7 +299,7 @@ function meetGoing() {
   const pl = G.plan;
   for (const a of pl.asked) {
     const g = grpOf(a.id);
-    if (!g || g.over) {
+    if (!g || (g.over && !g.turned)) {
       a.st = 'none';
       continue;
     }
