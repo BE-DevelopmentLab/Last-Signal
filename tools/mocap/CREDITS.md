@@ -14,3 +14,4 @@ The copy used is the one Google DeepMind fitted to one skeleton for [dm_control]
 | 040_10, 040_11, 041_10 | standing and waiting |
 | 077_02 | looking around |
 | 026_07 | hands while talking |
+| 139_17, 139_16, 140_01 | getting up off the ground, and backwards getting down (Unreal game, `stances.py`) |
