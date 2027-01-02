@@ -6,6 +6,7 @@ const SIDE = {
   on: true,
   up: 0.6, // two feet
   near: 1.3, // metres to what it is put on
+  bark: 1.11, // at true scale a trunk is drawn that much wider than s[2] at this height, measured on 11 of Unreal's trees
   gap: 0.08, // metres between the surface and the middle of the charge
   front: 0.15, // that much more straight out
   full: 0.5, // cosine of the angle up to which all of it arrives
@@ -56,7 +57,7 @@ function boxFace(b, q) {
   const out = (a, o) => ({ x: a * c + o * s, y: -a * s + o * c }),
     p = out(pu, pv),
     n = out(nu, nv);
-  return { x: b.x + p.x, y: b.y + p.y, a: Math.atan2(n.x, n.y) };
+  return { x: b.x + p.x, y: b.y + p.y, a: Math.atan2(n.x, n.y), deep: (2 * (long ? b.w : b.d)) / LIFE };
 }
 // Does it go through what it sits on
 function cutsThrough(c) {
@@ -74,6 +75,7 @@ function sideOf(c, L) {
       x: f.x + Math.sin(f.a) * gap,
       y: f.y + Math.cos(f.a) * gap,
       a: f.a,
+      deep: f.deep, // metres to the far side
       on,
       back: high < 1 ? Math.max(back, SIDE.low) : back,
       up: Math.min(SIDE.up, high * 0.7),
@@ -83,8 +85,13 @@ function sideOf(c, L) {
   if (s) {
     const thick = treeThick(s[2]),
       a = Math.hypot(L.x - s[0], L.y - s[1]) > 0.1 ? Math.atan2(L.x - s[0], L.y - s[1]) : wrap(L.h + Math.PI),
-      r = (thick / 2) * LIFE;
-    return put({ x: s[0] + Math.sin(a) * r, y: s[1] + Math.cos(a) * r, a }, 'tree', Math.max(SIDE.tree.least, SIDE.tree.thin - SIDE.tree.per * thick), 9);
+      r = typeof TRUE_SCALE !== 'undefined' && TRUE_SCALE ? s[2] * SIDE.bark : (thick / 2) * LIFE;
+    return put(
+      { x: s[0] + Math.sin(a) * r, y: s[1] + Math.cos(a) * r, a, deep: (2 * r) / LIFE },
+      'tree',
+      Math.max(SIDE.tree.least, SIDE.tree.thin - SIDE.tree.per * thick),
+      9,
+    );
   }
   let b = null,
     bd = SIDE.near * LIFE;
@@ -133,6 +140,6 @@ if (typeof fStep === 'function') {
     } finally {
       c.tr = tr;
     }
-    if (F.booms[n]) Object.assign(F.booms[n], { up: c.up, a: c.a, side: 1 - c.back, on: c.on, cut: c.cut });
+    if (F.booms[n]) Object.assign(F.booms[n], { up: c.up, a: c.a, side: 1 - c.back, on: c.on, cut: c.cut, deep: c.deep });
   })(explode);
 }
