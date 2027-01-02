@@ -5,6 +5,7 @@
 const SIDE = {
   on: true,
   up: 0.6, // two feet
+  onCar: { truck: 1.45, pickup: 0.85, f150: 0.85 }, // on the bed or the door: two feet up is between an army truck's wheels
   near: 1.3, // metres to what it is put on
   bark: 1.11, // at true scale a trunk is drawn that much wider than s[2] at this height, measured on 11 of Unreal's trees
   gap: 0.08, // metres between the surface and the middle of the charge
@@ -71,16 +72,16 @@ function cutsThrough(c) {
 function sideOf(c, L) {
   const v = vehicleNear(L),
     gap = SIDE.gap * LIFE,
-    put = (f, on, back, high) => ({
+    put = (f, on, back, high, up = SIDE.up) => ({
       x: f.x + Math.sin(f.a) * gap,
       y: f.y + Math.cos(f.a) * gap,
       a: f.a,
       deep: f.deep, // metres to the far side
       on,
       back: high < 1 ? Math.max(back, SIDE.low) : back,
-      up: Math.min(SIDE.up, high * 0.7),
+      up: Math.min(up, high * 0.7),
     });
-  if (v) return put(boxFace(v.tr ? trBox(v.tr) : v.car.wall, L), 'car', SIDE.car, 2);
+  if (v) return put(boxFace(v.tr ? trBox(v.tr) : v.car.wall, L), 'car', SIDE.car, 9, SIDE.onCar[v.kind]);
   const s = trunkAt(c);
   if (s) {
     const thick = treeThick(s[2]),
