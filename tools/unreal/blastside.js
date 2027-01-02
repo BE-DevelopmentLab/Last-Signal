@@ -13,6 +13,8 @@ const SIDE = {
   tree: { thin: 0.35, per: 0.4, least: 0.12 }, // a thicker trunk holds back more
   car: 0.12,
   wall: { hard: 0.08, soft: 0.3 },
+  // once it is cut through, a little comes out of the back, pushed through from the front: in line with the charge, and not far
+  out: { cos: 0.93, far: 8, most: 0.45 }, // within 21 degrees, metres, and how much of it close by
   low: 0.35, // over something lower than a metre
 };
 const SIDE_LINES = [
@@ -30,6 +32,7 @@ function blastWay(c, at, q, k = 1) {
     u = ((q.x - at.x) * Math.sin(c.a) + (q.y - at.y) * Math.cos(c.a)) / d,
     s = clamp((u - SIDE.none) / (SIDE.full - SIDE.none), 0, 1),
     way = c.back + (1 - c.back) * s * s * (3 - 2 * s) + SIDE.front * Math.max(0, u);
+  if (c.cut && -u > SIDE.out.cos && d < SIDE.out.far * LIFE) return Math.min(k, Math.max(way, SIDE.out.most * (1 - d / (SIDE.out.far * LIFE))));
   return k < 1 ? Math.min(k, way) : way;
 }
 // How far off it still destroys a vehicle. The one it sits on always
@@ -54,6 +57,14 @@ function boxFace(b, q) {
     p = out(pu, pv),
     n = out(nu, nv);
   return { x: b.x + p.x, y: b.y + p.y, a: Math.atan2(n.x, n.y) };
+}
+// Does it go through what it sits on
+function cutsThrough(c) {
+  const n = blocksIn(c) || 2;
+  if (c.on === 'car') return n >= BLOCKS.car.end;
+  if (c.on === 'wall') return c.back >= SIDE.wall.soft;
+  const s = F.t && trunkAt(c, stemList(c, 60));
+  return !!s && n >= treeBlocks(treeThick(s[2])) * (1 - (cuts()[treeKey(s)]?.at || 0)) - 0.01;
 }
 // What a charge at q is put on, by someone standing at L
 function sideOf(c, L) {
@@ -115,12 +126,13 @@ if (typeof fStep === 'function') {
       const h = q.h || 0;
       Object.assign(c, { x: q.x + Math.sin(h + c.rel.at) * c.rel.d, y: q.y + Math.cos(h + c.rel.at) * c.rel.d, a: wrap(h + c.rel.a) });
     }
+    c.cut = cutsThrough(c);
     c.tr = null; // from where it sits, not from the middle of the truck
     try {
       old(c, w);
     } finally {
       c.tr = tr;
     }
-    if (F.booms[n]) Object.assign(F.booms[n], { up: c.up, a: c.a, side: 1 - c.back, on: c.on });
+    if (F.booms[n]) Object.assign(F.booms[n], { up: c.up, a: c.a, side: 1 - c.back, on: c.on, cut: c.cut });
   })(explode);
 }

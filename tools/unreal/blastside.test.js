@@ -70,6 +70,14 @@ check('close against the bark', +gapM === SIDE.gap, gapM + ' m');
 const T = [0, 90, 180].map(d => [4, 12].map(m => hurt(c, m, (d * Math.PI) / 180)));
 console.log('     harm at 4 and 12 m: in front', T[0], 'beside', T[1], 'behind', T[2]);
 check('deadly in front, much less beside it, little behind the trunk', T[0][0] > 100 && T[1][0] < T[0][0] * 0.6 && T[2][0] < T[0][0] * 0.3 && T[2][0] > 0);
+const need = L.treeBlocks(L.treeThick(s[2])),
+  B = [need].map(n => {
+    stand(s[0], s[1] - s[2] - 3, 0);
+    const o = place(n);
+    return [0, 0.6].map(off => hurt(o, 2, Math.PI + off));
+  });
+console.log('     a charge that cuts it, 2 m behind: in line', B[0][0], 'to the side of that', B[0][1]);
+check('cut through, a little comes out of the back, in line with the charge', B[0][0] > B[0][1] * 1.3 && B[0][0] < T[0][0] * 0.5);
 L.explode(c, w0());
 const b = F.booms[F.booms.length - 1];
 check('the picture is told where, how high and which way', b.x === c.x && b.up === 0.6 && b.a === c.a && b.side > 0.6 && b.on === 'tree', JSON.stringify(b));
