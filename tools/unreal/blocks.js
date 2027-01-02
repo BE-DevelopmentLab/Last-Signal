@@ -108,10 +108,13 @@ if (typeof fStep === 'function') {
       tr0 = c.tr && G.trucks.find(q => q.id === c.tr),
       at = tr0 ? { x: tr0.x, y: tr0.y } : { x: c.x, y: c.y },
       small = n < BLOCKS.car.end,
+      wayTo = b => (typeof blastReach === 'function' ? blastReach(c, at, b) / (CHARGE.wreck * 0.6) : 1),
       by = small
         ? [
-            ...G.trucks.filter(q => boxD(trBox(q), at) < was.wreck * 0.35).map(tr => ({ tr })),
-            ...CARS.filter(q => VEHICLES[q.kind] && !/gone|burnt/.test(G.cars[q.key] || '') && boxD(q.wall, at) < was.wreck * 0.35).map(car => ({ car })),
+            ...G.trucks.filter(q => boxD(trBox(q), at) < was.wreck * 0.35 * wayTo(trBox(q))).map(tr => ({ tr })),
+            ...CARS.filter(q => VEHICLES[q.kind] && !/gone|burnt/.test(G.cars[q.key] || '') && boxD(q.wall, at) < was.wreck * 0.35 * wayTo(q.wall)).map(
+              car => ({ car }),
+            ),
           ]
         : [],
       posts = G.posts.filter(p => p.down < G.t && dist(p, at) < 45),
